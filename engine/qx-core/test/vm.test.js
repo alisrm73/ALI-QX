@@ -423,3 +423,17 @@ test("executes supported TRANSFORM conversions and rejects invalid text values",
   assert.throws(() => runQIR(compile('DATA.CREATE(number, ⧭("12x", "NUM"))')),
     error => error instanceof QXVMError && error.code === "QX_VM_TRANSFORM_INVALID");
 });
+
+
+test("executes EXECUTE commands through existing VM operations", () => {
+  const module = compile([
+    '⟁("DATA.CREATE", total, 2)',
+    '⟁("PROCESS.ADD", total, 3)',
+    '⟁("UI.SHOW", total)'
+  ].join("\\n"));
+  const result = runQIR(module);
+  assert.equal(result.globals.total, 5);
+  assert.equal(result.outputs.length, 1);
+  assert.equal(result.outputs[0].component, "SHOW");
+  assert.equal(result.outputs[0].value, 5);
+});
