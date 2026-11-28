@@ -3,7 +3,7 @@
 **Date:** 2026-11-29  
 **Repository:** `alisrm73/ALI-QX`  
 **Working branch:** `audit/geometric-language-alignment`  
-**Status:** Owner-approved semantic proposal; design document awaiting owner review before implementation  
+**Status:** Owner-approved V1 semantic and design baseline (2026-11-29); implementation in progress  
 **Scope:** Group 6 symbols only: `⟳ LOOP`, `⟲ REPEAT`, `⤴ BREAK`, `⤵ CONTINUE`, `⤷ RETURN`, `⤶ EXIT`.
 
 ## 1. Intent
@@ -190,4 +190,4 @@ The exact test commands and observed results must be recorded with the tested co
 - Preserve the traditional WHILE and RETURN syntax.
 - Use diagnostic IDs from the QX3110 range only after confirming no collision.
 
-**Approval gate:** this design document must be reviewed and approved before source-code implementation begins.
+**Owner approval recorded (2026-11-29):** The owner approved this design document and the six Group 6 V1 contracts. The approval gate is satisfied; source implementation and tests may proceed within the scope and release controls above.
