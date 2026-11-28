@@ -576,3 +576,25 @@ test("rejects malformed, noncanonical, disabled, asynchronous, and expression-on
     assert.equal(result.valid, false, source);
   }
 });
+
+
+test("PROCESS executes its body sequentially in the current semantic scope", () => {
+  const result = check([
+    "⧫() {",
+    "  DATA.CREATE(total, 2)",
+    "  PROCESS.ADD(total, 3)",
+    "}",
+    "PROCESS.CALCULATE(total, total * 2)"
+  ].join("\n"));
+  assert.equal(result.valid, true, JSON.stringify(result.diagnostics));
+  assert.deepEqual(result.symbols.map(item => item.name), ["total"]);
+  assert.equal(result.symbols[0].type, "NUM");
+});
+
+test("rejects PROCESS arguments and missing bodies", () => {
+  for (const source of ["⧫(1) { }", "⧫()"]) {
+    const result = check(source);
+    assert.equal(result.valid, false, source);
+    assert.ok(result.diagnostics.some(item => ["QX3083", "QX3084"].includes(item.code)), JSON.stringify(result.diagnostics));
+  }
+});
