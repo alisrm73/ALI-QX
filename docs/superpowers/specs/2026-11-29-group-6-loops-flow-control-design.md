@@ -242,3 +242,16 @@ Commit إضافة هذه الاختبارات: 346d18e1c0ac85a0012947c9b601e9237
 - اختبار HALT يستخدم global معلناً قبل EXIT ويختبر رفض إصدار 1.9.
 
 لم تُشغّل الاختبارات بعد هذا التصحيح. الحالة لا تزال PENDING_VERIFICATION، ولا يوجد ادعاء نجاح أو تغيير testedCommit.
+
+
+## 15. معالجة إخفاقات تشغيل Termux اللاحقة — 2026-11-29
+
+أرسل المالك إخفاقات إضافية بعد commit 836164edf0af851fc6c28c609df725ffca86114f:
+1. اختبار Browser EXIT كان يقارن جميع أبناء qx-output مع مصفوفة فارغة، بينما runtime يضيف عقدة qx-meta لتقرير عدد التعليمات المنفذة. تم تضييق assertion ليتحقق من عدم وجود عناصر qx-value فقط، مع السماح بعقد metadata التشغيلية.
+2. اختبارات QIR 2.0 كانت تفشل قبل اختبار version gate لأن ModuleLowerer لا يضيف حقل mutable إلى globals وDECLARE ما لم يكن usesImmutable مفعلاً. لكن validator يشترط mutable في إصدارات QIR من 1.5 حتى 2.0. تم توسيع اكتشاف usesImmutable ليشمل REPEAT وEXIT، بما يضمن schema متسقاً عند إصدار QIR 2.0.
+
+التغييرات:
+- commit 893f80ef8a58eddbb64814979d1b2d3e29582ffd: إصلاح توليد mutability schema لـQIR 2.0.
+- commit 1634cc09123008c6491f086daf40124d8bae032c: إصلاح assertion الخاص ببيانات Browser metadata.
+
+هذه إصلاحات مستندة إلى trace المستخدم، ولم تُشغّل الاختبارات بعد التعديل. الحالة ما زالت PENDING_VERIFICATION.
