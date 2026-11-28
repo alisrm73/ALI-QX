@@ -377,6 +377,17 @@ class FunctionBuilder {
       default: fail("QIR_E_COMMAND_NOT_ALLOWED", "Command has no approved QIR lowering: " + command.id, node);
     }
   }
+  lowerProcess(node) {
+    const args = Array.isArray(node.args) ? node.args : [];
+    if (args.length !== 0)
+      fail("QIR_E_PROCESS_ARGUMENTS", "PROCESS does not accept arguments", node);
+    if (!Array.isArray(node.body))
+      fail("QIR_E_PROCESS_BODY", "PROCESS requires a body", node);
+    if (node.alternate)
+      fail("QIR_E_PROCESS_ALTERNATE", "PROCESS does not allow an alternate branch", node);
+    // Lower each statement into the current block and variable environment.
+    for (const statement of node.body) this.lowerStatement(statement);
+  }
   lowerExecute(node) {
     const args = Array.isArray(node.args) ? node.args : [];
     const commandNode = args[0];
@@ -419,8 +430,9 @@ class FunctionBuilder {
       case "CommandStatement": return this.lowerCommand(node);
       case "GeometricStatement": {
         if (node.group === "EXECUTION_PROCESSING") {
-          if (node.symbol !== "EXECUTE") fail("QIR_E_UNSUPPORTED_GEOMETRIC_STATEMENT", "Unsupported geometric execution statement " + node.symbol, node);
-          return this.lowerExecute(node);
+          if (node.symbol === "PROCESS") return this.lowerProcess(node);
+          if (node.symbol === "EXECUTE") return this.lowerExecute(node);
+          fail("QIR_E_UNSUPPORTED_GEOMETRIC_STATEMENT", "Unsupported geometric execution statement " + node.symbol, node);
         }
         if (node.group === "INTERFACE_DESIGN" && node.symbol === "SCREEN") {
           this.lowerStaticUI(node);
