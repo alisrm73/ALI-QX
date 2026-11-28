@@ -22,6 +22,7 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
     Boolean(action) && action.requiredPermissions.every(permission => permissions.includes(permission));
   const LIMITS = Object.freeze({ maxInstructions: 100000, maxCallDepth: 128, maxListLength: 10000, maxStringLength: 1000000 });
   const UNINITIALIZED = Symbol("QX_UNINITIALIZED");
+  const PROGRAM_HALTED = Symbol("QX_PROGRAM_HALTED");
   const clone = value => Array.isArray(value) ? value.map(clone) : value && typeof value === "object" && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null) ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, clone(item)])) : value;
   const combiningClasses = new Map(combiningClassEntries);
   const normalize = value => {
@@ -192,6 +193,11 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
           case "STORE_GLOBAL": write(o.variable,read(o.value,i),i,true);break;
           case "UNARY": {const v=read(o.value,i);let r;if(o.operator==="NOT")r=!v;else if((o.operator==="+"||o.operator==="-")&&typeof v==="number"&&Number.isFinite(v))r=o.operator==="+"?v:-v;else fail("QX_VM_UNKNOWN_OPERATOR","Invalid unary operation",i,ctx);values.set(i.result,r);break;}
           case "BINARY": values.set(i.result,binary(o.operator,read(o.left,i),read(o.right,i),i,ctx));break;
+          case "REPEAT_INIT": {
+            const count = read(o.count,i);
+            if(!Number.isSafeInteger(count)||count<0)fail("QX_VM_REPEAT_COUNT","REPEAT count must be a non-negative safe integer",i,ctx);
+            values.set(i.result,count);break;
+          }
           case "CAST": {const v=read(o.value,i);let r;if(o.target_type==="TXT"&&typeof v==="number"&&Number.isFinite(v))r=String(v);else if(o.target_type==="TXT"&&typeof v==="boolean")r=v?"TRUE":"FALSE";else if(o.target_type==="NUM"&&typeof v==="string"&&/^-?[0-9]+(?:\.[0-9]+)?$/.test(v)&&Number.isFinite(Number(v)))r=Number(v);else if(o.target_type==="BOOL"&&v==="TRUE")r=true;else if(o.target_type==="BOOL"&&v==="FALSE")r=false;else fail("QX_VM_TRANSFORM_INVALID","TRANSFORM source value cannot be converted to "+o.target_type,i,ctx);values.set(i.result,r);break;}
           case "MAKE_LIST": if(o.elements.length>LIMITS.maxListLength)fail("QX_VM_LIST_LIMIT","List limit exceeded",i,ctx);values.set(i.result,o.elements.map(id=>clone(read(id,i))));break;
           case "MAKE_RECORD": if(o.fields.length>LIMITS.maxListLength)fail("QX_VM_RECORD_FIELD_LIMIT","Record field limit exceeded",i,ctx);values.set(i.result,Object.fromEntries(o.fields.map(field=>[field.name,clone(read(field.value,i))])));break;
@@ -211,13 +217,13 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
             if(json.length>LIMITS.maxStringLength)fail("QX_VM_INVALID_TEXT","UI tree JSON exceeds the text limit",i,ctx);
             values.set(i.result,json);break;
           }
-          case "CALL": {const target=functions.get(o.function);if(!target)fail("QX_VM_UNKNOWN_FUNCTION","Unknown function",i,ctx);const r=execute(target,o.arguments.map(id=>clone(read(id,i))),depth+1);if(i.result)values.set(i.result,r);break;}
+          case "CALL": {const target=functions.get(o.function);if(!target)fail("QX_VM_UNKNOWN_FUNCTION","Unknown function",i,ctx);const r=execute(target,o.arguments.map(id=>clone(read(id,i))),depth+1);if(r===PROGRAM_HALTED)return PROGRAM_HALTED;if(i.result)values.set(i.result,r);break;}
           case "ACTION_CALL": {
             const action=resolveAction(o.action);
             if(!action||!action.enabled||action.execution!=="SYNC")fail("QX_VM_ACTION_NOT_ALLOWED","Action is not registered and enabled",i,ctx);
             if(!isPermissionGranted(action,grantedActionPermissions))fail("QX_VM_ACTION_PERMISSION_DENIED","Host did not grant the required action permission",i,ctx);
             const args=o.arguments||[];
-            if(action.handler==="UI.SHOW"&&args.length===1&&module.version==="1.9"){outputs.push({component:"SHOW",value:clone(read(args[0],i)),source:i.source});break;}
+            if(action.handler==="UI.SHOW"&&args.length===1&&["1.9","2.0"].includes(module.version)){outputs.push({component:"SHOW",value:clone(read(args[0],i)),source:i.source});break;}
             fail("QX_VM_ACTION_NOT_SUPPORTED","Registered action handler is unavailable",i,ctx);break;
           }
           case "COMMAND_CALL": {
@@ -237,6 +243,7 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
           case "BRANCH": {const v=read(o.condition,i);if(typeof v!=="boolean")fail("QX_VM_BRANCH_TYPE","BRANCH requires BOOL",i,ctx);blockId=v?o.true_target:o.false_target;transferred=true;break;}
           case "JUMP": blockId=o.target;transferred=true;break;
           case "RETURN": return Object.hasOwn(o,"value")?clone(read(o.value,i)):null;
+          case "HALT": return PROGRAM_HALTED;
           default: fail("QX_VM_UNKNOWN_OPCODE","Unsupported opcode: "+i.opcode,i,ctx);
         }
         if(transferred)break;
