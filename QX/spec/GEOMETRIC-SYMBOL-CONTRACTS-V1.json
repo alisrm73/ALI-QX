@@ -1631,11 +1631,12 @@
         "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
         "rawAst": "PRESENT",
         "specializedAst": "NOT_REQUIRED_GENERIC_CALL_EXPRESSION",
-        "semanticAnalyzer": "IMPLEMENTED_AWAITING_TERMUX_VERIFICATION",
-        "qir": "QIR_1_8_CAST_IMPLEMENTED_AWAITING_TERMUX_VERIFICATION",
-        "vm": "CAST_IMPLEMENTED_AWAITING_TERMUX_VERIFICATION",
-        "backend": "BROWSER_CAST_IMPLEMENTED_AWAITING_TERMUX_VERIFICATION",
-        "tests": "REGRESSION_TESTS_ADDED_AWAITING_TERMUX_EXECUTION"
+        "semanticAnalyzer": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
+        "qir": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
+        "vm": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
+        "backend": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
+        "tests": "PASS_1_OF_1_TARGETED_BROWSER_RUNTIME_REGRESSION; PRIOR_FOCUSED_RUN_190_OF_191",
+        "testedCommit": "88951687436208ebb37f859535e0a5698a490fa7"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -5351,6 +5352,23 @@
       "durationMs": 1753.211883,
       "result": "PASS",
       "limitations": "Focused suite only; not the full project suite. Confirms COMPUTE path and the listed regression surfaces, not completion of all six Group 4 symbols or all 72 geometric symbols."
+    },
+    {
+      "date": "2026-11-28",
+      "environment": "Termux",
+      "nodeVersion": "v24.22.3",
+      "testedCommit": "88951687436208ebb37f859535e0a5698a490fa7",
+      "testCommand": "node --test --test-name-pattern=\"browser runtime executes explicit TRANSFORM conversions through QIR 1.8\" test/web-backend-runtime.test.js",
+      "scope": "Targeted Group 4 TRANSFORM Browser Runtime regression retest after correcting the expected JSON-rendered TXT value in test/web-backend-runtime.test.js. The preceding nine-file focused run reported 190/191 passing with this single assertion mismatch; the corrected targeted test was then run on the commit recorded here.",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "durationMs": 493.596423,
+      "result": "PASS",
+      "limitations": "This evidence verifies the corrected Browser Runtime regression test only. It does not convert the preceding 190/191 run into a clean 191/191 run on this commit, and it is not the full project test suite."
     }
   ]
 }
