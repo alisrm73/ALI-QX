@@ -608,3 +608,8 @@ node --test test/geometric-symbol-lexer.test.js test/geometric-symbol-parser.tes
 ### 17.16 دليل تحقق COMPUTE على Termux
 
 بعد إصلاح `inferExpression`، اجتازت مجموعة الاختبارات المركزة 187/187 دون إخفاق على Termux باستخدام Node.js v24.22.3، ومدة 1753.211883 ms. شملت الاختبارات QIR وSemantic Analyzer وVM وWeb Backend وBrowser Runtime والـlexer/parser واختبارات الحدود. النتيجة لا تمثل full suite، ولا تثبت دعم الرموز الأخرى في المجموعة الرابعة.
+
+
+### 17.17 حالة TRANSFORM
+
+الرمز الهندسي `⧭ TRANSFORM` مصنف كتعبير Expression-only ينتج قيمة جديدة دون تعديل المصدر ضمنياً، لكن لا يوجد عقد معتمد يحدد العملية أو مخطط الوسائط أو أنواع الدخل والخرج أو أخطاء التحويل. لذلك لا يوجد له QIR lowering معتمد، ويجب رفضه قبل توليد QIR بدلاً من تفسيره كتحويل نوع أو LIST mapping أو RECORD field mutation بصورة تخمينية. لا يضاف Opcode أو إصدار QIR لهذا الرمز قبل اعتماد عملية محددة. راجع `QX/spec/GEOMETRIC-GROUP-4-INITIAL-EXECUTION-CONTRACTS-V1-PROPOSAL.md`.
