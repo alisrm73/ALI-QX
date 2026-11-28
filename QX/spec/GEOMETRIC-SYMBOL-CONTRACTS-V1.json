@@ -1529,10 +1529,10 @@
         "rawAst": "PRESENT",
         "specializedAst": "NOT_REQUIRED_GENERIC_EXPRESSION_NODE",
         "semanticAnalyzer": "IMPLEMENTED_AWAITING_TERMUX_TESTS",
-        "qir": "IMPLEMENTED_AWAITING_TERMUX_TESTS",
+        "qir": "FIXED_AWAITING_TERMUX_RETEST",
         "vm": "EXISTING_QIR_NUMERIC_RUNTIME_AWAITING_GROUP_4_TESTS",
         "backend": "EXISTING_QIR_NUMERIC_BROWSER_RUNTIME_AWAITING_GROUP_4_TESTS",
-        "tests": "FOCUSED_TESTS_ADDED_NOT_YET_RUN"
+        "tests": "PREVIOUS_RUN_184_PASS_3_FAIL; ROOT_CAUSE_FIXED_AWAITING_RETEST"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
