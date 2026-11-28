@@ -70,6 +70,49 @@ function cloneAndAdapt(value) {
     }
   }
 
+  if (value.group === "LOOPS_FLOW") {
+    const args = Array.isArray(cloned.args) ? cloned.args : [];
+    const metadata = {
+      geometricSymbol: value.symbol,
+      geometricGlyph: value.glyph,
+      geometricArgs: args,
+      geometricBodyPresent: Array.isArray(value.body),
+      geometricAlternatePresent: value.alternate !== null && value.alternate !== undefined,
+      location: cloned.location
+    };
+
+    switch (value.symbol) {
+      case "LOOP":
+        return {
+          type: "WhileStatement",
+          test: args[0] ?? null,
+          body: Array.isArray(value.body) ? cloned.body : [],
+          ...metadata
+        };
+      case "REPEAT":
+        return {
+          type: "RepeatStatement",
+          count: args[0] ?? null,
+          body: Array.isArray(value.body) ? cloned.body : [],
+          ...metadata
+        };
+      case "BREAK":
+        return { type: "BreakStatement", ...metadata };
+      case "CONTINUE":
+        return { type: "ContinueStatement", ...metadata };
+      case "RETURN":
+        return {
+          type: "ReturnStatement",
+          argument: args[0] ?? null,
+          ...metadata
+        };
+      case "EXIT":
+        return { type: "ExitStatement", ...metadata };
+      default:
+        return cloned;
+    }
+  }
+
   const registered = GEOMETRIC_SYMBOL_BY_GLYPH.get(value.glyph);
   const specializedType = DEFINITION_NODE_TYPES[value.symbol];
 
