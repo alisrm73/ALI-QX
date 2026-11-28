@@ -1,4 +1,5 @@
 import { validateQIR } from "./qir.js";
+import { resolveAction, isPermissionGranted } from "./action-registry.js";
 import { normalizeNFC } from "./unicode.js";
 import { validateUIComponentTree } from "./ui-component-runtime.js";
 
@@ -66,6 +67,7 @@ function createQIRExecution(module, options = {}) {
   const declaredImmutableGlobals = new Set();
   const state = { instructions: 0 };
   const outputs = [];
+  const grantedPermissions = Array.isArray(options.grantedPermissions) ? options.grantedPermissions : [];
   const integrationBroker = options.integrationBroker;
   const usesIntegration = [module.initializer, ...module.functions].some(fn =>
     fn.blocks.some(block => block.instructions.some(inst => inst.opcode === "COMMAND_CALL" && inst.operands?.command === "INTEGRATION.REQUEST")));
@@ -308,6 +310,19 @@ function createQIRExecution(module, options = {}) {
             if (instruction.result) values.set(instruction.result, result);
             break;
           }
+          case "ACTION_CALL": {
+            const action = resolveAction(op.action);
+            if (!action || !action.enabled || action.execution !== "SYNC")
+              throw runtimeError("QX_VM_ACTION_NOT_ALLOWED", "Action is not registered and enabled", instruction, context);
+            if (!isPermissionGranted(action, grantedPermissions))
+              throw runtimeError("QX_VM_ACTION_PERMISSION_DENIED", "Host did not grant the required action permission", instruction, context);
+            const args = op.arguments ?? [];
+            if (action.handler === "UI.SHOW" && args.length === 1 && module.version === "1.9") {
+              outputs.push(Object.freeze({ component: "SHOW", value: cloneValue(readValue(frame, args[0], instruction)), source: instruction.source }));
+              break;
+            }
+            throw runtimeError("QX_VM_ACTION_NOT_SUPPORTED", "Registered action handler is unavailable", instruction, context);
+          }
           case "COMMAND_CALL": {
             const args = op.arguments ?? [];
             if (op.command === "DATA.COUNT" && args.length === 1) {
@@ -331,7 +346,7 @@ function createQIRExecution(module, options = {}) {
               values.set(instruction.result, list.filter((_, itemIndex) => itemIndex !== index).map(cloneValue));
               break;
             }
-            if (op.command === "INTEGRATION.REQUEST" && args.length === 3 && ["1.3", "1.4", "1.5", "1.6", "1.7", "1.8"].includes(module.version)) {
+            if (op.command === "INTEGRATION.REQUEST" && args.length === 3 && ["1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9"].includes(module.version)) {
               if (typeof integrationBroker?.request !== "function")
                 throw runtimeError("QX_VM_INTEGRATION_UNAVAILABLE", "No trusted integration broker was supplied", instruction, context);
               const connector = ensureString(readValue(frame, args[0], instruction), instruction, frame);
@@ -353,7 +368,7 @@ function createQIRExecution(module, options = {}) {
               values.set(instruction.result, response);
               break;
             }
-            if (op.command === "UI.TREE" && args.length === 1 && ["1.4", "1.5", "1.6", "1.7", "1.8"].includes(module.version)) {
+            if (op.command === "UI.TREE" && args.length === 1 && ["1.4", "1.5", "1.6", "1.7", "1.8", "1.9"].includes(module.version)) {
               if (!options.uiLock)
                 throw runtimeError("QX_VM_UI_LOCK_REQUIRED", "UI.TREE requires the project's qx.ui-lock.json manifest", instruction, context);
               const treeJson = ensureString(readValue(frame, args[0], instruction), instruction, frame);
@@ -365,11 +380,11 @@ function createQIRExecution(module, options = {}) {
               outputs.push(Object.freeze({ component: "TREE", tree, source: instruction.source }));
               break;
             }
-            if (op.command === "UI.SHOW" && args.length === 1 && ["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8"].includes(module.version)) {
+            if (op.command === "UI.SHOW" && args.length === 1 && ["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9"].includes(module.version)) {
               outputs.push(Object.freeze({ component: "SHOW", value: cloneValue(readValue(frame, args[0], instruction)), source: instruction.source }));
               break;
             }
-            if (op.command === "UI.TEXT" && args.length === 1 && ["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8"].includes(module.version)) {
+            if (op.command === "UI.TEXT" && args.length === 1 && ["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9"].includes(module.version)) {
               const value = readValue(frame, args[0], instruction);
               if (typeof value !== "string") throw runtimeError("QX_VM_INVALID_TEXT", "UI.TEXT requires TXT", instruction, context);
               ensureString(value, instruction, frame);
