@@ -635,3 +635,12 @@ test("lowers EXECUTE through existing QIR operations without an EXECUTE opcode",
   assert.deepEqual(validateQIR(module), []);
   assert.deepEqual(parseQIR(serializeQIR(module)), module);
 });
+
+
+test("QIR lowerer independently rejects disabled EXECUTE command targets", () => {
+  const ast = parse('⟁("UI.SHOW", "visible")');
+  const semantic = analyze(ast);
+  assert.equal(semantic.valid, true, JSON.stringify(semantic.diagnostics));
+  ast.body[0].args[0].value = "QX.RUN";
+  assert.throws(() => lowerToQIR(ast, semantic), error => error.code === "QIR_E_EXECUTE_COMMAND");
+});
