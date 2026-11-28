@@ -14,7 +14,7 @@ Define and implement predictable loop and control-transfer semantics for the six
 
 - The canonical symbol registry in `engine/qx-core/src/geometric-symbols.js` already registers all six glyphs in `LOOPS_FLOW`; the lexer emits generic `GEOMETRIC_SYMBOL` tokens.
 - The parser currently preserves these invocations as generic `GeometricStatement` nodes with arguments and an optional block.
-- The geometric AST adapter already specializes Group 5 condition statements and comparison expressions; Group 6 has no specialized AST mapping yet.
+- The geometric AST adapter specializes Group 5 condition statements and comparison expressions, and now maps all six Group 6 symbols to dedicated semantic AST nodes while preserving geometric source metadata.
 - The language already has traditional `WHILE` and value-bearing `RETURN` statements.
 - QIR already supports `BRANCH`, `JUMP`, and `RETURN`; the QIR lowerer already lowers `WHILE` using explicit condition, body, and exit blocks.
 - The VM and browser runtime enforce a 100,000-instruction execution budget and support nested function calls.
@@ -152,7 +152,7 @@ Extend any AST traversal used by PROCESS/FINISH lowering and global declaration 
 
 ## 9. Test strategy
 
-Add focused tests before implementation and verify each new behavior with RED→GREEN runs.
+Focused Group 6 cross-layer tests are present. Verify each behavior with RED→GREEN runs and record only executed results.
 
 - Lexer: exact glyph token identity and source locations for all six symbols.
 - Parser/AST: generic syntax preservation, valid argument/body forms, malformed syntax, and specialized AST metadata.
@@ -213,3 +213,20 @@ The exact test commands and observed results must be recorded with the tested co
 - Commit توثيق حالة المصدر في سجل العقود: `3d2a8339668133a6e4824b46f42da2f6d7b87e34`.
 
 **حالة التحقق:** لم يُشغّل ملف الاختبارات بعد. لا توجد نتيجة PASS أو عدد اختبارات ناجحة أو testedCommit معتمد للمجموعة السادسة حتى الآن. حالات التنفيذ في سجل العقود تعني أن المسارات موجودة في المصدر، لكنها تنتظر التحقق بالتشغيل. لا يُعلن إغلاق المجموعة السادسة قبل استلام نتيجة تشغيل فعلية على Node.js.
+
+
+## 13. تحديث نقطة التنفيذ — 2026-11-29
+
+تم توسيع ملف الاختبارات المركّز بثلاثة اختبارات إضافية:
+- FINISH داخل LOOP متداخل داخل PROCESS، للتأكد من بقاء FINISH موجهاً إلى أقرب PROCESS.
+- EXIT يحافظ على globals والمخرجات السابقة ويمنع تنفيذ التعليمات اللاحقة.
+- مدقّق QIR يرفض REPEAT_INIT وHALT عند خفض إصدار الوحدة إلى 1.9، ويشترط QIR 2.0.
+
+Commit إضافة هذه الاختبارات: 346d18e1c0ac85a0012947c9b601e92376a61c06.
+
+تم فحص GitHub Actions بعد الـCommit:
+- workflow الموجود: .github/workflows/group6-validation.yml ويحدد Node.js 24.22.3 ويشغّل npm ci ثم npm test.
+- استعلام تشغيلات Actions للفرع لم يُظهر أي تشغيل، كما لم تظهر check-runs لهذا الـCommit.
+- لم تُشغّل اختبارات المشروع محلياً في هذه الجلسة؛ فحص إصدار Node وحده لا يُعد اختباراً.
+
+الحالة: مسارات التنفيذ والاختبارات موجودة في المصدر، لكن التحقق بالتشغيل ما زال معلقاً. لا توجد نتيجة PASS أو testedCommit معتمد للمجموعة السادسة. يلزم تشغيل الاختبارات على Termux أو توفير تشغيل CI فعلي قبل ترقية الحالات أو إعلان الإغلاق.
