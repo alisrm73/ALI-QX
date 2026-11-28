@@ -351,7 +351,7 @@ export function generateWebAssets(qir, options = {}) {
   if(!Array.isArray(grantedPermissions)||grantedPermissions.some(permission=>typeof permission!=="string"||!ACTION_REGISTRY.some(action=>action.requiredPermissions.includes(permission)))||new Set(grantedPermissions).size!==grantedPermissions.length)
     throw new QXWebBuildError("QX_WEB_INVALID_ACTION_PERMISSIONS","grantedPermissions must contain unique registered permission ids");
   const json=serializeQIR(qir).replace(/</g,"\\u003c");
-  const appJS="const module = "+json+";\\nconst combiningClasses = "+JSON.stringify([...COMBINING_CLASS.entries()])+";\\nconst uiLock = "+JSON.stringify(uiLock)+";\\nconst uiRegistry = "+JSON.stringify(uiRegistry)+";\\nconst actionPermissions = "+JSON.stringify(grantedPermissions)+";\\nconst actionDefinitions = "+JSON.stringify(ACTION_REGISTRY)+";\\n("+browserEntry.toString()+")(module, ("+browserRun.toString()+"), combiningClasses, uiLock, uiRegistry, actionPermissions, actionDefinitions);\\n";
+  const appJS="const module = "+json+";\nconst combiningClasses = "+JSON.stringify([...COMBINING_CLASS.entries()])+";\nconst uiLock = "+JSON.stringify(uiLock)+";\nconst uiRegistry = "+JSON.stringify(uiRegistry)+";\nconst actionPermissions = "+JSON.stringify(grantedPermissions)+";\nconst actionDefinitions = "+JSON.stringify(ACTION_REGISTRY)+";\n("+browserEntry.toString()+")(module, ("+browserRun.toString()+"), combiningClasses, uiLock, uiRegistry, actionPermissions, actionDefinitions);\n";
   const html=[
     "<!doctype html>","<html lang=\"en\"><head>","<meta charset=\"utf-8\">",
     "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
