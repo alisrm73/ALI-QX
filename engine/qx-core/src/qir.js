@@ -185,6 +185,14 @@ class FunctionBuilder {
         return { value: result, type: fn.returnType };
       }
       case "GeometricCallExpression": {
+        if (node.group === "EXECUTION_PROCESSING" && node.symbol === "COMPUTE") {
+          if (node.args?.length !== 1)
+            fail("QIR_E_GEOMETRIC_ARGUMENT", "COMPUTE requires exactly one NUM expression", node);
+          const value = this.lowerExpression(node.args[0]);
+          if (value.type !== "NUM")
+            fail("QIR_E_GEOMETRIC_ARGUMENT", "COMPUTE requires a NUM expression", node.args[0]);
+          return value;
+        }
         if (node.group !== "DATA_STORAGE" || node.symbol !== "FETCH" || node.args?.length !== 1 || node.args[0]?.type !== "Identifier")
           fail("QIR_E_UNSUPPORTED_GEOMETRIC_EXPRESSION", "Geometric expression has no approved QIR lowering", node);
         const variable = this.variables.get(node.args[0].name) ?? this.owner.globalVariable(node.args[0].name, this);
