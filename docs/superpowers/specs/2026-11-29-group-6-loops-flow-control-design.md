@@ -191,3 +191,25 @@ The exact test commands and observed results must be recorded with the tested co
 - Use diagnostic IDs from the QX3110 range only after confirming no collision.
 
 **Owner approval recorded (2026-11-29):** The owner approved this design document and the six Group 6 V1 contracts. The approval gate is satisfied; source implementation and tests may proceed within the scope and release controls above.
+
+
+## 11. فحص التنفيذ وإضافة اختبارات أولية — 2026-11-29
+
+أظهر الفحص المحدد للمصدر أن مسارات التنفيذ التي كانت موصوفة سابقاً بأنها لم تبدأ موجودة بالفعل في الفرع، ولذلك لم نعد كتابة هذه المسارات أو نستبدلها:
+
+- AST adaptation: `engine/qx-core/src/geometric-ast-adapter.js` — blob SHA `6ff8834ba57ccde52575727837fc76fed4bb0eb6`.
+- Semantic validation: `engine/qx-core/src/semantic-analyzer.js` — blob SHA `1f31087bf4822b7e9d9d7685f9dcb8fd792c5ad3`.
+- QIR lowering and validation: `engine/qx-core/src/qir.js` — blob SHA `37faaf932df35b2c76fb49410850c00ad37eb66f`.
+- VM: `engine/qx-core/src/vm.js` — blob SHA `e3aa008b9332fb740ad36aa72021853101748fae`.
+- Browser runtime: `engine/qx-core/src/web-backend.js` — blob SHA `49e70af9ff1c0c4418d17f0b164c4c3d679e1124`.
+
+أضيف ملف الاختبارات المركّز:
+`engine/qx-core/test/group-6-loops-flow.test.js`
+
+ويغطي AST metadata، التحقق الدلالي، LOOP، REPEAT count snapshot وzero iterations، رفض العدّادات غير الصالحة وقت التشغيل، BREAK/CONTINUE في الحلقات المتداخلة، RETURN بالقيمة وبدونها، رفض مسارات RETURN المختلطة، EXIT من دالة متداخلة، وتنفيذ Browser Runtime.
+
+- Commit إضافة الاختبارات: `213a2875aec24ededcca0ac6cf9f3a73f4f98b90`.
+- Commit تصحيح fixture: `97007a9da5bfdda534ab57331c8b6bba3b3f68fa`.
+- Commit توثيق حالة المصدر في سجل العقود: `3d2a8339668133a6e4824b46f42da2f6d7b87e34`.
+
+**حالة التحقق:** لم يُشغّل ملف الاختبارات بعد. لا توجد نتيجة PASS أو عدد اختبارات ناجحة أو testedCommit معتمد للمجموعة السادسة حتى الآن. حالات التنفيذ في سجل العقود تعني أن المسارات موجودة في المصدر، لكنها تنتظر التحقق بالتشغيل. لا يُعلن إغلاق المجموعة السادسة قبل استلام نتيجة تشغيل فعلية على Node.js.
