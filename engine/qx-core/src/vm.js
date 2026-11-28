@@ -259,6 +259,18 @@ function createQIRExecution(module, options = {}) {
           case "BINARY":
             values.set(instruction.result, executeBinary(op.operator, readValue(frame, op.left, instruction), readValue(frame, op.right, instruction), instruction, frame));
             break;
+          case "CAST": {
+            const value = readValue(frame, op.value, instruction);
+            let result;
+            if (op.target_type === "TXT" && typeof value === "number" && Number.isFinite(value)) result = String(value);
+            else if (op.target_type === "TXT" && typeof value === "boolean") result = value ? "TRUE" : "FALSE";
+            else if (op.target_type === "NUM" && typeof value === "string" && /^-?[0-9]+(?:\\.[0-9]+)?$/.test(value) && Number.isFinite(Number(value))) result = Number(value);
+            else if (op.target_type === "BOOL" && value === "TRUE") result = true;
+            else if (op.target_type === "BOOL" && value === "FALSE") result = false;
+            else throw runtimeError("QX_VM_TRANSFORM_INVALID", "TRANSFORM source value cannot be converted to " + op.target_type, instruction, frame.context);
+            values.set(instruction.result, result);
+            break;
+          }
           case "MAKE_LIST": {
             if (op.elements.length > limits.maxListLength)
               throw runtimeError("QX_VM_LIST_LIMIT", "Maximum list length exceeded", instruction, context);
@@ -319,7 +331,7 @@ function createQIRExecution(module, options = {}) {
               values.set(instruction.result, list.filter((_, itemIndex) => itemIndex !== index).map(cloneValue));
               break;
             }
-            if (op.command === "INTEGRATION.REQUEST" && args.length === 3 && ["1.3", "1.4", "1.5", "1.6", "1.7"].includes(module.version)) {
+            if (op.command === "INTEGRATION.REQUEST" && args.length === 3 && ["1.3", "1.4", "1.5", "1.6", "1.7", "1.8"].includes(module.version)) {
               if (typeof integrationBroker?.request !== "function")
                 throw runtimeError("QX_VM_INTEGRATION_UNAVAILABLE", "No trusted integration broker was supplied", instruction, context);
               const connector = ensureString(readValue(frame, args[0], instruction), instruction, frame);
@@ -341,7 +353,7 @@ function createQIRExecution(module, options = {}) {
               values.set(instruction.result, response);
               break;
             }
-            if (op.command === "UI.TREE" && args.length === 1 && ["1.4", "1.5", "1.6", "1.7"].includes(module.version)) {
+            if (op.command === "UI.TREE" && args.length === 1 && ["1.4", "1.5", "1.6", "1.7", "1.8"].includes(module.version)) {
               if (!options.uiLock)
                 throw runtimeError("QX_VM_UI_LOCK_REQUIRED", "UI.TREE requires the project's qx.ui-lock.json manifest", instruction, context);
               const treeJson = ensureString(readValue(frame, args[0], instruction), instruction, frame);
@@ -353,11 +365,11 @@ function createQIRExecution(module, options = {}) {
               outputs.push(Object.freeze({ component: "TREE", tree, source: instruction.source }));
               break;
             }
-            if (op.command === "UI.SHOW" && args.length === 1 && ["1.2", "1.3", "1.4", "1.5", "1.6", "1.7"].includes(module.version)) {
+            if (op.command === "UI.SHOW" && args.length === 1 && ["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8"].includes(module.version)) {
               outputs.push(Object.freeze({ component: "SHOW", value: cloneValue(readValue(frame, args[0], instruction)), source: instruction.source }));
               break;
             }
-            if (op.command === "UI.TEXT" && args.length === 1 && ["1.2", "1.3", "1.4", "1.5", "1.6", "1.7"].includes(module.version)) {
+            if (op.command === "UI.TEXT" && args.length === 1 && ["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8"].includes(module.version)) {
               const value = readValue(frame, args[0], instruction);
               if (typeof value !== "string") throw runtimeError("QX_VM_INVALID_TEXT", "UI.TEXT requires TXT", instruction, context);
               ensureString(value, instruction, frame);
