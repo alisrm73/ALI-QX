@@ -1723,11 +1723,11 @@
         "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
         "rawAst": "PRESENT",
         "specializedAst": "NOT_REQUIRED",
-        "semanticAnalyzer": "IMPLEMENTED_PENDING_FOCUSED_TESTS",
-        "qir": "QIR_1_9_ACTION_CALL_IMPLEMENTED_PENDING_TESTS",
-        "vm": "IMPLEMENTED_PERMISSION_GATED_PENDING_TESTS",
-        "backend": "IMPLEMENTED_PERMISSION_GATED_PENDING_TESTS",
-        "tests": "ACTION_REGISTRY_AND_SEMANTIC_QIR_VM_BROWSER_TESTS_ADDED_PENDING_TERMUX_RUN"
+        "semanticAnalyzer": "IMPLEMENTED_VERIFIED_FOCUSED_TESTS",
+        "qir": "QIR_1_9_ACTION_CALL_VERIFIED_FOCUSED_TESTS",
+        "vm": "IMPLEMENTED_PERMISSION_GATED_VERIFIED_FOCUSED_TESTS",
+        "backend": "IMPLEMENTED_PERMISSION_GATED_VERIFIED_FOCUSED_TESTS",
+        "tests": "FOCUSED_TERMUX_SUITE_PASS_221_OF_221"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -5455,6 +5455,33 @@
         "Browser Runtime execution is established within the repository test harness; no external production deployment/browser test is claimed.",
         "The result verifies PROCESS under the approved current-scope sequential-block contract; it does not establish completion of ACTION or FINISH.",
         "The result does not establish completion of all 72 geometric symbols or the full QX implementation.",
+        "No merge to main or deployment was performed."
+      ]
+    },
+    {
+      "date": "2026-11-28",
+      "scope": "Focused Group 4 ACTION V1 verification across ACTION registry, Semantic Analyzer, QIR 1.9 lowering/validation, VM permission gating, Browser Runtime permission gating, Web Backend, lexer/parser and parser boundaries",
+      "branch": "audit/geometric-language-alignment",
+      "testedCommit": "8c4698669b371362bcb86dc2106576265204c8de",
+      "environment": "Termux",
+      "nodeVersion": "v24.22.3",
+      "workingDirectory": "~/ALI-QX-geometric-worktree/engine/qx-core",
+      "testCommand": "node --test test/action-registry.test.js test/command-registry.test.js test/semantic-analyzer.test.js test/qir.test.js test/vm.test.js test/web-backend.test.js test/web-backend-runtime.test.js test/geometric-symbol-lexer.test.js test/geometric-symbol-parser.test.js test/lexer-parser.test.js test/lexer-parser-boundaries.test.js",
+      "tests": 221,
+      "pass": 221,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "durationMs": 1935.193614,
+      "result": "PASS",
+      "includedCoverage": "ACTION registry metadata and allowlist; canonical action ID and exact signature semantic validation; QIR 1.9 ACTION_CALL lowering and schema validation including compatibility coverage; VM denies execution without ui.display host permission and dispatches UI.DISPLAY with explicit grant; generated Browser Runtime denies by default and renders UI.DISPLAY with explicit build grant; focused regression coverage across command registry, Web Backend, lexer/parser and parser boundaries.",
+      "limitations": [
+        "Eleven focused test files only; this is not evidence that the full project test suite passed.",
+        "Browser Runtime execution is established within the repository test harness; no external production browser or deployment test is claimed.",
+        "The initial ACTION registry contains only UI.DISPLAY; this does not establish support for arbitrary or sensitive host actions.",
+        "Static browser build-time permission grants are configuration, not an OS security boundary.",
+        "The result does not establish completion of FINISH, all 72 geometric symbols, or the full QX implementation.",
         "No merge to main or deployment was performed."
       ]
     }
