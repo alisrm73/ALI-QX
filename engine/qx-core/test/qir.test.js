@@ -718,3 +718,27 @@ test("lowers FINISH to the nearest PROCESS continuation using existing JUMP", ()
   assert.equal(instructions.some(item => item.opcode === "FINISH"), false);
   assert.deepEqual(validateQIR(module), []);
 });
+
+test("lowers geometric condition chains and comparisons without a QIR version bump", () => {
+  const qir = compile([
+    "DATA.CREATE(status, 2)",
+    'DATA.CREATE(selected, "none")',
+    "⟡(⟤(status, 1)) {",
+    '  DATA.SET(selected, "one")',
+    "}",
+    "⟣(⟤(status, 2)) {",
+    '  DATA.SET(selected, "two")',
+    "}",
+    "⟢() {",
+    '  DATA.SET(selected, "other")',
+    "}"
+  ].join("\n"));
+  const instructions = qir.initializer.blocks.flatMap(block => block.instructions);
+  assert.equal(qir.version, "1.0");
+  assert.equal(instructions.filter(item => item.opcode === "BRANCH").length, 2);
+  assert.deepEqual(
+    instructions.filter(item => item.opcode === "BINARY").map(item => item.operands.operator),
+    ["==", "=="]
+  );
+  assert.deepEqual(validateQIR(qir), []);
+});
