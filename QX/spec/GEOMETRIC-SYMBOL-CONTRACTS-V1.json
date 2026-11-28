@@ -1528,11 +1528,12 @@
         "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
         "rawAst": "PRESENT",
         "specializedAst": "NOT_REQUIRED_GENERIC_EXPRESSION_NODE",
-        "semanticAnalyzer": "IMPLEMENTED_AWAITING_TERMUX_TESTS",
-        "qir": "FIXED_AWAITING_TERMUX_RETEST",
-        "vm": "EXISTING_QIR_NUMERIC_RUNTIME_AWAITING_GROUP_4_TESTS",
-        "backend": "EXISTING_QIR_NUMERIC_BROWSER_RUNTIME_AWAITING_GROUP_4_TESTS",
-        "tests": "PREVIOUS_RUN_184_PASS_3_FAIL; ROOT_CAUSE_FIXED_AWAITING_RETEST"
+        "semanticAnalyzer": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
+        "qir": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
+        "vm": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
+        "backend": "VERIFIED_BY_FOCUSED_BROWSER_RUNTIME_TESTS",
+        "tests": "PASS_187_OF_187_FOCUSED_TESTS",
+        "testedCommit": "efc00b4213f7de1a88497f7193fef2198052a3b1"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -5294,6 +5295,23 @@
         "WINDOW, BUTTON, and LAYOUT remain deferred and unsupported in this release.",
         "The result does not establish completion of all 72 geometric symbols or the full QX implementation."
       ]
+    },
+    {
+      "date": "2026-11-28",
+      "environment": "Termux",
+      "nodeVersion": "v24.22.3",
+      "testedCommit": "efc00b4213f7de1a88497f7193fef2198052a3b1",
+      "testCommand": "node --test test/semantic-analyzer.test.js test/qir.test.js test/vm.test.js test/web-backend.test.js test/web-backend-runtime.test.js test/geometric-symbol-lexer.test.js test/geometric-symbol-parser.test.js test/lexer-parser.test.js test/lexer-parser-boundaries.test.js",
+      "scope": "Focused Group 4 COMPUTE regression plus Semantic Analyzer, QIR, VM, Web Backend, browser runtime, lexer/parser and boundary tests",
+      "tests": 187,
+      "pass": 187,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "durationMs": 1753.211883,
+      "result": "PASS",
+      "limitations": "Focused suite only; not the full project suite. Confirms COMPUTE path and the listed regression surfaces, not completion of all six Group 4 symbols or all 72 geometric symbols."
     }
   ]
 }
