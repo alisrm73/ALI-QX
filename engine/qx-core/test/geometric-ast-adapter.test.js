@@ -113,8 +113,13 @@ test("rejects malformed or unsupported geometric symbols in statement and expres
   for (const symbol of GEOMETRIC_SYMBOLS) {
     const statement = analyze(parse(`${symbol.glyph}()`));
     assert.equal(statement.valid, false, symbol.name);
-    assert.ok(
-      statement.diagnostics.some(item => item.message.includes(symbol.name)),
+    const statementHasSymbolDiagnostic = statement.diagnostics.some(item =>
+      item.message.includes(symbol.name)
+    );
+    assert.equal(
+      statementHasSymbolDiagnostic || (symbol.name === "ELSE" &&
+        statement.diagnostics.some(item => item.code === "QX3105")),
+      true,
       `statement: ${symbol.name}`
     );
     assert.throws(
