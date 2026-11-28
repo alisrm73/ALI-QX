@@ -170,7 +170,14 @@ export function analyze(program) {
           constrain(left, ["BOOL"], node.left, "QX3008", op + " requires two BOOL operands");
           constrain(right, ["BOOL"], node.right, "QX3008", op + " requires two BOOL operands"); out = concrete("BOOL");
         } else if (["==", "!="].includes(op)) {
-          join(left, right, node, "QX3009", op + " requires operands of the same compatible type"); constrain(left, ["NUM", "TXT", "BOOL", "LIST"], node, "QX3009", op + " requires operands of the same compatible type"); out = concrete("BOOL");
+          join(left, right, node, "QX3009", op + " requires operands of the same compatible type");
+          const equalityTypes = node.geometricOperator === "EQUAL"
+            ? ["NUM", "TXT", "BOOL"] : ["NUM", "TXT", "BOOL", "LIST"];
+          constrain(left, equalityTypes, node, "QX3009",
+            node.geometricOperator === "EQUAL"
+              ? "Geometric EQUAL requires matching NUM, TXT, or BOOL operands"
+              : op + " requires operands of the same compatible type");
+          out = concrete("BOOL");
         } else if ([">", ">=", "<", "<="].includes(op)) {
           join(left, right, node, "QX3010", op + " requires two NUM operands or two TXT operands"); constrain(left, ["NUM", "TXT"], node, "QX3010", op + " requires two NUM operands or two TXT operands"); out = concrete("BOOL");
         } else out = concrete("ERROR");
@@ -601,6 +608,24 @@ export function analyze(program) {
       switch (node.type) {
         case "CommandStatement": command(node, scope); break;
         case "IfStatement": {
+          if (node.geometricSymbol) {
+            if (node.geometricArgs?.length !== 1) {
+              report("QX3100", node.geometricSymbol + " expects exactly one BOOL condition", node);
+              for (const arg of node.geometricArgs ?? []) expression(arg, scope);
+            }
+            if (!node.geometricBodyPresent)
+              report("QX3101", node.geometricSymbol + " requires a body", node);
+            if (node.geometricSymbol === "ELSE_IF" && !node.geometricAttached)
+              report("QX3102", "ELSE_IF is only valid as a branch attached to IF or ELSE_IF", node);
+            const alternate = node.geometricAlternate;
+            if (alternate?.symbol === "ELSE") {
+              if (alternate.args?.length)
+                report("QX3103", "ELSE does not accept arguments", alternate);
+              if (!alternate.bodyPresent)
+                report("QX3104", "ELSE requires a body", alternate);
+              for (const arg of alternate.args ?? []) expression(arg, scope);
+            }
+          }
           constrain(expression(node.test, scope), ["BOOL"], node.test, "QX3026", "IF condition must be BOOL");
           const a = block(node.consequent, scope, fn, null, false, processDepth), b = node.alternate ? block(node.alternate, scope, fn, null, false, processDepth) : false;
           if (a && b) guaranteedReturn = true;
