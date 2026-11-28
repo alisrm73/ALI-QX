@@ -646,3 +646,8 @@ node --test test/geometric-symbol-lexer.test.js test/geometric-symbol-parser.tes
 ### 5.21 إصلاح مسار استدلال نوع COMPUTE
 
 أبلغ تشغيل Termux عن 184 نجاحاً و3 إخفاقات من 187 اختباراً، وكانت الإخفاقات في QIR وVM وBrowser Runtime. السبب أن `inferExpression` أثناء جمع أنواع المتغيرات العامة لم يتعرف على `⧬ COMPUTE`، رغم وجود خفض له في `lowerExpression`. أضيف دعم الاستدلال والتحقق من وسيط NUM في `inferExpression` في Commit `efc00b4213f7de1a88497f7193fef2198052a3b1`. لم يُعد تشغيل الاختبار بعد الإصلاح؛ النتيجة غير محسومة حتى تحقق Termux جديد.
+
+
+### 5.22 تحقق COMPUTE بعد إصلاح استدلال النوع
+
+أعاد المستخدم تشغيل المجموعة المركزة على Termux بعد إصلاح `inferExpression` في Commit `efc00b4213f7de1a88497f7193fef2198052a3b1`. النتيجة: 187/187 ناجح، 0 إخفاق، مدة 1753.211883 ms، Node.js v24.22.3. شملت الملفات semantic-analyzer وQIR وVM وweb-backend وbrowser runtime والـlexer/parser واختبارات الحدود. هذه مجموعة مركزة وليست الاختبارات الكاملة للمشروع. يثبت ذلك مسار COMPUTE ضمن نطاق الاختبارات، ولا يعني اكتمال الرموز الخمسة الأخرى أو المجموعة الرابعة كاملة.
