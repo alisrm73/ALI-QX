@@ -565,6 +565,18 @@ class ModuleLowerer {
           name = node.args[0].name;
           type = inferExpression(node.args[1], variables, functions);
         }
+      } else if (node.type === "GeometricStatement" && node.group === "EXECUTION_PROCESSING" && node.symbol === "EXECUTE") {
+        const args = node.args ?? [];
+        const commandId = args[0]?.type === "StringLiteral" ? args[0].value : null;
+        const separator = typeof commandId === "string" ? commandId.indexOf(".") : -1;
+        const command = separator > 0 && separator === commandId.lastIndexOf(".")
+          ? resolveCommand(commandId.slice(0, separator), commandId.slice(separator + 1))
+          : null;
+        if (command?.id === "DATA.CREATE" && command.statementExecutable && commandId === command.id &&
+            args.length === 3 && args[1]?.type === "Identifier") {
+          name = args[1].name;
+          type = inferExpression(args[2], variables, functions);
+        }
       } else if (node.type === "GeometricStatement" && node.group === "DATA_STORAGE") {
         const args = node.args ?? [];
         if (["DATA", "VALUE", "RECORD"].includes(node.symbol) && args.length === 2 && args[0]?.type === "Identifier") {
