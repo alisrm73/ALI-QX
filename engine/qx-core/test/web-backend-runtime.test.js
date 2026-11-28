@@ -553,7 +553,7 @@ test("browser runtime executes EXECUTE through existing registered command opera
     '⟁("DATA.CREATE", total, 2)',
     '⟁("PROCESS.ADD", total, 3)',
     '⟁("UI.SHOW", total)'
-  ].join("\\n"));
+  ].join("\n"));
   assert.equal(project.metadata.qirVersion, "1.2");
   const makeNode = () => ({ children: [], textContent: "", className: "", append(...items) { this.children.push(...items); } });
   const nodes = new Map([["qx-output", makeNode()], ["qx-status", makeNode()]]);
