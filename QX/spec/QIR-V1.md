@@ -1250,3 +1250,12 @@ QIR 1.8 يحتفظ بميزات الإصدارات السابقة، بما في�
 على Termux باستخدام Node.js `v24.22.3`، وعند Commit `621a5492e377607dc551cb8bd2f9b77d1103f635` من الفرع `audit/geometric-language-alignment`، نجحت مجموعة الاختبارات المركزة ذات الملفات العشرة بنتيجة **206/206**، 0 إخفاق، خلال `1920.417537 ms`. تضمنت التغطية سجل الأوامر، Semantic Analyzer، خفض QIR والتحقق منه، VM، Web Backend، Browser Runtime، Lexer/Parser واختبارات الحدود.
 
 يثبت ذلك تنفيذ EXECUTE للأوامر المسجلة المسموح بها عبر عمليات QIR القائمة، دون Opcode مستقل، مع اختبارات VM وBrowser Runtime داخل test harness. هذه ليست full suite ولا اختبار نشر إنتاجي. لا تثبت اكتمال PROCESS أو ACTION أو FINISH أو جميع الرموز الهندسية الـ72.
+
+
+### 17.22 خفض PROCESS والتحقق منه
+
+يقبل QIR lowerer `⧫ PROCESS` ككتلة Statement-only بلا وسائط، مع body إلزامي ودون alternate branch. ينفذ الخفض تعليمات body بالتتابع في `FunctionBuilder` الحالي، ولا ينشئ Basic Block أو Scope أو Opcode مستقلاً لـPROCESS. تبقى تعليمات DECLARE/STORE/COMMAND_CALL وغيرها من التعليمات القائمة كما هي، وتستخدم VM وBrowser Runtime تنفيذها الحالي.
+
+قبل خفض التعليمات، يجمع `ModuleLowerer.collectGlobals` تعريفات المستوى العام الموجودة داخل كتل PROCESS، بما فيها PROCESS المتداخلة، كي تتوفر descriptors العالمية قبل خفض الأوامر اللاحقة التي تشير إليها. لا يتغير إصدار QIR بسبب PROCESS، وتظل دلالات التحقق المعتادة مطبقة على كل تعليمة داخل body.
+
+على Termux باستخدام Node.js `v24.22.3` وعند Commit `b5ee35f3a6b897c6a37e5bf1f320378c839d1bbd`، اجتازت مجموعة الاختبارات المركزة ذات الملفات العشرة **214/214**، 0 إخفاق، خلال `1880.438152 ms`. تضمنت التغطية خفض QIR والتحقق منه وتنفيذ VM وBrowser Runtime واختبارات الانحدار. هذا دليل focused وليس full suite؛ Browser Runtime مثبت داخل test harness فقط، ولا يوجد ادعاء بنشر إنتاجي أو اكتمال بقية رموز المجموعة الرابعة.
