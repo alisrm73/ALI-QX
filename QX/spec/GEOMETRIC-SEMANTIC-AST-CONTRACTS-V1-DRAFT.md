@@ -635,7 +635,7 @@ node --test test/geometric-symbol-lexer.test.js test/geometric-symbol-parser.tes
 
 ### 5.19 المجموعة الرابعة — قرارات الاستخدام الأولية
 
-تم تثبيت مواضع الاستخدام والحدود الأولية للمجموعة الرابعة في `QX/spec/GEOMETRIC-GROUP-4-INITIAL-EXECUTION-CONTRACTS-V1-PROPOSAL.md`: EXECUTE وPROCESS وACTION وFINISH تعليمات؛ COMPUTE تعبير نقي بوسيط Expression واحد إلزامي من نوع NUM ونتيجة NUM ودون body؛ TRANSFORM تعبير ينتج قيمة جديدة دون تعديل المصدر ضمنياً. أصبح COMPUTE منفذاً ومتحققاً باختبارات Termux المركزة وفق القسمين 5.20–5.22. أما EXECUTE وPROCESS وACTION وFINISH فما زالت غير منفذة. اعتمد ونفذ عقد TRANSFORM للتحويل الصريح بين الأنواع البدائية كما في القسم 5.24؛ والتحقق التشغيلي ما زال بانتظار تشغيل Termux.
+تم تثبيت مواضع الاستخدام والحدود الأولية للمجموعة الرابعة في `QX/spec/GEOMETRIC-GROUP-4-INITIAL-EXECUTION-CONTRACTS-V1-PROPOSAL.md`: EXECUTE وPROCESS وACTION وFINISH تعليمات؛ COMPUTE تعبير نقي بوسيط Expression واحد إلزامي من نوع NUM ونتيجة NUM ودون body؛ TRANSFORM تعبير ينتج قيمة جديدة دون تعديل المصدر ضمنياً. أصبح COMPUTE منفذاً ومتحققاً باختبارات Termux المركزة وفق القسمين 5.20–5.22. أما EXECUTE وPROCESS وACTION وFINISH فما زالت غير منفذة. اعتمد ونفذ عقد TRANSFORM للتحويل الصريح بين الأنواع البدائية كما في القسم 5.24؛ واجتاز اختبار Browser Runtime المستهدف 1/1 على Termux بعد إصلاح توقع عرض TXT؛ أما المجموعة المركزة الكاملة فلم تثبت بعد بنتيجة 191/191.
 
 
 ### 5.20 المجموعة الرابعة — تنفيذ COMPUTE الأولي
@@ -1324,4 +1324,9 @@ node --test test/geometric-symbol-lexer.test.js test/geometric-symbol-parser.tes
 
 يرفض التحليل الدلالي كل زوج آخر. يحتفظ AST بالعقدة العامة `GeometricCallExpression` ولا يتطلب نوعاً متخصصاً. ينخفض التحويل الفعلي إلى `CAST { value, target_type }` في QIR 1.8، ويطبق VM وBrowser Runtime المصفوفة نفسها. فشل قيمة TXT وقت التشغيل ينتج `QX_VM_TRANSFORM_INVALID`. لا يوجد تعديل ضمني للمصدر أو تحويل لعناصر LIST أو حقول RECORD.
 
-أضيفت اختبارات Semantic Analyzer وQIR وVM وBrowser Runtime؛ نتائج تشغيلها على Termux لم تصل بعد، لذلك تبقى حالة التحقق `AWAITING_TERMUX_VERIFICATION`.
+أضيفت اختبارات Semantic Analyzer وQIR وVM وBrowser Runtime. أظهر التشغيل المركّز السابق 190/191 مع إخفاق وحيد في توقع عرض TXT بصيغة JSON. بعد إصلاح التوقع وسحب Commit `88951687436208ebb37f859535e0a5698a490fa7`، نجح اختبار Browser Runtime المستهدف 1/1 على Termux، Node.js v24.22.3، خلال 493.596423 ms. يثبت ذلك الاختبار المصحح فقط، ولا يثبت إعادة المجموعة ذات الملفات التسعة بنتيجة 191/191.
+
+
+### 5.25 إعادة تحقق TRANSFORM بعد إصلاح توقع Browser Runtime
+
+على الفرع `audit/geometric-language-alignment`، عند Commit `88951687436208ebb37f859535e0a5698a490fa7`، وباستخدام Termux وNode.js `v24.22.3`، تحقق المستخدم من التوقع المصحح في `test/web-backend-runtime.test.js` ثم شغّل الاختبار المحدد: `node --test --test-name-pattern="browser runtime executes explicit TRANSFORM conversions through QIR 1.8" test/web-backend-runtime.test.js`. النتيجة 1/1 نجاح، 0 إخفاق، والمدة `493.596423 ms`. التشغيل المركّز السابق كان 190/191 بسبب هذا التوقع وحده؛ لا نسجل نتيجة 191/191 ولا نعيد وصف المجموعة السابقة كنجاح كامل. الاختبار المستهدف يثبت Browser Runtime بعد إصلاح assertion فقط، ولا يثبت اكتمال المجموعة الرابعة أو جميع الرموز الـ72.
