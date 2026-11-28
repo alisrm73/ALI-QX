@@ -5356,6 +5356,21 @@
     {
       "date": "2026-11-28",
       "environment": "Termux",
+      "scope": "Initial nine-file focused Group 4 regression run covering Semantic Analyzer, QIR, VM, Web Backend, Browser Runtime, lexer/parser and boundaries. All reported tests passed except the Browser Runtime TRANSFORM display assertion, whose expected TXT value did not account for JSON string quoting.",
+      "tests": 191,
+      "pass": 190,
+      "fail": 1,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "durationMs": 1721.732192,
+      "result": "PARTIAL_FAILURE",
+      "failure": "test/web-backend-runtime.test.js:531 — expected 42 but actual rendered JSON text was \"42\". This was a test expectation mismatch; runtime output behavior was unchanged.",
+      "limitations": "The run output did not include a verified HEAD SHA or Node.js version. Do not attribute this aggregate run to a specific commit or treat it as a clean full-suite pass."
+    },
+    {
+      "date": "2026-11-28",
+      "environment": "Termux",
       "nodeVersion": "v24.22.3",
       "testedCommit": "88951687436208ebb37f859535e0a5698a490fa7",
       "testCommand": "node --test --test-name-pattern=\"browser runtime executes explicit TRANSFORM conversions through QIR 1.8\" test/web-backend-runtime.test.js",
