@@ -663,7 +663,7 @@ test("validates geometric IF, ELSE_IF, ELSE chains and comparison contracts", ()
 
 test("rejects detached ELSE, malformed comparison arity, and incompatible ordered operands", () => {
   const detachedElse = check("⟢() {\n  UI.SHOW(TRUE)\n}");
-  assert.ok(detachedElse.diagnostics.some(item => item.code === "QX3028"));
+  assert.ok(detachedElse.diagnostics.some(item => item.code === "QX3106"));
 
   const malformedEquality = check("DATA.CREATE(flag, ⟤(1))");
   assert.ok(malformedEquality.diagnostics.some(item => item.code === "QX3105"));
