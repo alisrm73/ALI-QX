@@ -593,3 +593,8 @@ node --test test/geometric-symbol-lexer.test.js test/geometric-symbol-parser.tes
 في Termux مع Node.js `v24.22.3`، وعلى Commit `ea557ed8639507a2e753be3bfe94ea847c0cbc21` من الفرع `audit/geometric-language-alignment`، نجحت مجموعة الاختبارات المركزة ذات الملفات التسعة بنتيجة `184/184` (صفر فشل؛ `2006.133229 ms`). شملت اختبارات QIR 1.7 و`MAKE_UI_TREE` والتحقق من المراجع والمعرّفات، وتكامل VM وWeb asset generation وBrowser Runtime داخل test harness. كما اجتازت أوامر `node --check` الثمانية المحددة في سجل الإثبات.
 
 هذا دليل تحقق مركّز لمسار SCREEN/PANEL/BLOCK، وليس دليلاً على نجاح كامل الاختبارات أو نشر خارجي. لا تتغير QIR 1.0–1.6، وتظل WINDOW وBUTTON وLAYOUT خارج QIR 1.7.
+
+
+### 17.14 خفض COMPUTE من المجموعة الرابعة (قيد التحقق)
+
+يخفض `⧬ COMPUTE(expression)` عندما يكون التعبير NUM إلى ValueId الناتج من خفض التعبير نفسه. لا تُضاف تعليمة QIR جديدة ولا يتغير إصدار QIR؛ وتستخدم العمليات الحسابية الداخلية تعليمات `UNARY` و`BINARY` القائمة. يرفض lowerer أي عدد وسائط غير واحد أو قيمة ليست NUM. أضيفت اختبارات QIR وVM وBrowser Runtime، لكن نتائج Termux لم تُسجل بعد، ولذلك فهذا وصف للتنفيذ الحالي لا إثبات نجاح تشغيل.
