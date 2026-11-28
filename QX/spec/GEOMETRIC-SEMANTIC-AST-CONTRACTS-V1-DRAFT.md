@@ -635,19 +635,24 @@ node --test test/geometric-symbol-lexer.test.js test/geometric-symbol-parser.tes
 
 ### 5.19 المجموعة الرابعة — قرارات الاستخدام الأولية
 
-تم تثبيت القرارات الجزئية للمجموعة الرابعة في `QX/spec/GEOMETRIC-GROUP-4-INITIAL-EXECUTION-CONTRACTS-V1-PROPOSAL.md`: EXECUTE وPROCESS وACTION وFINISH تعليمات؛ COMPUTE تعبير نقي بوسيط Expression واحد إلزامي من نوع NUM ونتيجة NUM ودون body؛ TRANSFORM تعبير ينتج قيمة جديدة دون تعديل المصدر ضمنياً. بقيت مخططات الوسائط والأنواع والآثار/النطاقات التنفيذية غير المحسومة `UNSPECIFIED`. لم يتغير المصدر التنفيذي بعد، وما زالت الرموز الستة غير مدعومة في Semantic Analyzer وQIR وVM وWeb Backend.
+تم تثبيت مواضع الاستخدام والحدود الأولية للمجموعة الرابعة في `QX/spec/GEOMETRIC-GROUP-4-INITIAL-EXECUTION-CONTRACTS-V1-PROPOSAL.md`: EXECUTE وPROCESS وACTION وFINISH تعليمات؛ COMPUTE تعبير نقي بوسيط Expression واحد إلزامي من نوع NUM ونتيجة NUM ودون body؛ TRANSFORM تعبير ينتج قيمة جديدة دون تعديل المصدر ضمنياً. أصبح COMPUTE منفذاً ومتحققاً باختبارات Termux المركزة وفق القسمين 5.20–5.22. أما EXECUTE وPROCESS وTRANSFORM وACTION وFINISH فما زالت غير منفذة. تفاصيل ما لم يُحسم لكل رمز تبقى موثقة في مقترح المجموعة الرابعة.
 
 
 ### 5.20 المجموعة الرابعة — تنفيذ COMPUTE الأولي
 
-أضيف دعم أولي للرمز `⧬ COMPUTE` كتعبير نقي Expression-only بوسيط واحد من نوع Expression يجب أن يحل إلى NUM، وينتج NUM. يمرر QIR lowerer القيمة العددية الناتجة من التعبير الداخلي مباشرة، مع إعادة استخدام تعليمات QIR العددية الحالية دون opcode جديد أو تغيير إصدار QIR. أضيفت اختبارات Semantic Analyzer وQIR وVM وBrowser Runtime، لكنها لم تُشغّل بعد على Termux؛ لذلك الحالة `IMPLEMENTED_AWAITING_TERMUX_TESTS` وليست نجاحاً مثبتاً. تبقى الرموز EXECUTE وPROCESS وTRANSFORM وACTION وFINISH غير مكتملة دلالياً وتنفيذياً. التفاصيل في `QX/spec/GEOMETRIC-GROUP-4-INITIAL-EXECUTION-CONTRACTS-V1-PROPOSAL.md`.
+أضيف دعم الرمز `⧬ COMPUTE` كتعبير نقي Expression-only بوسيط واحد من نوع Expression يجب أن يحل إلى NUM، وينتج NUM. يمرر QIR lowerer القيمة العددية الناتجة من التعبير الداخلي مباشرة، مع إعادة استخدام تعليمات QIR العددية الحالية دون opcode جديد أو تغيير إصدار QIR. تفاصيل التنفيذ والتحقق النهائي 187/187 على Termux موثقة في القسم 5.22 وسجل الأدلة. تبقى الرموز EXECUTE وPROCESS وTRANSFORM وACTION وFINISH غير مكتملة دلالياً وتنفيذياً.
 
 
 ### 5.21 إصلاح مسار استدلال نوع COMPUTE
 
-أبلغ تشغيل Termux عن 184 نجاحاً و3 إخفاقات من 187 اختباراً، وكانت الإخفاقات في QIR وVM وBrowser Runtime. السبب أن `inferExpression` أثناء جمع أنواع المتغيرات العامة لم يتعرف على `⧬ COMPUTE`، رغم وجود خفض له في `lowerExpression`. أضيف دعم الاستدلال والتحقق من وسيط NUM في `inferExpression` في Commit `efc00b4213f7de1a88497f7193fef2198052a3b1`. لم يُعد تشغيل الاختبار بعد الإصلاح؛ النتيجة غير محسومة حتى تحقق Termux جديد.
+كشف التشغيل الأول عن 184 نجاحاً و3 إخفاقات من 187 بسبب غياب استدلال نوع COMPUTE في `inferExpression`. عولج السبب في Commit `efc00b4213f7de1a88497f7193fef2198052a3b1`، ثم أعيد تشغيل المجموعة ونجحت 187/187 كما هو موثق في القسم 5.22. هذا السجل يصف سبب الإخفاق التاريخي فقط ولا يمثل الحالة الحالية.
 
 
 ### 5.22 تحقق COMPUTE بعد إصلاح استدلال النوع
 
 أعاد المستخدم تشغيل المجموعة المركزة على Termux بعد إصلاح `inferExpression` في Commit `efc00b4213f7de1a88497f7193fef2198052a3b1`. النتيجة: 187/187 ناجح، 0 إخفاق، مدة 1753.211883 ms، Node.js v24.22.3. شملت الملفات semantic-analyzer وQIR وVM وweb-backend وbrowser runtime والـlexer/parser واختبارات الحدود. هذه مجموعة مركزة وليست الاختبارات الكاملة للمشروع. يثبت ذلك مسار COMPUTE ضمن نطاق الاختبارات، ولا يعني اكتمال الرموز الخمسة الأخرى أو المجموعة الرابعة كاملة.
+
+
+### 5.23 بوابة عقد TRANSFORM
+
+TRANSFORM معتمد مبدئياً كتعبير ينتج قيمة جديدة ولا يعدل المصدر ضمنياً، لكن هذا لا يحدد العملية أو مخطط الوسائط أو أنواع الدخل والخرج. لا يوجد في عقد QX V1 الحالي وصول معتمد لحقول RECORD، ولا يجوز استحداثه تحت TRANSFORM. لذلك يبقى الرمز محجوباً دلالياً وتنفيذياً حتى يحدد مالك المشروع عملية التحويل المطلوبة وسلوكها عند القيم غير الصالحة. لا يضاف AST دلالي متخصص أو QIR lowering قبل حسم هذا العقد؛ يبقى Generic GeometricCallExpression محفوظاً كما هو.
