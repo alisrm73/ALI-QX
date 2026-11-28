@@ -603,3 +603,8 @@ node --test test/geometric-symbol-lexer.test.js test/geometric-symbol-parser.tes
 ### 17.15 استدلال نوع COMPUTE قبل خفض QIR
 
 يعالج `inferExpression` الرمز `⧬ COMPUTE(expression)` قبل خفض البرنامج، بما في ذلك مرحلة جمع أنواع المتغيرات العامة. يتحقق من وجود وسيط واحد وأن نوعه NUM، ثم يعيد NUM. هذا يكمل عقد الخفض الموجود في `lowerExpression` الذي يعيد القيمة العددية الداخلية دون Opcode جديد. أصلح ذلك في Commit `efc00b4213f7de1a88497f7193fef2198052a3b1` بعد أن أظهر تشغيل Termux 3 إخفاقات بسبب غياب هذه المرحلة المبكرة. لم يُشغّل الاختبار بعد الإصلاح.
+
+
+### 17.16 دليل تحقق COMPUTE على Termux
+
+بعد إصلاح `inferExpression`، اجتازت مجموعة الاختبارات المركزة 187/187 دون إخفاق على Termux باستخدام Node.js v24.22.3، ومدة 1753.211883 ms. شملت الاختبارات QIR وSemantic Analyzer وVM وWeb Backend وBrowser Runtime والـlexer/parser واختبارات الحدود. النتيجة لا تمثل full suite، ولا تثبت دعم الرموز الأخرى في المجموعة الرابعة.
