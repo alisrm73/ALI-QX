@@ -387,6 +387,42 @@ export function analyze(program) {
     node.args.forEach(a => expression(a, scope));
   }
 
+  function execute(node, scope) {
+    const args = Array.isArray(node.args) ? node.args : [];
+    if (node.body !== null && node.body !== undefined) {
+      report("QX3080", "EXECUTE does not allow a body", node);
+    }
+    if (node.alternate) report("QX3080", "EXECUTE does not allow an alternate branch", node);
+    const commandNode = args[0];
+    const commandId = commandNode?.type === "StringLiteral" ? commandNode.value : null;
+    const separator = typeof commandId === "string" ? commandId.indexOf(".") : -1;
+    if (separator <= 0 || separator !== commandId.lastIndexOf(".")) {
+      report("QX3081", 'EXECUTE requires a canonical command id string such as "DATA.CREATE"', node);
+      args.slice(1).forEach(arg => expression(arg, scope));
+      return;
+    }
+    const domain = commandId.slice(0, separator);
+    const name = commandId.slice(separator + 1);
+    const registered = resolveCommand(domain, name);
+    if (!registered || registered.id !== commandId || !registered.enabled ||
+        registered.signatureStatus !== "specified" || !registered.signature ||
+        registered.statementExecutable !== true || registered.signature.result?.asynchronous === true) {
+      report("QX3082", "EXECUTE command is not an approved synchronous statement command: " + commandId, node);
+      args.slice(1).forEach(arg => expression(arg, scope));
+      return;
+    }
+    if (node.body !== null && node.body !== undefined || node.alternate) {
+      args.slice(1).forEach(arg => expression(arg, scope));
+      if (Array.isArray(node.body)) block(node.body, scope);
+      if (node.alternate) block(Array.isArray(node.alternate) ? node.alternate : [node.alternate], scope);
+      return;
+    }
+    command({
+      type: "CommandStatement", domain: registered.domain, command: registered.name,
+      args: args.slice(1), location: node.location
+    }, scope);
+  }
+
   let uiScreenCount = 0;
   const uiIds = new Set();
 
@@ -400,6 +436,14 @@ export function analyze(program) {
       // Geometric statements without approved semantic contracts are rejected
       // uniformly, regardless of whether the adapter specialized their AST type.
       if (node.type === "GeometricStatement" || node.syntaxType === "GeometricStatement") {
+        if (node.group === "EXECUTION_PROCESSING") {
+          if (node.symbol === "EXECUTE") execute(node, scope);
+          else {
+            report("QX3028", "Geometric execution symbol " + node.symbol + " has no approved statement contract", node);
+            geometricArguments(node, scope);
+          }
+          continue;
+        }
         if (node.group === "INTERFACE_DESIGN") {
           const args = Array.isArray(node.args) ? node.args : [];
           const hasBody = Array.isArray(node.body);
