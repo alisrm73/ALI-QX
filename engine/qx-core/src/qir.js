@@ -114,6 +114,7 @@ class FunctionBuilder {
     this.current = this.newBlock();
     this.entry = this.current.id;
     this.tempCounter = 0;
+    this.processExitTargets = [];
     for (const param of descriptor.parameters) {
       const variable = this.addVariable(param.name, param.type, "local", true);
       this.emit("DECLARE", { variable: variable.id, name: param.name, storage: "local", declared_type: param.type, parameter: true, ...(owner.usesImmutable ? { mutable: true } : {}) }, null, null, param.node);
@@ -378,16 +379,44 @@ class FunctionBuilder {
       default: fail("QIR_E_COMMAND_NOT_ALLOWED", "Command has no approved QIR lowering: " + command.id, node);
     }
   }
+  containsFinishForCurrentProcess(statements) {
+    for (const node of statements ?? []) {
+      if (node?.type === "GeometricStatement" && node.group === "EXECUTION_PROCESSING") {
+        if (node.symbol === "FINISH") return true;
+        if (node.symbol === "PROCESS") continue;
+      }
+      if (node?.type === "IfStatement" &&
+          (this.containsFinishForCurrentProcess(node.consequent) ||
+           this.containsFinishForCurrentProcess(node.alternate))) return true;
+      if (node?.type === "WhileStatement" &&
+          this.containsFinishForCurrentProcess(node.body)) return true;
+    }
+    return false;
+  }
+  lowerFinish(node) {
+    const args = Array.isArray(node.args) ? node.args : [];
+    if (args.length !== 0) fail("QIR_E_FINISH_ARGUMENTS", "FINISH does not accept arguments", node);
+    if (node.body !== null && node.body !== undefined || node.alternate)
+      fail("QIR_E_FINISH_BODY", "FINISH does not allow a body or alternate branch", node);
+    const target = this.processExitTargets.at(-1);
+    if (!target) fail("QIR_E_FINISH_CONTEXT", "FINISH is only valid inside a PROCESS body", node);
+    this.terminate("JUMP", { target: target.id }, node);
+  }
   lowerProcess(node) {
     const args = Array.isArray(node.args) ? node.args : [];
-    if (args.length !== 0)
-      fail("QIR_E_PROCESS_ARGUMENTS", "PROCESS does not accept arguments", node);
-    if (!Array.isArray(node.body))
-      fail("QIR_E_PROCESS_BODY", "PROCESS requires a body", node);
-    if (node.alternate)
-      fail("QIR_E_PROCESS_ALTERNATE", "PROCESS does not allow an alternate branch", node);
-    // Lower each statement into the current block and variable environment.
+    if (args.length !== 0) fail("QIR_E_PROCESS_ARGUMENTS", "PROCESS does not accept arguments", node);
+    if (!Array.isArray(node.body)) fail("QIR_E_PROCESS_BODY", "PROCESS requires a body", node);
+    if (node.alternate) fail("QIR_E_PROCESS_ALTERNATE", "PROCESS does not allow an alternate branch", node);
+    if (!this.containsFinishForCurrentProcess(node.body)) {
+      for (const statement of node.body) this.lowerStatement(statement);
+      return;
+    }
+    const exitBlock = this.newBlock();
+    this.processExitTargets.push(exitBlock);
     for (const statement of node.body) this.lowerStatement(statement);
+    this.processExitTargets.pop();
+    if (this.current) this.terminate("JUMP", { target: exitBlock.id }, node);
+    this.switchTo(exitBlock);
   }
   lowerExecute(node) {
     const args = Array.isArray(node.args) ? node.args : [];
@@ -450,6 +479,7 @@ class FunctionBuilder {
       case "GeometricStatement": {
         if (node.group === "EXECUTION_PROCESSING") {
           if (node.symbol === "PROCESS") return this.lowerProcess(node);
+          if (node.symbol === "FINISH") return this.lowerFinish(node);
           if (node.symbol === "EXECUTE") return this.lowerExecute(node);
           if (node.symbol === "ACTION") return this.lowerAction(node);
           fail("QIR_E_UNSUPPORTED_GEOMETRIC_STATEMENT", "Unsupported geometric execution statement " + node.symbol, node);
