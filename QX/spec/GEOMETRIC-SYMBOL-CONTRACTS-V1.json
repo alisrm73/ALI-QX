@@ -5572,6 +5572,33 @@
         "The result verifies the approved Group 5 V1 scope only; EQUAL LIST comparison remains unsupported.",
         "No merge to main or deployment was performed."
       ]
+    },
+    {
+      "date": "2026-11-29",
+      "scope": "Complete qx-core npm test regression suite after correcting the malformed-EXIT fixture in geometric-ast-adapter.test.js; includes Group 6 and cross-group regression coverage.",
+      "branch": "audit/geometric-language-alignment",
+      "testedCommit": "a59b2a12064b00cf0e3b129ab155753f3aa11b39",
+      "environment": "Termux",
+      "nodeVersion": "v24.22.3",
+      "workingDirectory": "~/ALI-QX-geometric-worktree/engine/qx-core",
+      "testCommand": "npm test",
+      "tests": 529,
+      "pass": 529,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "durationMs": 8763.948839,
+      "result": "PASS",
+      "testTreeState": "The run was executed with the geometric-ast-adapter.test.js fixture correction present in the working tree and staged, before that test-only change was committed.",
+      "subsequentCommit": "98d8b86",
+      "includedCoverage": "Complete qx-core npm test suite as reported by the owner: 529 tests passed, including the corrected EXIT malformed-argument rejection fixture.",
+      "limitations": [
+        "The tested HEAD was a59b2a12064b00cf0e3b129ab155753f3aa11b39 with the stated staged test-file modification; commit 98d8b86 was created after the run and was not rerun as a commit.",
+        "This result is the qx-core npm test suite, not a production deployment or external browser test.",
+        "The aggregate pass does not independently establish every Group 6 contract or all 72 geometric symbols beyond the tests included in the suite.",
+        "No merge to main or deployment was performed."
+      ]
     }
   ]
 }
