@@ -1,5 +1,6 @@
 import { resolveCommand } from "./command-registry.js";
 import { resolveAction } from "./action-registry.js";
+import { adaptGeometricAst } from "./geometric-ast-adapter.js";
 
 function opTree(input) {
   const valueRefs = []; let nodes = 0, valid = true; const ids = new Set();
@@ -635,6 +636,11 @@ class ModuleLowerer {
             statement.group === "EXECUTION_PROCESSING" && statement.symbol === "PROCESS" &&
             Array.isArray(statement.body)) {
           collectProcessBody(statement.body);
+        } else if (statement.type === "IfStatement") {
+          collectProcessBody(statement.consequent);
+          collectProcessBody(statement.alternate ?? []);
+        } else if (statement.type === "WhileStatement") {
+          collectProcessBody(statement.body);
         } else {
           moduleStatements.push(statement);
         }
@@ -674,7 +680,13 @@ class ModuleLowerer {
       if (name === null) continue;
       if (!VALUE_TYPES.has(type) || type === "NULL") fail("QIR_E_NULL_VARIABLE", "Cannot infer global type", node);
       const id = "var_" + this.globals.length;
-      const immutable = this.program.body.some(node => node.type === "GeometricStatement" && ["VALUE", "RECORD"].includes(node.symbol) && node.args?.[0]?.name === name);
+      const hasImmutableDeclaration = statements => (statements ?? []).some(node =>
+        node.type === "GeometricStatement" && ["VALUE", "RECORD"].includes(node.symbol) && node.args?.[0]?.name === name ||
+        node.type === "IfStatement" && (hasImmutableDeclaration(node.consequent) || hasImmutableDeclaration(node.alternate)) ||
+        node.type === "WhileStatement" && hasImmutableDeclaration(node.body) ||
+        node.type === "GeometricStatement" && node.symbol === "PROCESS" && hasImmutableDeclaration(node.body)
+      );
+      const immutable = hasImmutableDeclaration(this.program.body);
       const item = { id, name, type, storage: "global", ...(this.usesImmutable ? { mutable: !immutable } : {}) };
       this.globals.push(item); this.globalsByName.set(item.name, item); variables.set(item.name, item);
     }
@@ -708,7 +720,8 @@ class ModuleLowerer {
 }
 
 export function lowerToQIR(program, semanticAnalysis) {
-  const module = new ModuleLowerer(program, semanticAnalysis).lower();
+  const semanticProgram = adaptGeometricAst(program);
+  const module = new ModuleLowerer(semanticProgram, semanticAnalysis).lower();
   const diagnostics = validateQIR(module);
   if (diagnostics.length) {
     const error = new Error(diagnostics[0].message);
