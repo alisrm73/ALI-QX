@@ -470,3 +470,17 @@ test("FINISH exits only the nearest PROCESS and resumes its parent PROCESS", () 
   ].join("\n")));
   assert.deepEqual(result.outputs.map(item => item.value), ["outer-before", "inner-before", "outer-after-inner", "outside"]);
 });
+
+
+test("FINISH does not revive a PROCESS after an earlier RETURN", () => {
+  const result = runQIR(compile([
+    "FUNCTION stopNow()",
+    "  ⧫() {",
+    "    RETURN 7",
+    "    ⧯()",
+    "  }",
+    "END",
+    "DATA.CREATE(result, stopNow())"
+  ].join("\n")));
+  assert.equal(result.globals.result, 7);
+});
