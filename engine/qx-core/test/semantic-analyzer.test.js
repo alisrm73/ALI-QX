@@ -598,3 +598,10 @@ test("rejects PROCESS arguments and missing bodies", () => {
     assert.ok(result.diagnostics.some(item => ["QX3083", "QX3084"].includes(item.code)), JSON.stringify(result.diagnostics));
   }
 });
+
+
+test("rejects PROCESS when used as an expression", () => {
+  const result = check("DATA.CREATE(value, ⧫())");
+  assert.equal(result.valid, false);
+  assert.ok(result.diagnostics.some(item => item.code === "QX3028"));
+});
