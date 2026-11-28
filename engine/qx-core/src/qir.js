@@ -71,6 +71,14 @@ function inferExpression(node, variables, functions) {
       fail("QIR_E_COMMAND_NOT_ALLOWED", "Command has no approved QIR expression contract", node);
     }
     case "GeometricCallExpression": {
+      if (node.group === "EXECUTION_PROCESSING" && node.symbol === "COMPUTE") {
+        if (node.args?.length !== 1)
+          fail("QIR_E_GEOMETRIC_ARGUMENT", "COMPUTE requires exactly one NUM expression", node);
+        const type = inferExpression(node.args[0], variables, functions);
+        if (type !== "NUM")
+          fail("QIR_E_GEOMETRIC_ARGUMENT", "COMPUTE requires a NUM expression", node.args[0]);
+        return "NUM";
+      }
       if (node.group === "DATA_STORAGE" && node.symbol === "FETCH" && node.args?.length === 1 && node.args[0]?.type === "Identifier") {
         const found = variables.get(node.args[0].name);
         if (!found) fail("QIR_E_UNKNOWN_VARIABLE", "Unknown variable " + node.args[0].name, node.args[0]);
