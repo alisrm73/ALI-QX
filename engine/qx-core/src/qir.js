@@ -674,7 +674,7 @@ class ModuleLowerer {
     this.usesRepeat = containsAdaptedSymbol(program, "REPEAT");
     this.usesHalt = containsAdaptedSymbol(program, "EXIT");
     this.usesStaticUI = containsSymbol(program, ["SCREEN"]);
-    this.usesImmutable = this.usesRecord || this.usesStaticUI || this.usesTransform || this.usesAction || containsSymbol(program, ["VALUE"]);
+    this.usesImmutable = this.usesRecord || this.usesStaticUI || this.usesTransform || this.usesAction || this.usesRepeat || this.usesHalt || containsSymbol(program, ["VALUE"]);
     this.collectFunctions();
     this.collectGlobals();
   }
