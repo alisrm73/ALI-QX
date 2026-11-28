@@ -4,6 +4,7 @@ import { normalizeNFC } from "./unicode.js";
 import { validateUIComponentTree } from "./ui-component-runtime.js";
 
 const UNINITIALIZED = Symbol("QX_UNINITIALIZED");
+const PROGRAM_HALTED = Symbol("QX_PROGRAM_HALTED");
 const DEFAULT_LIMITS = Object.freeze({
   maxInstructions: 100_000,
   maxCallDepth: 128,
@@ -261,6 +262,13 @@ function createQIRExecution(module, options = {}) {
           case "BINARY":
             values.set(instruction.result, executeBinary(op.operator, readValue(frame, op.left, instruction), readValue(frame, op.right, instruction), instruction, frame));
             break;
+          case "REPEAT_INIT": {
+            const count = readValue(frame, op.count, instruction);
+            if (!Number.isSafeInteger(count) || count < 0)
+              throw runtimeError("QX_VM_REPEAT_COUNT", "REPEAT count must be a non-negative safe integer", instruction, context);
+            values.set(instruction.result, count);
+            break;
+          }
           case "CAST": {
             const value = readValue(frame, op.value, instruction);
             let result;
@@ -307,6 +315,7 @@ function createQIRExecution(module, options = {}) {
             if (!target) throw runtimeError("QX_VM_UNKNOWN_FUNCTION", "Unknown function: " + op.function, instruction, context);
             const callArgs = op.arguments.map(id => cloneValue(readValue(frame, id, instruction)));
             const result = yield* executeFunction(target, callArgs, depth + 1);
+            if (result === PROGRAM_HALTED) return PROGRAM_HALTED;
             if (instruction.result) values.set(instruction.result, result);
             break;
           }
@@ -317,7 +326,7 @@ function createQIRExecution(module, options = {}) {
             if (!isPermissionGranted(action, grantedPermissions))
               throw runtimeError("QX_VM_ACTION_PERMISSION_DENIED", "Host did not grant the required action permission", instruction, context);
             const args = op.arguments ?? [];
-            if (action.handler === "UI.SHOW" && args.length === 1 && module.version === "1.9") {
+            if (action.handler === "UI.SHOW" && args.length === 1 && ["1.9", "2.0"].includes(module.version)) {
               outputs.push(Object.freeze({ component: "SHOW", value: cloneValue(readValue(frame, args[0], instruction)), source: instruction.source }));
               break;
             }
@@ -346,7 +355,7 @@ function createQIRExecution(module, options = {}) {
               values.set(instruction.result, list.filter((_, itemIndex) => itemIndex !== index).map(cloneValue));
               break;
             }
-            if (op.command === "INTEGRATION.REQUEST" && args.length === 3 && ["1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9"].includes(module.version)) {
+            if (op.command === "INTEGRATION.REQUEST" && args.length === 3 && ["1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0"].includes(module.version)) {
               if (typeof integrationBroker?.request !== "function")
                 throw runtimeError("QX_VM_INTEGRATION_UNAVAILABLE", "No trusted integration broker was supplied", instruction, context);
               const connector = ensureString(readValue(frame, args[0], instruction), instruction, frame);
@@ -368,7 +377,7 @@ function createQIRExecution(module, options = {}) {
               values.set(instruction.result, response);
               break;
             }
-            if (op.command === "UI.TREE" && args.length === 1 && ["1.4", "1.5", "1.6", "1.7", "1.8", "1.9"].includes(module.version)) {
+            if (op.command === "UI.TREE" && args.length === 1 && ["1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0"].includes(module.version)) {
               if (!options.uiLock)
                 throw runtimeError("QX_VM_UI_LOCK_REQUIRED", "UI.TREE requires the project's qx.ui-lock.json manifest", instruction, context);
               const treeJson = ensureString(readValue(frame, args[0], instruction), instruction, frame);
@@ -380,11 +389,11 @@ function createQIRExecution(module, options = {}) {
               outputs.push(Object.freeze({ component: "TREE", tree, source: instruction.source }));
               break;
             }
-            if (op.command === "UI.SHOW" && args.length === 1 && ["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9"].includes(module.version)) {
+            if (op.command === "UI.SHOW" && args.length === 1 && ["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0"].includes(module.version)) {
               outputs.push(Object.freeze({ component: "SHOW", value: cloneValue(readValue(frame, args[0], instruction)), source: instruction.source }));
               break;
             }
-            if (op.command === "UI.TEXT" && args.length === 1 && ["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9"].includes(module.version)) {
+            if (op.command === "UI.TEXT" && args.length === 1 && ["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0"].includes(module.version)) {
               const value = readValue(frame, args[0], instruction);
               if (typeof value !== "string") throw runtimeError("QX_VM_INVALID_TEXT", "UI.TEXT requires TXT", instruction, context);
               ensureString(value, instruction, frame);
@@ -404,6 +413,8 @@ function createQIRExecution(module, options = {}) {
           case "JUMP": blockId = op.target; transferred = true; break;
           case "RETURN":
             return Object.hasOwn(op, "value") ? cloneValue(readValue(frame, op.value, instruction)) : null;
+          case "HALT":
+            return PROGRAM_HALTED;
           default:
             throw runtimeError("QX_VM_UNKNOWN_OPCODE", "Unsupported QIR opcode: " + instruction.opcode, instruction, context);
         }
