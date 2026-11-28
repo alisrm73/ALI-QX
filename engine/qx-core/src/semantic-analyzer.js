@@ -437,8 +437,21 @@ export function analyze(program) {
       // uniformly, regardless of whether the adapter specialized their AST type.
       if (node.type === "GeometricStatement" || node.syntaxType === "GeometricStatement") {
         if (node.group === "EXECUTION_PROCESSING") {
-          if (node.symbol === "EXECUTE") execute(node, scope);
-          else {
+          if (node.symbol === "EXECUTE") {
+            execute(node, scope);
+          } else if (node.symbol === "PROCESS") {
+            const args = Array.isArray(node.args) ? node.args : [];
+            const hasBody = Array.isArray(node.body);
+            if (args.length !== 0) {
+              report("QX3083", "PROCESS expects no arguments", node);
+              args.forEach(arg => expression(arg, scope));
+            }
+            if (!hasBody) report("QX3084", "PROCESS requires a body", node);
+            if (node.alternate) report("QX3085", "PROCESS does not allow an alternate branch", node);
+            // PROCESS deliberately reuses the caller's scope: declarations made
+            // in the body remain visible after the block.
+            if (hasBody && block(node.body, scope, fn)) guaranteedReturn = true;
+          } else {
             report("QX3028", "Geometric execution symbol " + node.symbol + " has no approved statement contract", node);
             geometricArguments(node, scope);
           }
