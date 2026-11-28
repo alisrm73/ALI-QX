@@ -377,6 +377,25 @@ class FunctionBuilder {
       default: fail("QIR_E_COMMAND_NOT_ALLOWED", "Command has no approved QIR lowering: " + command.id, node);
     }
   }
+  lowerExecute(node) {
+    const args = Array.isArray(node.args) ? node.args : [];
+    const commandNode = args[0];
+    const commandId = commandNode?.type === "StringLiteral" ? commandNode.value : null;
+    const separator = typeof commandId === "string" ? commandId.indexOf(".") : -1;
+    if (separator <= 0 || separator !== commandId.lastIndexOf("."))
+      fail("QIR_E_EXECUTE_COMMAND", "EXECUTE requires a canonical command id string", node);
+    const registered = resolveCommand(commandId.slice(0, separator), commandId.slice(separator + 1));
+    if (!registered || registered.id !== commandId || !registered.enabled ||
+        registered.signatureStatus !== "specified" || !registered.signature ||
+        registered.statementExecutable !== true || registered.signature.result?.asynchronous === true)
+      fail("QIR_E_EXECUTE_COMMAND", "EXECUTE command is not an approved synchronous statement command", node);
+    if (node.body !== null && node.body !== undefined || node.alternate)
+      fail("QIR_E_EXECUTE_BODY", "EXECUTE does not allow a body or alternate branch", node);
+    this.lowerCommand({
+      type: "CommandStatement", domain: registered.domain, command: registered.name,
+      args: args.slice(1), location: node.location
+    });
+  }
   lowerStaticUI(node) {
     const buildChildren = (items) => items.map(item => {
       if (item.symbol === "PANEL") {
@@ -399,6 +418,10 @@ class FunctionBuilder {
     switch (node.type) {
       case "CommandStatement": return this.lowerCommand(node);
       case "GeometricStatement": {
+        if (node.group === "EXECUTION_PROCESSING") {
+          if (node.symbol !== "EXECUTE") fail("QIR_E_UNSUPPORTED_GEOMETRIC_STATEMENT", "Unsupported geometric execution statement " + node.symbol, node);
+          return this.lowerExecute(node);
+        }
         if (node.group === "INTERFACE_DESIGN" && node.symbol === "SCREEN") {
           this.lowerStaticUI(node);
           return;
