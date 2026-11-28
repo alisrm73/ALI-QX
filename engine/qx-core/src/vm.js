@@ -264,7 +264,7 @@ function createQIRExecution(module, options = {}) {
             let result;
             if (op.target_type === "TXT" && typeof value === "number" && Number.isFinite(value)) result = String(value);
             else if (op.target_type === "TXT" && typeof value === "boolean") result = value ? "TRUE" : "FALSE";
-            else if (op.target_type === "NUM" && typeof value === "string" && /^-?[0-9]+(?:\\.[0-9]+)?$/.test(value) && Number.isFinite(Number(value))) result = Number(value);
+            else if (op.target_type === "NUM" && typeof value === "string" && /^-?[0-9]+(?:\.[0-9]+)?$/.test(value) && Number.isFinite(Number(value))) result = Number(value);
             else if (op.target_type === "BOOL" && value === "TRUE") result = true;
             else if (op.target_type === "BOOL" && value === "FALSE") result = false;
             else throw runtimeError("QX_VM_TRANSFORM_INVALID", "TRANSFORM source value cannot be converted to " + op.target_type, instruction, frame.context);
