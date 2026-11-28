@@ -542,7 +542,7 @@ test("browser runtime executes explicit TRANSFORM conversions through QIR 1.8", 
   assert.equal(nodes.get("qx-status").textContent, "Execution completed");
   const values = new Map(nodes.get("qx-output").children.filter(node => node.className === "qx-value")
     .map(section => [section.children[0].textContent, section.children[1].textContent]));
-  assert.equal(values.get("text"), "42");
+  assert.equal(values.get("text"), '"42"');
   assert.equal(values.get("number"), "12.5");
   assert.equal(values.get("flag"), "true");
 });
