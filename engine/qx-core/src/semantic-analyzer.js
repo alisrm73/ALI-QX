@@ -219,6 +219,10 @@ export function analyze(program) {
             constrain(value, ["NUM"], args[0], "QX3005", "COMPUTE requires a NUM expression");
             out = concrete("NUM");
           }
+        } else if (node.group === "EXECUTION_PROCESSING" && ["PROCESS", "EXECUTE"].includes(node.symbol)) {
+          report("QX3028", "Geometric symbol " + node.symbol + " is statement-only and cannot be used as an expression", node);
+          geometricArguments(node, scope);
+          out = concrete("ERROR");
         } else if (node.group === "EXECUTION_PROCESSING" && node.symbol === "TRANSFORM") {
           const args = Array.isArray(node.args) ? node.args : [];
           const targetNode = args[1];
