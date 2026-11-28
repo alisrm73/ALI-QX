@@ -257,3 +257,163 @@ After the owner approves the complete contracts:
 - No tests were run because no executable source or contract changed.
 - No Group 1 semantic behavior is approved by this proposal.
 - No merge to `main` or deployment was performed.
+
+## 12. Resolved V1 signature proposal — replaces the preliminary option axes
+
+This section resolves the earlier open syntax choices into one internally consistent V1 proposal. It supersedes the preliminary per-symbol argument/body assumptions in Sections 5–7 where they differ. It remains a proposal until the owner explicitly approves the canonical contract update.
+
+### 12.1 Canonical declaration model
+
+Group 1 is a compile-time declaration system, not a runtime creation API.
+
+- Exactly one `ORIGIN` declaration is allowed per source module.
+- `ORIGIN` creates the module's declaration namespace and is the only Group 1 declaration with a body.
+- The ORIGIN body contains only Group 1 declarations in V1. Executable statements, UI statements, data mutation, nested ORIGIN, and declarations from unrelated groups are rejected there.
+- FORM, CORE, SEED, ROOT, and IDENTITY are header-only declarations; they do not accept bodies.
+- All declarations are resolved in a module-level multi-pass process, so references may point to declarations appearing later in the ORIGIN body.
+- One shared declaration-name namespace applies to FORM, CORE, and SEED names. Duplicate names are rejected regardless of declaration kind.
+- Names are case-sensitive and use the existing QX Identifier rules. No implicit name coercion is allowed.
+
+### 12.2 Exact signatures
+
+| Symbol | Exact syntax | Required context | Meaning |
+|---|---|---|---|
+| ORIGIN | `⬡(originName) { declarations }` | Module top level; exactly once | Establish the module declaration namespace |
+| FORM | `⬢(formName, fieldSchema)` | Direct child of ORIGIN | Declare a reusable structural schema |
+| CORE | `◈(coreName, formName)` | Direct child of ORIGIN | Declare a named core entity type based on one FORM |
+| SEED | `⬣(seedName, coreName)` | Direct child of ORIGIN | Declare a named component based on one CORE |
+| ROOT | `⬠(seedName)` | Direct child of ORIGIN; exactly once | Select the module's root SEED |
+| IDENTITY | `⟐(targetName, identityValue)` | Direct child of ORIGIN | Assign one immutable identity to one CORE or SEED |
+
+All six remain `STATEMENT_ONLY`. No symbol returns an expression value. No symbol accepts an alternate branch.
+
+### 12.3 FORM schema syntax
+
+The second FORM argument is a non-empty QX Record Literal. Each field key is a member name; each value is a string literal containing exactly one supported primitive type label:
+
+- `"TXT"`
+- `"NUM"`
+- `"BOOL"`
+
+Example:
+
+```qx
+⬢(User, {
+    name: "TXT",
+    age: "NUM",
+    active: "BOOL"
+})
+```
+
+Rules:
+
+- At least one field is required.
+- Field names must be unique under the existing Identifier equality rules.
+- Field type labels are case-sensitive and must match the three values above.
+- LIST, RECORD, NULL, inferred types, defaults, computed expressions, nested schemas, and references to other FORM declarations are excluded from Group 1 V1.
+- The schema describes structure only; it does not allocate data or create a runtime object.
+
+### 12.4 CORE and SEED references
+
+- CORE's second argument must resolve to exactly one FORM declared in the same ORIGIN.
+- SEED's second argument must resolve to exactly one CORE declared in the same ORIGIN.
+- The referenced declaration kind must match exactly; a SEED cannot reference a FORM, and a CORE cannot reference another CORE or a SEED.
+- Each declaration has one parent schema/type reference only. Multiple inheritance, mixins, composition, and implicit conversion are excluded.
+- Forward references are permitted because validation occurs after collecting declarations in the ORIGIN scope.
+- Unknown references, duplicate names, and kind mismatches are compile-time errors.
+
+### 12.5 ROOT cardinality and resolution
+
+- Exactly one ROOT declaration is required per ORIGIN.
+- ROOT accepts exactly one Identifier referencing a SEED in the same ORIGIN.
+- ROOT cannot reference FORM or CORE directly.
+- A missing ROOT, a second ROOT, or an unresolved/non-SEED target is a compile-time error.
+- ROOT is a module entry designation in declaration metadata only; it does not execute or instantiate the selected SEED.
+
+### 12.6 IDENTITY semantics
+
+- IDENTITY accepts exactly two arguments: target Identifier and identity literal.
+- Target must resolve to exactly one CORE or SEED in the same ORIGIN.
+- Identity literal must be a non-empty TXT literal or a finite safe-integer NUM literal. BOOL, NULL, LIST, RECORD, identifiers, and computed expressions are rejected.
+- At most one IDENTITY may target a given CORE or SEED.
+- Identity values must be unique across the ORIGIN. TXT values compare by exact Unicode code-point sequence after NFC normalization; NUM values compare by numeric value. A TXT identity and NUM identity are distinct domains.
+- Identity is immutable in V1. No reassignment, override, inheritance, or automatic identity generation is defined.
+- IDENTITY is optional for each CORE/SEED; the language does not synthesize one.
+
+### 12.7 Declaration ordering, scope, and lifecycle
+
+- Exactly one ORIGIN per source module; its name identifies the module declaration namespace.
+- All five inner declaration forms must be direct ORIGIN children; nested Group 1 declaration bodies are not allowed.
+- Declarations may appear in any source order. The analyzer first collects names and declaration kinds, then resolves references and validates cardinality.
+- FORM, CORE, and SEED share one name namespace. ROOT is a singleton declaration slot, not a name-bearing declaration. IDENTITY values use a separate unique-value index.
+- Declarations are immutable for the compilation unit. Redeclaration or mutation is unsupported.
+- Cross-module references/imports, package-wide identity uniqueness, external linking, and dynamic registration are excluded from V1.
+
+### 12.8 Complete syntax example
+
+```qx
+⬡(Application) {
+    ⬢(User, {
+        name: "TXT",
+        age: "NUM",
+        active: "BOOL"
+    })
+
+    ◈(UserCore, User)
+    ⬣(UserCard, UserCore)
+
+    ⟐(UserCore, "user-core")
+    ⟐(UserCard, 1001)
+
+    ⬠(UserCard)
+}
+```
+
+This example declares one module origin, one schema, one core entity type, one component, two immutable identities, and one root component. It does not create a runtime User or UserCard instance.
+
+### 12.9 Required diagnostics (stable semantic categories)
+
+The implementation must expose stable diagnostics for at least:
+
+- Missing ORIGIN / duplicate ORIGIN / ORIGIN not at module top level.
+- Invalid ORIGIN argument count or non-Identifier name.
+- Non-declaration statement inside ORIGIN.
+- FORM argument count, invalid/non-record schema, empty schema, duplicate field, unsupported type label, or non-literal field type.
+- CORE unresolved FORM reference or wrong declaration kind.
+- SEED unresolved CORE reference or wrong declaration kind.
+- Duplicate declaration name across FORM/CORE/SEED.
+- Missing ROOT / duplicate ROOT / unresolved ROOT target / ROOT target not SEED.
+- IDENTITY invalid target / target not CORE or SEED / duplicate identity assignment to target / invalid literal type or value / duplicate identity value.
+- Any Group 1 symbol used as an expression, or any inner declaration used outside ORIGIN.
+
+Diagnostic code numbers are to be assigned through the repository's existing diagnostic registry; this proposal does not invent or reserve numeric codes.
+
+### 12.10 AST and QIR implications
+
+AST adapter requirements:
+
+- Preserve the original `GeometricStatement`, glyph, symbol identity, source location, and argument nodes.
+- Specialized nodes remain children of `DefinitionDeclaration`.
+- ORIGIN node carries its Identifier and ordered declaration children.
+- FORM node carries its Identifier and normalized field-schema entries (field name + primitive type label).
+- CORE and SEED nodes carry their Identifier and unresolved reference Identifier, later linked to resolved declaration IDs by semantic analysis.
+- ROOT carries its target Identifier and resolved SEED declaration ID.
+- IDENTITY carries its target Identifier, literal value, and normalized identity key.
+- Semantic resolution must not mutate the parser's original AST.
+
+QIR requirements:
+
+- These declarations produce no executable VM instructions and no runtime side effects.
+- QIR must carry a validated, deterministic declaration metadata section containing ORIGIN, FORM schemas, CORE-to-FORM references, SEED-to-CORE references, selected ROOT, and explicit IDENTITY assignments.
+- Metadata ordering must be deterministic and independent of declaration source order after semantic resolution (stable by declaration name, with source order retained separately for diagnostics/source mapping).
+- QIR validator must reject unresolved references, duplicate declarations/identities, missing or duplicate ROOT, invalid schema types, and malformed metadata.
+- If the current QIR schema cannot represent this metadata, define a versioned schema extension before enabling lowering. Do not silently overload existing instructions or claim VM support.
+- VM and Web Backend perform no Group 1 execution. They may expose read-only declaration metadata only through a separately specified API; that API is outside this V1 contract.
+
+### 12.11 Explicit V1 exclusions
+
+No instances, constructors, default values, field initializers, field access, mutation, inheritance, nested forms, nested origins, imports, cross-module references, runtime creation, dynamic component registration, automatic identity generation, or multiple roots are supported in V1.
+
+### 12.12 Approval and implementation gate
+
+The selected signatures and semantics above are the recommended complete V1 design. The canonical contract JSON remains unchanged and Group 1 remains blocked with QX3028 until the owner approves this exact design. After approval, update only the six Group 1 contract entries, then implement semantic validation, QIR metadata validation/lowering, and focused tests. Do not modify the source implementation or remove QX3028 as part of this proposal-only step.
