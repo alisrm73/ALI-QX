@@ -645,3 +645,27 @@ test("QIR lowerer independently rejects disabled EXECUTE command targets", () =>
   ast.body[0].args[0].value = "QX.RUN";
   assert.throws(() => lowerToQIR(ast, semantic), error => error.code === "QIR_E_EXECUTE_COMMAND");
 });
+
+
+test("lowers PROCESS bodies sequentially without introducing a scope or opcode", () => {
+  const module = compile([
+    "⧫() {",
+    "  DATA.CREATE(total, 2)",
+    "  PROCESS.ADD(total, 3)",
+    "}",
+    "PROCESS.CALCULATE(total, total * 2)"
+  ].join("\n"));
+  const instructions = module.initializer.blocks.flatMap(block => block.instructions);
+  assert.ok(instructions.some(item => item.opcode === "DECLARE" && item.operands.name === "total"));
+  assert.ok(instructions.some(item => item.opcode === "BINARY" && item.operands.operator === "+"));
+  assert.equal(instructions.some(item => item.opcode === "PROCESS"), false);
+  assert.deepEqual(validateQIR(module), []);
+});
+
+test("QIR lowerer rejects PROCESS with a missing body", () => {
+  const ast = parse("⧫() { DATA.CREATE(total, 1) }");
+  const semantic = analyze(ast);
+  assert.equal(semantic.valid, true, JSON.stringify(semantic.diagnostics));
+  ast.body[0].body = null;
+  assert.throws(() => lowerToQIR(ast, semantic), error => error.code === "QIR_E_PROCESS_BODY");
+});
