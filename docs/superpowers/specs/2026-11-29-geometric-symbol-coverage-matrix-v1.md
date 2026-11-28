@@ -112,7 +112,7 @@ The status strings below are copied from each symbol's `implementationStatus` fi
 | 3 | UI tree semantic/QIR/VM/backend test suites; `semantic-analyzer.test.js` includes the SCREEN/PANEL/BLOCK hierarchy test | SCREEN/PANEL/BLOCK are supported in the recorded contract. WINDOW/BUTTON/LAYOUT remain unsupported and unspecified. |
 | 4 | `engine/qx-core/test/semantic-analyzer.test.js`, `qir.test.js`, group-specific focused test files | Focused evidence is recorded per symbol in the contract JSON. TRANSFORM's prior 190/191 run was not a complete pass; a targeted 1/1 regression pass is recorded. |
 | 5 | `engine/qx-core/test/semantic-analyzer.test.js`, `qir.test.js` | Focused Termux evidence: 238/238 for the six symbols, as recorded in the contract history. |
-| 6 | `engine/qx-core/test/group-6-loops-flow.test.js`; Group 6 design document §17 | Current recorded evidence includes 15/15 focused Group 6 tests and the 529/529 regression suite. The JSON's per-symbol `tests` and implementation status fields still say `ADDED_NOT_EXECUTED` / `IMPLEMENTED_PENDING_VERIFICATION`; these are stale and must be reconciled in a separate evidence update, preserving exact tested HEAD/working-tree distinction. |
+| 6 | `engine/qx-core/test/group-6-loops-flow.test.js`; Group 6 design document §17 | Recorded evidence: focused Group 6 file 15/15 on Termux/Node v24.22.3 (776.501 ms; tested commit SHA not captured) and qx-core `npm test` 529/529 on HEAD `a59b2a12064b00cf0e3b129ab155753f3aa11b39` with the corrected EXIT fixture staged before its test-only commit. Contract JSON statuses and evidence history have been reconciled; the missing focused tested SHA remains explicitly unknown. |
 | 7–12 | `engine/qx-core/test/geometric-ast-adapter.test.js` generic unsupported-symbol checks; Lexer/Parser test locations noted in contract JSON | Symbols remain semantically unsupported. Presence in the registry/parser is not semantic, QIR, VM, or backend support. The generic negative test does not establish a positive contract. |
 
 ## 4. QX3028 coverage boundary
@@ -137,7 +137,7 @@ For Group 1, the current tests intentionally assert `QX3028` because its semanti
 
 ## 6. Reconciliation items (no contract changes implied)
 
-1. Update Group 6 evidence fields in the contract JSON from the stale pending-verification wording only after recording the exact tested commit, test command, Node version, and whether the 15/15 and 529/529 runs were on committed or modified working-tree content. Preserve the existing note that the 529/529 run preceded the test-fix commit.
+1. Group 6 evidence fields have been reconciled with the owner-reported 15/15 focused Termux run and 529/529 qx-core regression run. The focused run's tested commit SHA was not present in the terminal output and remains explicitly unrecorded; the 529/529 run's HEAD and modified working-tree state remain explicit.
 2. Keep Group 1 blocked until its six declaration contracts are explicitly specified and approved.
 3. Keep Group 3 WINDOW/BUTTON/LAYOUT blocked until their contracts are approved.
 4. Do not treat the generic 72-symbol negative test as a complete symbol conformance suite.
