@@ -219,6 +219,22 @@ export function analyze(program) {
             constrain(value, ["NUM"], args[0], "QX3005", "COMPUTE requires a NUM expression");
             out = concrete("NUM");
           }
+        } else if (node.group === "EXECUTION_PROCESSING" && node.symbol === "TRANSFORM") {
+          const args = Array.isArray(node.args) ? node.args : [];
+          const targetNode = args[1];
+          const targetType = targetNode?.type === "StringLiteral" ? targetNode.value : null;
+          if (args.length !== 2 || !["NUM", "TXT", "BOOL"].includes(targetType)) {
+            report("QX3028", 'TRANSFORM expects a value and a target type string: "NUM", "TXT", or "BOOL"', node);
+            args.forEach(arg => expression(arg, scope));
+            out = concrete("ERROR");
+          } else {
+            const source = expression(args[0], scope);
+            const allowedSources = targetType === "TXT" ? ["NUM", "BOOL", "TXT"] :
+              targetType === "NUM" ? ["TXT", "NUM"] : ["TXT", "BOOL"];
+            constrain(source, allowedSources, args[0], "QX3005",
+              "TRANSFORM cannot convert the source value to " + targetType);
+            out = concrete(targetType);
+          }
         } else if (node.group === "DATA_STORAGE" && node.symbol === "FETCH") {
           geometricArguments(node, scope);
           const reference = node.args?.[0];
