@@ -4,7 +4,7 @@ import vm from "node:vm";
 import { adaptGeometricAst } from "../src/geometric-ast-adapter.js";
 import { parse } from "../src/parser.js";
 import { analyze } from "../src/semantic-analyzer.js";
-import { lowerToQIR } from "../src/qir.js";
+import { lowerToQIR, validateQIR } from "../src/qir.js";
 import { runQIR, QXVMError } from "../src/vm.js";
 import { buildWebProject } from "../src/web-backend.js";
 
@@ -235,4 +235,48 @@ test("browser runtime propagates EXIT from nested functions to the program runne
   ].join("\n"));
   assert.equal(nodes.get("qx-status").textContent, "Execution completed");
   assert.deepEqual(nodes.get("qx-output").children, []);
+});
+
+
+test("FINISH inside nested LOOP exits only the nearest PROCESS", () => {
+  const source = [
+    "DATA.CREATE(beforeFinish, 0)",
+    "DATA.CREATE(afterProcess, 0)",
+    "⧫() {",
+    "  ⟳(TRUE) {",
+    "    DATA.SET(beforeFinish, beforeFinish + 1)",
+    "    ⧯()",
+    "    DATA.SET(beforeFinish, 999)",
+    "  }",
+    "  DATA.SET(afterProcess, 999)",
+    "}",
+    "DATA.SET(afterProcess, afterProcess + 1)"
+  ].join("\n");
+  const result = runQIR(compile(source)).globals;
+  assert.equal(result.beforeFinish, 1);
+  assert.equal(result.afterProcess, 1);
+});
+
+test("EXIT preserves prior globals and output while suppressing all later instructions", () => {
+  const module = compile([
+    "DATA.CREATE(beforeExit, 7)",
+    'UI.TEXT("before")',
+    "⤶()",
+    "DATA.CREATE(afterExit, 9)",
+    'UI.TEXT("after")'
+  ].join("\n"));
+  const result = runQIR(module);
+  assert.equal(result.globals.beforeExit, 7);
+  assert.equal(Object.hasOwn(result.globals, "afterExit"), false);
+  assert.deepEqual(result.outputs.map(item => item.value), ["before"]);
+});
+
+test("QIR 2.0 is mandatory for REPEAT_INIT and HALT", () => {
+  const repeat = compile("⟲(0) { }");
+  const repeatDiagnostics = validateQIR({ ...repeat, version: "1.9" });
+  assert.ok(repeatDiagnostics.some(item => item.code === "QIR_E_REPEAT_INIT_SCHEMA"));
+
+  const halt = compile("⤶()");
+  const haltDiagnostics = validateQIR({ ...halt, version: "1.9" });
+  assert.ok(haltDiagnostics.some(item => item.code === "QIR_E_HALT_SCHEMA"));
 });
