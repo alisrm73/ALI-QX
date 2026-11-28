@@ -1365,3 +1365,15 @@ node --test test/geometric-symbol-lexer.test.js test/geometric-symbol-parser.tes
 - تتطلب `UI.DISPLAY` قيمة من NUM/TXT/BOOL/LIST/NULL. لا يضيف العقد أي صلاحيات أو آثار جانبية ضمنية.
 - صلاحية المضيف `ui.display` مطلوبة وقت التنفيذ؛ غيابها يؤدي إلى الرفض.
 - حالة المصدر والتحقق: اجتازت مجموعة Termux المركزة ذات الملفات الأحد عشر **221/221**، دون إخفاق، على Node.js `v24.22.3` عند Commit `8c4698669b371362bcb86dc2106576265204c8de` (مدة `1935.193614 ms`). شملت سجل الإجراءات والتحليل الدلالي وQIR 1.9 وVM وBrowser Runtime والـlexer/parser واختبارات الحدود. التنفيذ المتحقق في V1 يقتصر على `UI.DISPLAY` ويتطلب منح `ui.display` صراحةً؛ Browser Runtime اختُبر ضمن test harness فقط. هذه مجموعة مركزة وليست full suite، ولا تثبت اكتمال FINISH أو الرموز الـ72.
+
+
+## 5.28 — عقد FINISH V1
+
+- semanticNodeType: تبقى `GeometricStatement` العامة؛ لا يحتاج FINISH إلى نوع AST متخصص.
+- موضع الاستخدام: Statement-only، داخل أقرب جسم PROCESS محيط فقط.
+- الصيغة: `⧯()`، بلا وسائط أو body أو alternate.
+- FINISH داخل PROCESS ينهي ذلك PROCESS الأقرب فقط. إذا كان PROCESS متداخلاً، يستمر الأب بعد انتهاء الداخلي.
+- FINISH لا ينهي البرنامج أو الدالة أو الحلقة، ولا يحل محل RETURN أو EXIT أو BREAK، ولا يغلق الأقواس.
+- الاستخدام خارج PROCESS أو في موضع تعبير مرفوض بالتشخيص `QX3092` أو حاجز الموضع `QX3028`؛ الوسائط `QX3090`؛ body/alternate `QX3091`.
+- Semantic Analyzer وQIR lowering أضيفا، مع استخدام JUMP الموجود إلى continuation block؛ لا Opcode FINISH ولا تغيير لإصدار QIR.
+- أضيفت اختبارات Semantic Analyzer وQIR وVM وBrowser Runtime؛ لم تُشغّل بعد على Termux عند تسجيل هذا التحديث.
