@@ -654,7 +654,7 @@ export function analyze(program) {
           }
           constrain(expression(node.test, scope), ["BOOL"], node.test, "QX3027",
             node.geometricSymbol === "LOOP" ? "LOOP condition must be BOOL" : "WHILE condition must be BOOL");
-          block(node.body, scope, fn, null, false, processDepth, loopDepth + 1);
+          block(node.body, scope, fn, null, false, processDepth, loopDepth + (node.geometricSymbol === "LOOP" ? 1 : 0));
           break;
         }
         case "RepeatStatement": {
@@ -742,6 +742,11 @@ export function analyze(program) {
     } else if (!returnsAllPaths) {
       report("QX3032", `Function ${fn.node.name} has a return path that can fall through without a value`, fn.node);
     }
+  }
+
+  for (const fn of functions.values()) {
+    if (fn.voidReturnNodes.length && fn.valueReturnNodes.length)
+      report("QX3038", `Function ${fn.node.name} cannot mix valueless and value-bearing return paths`, fn.node);
   }
 
   // Validate value use after every procedure/function result has been resolved;
