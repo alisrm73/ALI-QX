@@ -247,6 +247,12 @@ export function analyze(program) {
               "TRANSFORM cannot convert the source value to " + targetType);
             out = concrete(targetType);
           }
+        } else if (node.group === "CONDITIONS_DECISIONS" &&
+            ["EQUAL", "GREATER", "LESS"].includes(node.symbol)) {
+          const args = Array.isArray(node.args) ? node.args : [];
+          report("QX3105", node.symbol + " expects exactly two expression arguments", node);
+          args.forEach(arg => expression(arg, scope));
+          out = concrete("ERROR");
         } else if (node.group === "DATA_STORAGE" && node.symbol === "FETCH") {
           geometricArguments(node, scope);
           const reference = node.args?.[0];
@@ -611,7 +617,7 @@ export function analyze(program) {
           if (node.geometricSymbol) {
             if (node.geometricArgs?.length !== 1) {
               report("QX3100", node.geometricSymbol + " expects exactly one BOOL condition", node);
-              for (const arg of node.geometricArgs ?? []) expression(arg, scope);
+              for (const arg of (node.geometricArgs ?? []).slice(1)) expression(arg, scope);
             }
             if (!node.geometricBodyPresent)
               report("QX3101", node.geometricSymbol + " requires a body", node);
