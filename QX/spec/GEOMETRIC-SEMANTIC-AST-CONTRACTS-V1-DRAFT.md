@@ -1377,3 +1377,21 @@ node --test test/geometric-symbol-lexer.test.js test/geometric-symbol-parser.tes
 - الاستخدام خارج PROCESS أو في موضع تعبير مرفوض بالتشخيص `QX3092` أو حاجز الموضع `QX3028`؛ الوسائط `QX3090`؛ body/alternate `QX3091`.
 - Semantic Analyzer وQIR lowering أضيفا، مع استخدام JUMP الموجود إلى continuation block؛ لا Opcode FINISH ولا تغيير لإصدار QIR.
 - على Termux باستخدام Node.js `v24.22.3` وعند Commit `1365347530685bd8f89cc994dd9f4b1b407045f1`، نجحت المجموعة المركزة ذات الملفات العشرة **224/224**، 0 إخفاق أو إلغاء أو تخطٍ، خلال `2273.905036 ms`. شملت Semantic Analyzer وQIR وVM وBrowser Runtime وWeb Backend وcommand registry وLexer/Parser واختبارات الحدود. أكد Browser Runtime إنهاء أقرب PROCESS واستئناف الأب، وشملت التغطية حالة RETURN قبل FINISH غير قابل للوصول. هذه ليست full suite؛ Browser Runtime مثبت داخل test harness فقط، ولا يوجد ادعاء باختبار إنتاجي خارجي أو اكتمال الرموز الـ72. لم يحدث دمج إلى `main` أو نشر.
+
+
+## 5.29 — المجموعة الخامسة: الشروط والقرارات V1 (اعتماد المالك 2026-11-29)
+
+اعتمد المالك عقود الرموز الستة في الوثيقة المرجعية `QX/spec/GEOMETRIC-GROUP-5-CONDITIONS-DECISIONS-V1.md`. هذا القرار يخصص الصفوف التاريخية التي كانت تعرض `UNSPECIFIED` في جرد AST السابق، ولا يغيّر سجل الرموز أو أشكال Unicode.
+
+| الرمز | عقد AST | الدلالة |
+|---|---|---|
+| `⟡ IF` | `GeometricStatement → IfStatement` | شرط BOOL واحد وجسم مطلوب |
+| `⟢ ELSE` | فرع بديل داخل `IfStatement.alternate` | بلا وسائط، جسم مطلوب، فرع نهائي |
+| `⟣ ELSE_IF` | `GeometricStatement → IfStatement` متداخل في alternate | شرط BOOL واحد وجسم مطلوب؛ لا يعمل منفرداً |
+| `⟤ EQUAL` | `GeometricCallExpression → BinaryExpression(==)` | تعبيران متوافقان من NUM/TXT/BOOL، والناتج BOOL |
+| `⟥ GREATER` | `GeometricCallExpression → BinaryExpression(>)` | زوج NUM أو زوج TXT، والناتج BOOL |
+| `⟦ LESS` | `GeometricCallExpression → BinaryExpression(<)` | زوج NUM أو زوج TXT، والناتج BOOL |
+
+يحتفظ AST adapter بعلامة الرمز الهندسي وموقع المصدر وبيانات اتصال الفروع للتحقق الدلالي. المقارنات تنخفض إلى `BINARY`، والتحكم الشرطي إلى `BRANCH` و`JUMP`؛ لا Opcode جديد ولا إصدار QIR جديد. لا تدعم EQUAL مساواة LIST في V1 لأن VM الحالي لا يعرّفها.
+
+أُضيفت تغييرات Semantic Analyzer وQIR وVM/Browser Runtime regression tests. **حالة التحقق:** لم تُشغّل اختبارات Termux/Node على هذه التغييرات بعد؛ لذلك لا تسجل هذه الإضافة أي نتيجة نجاح أو دليل تحقق.
