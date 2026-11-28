@@ -1353,3 +1353,15 @@ node --test test/geometric-symbol-lexer.test.js test/geometric-symbol-parser.tes
 يحتفظ AST بعقدة `GeometricStatement` العامة وبقائمة body كما أنتجها Parser؛ لا يتطلب PROCESS specialized AST node. أضيفت اختبارات قبول ورفض تثبت الوسائط والكتلة والموضع، واستمرار رؤية التعريفات بعد الكتلة.
 
 على Termux وNode.js `v24.22.3`، عند Commit `b5ee35f3a6b897c6a37e5bf1f320378c839d1bbd`، نجحت مجموعة الاختبارات المركزة ذات الملفات العشرة بنتيجة **214/214**، 0 إخفاق، خلال `1880.438152 ms`. تتضمن المجموعة اختبارات Semantic Analyzer وQIR وVM وBrowser Runtime والـlexer/parser واختبارات الحدود. هذه ليست full suite ولا اختباراً إنتاجياً خارج test harness؛ ولا تثبت اكتمال ACTION أو FINISH أو جميع الرموز الـ72.
+
+
+
+## 5.26 — ACTION V1: تعليمة إجراء مسجل محكومة بالصلاحيات
+
+- AST يبقى `GeometricStatement` عاماً؛ لا يلزم نوع AST متخصص.
+- الصيغة المقبولة في التنفيذ الأولي: `ACTION(actionId: StringLiteral, value: Expression)`.
+- `actionId` يجب أن يطابق حرفياً إجراءً مفعّلاً في `ACTION_REGISTRY`. الإجراء الأول الوحيد هو `UI.DISPLAY`.
+- يفرض Semantic Analyzer عدد الوسائط ونوع القيمة وفق توقيع السجل، ويرفض المعرفات غير المسجلة أو غير المفعّلة، والكتل والفروع البديلة.
+- تتطلب `UI.DISPLAY` قيمة من NUM/TXT/BOOL/LIST/NULL. لا يضيف العقد أي صلاحيات أو آثار جانبية ضمنية.
+- صلاحية المضيف `ui.display` مطلوبة وقت التنفيذ؛ غيابها يؤدي إلى الرفض.
+- حالة المصدر: التنفيذ الأولي أضيف إلى Semantic Analyzer وQIR 1.9 وVM وBrowser Runtime، مع اختبارات مركزة مضافة تنتظر التشغيل على Termux. لا يوجد دليل نجاح اختبارات حتى الآن.
