@@ -605,3 +605,14 @@ test("rejects PROCESS when used as an expression", () => {
   assert.equal(result.valid, false);
   assert.ok(result.diagnostics.some(item => item.code === "QX3028"));
 });
+
+
+test("accepts only registered synchronous ACTION calls with valid signatures", () => {
+  assert.equal(check('⧮("UI.DISPLAY", "hello")').valid, true);
+  for (const source of [
+    '⧮("UI.UNKNOWN", "hello")',
+    '⧮("UI.DISPLAY")',
+    '⧮("UI.DISPLAY", 1, 2)',
+    '⧮("UI.DISPLAY", ["not", "allowed"] )'
+  ]) assert.equal(check(source).valid, false, source);
+});
