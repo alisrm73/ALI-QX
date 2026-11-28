@@ -610,9 +610,9 @@ node --test test/geometric-symbol-lexer.test.js test/geometric-symbol-parser.tes
 بعد إصلاح `inferExpression`، اجتازت مجموعة الاختبارات المركزة 187/187 دون إخفاق على Termux باستخدام Node.js v24.22.3، ومدة 1753.211883 ms. شملت الاختبارات QIR وSemantic Analyzer وVM وWeb Backend وBrowser Runtime والـlexer/parser واختبارات الحدود. النتيجة لا تمثل full suite، ولا تثبت دعم الرموز الأخرى في المجموعة الرابعة.
 
 
-### 17.17 حالة TRANSFORM قبل اعتماد التحويل
+### 17.17 الحالة التاريخية السابقة لاعتماد عقد TRANSFORM
 
-كان الرمز الهندسي `⧭ TRANSFORM` محجوباً حتى اعتماد عملية تحويل صريحة، ومخطط الوسائط، وأنواع الدخل والخرج. لا يجوز تفسيره كتعديل ضمني للقيمة أو كـLIST mapping أو كتغيير لحقول RECORD.
+كان الرمز الهندسي `⧭ TRANSFORM` محجوباً قبل اعتماد عقد التحويل؛ هذا وصف تاريخي تجاوزه اعتماد العقد وتنفيذ QIR 1.8 في القسم 17.18. لا يجوز تفسيره كتعديل ضمني للقيمة أو كـLIST mapping أو كتغيير لحقول RECORD.
 
 ### 17.18 QIR 1.8 — التحويل البدائي الصريح
 
@@ -1232,4 +1232,9 @@ node --test test/geometric-symbol-lexer.test.js test/geometric-symbol-parser.tes
 
  وتكون نتيجته finite؛ لا يقبل مسافات أو exponent أو NaN أو Infinity. TXT→BOOL يقبل فقط `TRUE` أو `FALSE` حرفياً. NUM→TXT يستخدم تمثيل ECMAScript للعدد finite، وBOOL→TXT ينتج الأحرف الكبيرة. التنفيذ في VM وBrowser Runtime يجب أن يتطابق، ويصدر `QX_VM_TRANSFORM_INVALID` عند فشل القيمة النصية وقت التشغيل.
 
-QIR 1.8 يحتفظ بميزات الإصدارات السابقة، بما فيها immutable bindings وRECORD وMAKE_UI_TREE وأوامر التكامل والواجهات. إصدار QIR 1.0–1.7 لا يتغير. اختبارات TRANSFORM أضيفت، ولم تُشغّل بعد على Termux عند تحرير هذا السجل.
+QIR 1.8 يحتفظ بميزات الإصدارات السابقة، بما فيها immutable bindings وRECORD وMAKE_UI_TREE وأوامر التكامل والواجهات. إصدار QIR 1.0–1.7 لا يتغير. أظهر التشغيل المركّز السابق 190/191 مع إخفاق وحيد في توقع عرض TXT بصيغة JSON. بعد إصلاح التوقع وسحب Commit `88951687436208ebb37f859535e0a5698a490fa7`، نجح اختبار Browser Runtime المستهدف 1/1 على Termux، Node.js v24.22.3، خلال 493.596423 ms. لا يثبت ذلك إعادة المجموعة ذات الملفات التسعة بنتيجة 191/191.
+
+
+### 17.19 دليل إعادة اختبار TRANSFORM بعد إصلاح Browser Runtime assertion
+
+نفّذ المستخدم على Termux، عند Commit `88951687436208ebb37f859535e0a5698a490fa7` وباستخدام Node.js `v24.22.3`، الاختبار المحدد `node --test --test-name-pattern="browser runtime executes explicit TRANSFORM conversions through QIR 1.8" test/web-backend-runtime.test.js`. أكد أولاً أن Browser Runtime يعرض قيمة TXT في JSON representation، ولذلك أصبح التوقع `\"42\"` مع علامتي الاقتباس. النتيجة 1/1 نجاح، 0 إخفاق، `493.596423 ms`. المجموعة المركزة السابقة ذات الملفات التسعة سجلت 190/191 قبل سحب إصلاح assertion؛ لذا لا ندعي نجاح 191/191. هذا دليل على اختبار Browser Runtime المستهدف فقط، وليس full suite أو تحققاً إنتاجياً خارج test harness.
