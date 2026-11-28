@@ -586,3 +586,10 @@ node --test test/geometric-symbol-lexer.test.js test/geometric-symbol-parser.tes
 - لا يتغير معنى أو مخطط QIR 1.0–1.6.
 - يحتفظ QIR 1.7 بميزات QIR 1.0–1.6، بما فيها الثبات وRECORD وعمليات القوائم وUI.SHOW/TEXT وINTEGRATION.REQUEST وUI.TREE.
 - لا يتطلب هذا الامتداد نوع قيمة جديداً؛ `MAKE_UI_TREE` ينتج TXT، ولذلك لا يغير أنواع المتغيرات أو توقيعات الدوال.
+
+
+### 17.13 دليل اختبار QIR 1.7 للمجموعة الثالثة
+
+في Termux مع Node.js `v24.22.3`، وعلى Commit `ea557ed8639507a2e753be3bfe94ea847c0cbc21` من الفرع `audit/geometric-language-alignment`، نجحت مجموعة الاختبارات المركزة ذات الملفات التسعة بنتيجة `184/184` (صفر فشل؛ `2006.133229 ms`). شملت اختبارات QIR 1.7 و`MAKE_UI_TREE` والتحقق من المراجع والمعرّفات، وتكامل VM وWeb asset generation وBrowser Runtime داخل test harness. كما اجتازت أوامر `node --check` الثمانية المحددة في سجل الإثبات.
+
+هذا دليل تحقق مركّز لمسار SCREEN/PANEL/BLOCK، وليس دليلاً على نجاح كامل الاختبارات أو نشر خارجي. لا تتغير QIR 1.0–1.6، وتظل WINDOW وBUTTON وLAYOUT خارج QIR 1.7.
