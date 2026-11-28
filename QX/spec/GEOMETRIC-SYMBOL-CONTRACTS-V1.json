@@ -1788,11 +1788,11 @@
         "parser": "PRESENT; GENERIC GEOMETRIC STATEMENT",
         "rawAst": "PRESENT",
         "specializedAst": "NOT_REQUIRED; GENERIC GeometricStatement PRESERVED",
-        "semanticAnalyzer": "IMPLEMENTED_PENDING_FOCUSED_TERMUX_VERIFICATION",
-        "qir": "IMPLEMENTED_EXISTING_JUMP_LOWERING_PENDING_FOCUSED_TERMUX_VERIFICATION",
-        "vm": "EXISTING_JUMP_RUNTIME; PENDING_FOCUSED_TERMUX_VERIFICATION",
-        "backend": "EXISTING_JUMP_BROWSER_RUNTIME; PENDING_FOCUSED_TERMUX_VERIFICATION",
-        "tests": "FOCUSED_REGRESSION_TESTS_ADDED_PENDING_TERMUX_EXECUTION"
+        "semanticAnalyzer": "IMPLEMENTED; FOCUSED_TERMUX_VERIFIED",
+        "qir": "IMPLEMENTED_EXISTING_JUMP_LOWERING; FOCUSED_TERMUX_VERIFIED",
+        "vm": "EXISTING_JUMP_RUNTIME; FOCUSED_TERMUX_VERIFIED",
+        "backend": "EXISTING_JUMP_BROWSER_RUNTIME; FOCUSED_TERMUX_VERIFIED_IN_TEST_HARNESS",
+        "tests": "PASS; 224/224; TERMUX_NODE_V24.22.3; TESTED_COMMIT_1365347530685bd8f89cc994dd9f4b1b407045f1"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -5482,6 +5482,31 @@
         "The initial ACTION registry contains only UI.DISPLAY; this does not establish support for arbitrary or sensitive host actions.",
         "Static browser build-time permission grants are configuration, not an OS security boundary.",
         "The result does not establish completion of FINISH, all 72 geometric symbols, or the full QX implementation.",
+        "No merge to main or deployment was performed."
+      ]
+    },
+    {
+      "date": "2026-11-29",
+      "scope": "Focused Group 4 FINISH V1 verification across Semantic Analyzer, QIR lowering/validation, VM, Browser Runtime, Web Backend, command registry, lexer/parser and parser boundaries",
+      "branch": "audit/geometric-language-alignment",
+      "testedCommit": "1365347530685bd8f89cc994dd9f4b1b407045f1",
+      "environment": "Termux",
+      "nodeVersion": "v24.22.3",
+      "workingDirectory": "~/ALI-QX-geometric-worktree/engine/qx-core",
+      "testCommand": "node --test test/command-registry.test.js test/semantic-analyzer.test.js test/qir.test.js test/vm.test.js test/web-backend.test.js test/web-backend-runtime.test.js test/geometric-symbol-lexer.test.js test/geometric-symbol-parser.test.js test/lexer-parser.test.js test/lexer-parser-boundaries.test.js",
+      "tests": 224,
+      "pass": 224,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "durationMs": 2273.905036,
+      "result": "PASS",
+      "includedCoverage": "FINISH is statement-only, accepts no arguments/body/alternate, and is valid only inside PROCESS. Semantic Analyzer rejects invalid placement and forms. QIR lowers FINISH to the existing JUMP targeting the nearest PROCESS continuation without a new opcode or QIR version. VM and generated Browser Runtime verify nearest nested PROCESS exit and parent resumption; regression coverage includes RETURN before an unreachable FINISH. The focused run also includes command registry, Web Backend, lexer/parser, parser boundaries and cross-group regression tests.",
+      "limitations": [
+        "Ten focused test files only; this is not evidence that the full project test suite passed.",
+        "Browser Runtime execution is established within the repository test harness; no external production browser or deployment test is claimed.",
+        "The result verifies FINISH V1 under the approved nearest-PROCESS continuation contract; it does not establish completion of all 72 geometric symbols or the full QX implementation.",
         "No merge to main or deployment was performed."
       ]
     }
