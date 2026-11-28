@@ -546,3 +546,29 @@ test("accepts only explicit supported primitive TRANSFORM conversions", () => {
     assert.equal(result.valid, false, source);
   }
 });
+
+
+test("accepts EXECUTE only for approved synchronous registered statement commands", () => {
+  const result = check([
+    '⟁("DATA.CREATE", total, 2)',
+    '⟁("PROCESS.ADD", total, 3)',
+    '⟁("UI.SHOW", total)'
+  ].join("\\n"));
+  assert.equal(result.valid, true, JSON.stringify(result.diagnostics));
+  assert.deepEqual(result.symbols.map(item => item.name), ["total"]);
+});
+
+test("rejects malformed, noncanonical, disabled, asynchronous, and expression-only EXECUTE targets", () => {
+  for (const source of [
+    '⟁(command, 1)',
+    '⟁("data.create", total, 1)',
+    '⟁("QX.RUN", "program")',
+    '⟁("INTEGRATION.REQUEST", "demo", "lookup", "{}")',
+    '⟁("DATA.ADD", [1], 2)',
+    '⟁("UNKNOWN.COMMAND", 1)',
+    '⟁("UI.SHOW", "text") { UI.TEXT("body") }'
+  ]) {
+    const result = check(source);
+    assert.equal(result.valid, false, source);
+  }
+});
