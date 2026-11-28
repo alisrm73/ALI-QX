@@ -430,7 +430,7 @@ test("executes EXECUTE commands through existing VM operations", () => {
     '⟁("DATA.CREATE", total, 2)',
     '⟁("PROCESS.ADD", total, 3)',
     '⟁("UI.SHOW", total)'
-  ].join("\\n"));
+  ].join("\n"));
   const result = runQIR(module);
   assert.equal(result.globals.total, 5);
   assert.equal(result.outputs.length, 1);
