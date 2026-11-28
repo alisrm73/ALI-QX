@@ -1351,20 +1351,44 @@
       "constitutionalFunction": "تنفيذ أمر — Execute a command",
       "semanticRole": "COMMAND_EXECUTION_ENTRY",
       "usagePosition": "STATEMENT_ONLY",
-      "acceptsArguments": "UNSPECIFIED",
-      "argumentSchema": "UNSPECIFIED",
-      "inputTypes": "UNSPECIFIED",
-      "outputType": "UNSPECIFIED",
-      "allowsBody": "UNSPECIFIED",
-      "allowedContexts": "UNSPECIFIED",
-      "preconditions": "UNSPECIFIED",
-      "validationRules": "UNSPECIFIED",
-      "relations": "UNSPECIFIED",
-      "astEffect": "UNSPECIFIED",
-      "qirLowering": "UNSPECIFIED",
-      "vmRequirements": "UNSPECIFIED",
-      "backendRequirements": "UNSPECIFIED",
-      "possibleErrors": "UNSPECIFIED",
+      "acceptsArguments": "REQUIRED_COMMAND_ID_AND_REGISTERED_ARGUMENTS",
+      "argumentSchema": {
+        "count": "1 + exact parameter count of selected registered command",
+        "parameters": [
+          {
+            "position": 1,
+            "name": "commandId",
+            "nodeType": "StringLiteral",
+            "required": true,
+            "format": "Exact canonical COMMAND_REGISTRY id, e.g. DATA.CREATE"
+          },
+          {
+            "position": 2,
+            "name": "commandArguments",
+            "nodeType": "Expression or Identifier according to the selected command signature",
+            "required": "Exactly the registered command signature parameters"
+          }
+        ]
+      },
+      "inputTypes": "First argument must be an exact canonical registered command id string. Remaining arguments must match the selected enabled command's registered signature and existing semantic types.",
+      "outputType": "NONE; EXECUTE is statement-only and forwards to the selected statement command contract.",
+      "allowsBody": "FORBIDDEN",
+      "allowedContexts": "STATEMENT_CONTEXTS_WHERE_THE_SELECTED_COMMAND_IS_VALID",
+      "preconditions": "Selected command must exist in COMMAND_REGISTRY, match its canonical id exactly, be enabled, have signatureStatus=specified and a non-null signature, be marked statementExecutable, and be synchronous.",
+      "validationRules": "Reject missing/non-StringLiteral/noncanonical command ids; reject unknown, disabled, pending, expression-only, or asynchronous commands; require exact command arity and registered parameter types; apply the selected command's existing semantic scope, mutability, and target rules; reject bodies and alternate branches. No dynamic source execution.",
+      "relations": "Dispatches only to explicitly approved synchronous statement commands in COMMAND_REGISTRY. DATA.ADD and DATA.REMOVE remain expression-only; INTEGRATION.REQUEST remains asynchronous and excluded; QX.RUN/BUILD/TEST/STOP remain disabled.",
+      "astEffect": "Preserve generic GeometricStatement; semantically resolve the first StringLiteral to one registered command and forward remaining arguments to the existing CommandStatement semantic contract.",
+      "qirLowering": "Lower through the existing QIR command/variable instructions by reusing the registered command lowerer; no EXECUTE opcode and no QIR version change.",
+      "vmRequirements": "Reuse existing QIR VM operations for the selected registered command; no dynamic evaluator or arbitrary source execution.",
+      "backendRequirements": "Reuse existing Browser Runtime QIR operations for the selected registered command; preserve existing host/UI and network restrictions.",
+      "possibleErrors": [
+        "QX3080",
+        "QX3081",
+        "QX3082",
+        "QIR_E_EXECUTE_COMMAND",
+        "QIR_E_EXECUTE_BODY",
+        "QIR_E_COMMAND_NOT_ALLOWED"
+      ],
       "requiredTests": [
         "registry identity and Unicode sequence",
         "Lexer tokenization and source locations",
@@ -1380,11 +1404,11 @@
         "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
         "rawAst": "PRESENT",
         "specializedAst": "UNSPECIFIED",
-        "semanticAnalyzer": "UNSUPPORTED",
-        "qir": "UNSUPPORTED",
-        "vm": "NOT_REACHED",
-        "backend": "NOT_REACHED",
-        "tests": "LEXER_AND_PARSER_TESTS_PRESENT_NOT_RUN; SYMBOL_SPECIFIC_SEMANTIC_QIR_RUNTIME_TESTS_ABSENT"
+        "semanticAnalyzer": "IMPLEMENTED_AWAITING_TERMUX_VERIFICATION",
+        "qir": "IMPLEMENTED_EXISTING_QIR_OPERATIONS_AWAITING_TERMUX_VERIFICATION",
+        "vm": "EXISTING_OPERATIONS_TEST_ADDED_AWAITING_TERMUX_VERIFICATION",
+        "backend": "EXISTING_OPERATIONS_TEST_ADDED_AWAITING_TERMUX_VERIFICATION",
+        "tests": "EXECUTE_REGISTRY_SEMANTIC_QIR_VM_BROWSER_TESTS_ADDED_NOT_RUN"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
