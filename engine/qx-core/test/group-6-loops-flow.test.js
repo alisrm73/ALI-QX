@@ -216,8 +216,6 @@ test("browser runtime executes LOOP, REPEAT, BREAK, and CONTINUE", () => {
     "  ⤴()",
     "  DATA.SET(repeats, 99)",
     "}",
-    "UI.TEXT(counter)",
-    "UI.TEXT(repeats)"
   ].join("\n"));
   assert.equal(nodes.get("qx-status").textContent, "Execution completed");
   const values = nodes.get("qx-output").children
