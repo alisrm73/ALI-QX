@@ -400,7 +400,8 @@ class FunctionBuilder {
       fail("QIR_E_FINISH_BODY", "FINISH does not allow a body or alternate branch", node);
     const target = this.processExitTargets.at(-1);
     if (!target) fail("QIR_E_FINISH_CONTEXT", "FINISH is only valid inside a PROCESS body", node);
-    this.terminate("JUMP", { target: target.id }, node);
+    target.used = true;
+    this.terminate("JUMP", { target: target.block.id }, node);
   }
   lowerProcess(node) {
     const args = Array.isArray(node.args) ? node.args : [];
@@ -412,9 +413,14 @@ class FunctionBuilder {
       return;
     }
     const exitBlock = this.newBlock();
-    this.processExitTargets.push(exitBlock);
+    const exitTarget = { block: exitBlock, used: false };
+    this.processExitTargets.push(exitTarget);
     for (const statement of node.body) this.lowerStatement(statement);
     this.processExitTargets.pop();
+    if (!exitTarget.used) {
+      this.blocks.splice(this.blocks.indexOf(exitBlock), 1);
+      return;
+    }
     if (this.current) this.terminate("JUMP", { target: exitBlock.id }, node);
     this.switchTo(exitBlock);
   }
