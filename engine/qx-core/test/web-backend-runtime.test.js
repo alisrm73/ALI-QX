@@ -620,3 +620,34 @@ test("browser runtime FINISH exits the nearest PROCESS and resumes the parent", 
   const shown = nodes.get("qx-output").children.filter(node => node.className === "qx-ui-show").map(node => node.children[0].textContent);
   assert.deepEqual(shown, ["outer-before", "inner-before", "outer-after-inner", "outside"]);
 });
+
+test("browser runtime executes geometric condition chains and FINISH inside IF", () => {
+  const project = buildWebProject([
+    "DATA.CREATE(score, 7)",
+    'DATA.CREATE(result, "unset")',
+    "⟡(⟤(score, 3)) {",
+    '  DATA.SET(result, "equal")',
+    "}",
+    "⟣(⟥(score, 3)) {",
+    '  DATA.SET(result, "greater")',
+    "}",
+    "⟢() {",
+    '  DATA.SET(result, "less")',
+    "}",
+    "⧫() {",
+    "  ⟡(TRUE) {",
+    "    ⧯()",
+    "  }",
+    '  DATA.SET(result, "inside-after-finish")',
+    "}",
+    'DATA.SET(result, "outside-process")'
+  ].join("\n"));
+  const makeNode = () => ({ children: [], textContent: "", className: "", append(...items) { this.children.push(...items); } });
+  const nodes = new Map([["qx-output", makeNode()], ["qx-status", makeNode()]]);
+  const document = { getElementById: id => nodes.get(id), createElement: () => makeNode() };
+  vm.runInNewContext(project.files["app.js"], { document });
+  assert.equal(nodes.get("qx-status").textContent, "Execution completed");
+  const values = new Map(nodes.get("qx-output").children.filter(node => node.className === "qx-value")
+    .map(node => [node.children[0].textContent, node.children[1].textContent]));
+  assert.equal(values.get("result"), "outside-process");
+});
