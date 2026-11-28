@@ -10,7 +10,7 @@ import { createUIComponentRegistry } from "../src/ui-component-registry.js";
 import { createUIComponentLifecycleRegistry } from "../src/ui-component-lifecycle.js";
 
 test("generated browser runtime executes QIR and renders global results", () => {
-  const project = buildWebProject('DATA.CREATE(total, 4 + 5)\nPROCESS.CALCULATE(total, total * 2)');
+  const project = buildWebProject('DATA.CREATE(total, ⧬(4 + 5))\nPROCESS.CALCULATE(total, total * 2)');
   const makeNode = () => ({ children: [], textContent: "", className: "", append(...items) { this.children.push(...items); } });
   const nodes = new Map([["qx-output", makeNode()], ["qx-status", makeNode()]]);
   const document = { getElementById: id => nodes.get(id), createElement: () => makeNode() };
