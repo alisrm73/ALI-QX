@@ -1336,4 +1336,11 @@ node --test test/geometric-symbol-lexer.test.js test/geometric-symbol-parser.tes
 
 اعتمد المستخدم الصيغة `⟁ EXECUTE(commandId: StringLiteral, ...commandArguments)` كتعليمة Statement-only. يجب أن يطابق الوسيط الأول حرفياً معرّفاً قانونياً في `COMMAND_REGISTRY` بالشكل `DOMAIN.COMMAND`، وأن يكون الأمر مفعّلاً، ذا توقيع معتمد وغير فارغ، ومتزامناً، وموسوماً `statementExecutable`. تُمرر الوسائط المتبقية إلى عقدة `CommandStatement` المنطقية للأمر، وتُطبق قواعده الدلالية القائمة دون تجاوز قواعد النطاق أو الثبات أو أنواع الوسائط. يرفض EXECUTE الأوامر المجهولة أو غير القانونية أو المعطلة أو المعلقة أو expression-only أو غير المتزامنة، ويرفض body وalternate branch. لا ينفذ نصاً اعتباطياً ولا يضيف AST node متخصصاً؛ تبقى العقدة النحوية العامة `GeometricStatement`.
 
-التنفيذ الأولي أضيف إلى Semantic Analyzer واختبارات الرفض والقبول، لكن لم تُشغّل اختبارات Termux بعد. لذلك تبقى الحالة `IMPLEMENTED_AWAITING_TERMUX_VERIFICATION` ولا يُسجل نجاح تشغيلي قبل وصول نتيجة فعلية.
+التنفيذ واختبارات القبول والرفض في Semantic Analyzer وQIR وVM وBrowser Runtime اجتازت تحقق Termux المركّز 206/206 على Commit `621a5492e377607dc551cb8bd2f9b77d1103f635`؛ انظر القسم 5.27. هذا تحقق مركّز ولا يمثل full suite.
+
+
+### 5.27 تحقق EXECUTE على Termux
+
+على الفرع `audit/geometric-language-alignment` وعند Commit `621a5492e377607dc551cb8bd2f9b77d1103f635`، باستخدام Termux وNode.js `v24.22.3`، نجحت مجموعة الاختبارات المركزة ذات الملفات العشرة بنتيجة **206/206**، دون إخفاق أو إلغاء أو تخطٍ، خلال `1920.417537 ms`. شملت اختبارات سجل الأوامر، Semantic Analyzer، QIR، VM، Web Backend، Browser Runtime، Lexer/Parser وحدود التحليل.
+
+تثبت النتيجة عقد EXECUTE للأوامر المسجلة المتزامنة المسموح بها، ورفض الحالات غير الصالحة، وخفضه إلى عمليات QIR القائمة، وتنفيذه في VM وBrowser Runtime ضمن test harness. هذه ليست مجموعة الاختبارات الكاملة للمشروع ولا اختباراً إنتاجياً خارجياً. لا تثبت اكتمال PROCESS أو ACTION أو FINISH أو جميع الرموز الـ72.
