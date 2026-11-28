@@ -110,7 +110,7 @@ export function analyze(program) {
   // Register every function before analyzing bodies, enabling forward and recursive calls.
   for (const node of semanticProgram.body) if (node.type === "FunctionDeclaration") {
     if (functions.has(node.name)) report("QX3001", "Duplicate function declaration: " + node.name, node);
-    else functions.set(node.name, { node, params: node.params.map(p => ({ node: p, cell: new TypeCell(`${node.name}.${p.name}`) })), result: new TypeCell(`${node.name}.return`), returnNodes: [], valueUses: [] });
+    else functions.set(node.name, { node, params: node.params.map(p => ({ node: p, cell: new TypeCell(`${node.name}.${p.name}`) })), result: new TypeCell(`${node.name}.return`), returnNodes: [], valueReturnNodes: [], voidReturnNodes: [], valueUses: [] });
   }
 
   function declare(scope, name, cell, node, kind = "variable") {
@@ -471,7 +471,7 @@ export function analyze(program) {
   let uiScreenCount = 0;
   const uiIds = new Set();
 
-  function block(body, scope, fn = null, uiParent = null, allowScreen = false, processDepth = 0) {
+  function block(body, scope, fn = null, uiParent = null, allowScreen = false, processDepth = 0, loopDepth = 0) {
     let guaranteedReturn = false;
     for (const node of body) {
       if (uiParent && !(node.type === "GeometricStatement" && node.group === "INTERFACE_DESIGN")) {
@@ -497,7 +497,7 @@ export function analyze(program) {
             if (node.alternate) report("QX3085", "PROCESS does not allow an alternate branch", node);
             // PROCESS deliberately reuses the caller's scope: declarations made
             // in the body remain visible after the block.
-            if (hasBody && block(node.body, scope, fn, null, false, processDepth + 1)) guaranteedReturn = true;
+            if (hasBody && block(node.body, scope, fn, null, false, processDepth + 1, loopDepth)) guaranteedReturn = true;
           } else if (node.symbol === "FINISH") {
             const args = Array.isArray(node.args) ? node.args : [];
             if (args.length !== 0) {
@@ -554,11 +554,11 @@ export function analyze(program) {
           const hasBody = node.body !== null && node.body !== undefined;
           if (hasBody) {
             report("QX3028", "Geometric symbol " + node.symbol + " does not allow a body", node);
-            if (Array.isArray(node.body)) block(node.body, scope, fn, null, false, processDepth);
+            if (Array.isArray(node.body)) block(node.body, scope, fn, null, false, processDepth, loopDepth);
           }
           if (node.alternate) {
             report("QX3028", "Geometric symbol " + node.symbol + " does not allow an alternate branch", node);
-            block(Array.isArray(node.alternate) ? node.alternate : [node.alternate], scope, fn);
+            block(Array.isArray(node.alternate) ? node.alternate : [node.alternate], scope, fn, null, false, processDepth, loopDepth);
           }
           geometricArguments(node, scope);
           const args = Array.isArray(node.args) ? node.args : [];
@@ -606,8 +606,8 @@ export function analyze(program) {
         } else {
           report("QX3028", "Geometric symbol " + node.symbol + " has no approved semantic contract", node);
           geometricArguments(node, scope);
-          if (Array.isArray(node.body)) block(node.body, scope, fn, null, false, processDepth);
-          if (node.alternate) block(Array.isArray(node.alternate) ? node.alternate : [node.alternate], scope, fn, null, false, processDepth);
+          if (Array.isArray(node.body)) block(node.body, scope, fn, null, false, processDepth, loopDepth);
+          if (node.alternate) block(Array.isArray(node.alternate) ? node.alternate : [node.alternate], scope, fn, null, false, processDepth, loopDepth);
         }
         continue;
       }
@@ -615,7 +615,7 @@ export function analyze(program) {
         case "GeometricElseBranch":
           report("QX3106", "ELSE is only valid as the final branch attached to IF or ELSE_IF", node);
           for (const arg of node.args ?? []) expression(arg, scope);
-          if (Array.isArray(node.body)) block(node.body, scope, fn, null, false, processDepth);
+          if (Array.isArray(node.body)) block(node.body, scope, fn, null, false, processDepth, loopDepth);
           break;
         case "CommandStatement": command(node, scope); break;
         case "IfStatement": {
@@ -638,18 +638,88 @@ export function analyze(program) {
             }
           }
           constrain(expression(node.test, scope), ["BOOL"], node.test, "QX3026", "IF condition must be BOOL");
-          const a = block(node.consequent, scope, fn, null, false, processDepth), b = node.alternate ? block(node.alternate, scope, fn, null, false, processDepth) : false;
+          const a = block(node.consequent, scope, fn, null, false, processDepth, loopDepth), b = node.alternate ? block(node.alternate, scope, fn, null, false, processDepth, loopDepth) : false;
           if (a && b) guaranteedReturn = true;
           break;
         }
-        case "WhileStatement":
-          constrain(expression(node.test, scope), ["BOOL"], node.test, "QX3027", "WHILE condition must be BOOL");
-          block(node.body, scope, fn, null, false, processDepth); break;
+        case "WhileStatement": {
+          if (node.geometricSymbol === "LOOP") {
+            const args = node.geometricArgs ?? [];
+            if (args.length !== 1) {
+              report("QX3110", "LOOP expects exactly one BOOL condition", node);
+              args.slice(1).forEach(arg => expression(arg, scope));
+            }
+            if (!node.geometricBodyPresent) report("QX3111", "LOOP requires a body", node);
+            if (node.geometricAlternatePresent) report("QX3112", "LOOP does not allow an alternate branch", node);
+          }
+          constrain(expression(node.test, scope), ["BOOL"], node.test, "QX3027",
+            node.geometricSymbol === "LOOP" ? "LOOP condition must be BOOL" : "WHILE condition must be BOOL");
+          block(node.body, scope, fn, null, false, processDepth, loopDepth + 1);
+          break;
+        }
+        case "RepeatStatement": {
+          const args = node.geometricArgs ?? [];
+          if (args.length !== 1) {
+            report("QX3113", "REPEAT expects exactly one NUM count", node);
+            args.slice(1).forEach(arg => expression(arg, scope));
+          }
+          if (!node.geometricBodyPresent) report("QX3114", "REPEAT requires a body", node);
+          if (node.geometricAlternatePresent) report("QX3115", "REPEAT does not allow an alternate branch", node);
+          constrain(expression(node.count, scope), ["NUM"], node.count, "QX3113", "REPEAT count must be NUM");
+          block(node.body, scope, fn, null, false, processDepth, loopDepth + 1);
+          break;
+        }
+        case "BreakStatement":
+        case "ContinueStatement": {
+          const isBreak = node.type === "BreakStatement";
+          const args = node.geometricArgs ?? [];
+          if (args.length) {
+            report(isBreak ? "QX3116" : "QX3119",
+              (isBreak ? "BREAK" : "CONTINUE") + " does not accept arguments", node);
+            args.forEach(arg => expression(arg, scope));
+          }
+          if (node.geometricBodyPresent || node.geometricAlternatePresent)
+            report(isBreak ? "QX3117" : "QX3120",
+              (isBreak ? "BREAK" : "CONTINUE") + " does not allow a body or alternate", node);
+          if (loopDepth === 0)
+            report(isBreak ? "QX3118" : "QX3121",
+              (isBreak ? "BREAK" : "CONTINUE") + " is only valid inside LOOP or REPEAT", node);
+          break;
+        }
         case "ReturnStatement": {
+          if (node.geometricSymbol === "RETURN") {
+            const args = node.geometricArgs ?? [];
+            if (args.length > 1) {
+              report("QX3122", "RETURN accepts at most one value", node);
+              args.slice(1).forEach(arg => expression(arg, scope));
+            }
+            if (node.geometricBodyPresent || node.geometricAlternatePresent)
+              report("QX3123", "RETURN does not allow a body or alternate", node);
+          }
+          const hasValue = node.argument !== null && node.argument !== undefined;
           const value = expression(node.argument, scope);
           if (!fn) report("QX3035", "RETURN is only valid inside a function", node);
-          else { fn.returnNodes.push(node); join(fn.result, value, node.argument, "QX3038", `Return type conflicts with another return path in ${fn.node.name}`); }
+          else {
+            fn.returnNodes.push(node);
+            if (hasValue) {
+              fn.valueReturnNodes.push(node);
+              join(fn.result, value, node.argument, "QX3038", `Return type conflicts with another return path in ${fn.node.name}`);
+            } else {
+              fn.voidReturnNodes.push(node);
+            }
+          }
           guaranteedReturn = true; break;
+        }
+        case "ExitStatement": {
+          const args = node.geometricArgs ?? [];
+          if (args.length) {
+            report("QX3125", "EXIT does not accept arguments", node);
+            args.forEach(arg => expression(arg, scope));
+          }
+          if (node.geometricBodyPresent || node.geometricAlternatePresent)
+            report("QX3126", "EXIT does not allow a body or alternate", node);
+          guaranteedReturn = true;
+          break;
         }
         case "ExpressionStatement":
           // A bare function call may be a procedure statement; calls nested in
@@ -667,7 +737,7 @@ export function analyze(program) {
   for (const fn of functions.values()) {
     const scope = new Scope(moduleScope, "function"); fn.params.forEach(p => declare(scope, p.node.name, p.cell, p.node, "parameter"));
     const returnsAllPaths = block(fn.node.body, scope, fn);
-    if (!fn.returnNodes.length) {
+    if (!fn.valueReturnNodes.length) {
       root(fn.result).allowed = new Set(["NULL"]);
     } else if (!returnsAllPaths) {
       report("QX3032", `Function ${fn.node.name} has a return path that can fall through without a value`, fn.node);
@@ -679,7 +749,7 @@ export function analyze(program) {
   for (const fn of functions.values()) {
     if (!fn.returnNodes.length && fn.valueUses.length)
       report("QX3039", `Procedure ${fn.node.name} is used where a returned value is required`, fn.valueUses[0]);
-    if (fn.returnNodes.length && typeOf(fn.result) === "NULL")
+    if (fn.valueReturnNodes.length && typeOf(fn.result) === "NULL")
       report("QX3038", `Function ${fn.node.name} cannot return NULL as an inferable value`, fn.node);
   }
 
