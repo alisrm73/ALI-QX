@@ -113,9 +113,12 @@ test("rejects unresolved geometric symbols uniformly in statement and expression
   for (const symbol of GEOMETRIC_SYMBOLS) {
     const statement = analyze(parse(`${symbol.glyph}()`));
     assert.equal(statement.valid, false, symbol.name);
+    const statementDiagnosticCodes = symbol.group === "INTERFACE_DESIGN"
+      ? (symbol.name === "SCREEN" ? ["QX3070"] : ["QX3073"])
+      : ["QX3028"];
     assert.ok(
       statement.diagnostics.some(item =>
-        item.code === "QX3028" && item.message.includes(symbol.name)
+        statementDiagnosticCodes.includes(item.code) && item.message.includes(symbol.name)
       ),
       `statement: ${symbol.name}`
     );
