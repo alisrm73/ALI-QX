@@ -597,3 +597,11 @@ test("QIR 1.7 retains QIR 1.6 RECORD and immutable binding support", () => {
   assert.equal(module.globals.find(item => item.name === "profile").mutable, false);
   assert.deepEqual(validateQIR(module), []);
 });
+
+test("lowers COMPUTE as a pure NUM expression using existing QIR arithmetic", () => {
+  const module = compile("DATA.CREATE(total, ⧬(4 + 5))");
+  const instructions = module.initializer.blocks.flatMap(block => block.instructions);
+  assert.ok(instructions.some(item => item.opcode === "BINARY" && item.operands.operator === "+"));
+  assert.equal(instructions.some(item => item.opcode === "COMPUTE"), false);
+  assert.deepEqual(validateQIR(module), []);
+});
