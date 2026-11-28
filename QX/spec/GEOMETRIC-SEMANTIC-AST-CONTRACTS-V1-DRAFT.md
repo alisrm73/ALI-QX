@@ -641,3 +641,8 @@ node --test test/geometric-symbol-lexer.test.js test/geometric-symbol-parser.tes
 ### 5.20 المجموعة الرابعة — تنفيذ COMPUTE الأولي
 
 أضيف دعم أولي للرمز `⧬ COMPUTE` كتعبير نقي Expression-only بوسيط واحد من نوع Expression يجب أن يحل إلى NUM، وينتج NUM. يمرر QIR lowerer القيمة العددية الناتجة من التعبير الداخلي مباشرة، مع إعادة استخدام تعليمات QIR العددية الحالية دون opcode جديد أو تغيير إصدار QIR. أضيفت اختبارات Semantic Analyzer وQIR وVM وBrowser Runtime، لكنها لم تُشغّل بعد على Termux؛ لذلك الحالة `IMPLEMENTED_AWAITING_TERMUX_TESTS` وليست نجاحاً مثبتاً. تبقى الرموز EXECUTE وPROCESS وTRANSFORM وACTION وFINISH غير مكتملة دلالياً وتنفيذياً. التفاصيل في `QX/spec/GEOMETRIC-GROUP-4-INITIAL-EXECUTION-CONTRACTS-V1-PROPOSAL.md`.
+
+
+### 5.21 إصلاح مسار استدلال نوع COMPUTE
+
+أبلغ تشغيل Termux عن 184 نجاحاً و3 إخفاقات من 187 اختباراً، وكانت الإخفاقات في QIR وVM وBrowser Runtime. السبب أن `inferExpression` أثناء جمع أنواع المتغيرات العامة لم يتعرف على `⧬ COMPUTE`، رغم وجود خفض له في `lowerExpression`. أضيف دعم الاستدلال والتحقق من وسيط NUM في `inferExpression` في Commit `efc00b4213f7de1a88497f7193fef2198052a3b1`. لم يُعد تشغيل الاختبار بعد الإصلاح؛ النتيجة غير محسومة حتى تحقق Termux جديد.
