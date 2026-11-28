@@ -1065,7 +1065,7 @@ export function validateQIR(module) {
         if (inst.opcode === "LOAD") {
           if (!definedVariables.has(op.variable)) report("QIR_E_UNDECLARED_VARIABLE", "LOAD before DECLARE", inst.source);
           if (variableTypes.has(op.variable) && inst.type !== variableTypes.get(op.variable)) report("QIR_E_LOAD_TYPE", "LOAD result type differs from variable type", inst.source);
-          else if (flow?.trackedVariables.has(op.variable) && !initializedVariables.has(op.variable))
+          else if (flow?.inStates.has(block.id) && flow.trackedVariables.has(op.variable) && !initializedVariables.has(op.variable))
             report("QIR_E_UNINITIALIZED_LOAD", "Variable may be read before initialization on every incoming path", inst.source);
         }
         if (["STORE_LOCAL","STORE_GLOBAL"].includes(inst.opcode) && !definedVariables.has(op.variable))
