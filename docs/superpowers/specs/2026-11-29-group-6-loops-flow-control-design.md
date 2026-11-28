@@ -1,0 +1,193 @@
+# Group 6 — Loops & Flow Control V1 Design
+
+**Date:** 2026-11-29  
+**Repository:** `alisrm73/ALI-QX`  
+**Working branch:** `audit/geometric-language-alignment`  
+**Status:** Owner-approved semantic proposal; design document awaiting owner review before implementation  
+**Scope:** Group 6 symbols only: `⟳ LOOP`, `⟲ REPEAT`, `⤴ BREAK`, `⤵ CONTINUE`, `⤷ RETURN`, `⤶ EXIT`.
+
+## 1. Intent
+
+Define and implement predictable loop and control-transfer semantics for the six Group 6 geometric symbols. The implementation must preserve existing QX language behavior, reuse the current control-flow graph and runtime machinery wherever possible, and distinguish loop exit, loop continuation, process completion, function return, and whole-program termination.
+
+## 2. Existing implementation facts
+
+- The canonical symbol registry in `engine/qx-core/src/geometric-symbols.js` already registers all six glyphs in `LOOPS_FLOW`; the lexer emits generic `GEOMETRIC_SYMBOL` tokens.
+- The parser currently preserves these invocations as generic `GeometricStatement` nodes with arguments and an optional block.
+- The geometric AST adapter already specializes Group 5 condition statements and comparison expressions; Group 6 has no specialized AST mapping yet.
+- The language already has traditional `WHILE` and value-bearing `RETURN` statements.
+- QIR already supports `BRANCH`, `JUMP`, and `RETURN`; the QIR lowerer already lowers `WHILE` using explicit condition, body, and exit blocks.
+- The VM and browser runtime enforce a 100,000-instruction execution budget and support nested function calls.
+- The current QIR validator recognizes `BRANCH`, `JUMP`, and `RETURN` as block terminators. There is no whole-program termination opcode.
+- `FINISH` is scoped to the nearest enclosing `PROCESS`; it must remain distinct from all Group 6 transfers.
+
+These facts are the compatibility baseline. Traditional `WHILE` and `RETURN` syntax must remain supported.
+
+## 3. Goals
+
+1. Give each Group 6 symbol one explicit V1 semantic contract.
+2. Reject malformed argument lists, missing/forbidden bodies, wrong types, and invalid control-transfer contexts during semantic analysis.
+3. Lower loop control to existing `BRANCH` and `JUMP` operations.
+4. Support nested loops without confusing their break/continue targets with PROCESS or function targets.
+5. Allow geometric `RETURN` with either one value or no value for NULL-returning functions.
+6. Add a dedicated whole-program termination path for `EXIT`, including calls made from nested functions.
+7. Keep VM and browser runtime behavior aligned.
+8. Add focused regression coverage and record only test results actually observed.
+
+## 4. Non-goals
+
+- No changes to the semantics of traditional `WHILE` or traditional `RETURN` syntax beyond shared implementation needed for compatibility.
+- No labelled break/continue, multi-level loop exits, asynchronous loops, iterator/collection loops, or loop expressions.
+- No implicit type conversion for loop conditions or return values.
+- No change to `PROCESS` / `FINISH` scope or behavior.
+- No change to unrelated symbol groups, `Mathematics/`, `main`, deployment, release, or publishing.
+
+## 5. Approved symbol contracts
+
+### 5.1 `⟳ LOOP(condition) { body }`
+
+- Statement-only.
+- Exactly one argument, statically typed `BOOL`.
+- A body is required; alternate branches are forbidden.
+- The condition is evaluated before the first iteration and again before every subsequent iteration.
+- The body executes while the condition evaluates to `TRUE`.
+- A false initial condition executes the body zero times.
+- `BREAK` exits this nearest loop; `CONTINUE` returns to condition evaluation.
+
+### 5.2 `⟲ REPEAT(count) { body }`
+
+- Statement-only.
+- Exactly one argument, statically typed `NUM`.
+- A body is required; alternate branches are forbidden.
+- At runtime, the count must be a finite, non-negative safe integer. Fractional, negative, non-finite, or unsafe integer values are rejected with a runtime diagnostic.
+- The count expression is evaluated exactly once before the first iteration.
+- The body executes exactly `count` times; zero executes it zero times.
+- The existing VM/browser instruction budget remains the execution safety limit; no separate arbitrary iteration cap is introduced.
+- `BREAK` exits this nearest loop; `CONTINUE` advances the repeat counter and begins the next iteration.
+
+### 5.3 `⤴ BREAK()`
+
+- Statement-only; no arguments, body, or alternate.
+- Valid only inside a `LOOP` or `REPEAT` body.
+- Exits the nearest enclosing loop only.
+- Does not exit a PROCESS, function, or program.
+
+### 5.4 `⤵ CONTINUE()`
+
+- Statement-only; no arguments, body, or alternate.
+- Valid only inside a `LOOP` or `REPEAT` body.
+- Skips the rest of the current iteration and proceeds to the next iteration of the nearest enclosing loop.
+- For `LOOP`, the next step is condition evaluation. For `REPEAT`, the repeat counter is advanced before the next condition check.
+- Does not affect PROCESS, function, or program scope.
+
+### 5.5 `⤷ RETURN()` and `⤷ RETURN(value)`
+
+- Statement-only; no body or alternate.
+- Valid only inside a function.
+- Accepts zero or one argument.
+- A zero-argument return is valid only when the function's inferred return type is `NULL`.
+- A one-argument return participates in normal function return-type inference and must agree with all other return paths.
+- A value-returning function must not fall through without a value.
+- The existing traditional `RETURN expression` form remains valid and unchanged.
+
+### 5.6 `⤶ EXIT()`
+
+- Statement-only; no arguments, body, or alternate.
+- Valid in any executable context, including the module initializer and nested functions.
+- Terminates the entire QX program immediately, not merely the current function, PROCESS, or loop.
+- It is distinct from `BREAK`, `CONTINUE`, `RETURN`, and `FINISH`.
+
+## 6. AST design
+
+The parser continues to preserve geometric source identity in generic `GeometricStatement` nodes. The non-mutating geometric AST adapter maps valid-shape Group 6 nodes as follows:
+
+| Geometric symbol | Semantic AST |
+|---|---|
+| LOOP | `WhileStatement` with geometric-origin metadata |
+| REPEAT | `RepeatStatement` |
+| BREAK | `BreakStatement` |
+| CONTINUE | `ContinueStatement` |
+| RETURN | `ReturnStatement` (argument may be absent) |
+| EXIT | `ExitStatement` |
+
+The adapter must preserve glyph, symbol identity, original arguments, source location, and whether a body was syntactically present, so malformed forms remain diagnosable. Semantic analysis must validate the geometric metadata and source shape before QIR lowering.
+
+## 7. Semantic analysis and diagnostics
+
+Maintain independent nesting counters for loops and PROCESS bodies, plus the existing function context. Nested `IF`, `WHILE`, `LOOP`, `REPEAT`, and `PROCESS` traversal must preserve the correct contexts.
+
+Reserve a non-conflicting Group 6 diagnostic range beginning at `QX3110`, after checking the current diagnostic registry before implementation. At minimum, diagnose:
+- LOOP argument count/type, missing body, and forbidden alternate.
+- REPEAT argument count/type, missing body, and forbidden alternate.
+- REPEAT runtime count violations at execution time.
+- BREAK/CONTINUE arguments or bodies and use outside a loop.
+- RETURN excess arguments/body, use outside a function, incompatible return types, and missing value on a value-returning path.
+- EXIT arguments/body.
+
+No implicit conversions are allowed.
+
+## 8. QIR and runtime design
+
+### 8.1 LOOP
+
+Lower to a condition block, body block, and exit block using existing `BRANCH` and `JUMP`. The loop-control stack entry targets the exit block for BREAK and condition block for CONTINUE.
+
+### 8.2 REPEAT
+
+Evaluate the count once, validate it as a non-negative safe integer, and store it in a compiler-generated local counter. Lower to condition, body, advance, and exit blocks. CONTINUE targets the advance block (not the condition block), ensuring exactly one counter advance per iteration. BREAK targets the exit block. Nested loops push/pop independent target entries.
+
+### 8.3 RETURN
+
+Reuse the existing `RETURN` QIR terminator. For geometric `RETURN()`, emit a valueless `RETURN` terminator; for `RETURN(value)`, lower the value and emit the existing value-bearing terminator. Update semantic and QIR validation to accept valueless returns only for `NULL` functions. Keep traditional RETURN behavior intact.
+
+### 8.4 EXIT and QIR versioning
+
+Add a dedicated terminal opcode `HALT` for whole-program termination. Because this introduces a new QIR opcode, emit QIR version `2.0` whenever the module uses EXIT. Update QIR validation so HALT is a valid terminal instruction only in version 2.0 or later, and ensure the version-2.0 module continues to permit all previously supported QIR 1.x instructions and features.
+
+In the VM and browser runtime, HALT must propagate through nested function calls to the top-level program runner. It must not be interpreted as a normal function return or swallowed by a CALL instruction. The public execution result should report normal program termination and preserve outputs/globals produced before EXIT; no instructions after EXIT may execute.
+
+### 8.5 PROCESS interaction
+
+Extend any AST traversal used by PROCESS/FINISH lowering and global declaration collection to visit LOOP and REPEAT bodies. FINISH inside a loop nested in a PROCESS must still target the nearest PROCESS continuation. BREAK and CONTINUE inside a loop nested in a PROCESS must still target the nearest loop. EXIT must bypass all enclosing control scopes.
+
+## 9. Test strategy
+
+Add focused tests before implementation and verify each new behavior with RED→GREEN runs.
+
+- Lexer: exact glyph token identity and source locations for all six symbols.
+- Parser/AST: generic syntax preservation, valid argument/body forms, malformed syntax, and specialized AST metadata.
+- Semantic analyzer: valid/invalid contexts, BOOL LOOP condition, REPEAT NUM input, invalid repeat count handling, nested loop contexts, function-only RETURN, NULL-only valueless RETURN, and EXIT validity.
+- QIR: CFG structure, correct BREAK/CONTINUE targets for nested LOOP/REPEAT, REPEAT count evaluated once, valueless RETURN validation, and HALT/version-2.0 validation.
+- VM: zero/one/multiple repeat counts, LOOP false initially, nested loops, BREAK, CONTINUE, early RETURN, valueless RETURN, EXIT at top level and from nested calls, and no execution after EXIT.
+- Browser runtime: parity for all runtime-visible behaviors, including nested-call EXIT propagation.
+- Regression: focused suites for Groups 1–5 and existing QX parser, QIR, VM, and web backend behavior.
+
+The exact test commands and observed results must be recorded with the tested commit SHA and Node.js version. A focused pass is not a full-suite pass. Browser runtime harness tests are not external production-browser or deployment tests.
+
+## 10. Implementation boundaries and release controls
+
+- Work only in `alisrm73/ALI-QX` on `audit/geometric-language-alignment`.
+- Preserve all existing changes and commits.
+- Do not modify `Mathematics/`, unrelated groups, or other repositories.
+- Do not merge to `main`, publish, deploy, or release.
+- Commit each coherent verified implementation/documentation success independently.
+- If local test execution is unavailable through the connected GitHub workflow, do not claim tests passed. Provide the exact Termux command and commit SHA for the owner to run, then record the result only after receiving actual output.
+
+## 11. Approaches considered
+
+1. **Lower LOOP/REPEAT/BREAK/CONTINUE through existing CFG operations; add HALT only for EXIT (recommended and selected).** Reuses the established QIR control-flow model and keeps the new opcode surface minimal. The cost is a QIR 2.0 compatibility pass through validators and both runtimes.
+2. **Add dedicated opcodes for every Group 6 construct.** Rejected because it duplicates control-flow behavior already represented by BRANCH/JUMP/RETURN and expands VM/backend compatibility burden.
+3. **Implement EXIT as a special RETURN value or exception-shaped ordinary result.** Rejected because it conflates program termination with function return and risks resuming execution after a nested call.
+
+## 12. Owner decisions and implementation calls
+
+**Owner-approved on 2026-11-29:** the six symbol contracts and their scopes described in Section 5, including conditional LOOP, counted REPEAT, nearest-loop BREAK/CONTINUE, optional geometric RETURN only for NULL-returning functions, and whole-program EXIT.
+
+**Implementation calls proposed here for owner review:**
+- Use a compiler-generated local counter for REPEAT and the existing VM instruction budget as the execution bound.
+- Add QIR 2.0 with a HALT terminal opcode for EXIT.
+- Propagate HALT through nested CALL frames to the program runner.
+- Preserve the traditional WHILE and RETURN syntax.
+- Use diagnostic IDs from the QX3110 range only after confirming no collision.
+
+**Approval gate:** this design document must be reviewed and approved before source-code implementation begins.
