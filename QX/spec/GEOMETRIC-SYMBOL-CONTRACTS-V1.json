@@ -1857,11 +1857,12 @@
         "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
         "rawAst": "PRESENT",
         "specializedAst": "IMPLEMENTED_PENDING_TESTS",
-        "semanticAnalyzer": "IMPLEMENTED_PENDING_TESTS",
-        "qir": "IMPLEMENTED_PENDING_TESTS",
-        "vm": "REUSES_EXISTING_QIR_OPCODES_PENDING_TESTS",
-        "backend": "REUSES_EXISTING_QIR_RUNTIME_PENDING_TESTS",
-        "tests": "GROUP_5_REGRESSION_TESTS_ADDED_NOT_RUN"
+        "semanticAnalyzer": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
+        "qir": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
+        "vm": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
+        "backend": "VERIFIED_BY_FOCUSED_BROWSER_RUNTIME_TESTS",
+        "tests": "PASS_238_OF_238_FOCUSED_TERMUX_TESTS",
+        "testedCommit": "03dbabcd05d6d95ebbda0ae67aea4407774fce91"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -1927,11 +1928,12 @@
         "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
         "rawAst": "PRESENT",
         "specializedAst": "IMPLEMENTED_PENDING_TESTS",
-        "semanticAnalyzer": "IMPLEMENTED_PENDING_TESTS",
-        "qir": "IMPLEMENTED_PENDING_TESTS",
-        "vm": "REUSES_EXISTING_QIR_OPCODES_PENDING_TESTS",
-        "backend": "REUSES_EXISTING_QIR_RUNTIME_PENDING_TESTS",
-        "tests": "GROUP_5_REGRESSION_TESTS_ADDED_NOT_RUN"
+        "semanticAnalyzer": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
+        "qir": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
+        "vm": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
+        "backend": "VERIFIED_BY_FOCUSED_BROWSER_RUNTIME_TESTS",
+        "tests": "PASS_238_OF_238_FOCUSED_TERMUX_TESTS",
+        "testedCommit": "03dbabcd05d6d95ebbda0ae67aea4407774fce91"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -1998,11 +2000,12 @@
         "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
         "rawAst": "PRESENT",
         "specializedAst": "IMPLEMENTED_PENDING_TESTS",
-        "semanticAnalyzer": "IMPLEMENTED_PENDING_TESTS",
-        "qir": "IMPLEMENTED_PENDING_TESTS",
-        "vm": "REUSES_EXISTING_QIR_OPCODES_PENDING_TESTS",
-        "backend": "REUSES_EXISTING_QIR_RUNTIME_PENDING_TESTS",
-        "tests": "GROUP_5_REGRESSION_TESTS_ADDED_NOT_RUN"
+        "semanticAnalyzer": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
+        "qir": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
+        "vm": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
+        "backend": "VERIFIED_BY_FOCUSED_BROWSER_RUNTIME_TESTS",
+        "tests": "PASS_238_OF_238_FOCUSED_TERMUX_TESTS",
+        "testedCommit": "03dbabcd05d6d95ebbda0ae67aea4407774fce91"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -2068,11 +2071,12 @@
         "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
         "rawAst": "PRESENT",
         "specializedAst": "IMPLEMENTED_PENDING_TESTS",
-        "semanticAnalyzer": "IMPLEMENTED_PENDING_TESTS",
-        "qir": "IMPLEMENTED_PENDING_TESTS",
-        "vm": "REUSES_EXISTING_QIR_OPCODES_PENDING_TESTS",
-        "backend": "REUSES_EXISTING_QIR_RUNTIME_PENDING_TESTS",
-        "tests": "GROUP_5_REGRESSION_TESTS_ADDED_NOT_RUN"
+        "semanticAnalyzer": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
+        "qir": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
+        "vm": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
+        "backend": "VERIFIED_BY_FOCUSED_BROWSER_RUNTIME_TESTS",
+        "tests": "PASS_238_OF_238_FOCUSED_TERMUX_TESTS",
+        "testedCommit": "03dbabcd05d6d95ebbda0ae67aea4407774fce91"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -2138,11 +2142,12 @@
         "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
         "rawAst": "PRESENT",
         "specializedAst": "IMPLEMENTED_PENDING_TESTS",
-        "semanticAnalyzer": "IMPLEMENTED_PENDING_TESTS",
-        "qir": "IMPLEMENTED_PENDING_TESTS",
-        "vm": "REUSES_EXISTING_QIR_OPCODES_PENDING_TESTS",
-        "backend": "REUSES_EXISTING_QIR_RUNTIME_PENDING_TESTS",
-        "tests": "GROUP_5_REGRESSION_TESTS_ADDED_NOT_RUN"
+        "semanticAnalyzer": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
+        "qir": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
+        "vm": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
+        "backend": "VERIFIED_BY_FOCUSED_BROWSER_RUNTIME_TESTS",
+        "tests": "PASS_238_OF_238_FOCUSED_TERMUX_TESTS",
+        "testedCommit": "03dbabcd05d6d95ebbda0ae67aea4407774fce91"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -2208,11 +2213,12 @@
         "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
         "rawAst": "PRESENT",
         "specializedAst": "IMPLEMENTED_PENDING_TESTS",
-        "semanticAnalyzer": "IMPLEMENTED_PENDING_TESTS",
-        "qir": "IMPLEMENTED_PENDING_TESTS",
-        "vm": "REUSES_EXISTING_QIR_OPCODES_PENDING_TESTS",
-        "backend": "REUSES_EXISTING_QIR_RUNTIME_PENDING_TESTS",
-        "tests": "GROUP_5_REGRESSION_TESTS_ADDED_NOT_RUN"
+        "semanticAnalyzer": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
+        "qir": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
+        "vm": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
+        "backend": "VERIFIED_BY_FOCUSED_BROWSER_RUNTIME_TESTS",
+        "tests": "PASS_238_OF_238_FOCUSED_TERMUX_TESTS",
+        "testedCommit": "03dbabcd05d6d95ebbda0ae67aea4407774fce91"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -5538,6 +5544,32 @@
         "Ten focused test files only; this is not evidence that the full project test suite passed.",
         "Browser Runtime execution is established within the repository test harness; no external production browser or deployment test is claimed.",
         "The result verifies FINISH V1 under the approved nearest-PROCESS continuation contract; it does not establish completion of all 72 geometric symbols or the full QX implementation.",
+        "No merge to main or deployment was performed."
+      ]
+    },
+    {
+      "date": "2026-11-29",
+      "scope": "Focused Group 5 Conditions & Decisions V1 regression verification across AST adapter, Semantic Analyzer, QIR lowering/validation, VM, Web Backend, Browser Runtime, geometric symbol lexer/parser and parser boundaries; includes cross-group regressions for Groups 1–4.",
+      "branch": "audit/geometric-language-alignment",
+      "testedCommit": "03dbabcd05d6d95ebbda0ae67aea4407774fce91",
+      "environment": "Termux",
+      "nodeVersion": "v24.22.3",
+      "workingDirectory": "~/ALI-QX-geometric-worktree/engine/qx-core",
+      "testCommand": "node --test test/geometric-ast-adapter.test.js test/semantic-analyzer.test.js test/qir.test.js test/vm.test.js test/web-backend.test.js test/web-backend-runtime.test.js test/geometric-symbol-lexer.test.js test/geometric-symbol-parser.test.js test/lexer-parser.test.js test/lexer-parser-boundaries.test.js",
+      "tests": 238,
+      "pass": 238,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "durationMs": 1998.527499,
+      "result": "PASS",
+      "includedCoverage": "Group 5 IF/ELSE_IF/ELSE AST adaptation and branch-chain semantics; BOOL condition validation; EQUAL NUM/TXT/BOOL and GREATER/LESS NUM/TXT comparisons; rejection of invalid branch chains and unsupported types; QIR lowering through existing BINARY/BRANCH/JUMP operations; VM and Browser Runtime test-harness execution; FINISH inside IF/PROCESS regression; existing cross-group geometric and lexer/parser regressions.",
+      "limitations": [
+        "Ten focused test files only; this is not evidence that the full project test suite passed.",
+        "Browser Runtime execution is established within the repository test harness; no external production browser or deployment test is claimed.",
+        "Lexer/parser tokenization and parsing are covered by existing generic geometric-symbol and parser-boundary tests; this result does not claim independent runtime verification of all 72 geometric symbols.",
+        "The result verifies the approved Group 5 V1 scope only; EQUAL LIST comparison remains unsupported.",
         "No merge to main or deployment was performed."
       ]
     }
