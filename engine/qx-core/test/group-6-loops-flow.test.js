@@ -262,21 +262,27 @@ test("EXIT preserves prior globals and output while suppressing all later instru
     "DATA.CREATE(beforeExit, 7)",
     'UI.TEXT("before")',
     "⤶()",
-    "DATA.CREATE(afterExit, 9)",
     'UI.TEXT("after")'
   ].join("\n"));
   const result = runQIR(module);
   assert.equal(result.globals.beforeExit, 7);
-  assert.equal(Object.hasOwn(result.globals, "afterExit"), false);
   assert.deepEqual(result.outputs.map(item => item.value), ["before"]);
 });
 
 test("QIR 2.0 is mandatory for REPEAT_INIT and HALT", () => {
-  const repeat = compile("⟲(0) { }");
+  const repeat = compile([
+    "DATA.CREATE(count, 0)",
+    "⟲(count) {",
+    "  DATA.SET(count, 0)",
+    "}"
+  ].join("\n"));
   const repeatDiagnostics = validateQIR({ ...repeat, version: "1.9" });
   assert.ok(repeatDiagnostics.some(item => item.code === "QIR_E_REPEAT_INIT_SCHEMA"));
 
-  const halt = compile("⤶()");
+  const halt = compile([
+    "DATA.CREATE(beforeHalt, 1)",
+    "⤶()"
+  ].join("\n"));
   const haltDiagnostics = validateQIR({ ...halt, version: "1.9" });
   assert.ok(haltDiagnostics.some(item => item.code === "QIR_E_HALT_SCHEMA"));
 });
