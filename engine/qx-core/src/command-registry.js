@@ -12,6 +12,12 @@ export const COMMAND_DOMAINS = Object.freeze([
   Object.freeze({ id: "QX", aliases: Object.freeze(["QX", "المحرك"]), kind: "system" })
 ]);
 
+const statementExecutableIds = new Set([
+  "DATA.CREATE", "DATA.SET", "DATA.SET_GLOBAL", "DATA.COUNT",
+  "PROCESS.ADD", "PROCESS.CALCULATE", "PROCESS.COMPARE",
+  "UI.SHOW", "UI.TEXT", "UI.TREE"
+]);
+
 const definitions = [
   ["DATA", "CREATE", "إنشاء"],
   ["DATA", "SET", "تعيين"],
@@ -121,6 +127,7 @@ export const COMMAND_REGISTRY = Object.freeze(definitions.map(([domain, name, ar
                 result: Object.freeze({ kind: "value", type: "TXT", asynchronous: true })
               })
           : null,
+    statementExecutable: statementExecutableIds.has(domain + "." + name),
     signatureStatus: (domain === "DATA" && ["CREATE", "SET", "SET_GLOBAL", "ADD", "REMOVE", "COUNT"].includes(name)) ||
       (domain === "PROCESS" && (name === "ADD" || name === "CALCULATE" || name === "COMPARE")) ||
       (domain === "UI" && (name === "SHOW" || name === "TEXT" || name === "TREE")) ||
