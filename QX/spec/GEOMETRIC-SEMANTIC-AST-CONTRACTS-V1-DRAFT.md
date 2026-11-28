@@ -1344,3 +1344,12 @@ node --test test/geometric-symbol-lexer.test.js test/geometric-symbol-parser.tes
 على الفرع `audit/geometric-language-alignment` وعند Commit `621a5492e377607dc551cb8bd2f9b77d1103f635`، باستخدام Termux وNode.js `v24.22.3`، نجحت مجموعة الاختبارات المركزة ذات الملفات العشرة بنتيجة **206/206**، دون إخفاق أو إلغاء أو تخطٍ، خلال `1920.417537 ms`. شملت اختبارات سجل الأوامر، Semantic Analyzer، QIR، VM، Web Backend، Browser Runtime، Lexer/Parser وحدود التحليل.
 
 تثبت النتيجة عقد EXECUTE للأوامر المسجلة المتزامنة المسموح بها، ورفض الحالات غير الصالحة، وخفضه إلى عمليات QIR القائمة، وتنفيذه في VM وBrowser Runtime ضمن test harness. هذه ليست مجموعة الاختبارات الكاملة للمشروع ولا اختباراً إنتاجياً خارجياً. لا تثبت اكتمال PROCESS أو ACTION أو FINISH أو جميع الرموز الـ72.
+
+
+### 5.28 عقد PROCESS والتحقق المركّز
+
+اعتمد الرمز `⧫ PROCESS` كتعليمة Statement-only بلا وسائط، مع body إلزامي ورفض alternate branch. ينفذ body بالتتابع في النطاق الدلالي الحالي دون إنشاء Scope جديد؛ لذلك تظل تعريفات المتغيرات مرئية بعد الكتلة وفق قواعد التعريف القائمة. لا يعيد PROCESS قيمة مستقلة. الاستخدام كتعبير مرفوض بـ`QX3028`، والوسائط بـ`QX3083`، وغياب body بـ`QX3084`، وalternate branch بـ`QX3085`.
+
+يحتفظ AST بعقدة `GeometricStatement` العامة وبقائمة body كما أنتجها Parser؛ لا يتطلب PROCESS specialized AST node. أضيفت اختبارات قبول ورفض تثبت الوسائط والكتلة والموضع، واستمرار رؤية التعريفات بعد الكتلة.
+
+على Termux وNode.js `v24.22.3`، عند Commit `b5ee35f3a6b897c6a37e5bf1f320378c839d1bbd`، نجحت مجموعة الاختبارات المركزة ذات الملفات العشرة بنتيجة **214/214**، 0 إخفاق، خلال `1880.438152 ms`. تتضمن المجموعة اختبارات Semantic Analyzer وQIR وVM وBrowser Runtime والـlexer/parser واختبارات الحدود. هذه ليست full suite ولا اختباراً إنتاجياً خارج test harness؛ ولا تثبت اكتمال ACTION أو FINISH أو جميع الرموز الـ72.
