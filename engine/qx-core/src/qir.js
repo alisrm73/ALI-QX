@@ -569,7 +569,22 @@ class ModuleLowerer {
   collectGlobals() {
     const variables = new Map();
     const functions = new Map([...this.functionsByName].map(([name, fn]) => [name, fn]));
-    for (const node of this.program.body) {
+    // PROCESS is transparent to module scope. Collect declarations from its
+    // body before lowering so commands inside the block can resolve globals.
+    const moduleStatements = [];
+    const collectProcessBody = statements => {
+      for (const statement of statements ?? []) {
+        if (statement.type === "GeometricStatement" &&
+            statement.group === "EXECUTION_PROCESSING" && statement.symbol === "PROCESS" &&
+            Array.isArray(statement.body)) {
+          collectProcessBody(statement.body);
+        } else {
+          moduleStatements.push(statement);
+        }
+      }
+    };
+    collectProcessBody(this.program.body);
+    for (const node of moduleStatements) {
       let name = null, type = null;
       if (node.type === "CommandStatement") {
         const command = resolveCommand(node.domain, node.command);
