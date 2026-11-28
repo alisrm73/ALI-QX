@@ -1163,7 +1163,7 @@ export function validateQIR(module) {
           const parameters = action?.signature?.parameters ?? [];
           const argumentsMatch = Boolean(action) && args.length === parameters.length &&
             parameters.every((parameter, index) => parameter.types?.includes(valueTypes.get(args[index])));
-          if (module.version !== "1.9" || !action || !action.enabled || action.execution !== "SYNC" ||
+          if (!["1.9", "2.0"].includes(module.version) || !action || !action.enabled || action.execution !== "SYNC" ||
               !argumentsMatch || inst.result || inst.type ||
               Object.keys(op).sort().join(",") !== "action,arguments")
             report("QIR_E_ACTION_SCHEMA", "ACTION_CALL requires QIR 1.9 and an enabled registered synchronous action signature", inst.source);
