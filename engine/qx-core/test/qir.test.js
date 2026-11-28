@@ -618,3 +618,20 @@ test("lowers TRANSFORM through QIR 1.8 CAST with explicit primitive types", () =
   assert.deepEqual(instructions.filter(item => item.opcode === "CAST").map(item => item.type), ["TXT", "NUM", "BOOL"]);
   assert.deepEqual(validateQIR(module), []);
 });
+
+
+test("lowers EXECUTE through existing QIR operations without an EXECUTE opcode", () => {
+  const module = compile([
+    '⟁("DATA.CREATE", total, 2)',
+    '⟁("PROCESS.ADD", total, 3)',
+    '⟁("UI.SHOW", total)'
+  ].join("\\n"));
+  assert.equal(module.version, "1.2");
+  const instructions = module.initializer.blocks.flatMap(block => block.instructions);
+  assert.ok(instructions.some(item => item.opcode === "DECLARE" && item.operands.name === "total"));
+  assert.ok(instructions.some(item => item.opcode === "BINARY" && item.operands.operator === "+"));
+  assert.ok(instructions.some(item => item.opcode === "COMMAND_CALL" && item.operands.command === "UI.SHOW"));
+  assert.equal(instructions.some(item => item.operands?.command === "EXECUTE"), false);
+  assert.deepEqual(validateQIR(module), []);
+  assert.deepEqual(parseQIR(serializeQIR(module)), module);
+});
