@@ -1490,15 +1490,29 @@
       ],
       "outputType": "NUM",
       "allowsBody": false,
-      "allowedContexts": "UNSPECIFIED",
-      "preconditions": "UNSPECIFIED",
-      "validationRules": "UNSPECIFIED",
+      "allowedContexts": [
+        "NUMERIC_EXPRESSION"
+      ],
+      "preconditions": [
+        "exactly one argument",
+        "argument resolves to NUM"
+      ],
+      "validationRules": [
+        "reject zero or multiple arguments",
+        "reject non-NUM argument",
+        "expression-only; reject statement form",
+        "pure evaluation; no side effects"
+      ],
       "relations": "UNSPECIFIED",
-      "astEffect": "UNSPECIFIED",
-      "qirLowering": "UNSPECIFIED",
-      "vmRequirements": "UNSPECIFIED",
-      "backendRequirements": "UNSPECIFIED",
-      "possibleErrors": "UNSPECIFIED",
+      "astEffect": "PRESERVE_GEOMETRIC_CALL_EXPRESSION_AS_NUMERIC_EXPRESSION",
+      "qirLowering": "LOWER_ARGUMENT_DIRECTLY_TO_EXISTING_QIR_NUMERIC_VALUE; NO_NEW_OPCODE",
+      "vmRequirements": "EXISTING_NUMERIC_QIR_RUNTIME",
+      "backendRequirements": "EXISTING_NUMERIC_QIR_BROWSER_RUNTIME",
+      "possibleErrors": [
+        "QX3028",
+        "QX3005",
+        "QIR_E_GEOMETRIC_ARGUMENT"
+      ],
       "requiredTests": [
         "registry identity and Unicode sequence",
         "Lexer tokenization and source locations",
@@ -1513,12 +1527,12 @@
         "lexer": "PRESENT_NOT_RUNTIME_VERIFIED",
         "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
         "rawAst": "PRESENT",
-        "specializedAst": "UNSPECIFIED",
-        "semanticAnalyzer": "UNSUPPORTED",
-        "qir": "UNSUPPORTED",
-        "vm": "NOT_REACHED",
-        "backend": "NOT_REACHED",
-        "tests": "LEXER_AND_PARSER_TESTS_PRESENT_NOT_RUN; SYMBOL_SPECIFIC_SEMANTIC_QIR_RUNTIME_TESTS_ABSENT"
+        "specializedAst": "NOT_REQUIRED_GENERIC_EXPRESSION_NODE",
+        "semanticAnalyzer": "IMPLEMENTED_AWAITING_TERMUX_TESTS",
+        "qir": "IMPLEMENTED_AWAITING_TERMUX_TESTS",
+        "vm": "EXISTING_QIR_NUMERIC_RUNTIME_AWAITING_GROUP_4_TESTS",
+        "backend": "EXISTING_QIR_NUMERIC_BROWSER_RUNTIME_AWAITING_GROUP_4_TESTS",
+        "tests": "FOCUSED_TESTS_ADDED_NOT_YET_RUN"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
