@@ -616,3 +616,15 @@ test("accepts only registered synchronous ACTION calls with valid signatures", (
     '⧮("UI.DISPLAY", {value: 1})'
   ]) assert.equal(check(source).valid, false, source);
 });
+
+
+test("FINISH is statement-only, requires a PROCESS context, and accepts no arguments or body", () => {
+  const valid = check(["⧫() {", "  ⧯()", "}"].join("\n"));
+  assert.equal(valid.valid, true, JSON.stringify(valid.diagnostics));
+  for (const source of ["⧯()", "⧫() { ⧯(1) }", "⧫() { ⧯() { UI.SHOW(1) } }", "DATA.CREATE(value, ⧯())"]) {
+    const result = check(source);
+    assert.equal(result.valid, false, source);
+  }
+  assert.ok(check("⧯()").diagnostics.some(item => item.code === "QX3092"));
+  assert.ok(check("⧫() { ⧯(1) }").diagnostics.some(item => item.code === "QX3090"));
+});
