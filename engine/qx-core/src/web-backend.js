@@ -15,11 +15,8 @@ const LIMITS = Object.freeze({ maxInstructions: 100000, maxCallDepth: 128, maxLi
 function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[ch]);
 }
-function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPermissions = []) {
-  const localActionRegistry = [{
-    id: "UI.DISPLAY", handler: "UI.SHOW", requiredPermissions: ["ui.display"],
-    execution: "SYNC", enabled: true
-  }];
+function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPermissions = [], actionDefinitions = []) {
+  const localActionRegistry = actionDefinitions;
   const resolveAction = id => localActionRegistry.find(action => action.id === id) ?? null;
   const isPermissionGranted = (action, permissions) =>
     Boolean(action) && action.requiredPermissions.every(permission => permissions.includes(permission));
@@ -252,7 +249,7 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
   for(const item of module.globals){const v=globals.get(item.id);if(v!==UNINITIALIZED)result[item.name]=clone(v);}
   return {globals:result,outputs,instructionCount};
 }
-function browserEntry(module, runProgram, combiningClassEntries, uiLock, uiRegistry, grantedPermissions) {
+function browserEntry(module, runProgram, combiningClassEntries, uiLock, uiRegistry, grantedPermissions, actionDefinitions) {
 const root=document.getElementById("qx-output");
 const status=document.getElementById("qx-status");
 const runButton=document.getElementById("qx-run-button");
@@ -261,7 +258,7 @@ function run() {
   else if(Array.isArray(root.children))root.children.length=0;
   status.textContent="Running QX program…";
   try {
-    const result=runProgram(module, combiningClassEntries, uiLock, uiRegistry, grantedPermissions);
+    const result=runProgram(module, combiningClassEntries, uiLock, uiRegistry, grantedPermissions, actionDefinitions);
     status.textContent="Execution completed";
     for(const item of result.outputs||[]){
       if(item.component==="TEXT"){
@@ -354,7 +351,7 @@ export function generateWebAssets(qir, options = {}) {
   if(!Array.isArray(grantedPermissions)||grantedPermissions.some(permission=>typeof permission!=="string"||!ACTION_REGISTRY.some(action=>action.requiredPermissions.includes(permission)))||new Set(grantedPermissions).size!==grantedPermissions.length)
     throw new QXWebBuildError("QX_WEB_INVALID_ACTION_PERMISSIONS","grantedPermissions must contain unique registered permission ids");
   const json=serializeQIR(qir).replace(/</g,"\\u003c");
-  const appJS="const module = "+json+";\\nconst combiningClasses = "+JSON.stringify([...COMBINING_CLASS.entries()])+";\\nconst uiLock = "+JSON.stringify(uiLock)+";\\nconst uiRegistry = "+JSON.stringify(uiRegistry)+";\\nconst actionPermissions = "+JSON.stringify(grantedPermissions)+";\\n("+browserEntry.toString()+")(module, ("+browserRun.toString()+"), combiningClasses, uiLock, uiRegistry, actionPermissions);\\n";
+  const appJS="const module = "+json+";\\nconst combiningClasses = "+JSON.stringify([...COMBINING_CLASS.entries()])+";\\nconst uiLock = "+JSON.stringify(uiLock)+";\\nconst uiRegistry = "+JSON.stringify(uiRegistry)+";\\nconst actionPermissions = "+JSON.stringify(grantedPermissions)+";\\nconst actionDefinitions = "+JSON.stringify(ACTION_REGISTRY)+";\\n("+browserEntry.toString()+")(module, ("+browserRun.toString()+"), combiningClasses, uiLock, uiRegistry, actionPermissions, actionDefinitions);\\n";
   const html=[
     "<!doctype html>","<html lang=\"en\"><head>","<meta charset=\"utf-8\">",
     "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
