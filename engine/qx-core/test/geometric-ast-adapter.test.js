@@ -111,7 +111,11 @@ test("rejects non-Program input without mutating caller data", () => {
 
 test("rejects malformed or unsupported geometric symbols in statement and expression positions", () => {
   for (const symbol of GEOMETRIC_SYMBOLS) {
-    const statement = analyze(parse(`${symbol.glyph}()`));
+    // EXIT is a supported zero-argument statement; test rejection with an invalid argument.
+    const statementSource = symbol.name === "EXIT"
+      ? `${symbol.glyph}(1)`
+      : `${symbol.glyph}()`;
+    const statement = analyze(parse(statementSource));
     assert.equal(statement.valid, false, symbol.name);
     const statementHasSymbolDiagnostic = statement.diagnostics.some(item =>
       item.message.includes(symbol.name)
@@ -123,7 +127,7 @@ test("rejects malformed or unsupported geometric symbols in statement and expres
       `statement: ${symbol.name}`
     );
     assert.throws(
-      () => lowerToQIR(parse(`${symbol.glyph}()`), statement),
+      () => lowerToQIR(parse(statementSource), statement),
       error => error.code === "QIR_E_SEMANTIC_ERRORS"
     );
 
