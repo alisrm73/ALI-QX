@@ -319,3 +319,38 @@ test("rejects bodies for Group 2 symbols whose contracts forbid blocks", () => {
     item.code === "QX3028" && item.message.includes("body")
   ));
 });
+
+test("maps Group 5 condition chains and comparison calls without mutating the parser AST", () => {
+  const raw = parse([
+    "⟡(⟤(score, 1)) {",
+    "  UI.SHOW(TRUE)",
+    "}",
+    "⟣(⟥(score, 1)) {",
+    "  UI.SHOW(FALSE)",
+    "}",
+    "⟢() {",
+    "  UI.SHOW(TRUE)",
+    "}",
+    "DATA.CREATE(isLess, ⟦(score, 3))"
+  ].join("\n"));
+  const adapted = adaptGeometricAst(raw);
+  const conditional = adapted.body[0];
+
+  assert.equal(conditional.type, "IfStatement");
+  assert.equal(conditional.geometricSymbol, "IF");
+  assert.equal(conditional.test.type, "BinaryExpression");
+  assert.equal(conditional.test.operator, "==");
+  assert.equal(conditional.test.geometricOperator, "EQUAL");
+  assert.equal(conditional.alternate[0].type, "IfStatement");
+  assert.equal(conditional.alternate[0].geometricSymbol, "ELSE_IF");
+  assert.equal(conditional.alternate[0].geometricAttached, true);
+  assert.equal(conditional.alternate[0].test.operator, ">");
+  assert.equal(conditional.alternate[0].geometricAlternate.symbol, "ELSE");
+  assert.equal(conditional.alternate[0].alternate.length, 1);
+  assert.equal(adapted.body[1].args[1].type, "BinaryExpression");
+  assert.equal(adapted.body[1].args[1].operator, "<");
+
+  assert.equal(raw.body[0].type, "GeometricStatement");
+  assert.equal(raw.body[0].args[0].type, "GeometricCallExpression");
+  assert.equal(raw.body[0].alternate.symbol, "ELSE_IF");
+});
