@@ -13,6 +13,7 @@ export { GEOMETRIC_SYMBOLS, GEOMETRIC_SYMBOL_BY_GLYPH } from "./geometric-symbol
 export { Lexer, QXLexError, tokenize } from "./lexer.js";
 export { Parser, QXParseError, parse } from "./parser.js";
 export { COMMAND_DOMAINS, COMMAND_REGISTRY, isCommandEnabled, resolveCommand } from "./command-registry.js";
+export { ACTION_REGISTRY, isActionEnabled, isPermissionGranted, resolveAction } from "./action-registry.js";
 export { analyze } from "./semantic-analyzer.js";
 export { adaptGeometricAst } from "./geometric-ast-adapter.js";
 export { lowerToQIR, validateQIR, serializeQIR, parseQIR } from "./qir.js";
