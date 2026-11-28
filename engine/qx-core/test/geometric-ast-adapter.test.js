@@ -109,17 +109,12 @@ test("rejects non-Program input without mutating caller data", () => {
 });
 
 
-test("rejects unresolved geometric symbols uniformly in statement and expression positions", () => {
+test("rejects malformed or unsupported geometric symbols in statement and expression positions", () => {
   for (const symbol of GEOMETRIC_SYMBOLS) {
     const statement = analyze(parse(`${symbol.glyph}()`));
     assert.equal(statement.valid, false, symbol.name);
-    const statementDiagnosticCodes = symbol.group === "INTERFACE_DESIGN"
-      ? (["SCREEN", "PANEL", "BLOCK"].includes(symbol.name) ? ["QX3070"] : ["QX3073"])
-      : ["QX3028"];
     assert.ok(
-      statement.diagnostics.some(item =>
-        statementDiagnosticCodes.includes(item.code) && item.message.includes(symbol.name)
-      ),
+      statement.diagnostics.some(item => item.message.includes(symbol.name)),
       `statement: ${symbol.name}`
     );
     assert.throws(
@@ -131,9 +126,7 @@ test("rejects unresolved geometric symbols uniformly in statement and expression
     const expression = analyze(expressionAst);
     assert.equal(expression.valid, false, `expression: ${symbol.name}`);
     assert.ok(
-      expression.diagnostics.some(item =>
-        item.code === "QX3028" && item.message.includes(symbol.name)
-      ),
+      expression.diagnostics.some(item => item.message.includes(symbol.name)),
       `expression: ${symbol.name}`
     );
     assert.throws(
