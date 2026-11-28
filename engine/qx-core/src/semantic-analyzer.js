@@ -613,7 +613,7 @@ export function analyze(program) {
       }
       switch (node.type) {
         case "GeometricElseBranch":
-          report("QX3105", "ELSE is only valid as the final branch attached to IF or ELSE_IF", node);
+          report("QX3106", "ELSE is only valid as the final branch attached to IF or ELSE_IF", node);
           for (const arg of node.args ?? []) expression(arg, scope);
           if (Array.isArray(node.body)) block(node.body, scope, fn, null, false, processDepth);
           break;
