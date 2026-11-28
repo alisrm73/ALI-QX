@@ -566,6 +566,10 @@ test("rejects malformed, noncanonical, disabled, asynchronous, and expression-on
     '⟁("INTEGRATION.REQUEST", "demo", "lookup", "{}")',
     '⟁("DATA.ADD", [1], 2)',
     '⟁("UNKNOWN.COMMAND", 1)',
+    '⟁("البيانات.إنشاء", total, 1)',
+    '⟁("DATA.CREATE")',
+    '⟁("UI.TEXT", 42)',
+    'DATA.CREATE(value, ⟁("UI.SHOW", "text"))',
     '⟁("UI.SHOW", "text") { UI.TEXT("body") }'
   ]) {
     const result = check(source);
