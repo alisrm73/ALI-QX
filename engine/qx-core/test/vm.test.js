@@ -498,9 +498,13 @@ test("executes geometric IF, ELSE_IF, ELSE and EQUAL/GREATER/LESS comparisons", 
     "⟢() {",
     '  DATA.SET(result, "less")',
     "}",
-    "DATA.CREATE(isLess, ⟦(score, 8))"
+    "DATA.CREATE(isLess, ⟦(score, 8))",
+    "DATA.CREATE(boolEqual, ⟤(TRUE, TRUE))",
+    'DATA.CREATE(textGreater, ⟥("b", "a"))'
   ].join("\n"));
   const result = runQIR(module).globals;
   assert.equal(result.result, "greater");
   assert.equal(result.isLess, true);
+  assert.equal(result.boolEqual, true);
+  assert.equal(result.textGreater, true);
 });
