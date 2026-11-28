@@ -125,7 +125,7 @@
         "remainingShape": "DEFINED_BY_GROUP_1_V1_SECTIONS_12_1_TO_12_11"
       },
       "qirLowering": "EMIT_NORMALIZED_FIELD_SCHEMA_IN_COMPILE_TIME_METADATA_ONLY; NO_EXECUTABLE_INSTRUCTIONS.",
-      "vmRequirements": "NO_RUNTIME EXECUTION; schema is not an allocated object.",
+      "vmRequirements": "NO_RUNTIME_EXECUTION; schema is not an allocated object.",
       "backendRequirements": "NO_RUNTIME_EXECUTION; optional read-only metadata API is outside V1.",
       "possibleErrors": "Wrong arity; non-record/empty schema; duplicate field; unsupported or non-literal type label; body present; duplicate shared declaration name.",
       "requiredTests": [
@@ -200,7 +200,7 @@
         "nodeType": "CoreEntityDeclaration",
         "remainingShape": "DEFINED_BY_GROUP_1_V1_SECTIONS_12_1_TO_12_11"
       },
-      "qirLowering": "EMIT_RESOLVED_CORE_TO_FORM_REFERENCE_IN_COMPILE_TIME_METADATA_ONLY; NO_EXECUTABLE INSTRUCTIONS.",
+      "qirLowering": "EMIT_RESOLVED_CORE_TO_FORM_REFERENCE_IN_COMPILE_TIME_METADATA_ONLY; NO_EXECUTABLE_INSTRUCTIONS.",
       "vmRequirements": "NO_RUNTIME_EXECUTION; CORE does not instantiate an entity.",
       "backendRequirements": "NO_RUNTIME_EXECUTION; optional read-only metadata API is outside V1.",
       "possibleErrors": "Wrong arity; non-Identifier arguments; duplicate shared declaration name; unresolved FORM; reference to non-FORM; body present.",
@@ -276,7 +276,7 @@
         "nodeType": "ComponentDeclaration",
         "remainingShape": "DEFINED_BY_GROUP_1_V1_SECTIONS_12_1_TO_12_11"
       },
-      "qirLowering": "EMIT_RESOLVED_SEED_TO_CORE_REFERENCE_IN_COMPILE_TIME_METADATA_ONLY; NO_EXECUTABLE INSTRUCTIONS.",
+      "qirLowering": "EMIT_RESOLVED_SEED_TO_CORE_REFERENCE_IN_COMPILE_TIME_METADATA_ONLY; NO_EXECUTABLE_INSTRUCTIONS.",
       "vmRequirements": "NO_RUNTIME_EXECUTION; SEED does not instantiate or register a runtime component.",
       "backendRequirements": "NO_RUNTIME_EXECUTION; optional read-only metadata API is outside V1.",
       "possibleErrors": "Wrong arity; non-Identifier arguments; duplicate shared declaration name; unresolved CORE; reference to non-CORE; body present.",
@@ -352,7 +352,7 @@
         "nodeType": "RootSelectionDeclaration",
         "remainingShape": "DEFINED_BY_GROUP_1_V1_SECTIONS_12_1_TO_12_11"
       },
-      "qirLowering": "EMIT_RESOLVED_ROOT_SEED_REFERENCE_IN_COMPILE_TIME_METADATA_ONLY; NO_EXECUTABLE INSTRUCTIONS.",
+      "qirLowering": "EMIT_RESOLVED_ROOT_SEED_REFERENCE_IN_COMPILE_TIME_METADATA_ONLY; NO_EXECUTABLE_INSTRUCTIONS.",
       "vmRequirements": "NO_RUNTIME_EXECUTION; ROOT is not a VM entry instruction.",
       "backendRequirements": "NO_RUNTIME_EXECUTION; optional read-only metadata API is outside V1.",
       "possibleErrors": "Wrong arity; non-Identifier target; missing/duplicate ROOT; unresolved target; target is FORM or CORE; body present.",
@@ -428,7 +428,7 @@
         "nodeType": "IdentityDeclaration",
         "remainingShape": "DEFINED_BY_GROUP_1_V1_SECTIONS_12_1_TO_12_11"
       },
-      "qirLowering": "EMIT_NORMALIZED_IMMUTABLE_IDENTITY_IN_COMPILE_TIME_METADATA_ONLY; NO_EXECUTABLE INSTRUCTIONS.",
+      "qirLowering": "EMIT_NORMALIZED_IMMUTABLE_IDENTITY_IN_COMPILE_TIME_METADATA_ONLY; NO_EXECUTABLE_INSTRUCTIONS.",
       "vmRequirements": "NO_RUNTIME_EXECUTION; no identity generation, mutation, or reassignment.",
       "backendRequirements": "NO_RUNTIME_EXECUTION; optional read-only metadata API is outside V1.",
       "possibleErrors": "Wrong arity; invalid target kind; duplicate identity on target; invalid/empty literal; unsafe number; duplicate normalized identity value; body present.",
