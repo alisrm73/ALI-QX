@@ -1,0 +1,259 @@
+# Group 1 — Creation & Definition: Contract Proposal (V1)
+
+**Status:** Proposal for owner review — NOT APPROVED  
+**Branch:** `audit/geometric-language-alignment`  
+**Scope:** The six Group 1 symbols only: ORIGIN, FORM, CORE, SEED, ROOT, IDENTITY.  
+**Change boundary:** This document is a proposal only. It does not modify the symbol-contract JSON, source code, grammar, AST implementation, Semantic Analyzer, QIR, VM, Web Backend, or tests. No semantic decision is adopted by this document.
+
+## 1. Purpose
+
+Prepare the unresolved semantic-contract decisions for Group 1 in a form that can be reviewed and approved individually. The existing parser and AST adapter recognize these symbols, but the Semantic Analyzer intentionally blocks them with QX3028 while their semantic contracts remain unspecified. This proposal must not be interpreted as permission to remove that guard or lower these declarations to QIR.
+
+## 2. Decisions already approved
+
+The following items are carried forward as existing owner decisions; this proposal does not reopen them.
+
+### 2.1 Constitutional function
+
+| Glyph | Symbol | Approved high-level function |
+|---|---|---|
+| ⬡ | ORIGIN | Create a new element |
+| ⬢ | FORM | Define an element structure |
+| ◈ | CORE | Define a core entity |
+| ⬣ | SEED | Create a new component |
+| ⬠ | ROOT | Designate/select the root element |
+| ⟐ | IDENTITY | Define an element identity |
+
+These meanings are intentionally distinct. Do not collapse ORIGIN into SEED, FORM into CORE, or ROOT into IDENTITY.
+
+### 2.2 Usage position
+
+All six symbols are **STATEMENT_ONLY**. Their use as expressions is invalid. This does not decide argument count, argument types, result values, body policy, declaration context, ordering, relationships, or runtime behavior.
+
+### 2.3 AST architecture
+
+The owner-approved AST architecture is a shared `DefinitionDeclaration` parent with these specialized nodes:
+
+| Symbol | Specialized AST node |
+|---|---|
+| ORIGIN | `OriginDeclaration` |
+| FORM | `FormDefinition` |
+| CORE | `CoreEntityDeclaration` |
+| SEED | `ComponentDeclaration` |
+| ROOT | `RootSelectionDeclaration` |
+| IDENTITY | `IdentityDeclaration` |
+
+The adapter preserves the original parser AST and source/syntax metadata. This architectural mapping does not approve the remaining node shape or semantic behavior.
+
+## 3. Current implementation boundary
+
+Facts confirmed in the current branch:
+
+- Registry entries and Unicode glyphs exist.
+- Grammar V1 recognizes generic geometric invocations and optional structural blocks.
+- The AST adapter maps the six symbols to the approved specialized nodes under `DefinitionDeclaration`.
+- Semantic Analyzer rejects unresolved Group 1 declarations with `QX3028`.
+- QIR lowering remains unsupported for these declarations; VM and backend execution are therefore not reached.
+- Existing focused AST-adapter evidence is historical and does not establish positive semantic acceptance, QIR lowering, or runtime behavior.
+
+**Required safety invariant:** keep the QX3028 guard and QIR block in place until the owner approves complete contracts and the corresponding implementation and tests are completed.
+
+## 4. Decisions required for every symbol
+
+The following dimensions remain unresolved. They must be decided per symbol; do not assume one symbol inherits another symbol's signature or behavior.
+
+| Dimension | Decision required |
+|---|---|
+| Semantic role | Exact compile-time and/or runtime responsibility beyond the approved high-level function |
+| Argument count | Zero, one, multiple, or a precisely defined alternative |
+| Argument schema | Identifier, expression, named fields, or another explicitly specified syntax |
+| Input types | Allowed QX types and any constraints |
+| Output/result | No value, declaration/binding, typed value, or another defined result |
+| Body | Required, forbidden, or optional; exact body grammar and contents |
+| Alternate branch | Whether an alternate branch is forbidden or has a defined meaning |
+| Allowed context | Module/top-level only, inside a definition body, nested declaration context, or another explicitly defined scope |
+| Name resolution | Declaration names, reference rules, duplicate detection, and forward-reference policy |
+| Ordering | Whether declarations must precede use, whether forward references are allowed, and whether ordering constraints exist |
+| Scope and uniqueness | Module/project/local scope, single or multiple instances, and collision rules |
+| Relationships | Any explicit containment, ownership, composition, dependency, inheritance, or reference semantics; none are implied today |
+| Lifecycle and mutability | Whether the declaration is immutable, replaceable, extendable, or has a lifecycle |
+| Diagnostics | Stable error conditions and diagnostic codes for invalid forms and contexts |
+| AST shape | Required fields and invariants of each specialized node |
+| QIR lowering | Compile-time-only declaration handling, QIR declaration metadata, runtime instruction, or another explicit design |
+| VM / Web Backend | Required runtime representation and parity, or explicit statement that no runtime action exists |
+| Compatibility | QIR version impact and compatibility with existing programs |
+
+## 5. Symbol-specific decision sheets
+
+### 5.1 ORIGIN — ⬡
+
+**Approved:** create a new element.  
+**Unresolved:** what qualifies as an “element”; whether ORIGIN introduces a named declaration; required arguments and their types; whether it owns a body; declaration scope; uniqueness; whether it creates a compile-time symbol or runtime entity; how other declarations may refer to it.
+
+Questions for owner decision:
+1. Is ORIGIN a named declaration, an anonymous creation operation, or another construct?
+2. If named, what exact syntax identifies the name?
+3. Is a body allowed, and if so, what may it contain?
+4. Is the created element compile-time structure only, or does it require runtime representation?
+
+No option is selected here.
+
+### 5.2 FORM — ⬢
+
+**Approved:** define an element structure.  
+**Unresolved:** whether FORM names a type/schema/template; member declaration syntax; allowed member types; whether fields are required or optional; whether nested FORM declarations are allowed; extension/redefinition rules; and whether a FORM creates an instance (not implied by “define a structure”).
+
+Questions for owner decision:
+1. Does FORM define a reusable structural type, a concrete element layout, a template, or another construct?
+2. Are members declared in a required body, through arguments, or both?
+3. Which member forms and QX types are legal?
+4. Are duplicate member names, forward type references, and nested structures allowed?
+
+No option is selected here.
+
+### 5.3 CORE — ◈
+
+**Approved:** define a core entity.  
+**Unresolved:** what “core entity” means in the language model; whether it is a distinct declaration category or a specialized element; required name and attributes; body policy; uniqueness; relation to ORIGIN and FORM; and whether it is executable or compile-time only.
+
+Questions for owner decision:
+1. What distinguishes CORE from ORIGIN and FORM in enforceable language semantics?
+2. Is CORE a unique project/module-level declaration or can multiple CORE declarations exist?
+3. What attributes or body content, if any, define it?
+4. What references may target a CORE declaration?
+
+No option is selected here.
+
+### 5.4 SEED — ⬣
+
+**Approved:** create a new component.  
+**Unresolved:** what a component is; whether SEED declares a component type, creates a component instance, or registers a component; required name/configuration; body policy; component lifecycle; uniqueness; and any relationship to FORM or CORE.
+
+Questions for owner decision:
+1. Is SEED a component declaration, instantiation, registration, or a distinct concept?
+2. Does it require a name, a component kind, configuration, or other arguments?
+3. Is its body a component definition, initialization content, or disallowed?
+4. Are repeated seeds permitted, and how are component identity and lifecycle handled?
+
+No option is selected here.
+
+### 5.5 ROOT — ⬠
+
+**Approved:** designate/select the root element.  
+**Unresolved:** what entity may be selected; whether the root is unique per module/project/program; whether ROOT declares or references an existing element; name/reference syntax; scope; whether selection must occur after declaration; and behavior when no root or multiple roots exist.
+
+Questions for owner decision:
+1. Is ROOT a reference to an already declared element or does it create/designate one?
+2. Is there exactly one root per program, project, module, or another scope?
+3. Can the root be changed or reassigned?
+4. Are forward references permitted, and what happens if the selected element does not exist?
+
+No option is selected here.
+
+### 5.6 IDENTITY — ⟐
+
+**Approved:** define an element identity.  
+**Unresolved:** whether identity is a name, key, typed identifier, identity declaration, or identity assignment; uniqueness scope; value domain; mutability; generation/assignment rules; and whether identity is intrinsic to an element or externally attached.
+
+Questions for owner decision:
+1. What is the identity value's type and syntax?
+2. Is identity unique globally, per project, per module, or only within a parent element?
+3. Is identity immutable after declaration or can it be reassigned?
+4. Is IDENTITY declared independently or attached to a specific ORIGIN/CORE/SEED/FORM declaration?
+
+No option is selected here.
+
+## 6. Cross-symbol relationships — no assumptions
+
+The following relationships are **not approved** and must not be inferred from the symbol names or high-level functions:
+
+- ORIGIN creates the parent of SEED.
+- FORM is the schema used by CORE or SEED.
+- CORE must contain ORIGIN, FORM, or SEED.
+- ROOT must point to CORE or ORIGIN.
+- IDENTITY is automatically generated by ORIGIN/SEED or attached to every declaration.
+- Any inheritance, composition, ownership, dependency, invocation, or lifecycle chain among the six symbols.
+
+If any relationship is desired, it must be explicitly specified with direction, cardinality, scope, validation rules, and error behavior.
+
+## 7. Candidate design dimensions (options, not recommendations)
+
+These are neutral decision axes for discussion. They are not defaults and none is selected.
+
+### 7.1 Declaration placement
+- **A — Module-level only:** declarations are legal only at the module/project declaration level.
+- **B — Nested declarations:** declarations may appear inside explicitly approved definition bodies.
+- **C — Both:** module-level and selected nested contexts are legal, with per-symbol restrictions.
+
+### 7.2 Body policy
+- **A — No body:** the declaration is fully described by its argument list.
+- **B — Required body:** the body carries the declaration's members/content.
+- **C — Optional body:** both forms are legal, with clearly specified equivalence or differences.
+
+This choice must be made independently per symbol.
+
+### 7.3 Name/reference model
+- **A — Declare by identifier:** the symbol introduces a new name.
+- **B — Reference by identifier:** the symbol targets an existing declaration.
+- **C — Mixed:** the symbol declares or references different entities according to an explicitly specified argument schema.
+
+### 7.4 Declaration ordering
+- **A — Sequential:** references may target only declarations already encountered.
+- **B — Forward references:** references may target declarations later in the same allowed scope.
+- **C — Multi-pass resolution:** declarations are collected first and relationships resolved in a defined later pass.
+
+### 7.5 Execution model
+- **A — Compile-time only:** the declaration affects symbol/type/project metadata and emits no runtime action.
+- **B — QIR metadata:** the declaration is represented in QIR metadata but has no VM instruction.
+- **C — Runtime entity:** the declaration lowers to explicit QIR/runtime behavior.
+
+The chosen model may differ by symbol. No runtime behavior is authorized by this proposal.
+
+## 8. Required approval record before implementation
+
+For each of the six symbols, approval must identify at minimum:
+
+1. Exact usage position (already statement-only; confirm if unchanged).
+2. Exact argument count and argument schema.
+3. Input types and validation rules.
+4. Output/result type or explicit no-result behavior.
+5. Body and alternate-branch policy.
+6. Allowed contexts and scope.
+7. Name resolution, uniqueness, ordering, and forward-reference policy.
+8. Explicit relationships and cardinalities, or an explicit statement that none exist.
+9. AST node fields and invariants.
+10. QIR/VM/Web Backend execution model.
+11. Required diagnostics and positive/negative tests.
+
+Partial approval of one symbol does not approve the other five. Approval of a high-level description does not authorize implementation until the complete executable contract is specified.
+
+## 9. Implementation and verification gate
+
+After the owner approves the complete contracts:
+
+1. Update the canonical symbol-contract JSON for only the approved Group 1 symbols.
+2. Implement semantic validation while preserving the approved AST architecture and original syntax metadata.
+3. Define QIR behavior and version impact before enabling lowering.
+4. Implement VM and Web Backend behavior only if the approved execution model requires it.
+5. Add positive and negative tests for syntax, semantic constraints, scope, ordering, relationships, QIR validation, and runtime behavior as applicable.
+6. Run the focused Termux test set and record exact branch, tested commit, Node version, command, counts, duration, and working-tree state.
+7. Keep unresolved symbols blocked with QX3028; do not enable partial semantics by inference.
+
+## 10. Source references inspected
+
+- `QX/spec/GEOMETRIC-SYMBOL-CONTRACTS-V1.json` — six Group 1 symbol entries and current blocked statuses.
+- `QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md` — generic geometric invocation and optional body grammar.
+- `QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md` — owner-approved AST architecture, statement-only decision, and QX3028 boundary.
+- `QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md` — engine compatibility context.
+- `engine/qx-core/src/geometric-symbols.js` — registry and Unicode identities.
+- `engine/qx-core/src/geometric-ast-adapter.js` — specialized AST mapping.
+- `engine/qx-core/test/geometric-ast-adapter.test.js` — existing AST and rejection-path coverage.
+- `engine/qx-core/src/semantic-analyzer.js` — current QX3028 blocking behavior.
+
+## 11. Change and verification record
+
+- This is a new proposal document only.
+- No canonical contracts, source files, grammar, AST, tests, or runtime files were modified.
+- No tests were run because no executable source or contract changed.
+- No Group 1 semantic behavior is approved by this proposal.
+- No merge to `main` or deployment was performed.
