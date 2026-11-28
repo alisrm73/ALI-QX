@@ -70,4 +70,37 @@
 
 ## 7. حالة التنفيذ الحالية
 
-أُضيفت تغييرات المصدر والاختبارات المركزة على الفرع الحالي. لم تُشغّل اختبارات Node/Termux بعد على هذه التغييرات؛ لا يوجد ادعاء نجاح اختبار، ولا يوجد دليل Browser Runtime جديد. لا دمج إلى `main` ولا نشر.
+أُضيفت تغييرات المصدر والاختبارات المركزة على الفرع الحالي. أُجري تشغيل الاختبارات المركزة على Termux بتاريخ 2026-11-29، وسُجلت النتيجة أدناه. لا دمج إلى `main` ولا نشر.
+
+## 8. نتيجة التحقق المركّز — 2026-11-29
+
+**النتيجة: PASS — 238/238.**
+
+| البند | القيمة |
+|---|---|
+| الفرع | `audit/geometric-language-alignment` |
+| Commit المختبَر | `03dbabcd05d6d95ebbda0ae67aea4407774fce91` |
+| البيئة | Termux |
+| Node.js | `v24.22.3` |
+| مجلد التشغيل | `~/ALI-QX-geometric-worktree/engine/qx-core` |
+| عدد ملفات الاختبار | 10 |
+| الاختبارات | 238 |
+| الناجحة | 238 |
+| الفاشلة | 0 |
+| الملغاة / المتجاوزة | 0 / 0 |
+| المدة | `1998.527499 ms` |
+
+الأمر المنفذ:
+
+```bash
+node --test test/geometric-ast-adapter.test.js test/semantic-analyzer.test.js test/qir.test.js test/vm.test.js test/web-backend.test.js test/web-backend-runtime.test.js test/geometric-symbol-lexer.test.js test/geometric-symbol-parser.test.js test/lexer-parser.test.js test/lexer-parser-boundaries.test.js
+```
+
+**التغطية المثبتة:** تحويل AST لرموز IF/ELSE_IF/ELSE، والتحقق الدلالي من سلاسل الفروع وشروط BOOL، ومقارنات EQUAL للأنواع NUM/TXT/BOOL وGREATER/LESS للأنواع NUM/TXT، ورفض الحالات غير الصالحة والأنواع غير المدعومة، وخفض QIR عبر BINARY/BRANCH/JUMP الحالية، وتنفيذ VM وBrowser Runtime ضمن test harness، إضافة إلى اختبارات FINISH داخل IF/PROCESS والانحدارات المشتركة للمجموعات السابقة.
+
+**القيود:**
+- هذا تشغيل مركّز لعشرة ملفات، وليس تشغيل مجموعة الاختبارات الكاملة للمشروع.
+- تحقق Browser Runtime محصور في test harness داخل المستودع؛ لا يوجد ادعاء باختبار متصفح إنتاجي خارجي أو نشر.
+- تغطي اختبارات lexer/parser مسارات الرموز الهندسية العامة وحدود المحلل؛ ولا تثبت التحقق التنفيذي المستقل من جميع الرموز الهندسية الـ72.
+- يثبت التشغيل نطاق المجموعة الخامسة V1 فقط؛ تبقى مقارنة EQUAL للقوائم LIST غير مدعومة.
+- لم يحدث دمج إلى `main` أو نشر.
