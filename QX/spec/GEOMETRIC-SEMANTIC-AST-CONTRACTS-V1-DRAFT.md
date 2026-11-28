@@ -1330,3 +1330,10 @@ node --test test/geometric-symbol-lexer.test.js test/geometric-symbol-parser.tes
 ### 5.25 إعادة تحقق TRANSFORM بعد إصلاح توقع Browser Runtime
 
 على الفرع `audit/geometric-language-alignment`، عند Commit `88951687436208ebb37f859535e0a5698a490fa7`، وباستخدام Termux وNode.js `v24.22.3`، تحقق المستخدم من التوقع المصحح في `test/web-backend-runtime.test.js` ثم شغّل الاختبار المحدد: `node --test --test-name-pattern="browser runtime executes explicit TRANSFORM conversions through QIR 1.8" test/web-backend-runtime.test.js`. النتيجة 1/1 نجاح، 0 إخفاق، والمدة `493.596423 ms`. التشغيل المركّز السابق كان 190/191 بسبب هذا التوقع وحده؛ لا نسجل نتيجة 191/191 ولا نعيد وصف المجموعة السابقة كنجاح كامل. الاختبار المستهدف يثبت Browser Runtime بعد إصلاح assertion فقط، ولا يثبت اكتمال المجموعة الرابعة أو جميع الرموز الـ72.
+
+
+### 5.26 عقد EXECUTE — توجيه أمر مسجل
+
+اعتمد المستخدم الصيغة `⟁ EXECUTE(commandId: StringLiteral, ...commandArguments)` كتعليمة Statement-only. يجب أن يطابق الوسيط الأول حرفياً معرّفاً قانونياً في `COMMAND_REGISTRY` بالشكل `DOMAIN.COMMAND`، وأن يكون الأمر مفعّلاً، ذا توقيع معتمد وغير فارغ، ومتزامناً، وموسوماً `statementExecutable`. تُمرر الوسائط المتبقية إلى عقدة `CommandStatement` المنطقية للأمر، وتُطبق قواعده الدلالية القائمة دون تجاوز قواعد النطاق أو الثبات أو أنواع الوسائط. يرفض EXECUTE الأوامر المجهولة أو غير القانونية أو المعطلة أو المعلقة أو expression-only أو غير المتزامنة، ويرفض body وalternate branch. لا ينفذ نصاً اعتباطياً ولا يضيف AST node متخصصاً؛ تبقى العقدة النحوية العامة `GeometricStatement`.
+
+التنفيذ الأولي أضيف إلى Semantic Analyzer واختبارات الرفض والقبول، لكن لم تُشغّل اختبارات Termux بعد. لذلك تبقى الحالة `IMPLEMENTED_AWAITING_TERMUX_VERIFICATION` ولا يُسجل نجاح تشغيلي قبل وصول نتيجة فعلية.
