@@ -1,0 +1,34 @@
+name: QX Group 6 validation
+
+on:
+  push:
+    branches:
+      - "audit/geometric-language-alignment"
+    paths:
+      - "engine/qx-core/**"
+  pull_request:
+    branches:
+      - "main"
+    paths:
+      - "engine/qx-core/**"
+      - ".github/workflows/group6-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  qx-core:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node.js 24.22.3
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.3"
+      - name: Install dependencies
+        working-directory: engine/qx-core
+        run: npm ci
+      - name: Run QX core test suite
+        working-directory: engine/qx-core
+        run: npm test
