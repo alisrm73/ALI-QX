@@ -1349,8 +1349,8 @@
         "label": "التنفيذ والمعالجة | Group 4: Execution & Processing"
       },
       "constitutionalFunction": "تنفيذ أمر — Execute a command",
-      "semanticRole": "UNSPECIFIED",
-      "usagePosition": "UNSPECIFIED",
+      "semanticRole": "COMMAND_EXECUTION_ENTRY",
+      "usagePosition": "STATEMENT_ONLY",
       "acceptsArguments": "UNSPECIFIED",
       "argumentSchema": "UNSPECIFIED",
       "inputTypes": "UNSPECIFIED",
@@ -1414,8 +1414,8 @@
         "label": "التنفيذ والمعالجة | Group 4: Execution & Processing"
       },
       "constitutionalFunction": "معالجة البيانات — Process data",
-      "semanticRole": "UNSPECIFIED",
-      "usagePosition": "UNSPECIFIED",
+      "semanticRole": "CONTEXTUAL_DATA_PROCESSING",
+      "usagePosition": "STATEMENT_ONLY",
       "acceptsArguments": "UNSPECIFIED",
       "argumentSchema": "UNSPECIFIED",
       "inputTypes": "UNSPECIFIED",
@@ -1479,13 +1479,17 @@
         "label": "التنفيذ والمعالجة | Group 4: Execution & Processing"
       },
       "constitutionalFunction": "إجراء عملية حسابية — Perform a computation",
-      "semanticRole": "UNSPECIFIED",
-      "usagePosition": "UNSPECIFIED",
-      "acceptsArguments": "UNSPECIFIED",
-      "argumentSchema": "UNSPECIFIED",
-      "inputTypes": "UNSPECIFIED",
-      "outputType": "UNSPECIFIED",
-      "allowsBody": "UNSPECIFIED",
+      "semanticRole": "PURE_NUMERIC_COMPUTATION",
+      "usagePosition": "EXPRESSION_ONLY",
+      "acceptsArguments": "YES",
+      "argumentSchema": [
+        "Expression"
+      ],
+      "inputTypes": [
+        "NUM"
+      ],
+      "outputType": "NUM",
+      "allowsBody": false,
       "allowedContexts": "UNSPECIFIED",
       "preconditions": "UNSPECIFIED",
       "validationRules": "UNSPECIFIED",
@@ -1544,8 +1548,8 @@
         "label": "التنفيذ والمعالجة | Group 4: Execution & Processing"
       },
       "constitutionalFunction": "تحويل البيانات — Transform data",
-      "semanticRole": "UNSPECIFIED",
-      "usagePosition": "UNSPECIFIED",
+      "semanticRole": "PURE_VALUE_TRANSFORMATION",
+      "usagePosition": "EXPRESSION_ONLY",
       "acceptsArguments": "UNSPECIFIED",
       "argumentSchema": "UNSPECIFIED",
       "inputTypes": "UNSPECIFIED",
@@ -1609,8 +1613,8 @@
         "label": "التنفيذ والمعالجة | Group 4: Execution & Processing"
       },
       "constitutionalFunction": "تنفيذ إجراء — Perform an action",
-      "semanticRole": "UNSPECIFIED",
-      "usagePosition": "UNSPECIFIED",
+      "semanticRole": "SIDE_EFFECTING_ACTION",
+      "usagePosition": "STATEMENT_ONLY",
       "acceptsArguments": "UNSPECIFIED",
       "argumentSchema": "UNSPECIFIED",
       "inputTypes": "UNSPECIFIED",
@@ -1674,8 +1678,8 @@
         "label": "التنفيذ والمعالجة | Group 4: Execution & Processing"
       },
       "constitutionalFunction": "إنهاء عملية — Finish an operation",
-      "semanticRole": "UNSPECIFIED",
-      "usagePosition": "UNSPECIFIED",
+      "semanticRole": "CURRENT_OPERATION_TERMINATION",
+      "usagePosition": "STATEMENT_ONLY",
       "acceptsArguments": "UNSPECIFIED",
       "argumentSchema": "UNSPECIFIED",
       "inputTypes": "UNSPECIFIED",
