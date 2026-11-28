@@ -604,3 +604,19 @@ test("browser runtime requires an explicit host grant for ACTION", () => {
   assert.ok(output);
   assert.equal(output.children[0].textContent, "ready");
 });
+
+
+test("browser runtime FINISH exits the nearest PROCESS and resumes the parent", () => {
+  const project = buildWebProject([
+    "⧫() {", '  UI.SHOW("outer-before")', "  ⧫() {", '    UI.SHOW("inner-before")',
+    "    ⧯()", '    UI.SHOW("inner-after")', "  }", '  UI.SHOW("outer-after-inner")',
+    "  ⧯()", '  UI.SHOW("outer-after-finish")', "}", 'UI.SHOW("outside")'
+  ].join("\n"));
+  const makeNode = () => ({ children: [], textContent: "", className: "", append(...items) { this.children.push(...items); } });
+  const nodes = new Map([["qx-output", makeNode()], ["qx-status", makeNode()]]);
+  const document = { getElementById: id => nodes.get(id), createElement: () => makeNode() };
+  vm.runInNewContext(project.files["app.js"], { document });
+  assert.equal(nodes.get("qx-status").textContent, "Execution completed");
+  const shown = nodes.get("qx-output").children.filter(node => node.className === "qx-ui-show").map(node => node.children[0].textContent);
+  assert.deepEqual(shown, ["outer-before", "inner-before", "outer-after-inner", "outside"]);
+});
