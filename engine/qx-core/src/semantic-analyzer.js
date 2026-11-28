@@ -1,4 +1,5 @@
 import { resolveCommand } from "./command-registry.js";
+import { resolveAction } from "./action-registry.js";
 import { adaptGeometricAst } from "./geometric-ast-adapter.js";
 
 const TYPES = new Set(["TXT", "NUM", "BOOL", "LIST", "RECORD"]);
@@ -427,6 +428,33 @@ export function analyze(program) {
     }, scope);
   }
 
+  function action(node, scope) {
+    const args = Array.isArray(node.args) ? node.args : [];
+    if (node.body !== null && node.body !== undefined) report("QX3086", "ACTION does not allow a body", node);
+    if (node.alternate) report("QX3086", "ACTION does not allow an alternate branch", node);
+    const actionNode = args[0];
+    const actionId = actionNode?.type === "StringLiteral" ? actionNode.value : null;
+    const registered = resolveAction(actionId);
+    if (!registered || registered.id !== actionId || !registered.enabled ||
+        registered.execution !== "SYNC" || !registered.signature) {
+      report("QX3087", "ACTION requires an enabled, registered synchronous action id", actionNode ?? node);
+      args.slice(1).forEach(arg => expression(arg, scope));
+      return;
+    }
+    if (args.length !== registered.signature.parameters.length + 1) {
+      report("QX3088", "ACTION " + actionId + " has an invalid argument count", node);
+      args.slice(1).forEach(arg => expression(arg, scope));
+      return;
+    }
+    if (node.body !== null && node.body !== undefined || node.alternate) {
+      args.slice(1).forEach(arg => expression(arg, scope));
+      return;
+    }
+    const value = expression(args[1], scope);
+    constrain(value, registered.signature.parameters[0].types, args[1],
+      "QX3089", "ACTION argument does not match the registered action signature");
+  }
+
   let uiScreenCount = 0;
   const uiIds = new Set();
 
@@ -443,6 +471,8 @@ export function analyze(program) {
         if (node.group === "EXECUTION_PROCESSING") {
           if (node.symbol === "EXECUTE") {
             execute(node, scope);
+          } else if (node.symbol === "ACTION") {
+            action(node, scope);
           } else if (node.symbol === "PROCESS") {
             const args = Array.isArray(node.args) ? node.args : [];
             const hasBody = Array.isArray(node.body);
