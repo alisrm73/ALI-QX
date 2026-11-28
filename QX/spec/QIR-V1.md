@@ -1,5 +1,5 @@
 # مواصفة QIR V1
-**QX Intermediate Representation — Versions 1.0–1.7**
+**QX Intermediate Representation — Versions 1.0–1.8**
 
 - الحالة: المواصفة المعتمدة لـ QIR V1، والتنفيذ البرمجي متاح في `engine/qx-core/src/qir.js` مع اختبارات القبول في `engine/qx-core/test/qir.test.js`.
 - النطاق: المرحلة الثالثة من ALI-QX.
