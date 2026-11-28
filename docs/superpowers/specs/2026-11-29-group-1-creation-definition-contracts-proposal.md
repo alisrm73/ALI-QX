@@ -28,7 +28,7 @@ These meanings are intentionally distinct. Do not collapse ORIGIN into SEED, FOR
 
 ### 2.2 Usage position
 
-All six symbols are **STATEMENT_ONLY**. Their use as expressions is invalid. This does not decide argument count, argument types, result values, body policy, declaration context, ordering, relationships, or runtime behavior.
+All six symbols are **STATEMENT_ONLY**. Their use as expressions is invalid. Their exact argument, type, body, context, relationship, ordering, and compile-time-only rules are defined in the approved V1 contract in Section 12.
 
 ### 2.3 AST architecture
 
@@ -58,9 +58,9 @@ Facts confirmed in the current branch:
 
 **Implementation boundary:** the previous QX3028 guard is no longer a design approval gate. It may be replaced only as each part of the approved semantic contract is implemented and covered by focused tests. QIR lowering remains blocked until validated declaration metadata and validator support are implemented. No runtime instructions or side effects are permitted.
 
-## 4. Decisions required for every symbol
+## 4. Preliminary decision dimensions — superseded by Section 12
 
-The following dimensions remain unresolved. They must be decided per symbol; do not assume one symbol inherits another symbol's signature or behavior.
+The following list records the questions that motivated the design. These dimensions are no longer unresolved for V1; the controlling answers are specified in Sections 12.1–12.11.
 
 | Dimension | Decision required |
 |---|---|
@@ -211,33 +211,18 @@ The chosen model may differ by symbol. No runtime behavior is authorized by this
 
 ## 8. Approval record and design authority
 
-For each of the six symbols, approval must identify at minimum:
-
-1. Exact usage position (already statement-only; confirm if unchanged).
-2. Exact argument count and argument schema.
-3. Input types and validation rules.
-4. Output/result type or explicit no-result behavior.
-5. Body and alternate-branch policy.
-6. Allowed contexts and scope.
-7. Name resolution, uniqueness, ordering, and forward-reference policy.
-8. Explicit relationships and cardinalities, or an explicit statement that none exist.
-9. AST node fields and invariants.
-10. QIR/VM/Web Backend execution model.
-11. Required diagnostics and positive/negative tests.
-
-Partial approval of one symbol does not approve the other five. Approval of a high-level description does not authorize implementation until the complete executable contract is specified.
+Sections 12.1–12.11 are the controlling V1 design for all six Group 1 symbols. The decision authority and implementation scope are recorded in Section 12.13. The contract is approved at the design level only; implementation, QIR validation, and test evidence remain separate completion gates.
 
 ## 9. Implementation and verification sequence
 
 The approved contract is implemented in this order:
 
-1. Update the canonical symbol-contract JSON for only the approved Group 1 symbols.
+1. The six canonical Group 1 contract entries have been updated to reflect the approved V1 design.
 2. Implement semantic validation while preserving the approved AST architecture and original syntax metadata.
-3. Define QIR behavior and version impact before enabling lowering.
-4. Implement VM and Web Backend behavior only if the approved execution model requires it.
-5. Add positive and negative tests for syntax, semantic constraints, scope, ordering, relationships, QIR validation, and runtime behavior as applicable.
-6. Run the focused Termux test set and record exact branch, tested commit, Node version, command, counts, duration, and working-tree state.
-7. Keep unresolved symbols blocked with QX3028; do not enable partial semantics by inference.
+3. Add deterministic QIR declaration metadata and validator support; do not emit executable instructions.
+4. Add positive and negative tests for syntax, semantic constraints, scope, ordering, relationships, and QIR metadata validation.
+5. Run the focused Termux test set and record exact branch, tested commit, Node version, command, counts, duration, and working-tree state.
+6. Keep VM and Web Backend runtime execution disabled for Group 1; read-only metadata exposure remains outside V1.
 
 ## 10. Source references inspected
 
@@ -252,10 +237,10 @@ The approved contract is implemented in this order:
 
 ## 11. Change and verification record
 
-- This is a new proposal document only.
-- No canonical contracts, source files, grammar, AST, tests, or runtime files were modified.
-- No tests were run because no executable source or contract changed.
-- No Group 1 semantic behavior is approved by this proposal.
+- The V1 design in Section 12 is approved under the engineering authority recorded in Section 12.13.
+- The six Group 1 canonical JSON entries were updated; other symbol entries were preserved.
+- No semantic analyzer, QIR, VM, Web Backend, grammar, AST, or test source implementation has yet been changed.
+- No positive semantic or QIR tests have been run; the existing QX3028 rejection behavior remains in source.
 - No merge to `main` or deployment was performed.
 
 ## 12. Resolved V1 signature proposal — replaces the preliminary option axes
