@@ -1242,4 +1242,11 @@ QIR 1.8 يحتفظ بميزات الإصدارات السابقة، بما في�
 
 ### 17.20 خفض EXECUTE إلى أوامر QIR المسجلة
 
-يقبل `⟁ EXECUTE` معرّف أمر قانونياً حرفياً في وسيط `StringLiteral` أول، ثم وسائط الأمر المسجل. يتحقق lowerer مرة أخرى من أن الأمر موجود ومفعّل وله توقيع معتمد وموسوم `statementExecutable` ومتزامن، ثم يمرر عقدة `CommandStatement` مكافئة إلى `lowerCommand`. ينتج عن ذلك تعليمات QIR الحالية الخاصة بالأمر (مثل `DECLARE` و`STORE_GLOBAL` و`BINARY` و`COMMAND_CALL`)؛ لا توجد تعليمة `EXECUTE` ولا يتغير إصدار QIR. لا يقبل lowerer body أو alternate branch أو أي أمر غير معتمد. تستمر VM وBrowser Runtime باستخدام عمليات QIR القائمة، ولا تنفذان نصاً ديناميكياً. أضيفت اختبارات QIR وVM وBrowser Runtime، ولم تُشغّل على Termux بعد؛ لذلك لا يسجل هذا القسم نجاحاً تنفيذياً.
+يقبل `⟁ EXECUTE` معرّف أمر قانونياً حرفياً في وسيط `StringLiteral` أول، ثم وسائط الأمر المسجل. يتحقق lowerer مرة أخرى من أن الأمر موجود ومفعّل وله توقيع معتمد وموسوم `statementExecutable` ومتزامن، ثم يمرر عقدة `CommandStatement` مكافئة إلى `lowerCommand`. ينتج عن ذلك تعليمات QIR الحالية الخاصة بالأمر (مثل `DECLARE` و`STORE_GLOBAL` و`BINARY` و`COMMAND_CALL`)؛ لا توجد تعليمة `EXECUTE` ولا يتغير إصدار QIR. لا يقبل lowerer body أو alternate branch أو أي أمر غير معتمد. تستمر VM وBrowser Runtime باستخدام عمليات QIR القائمة، ولا تنفذان نصاً ديناميكياً. أضيفت اختبارات QIR وVM وBrowser Runtime، واجتازت مجموعة Termux المركزة 206/206 على Commit `621a5492e377607dc551cb8bd2f9b77d1103f635`؛ انظر القسم 17.21.
+
+
+### 17.21 دليل تحقق EXECUTE على Termux
+
+على Termux باستخدام Node.js `v24.22.3`، وعند Commit `621a5492e377607dc551cb8bd2f9b77d1103f635` من الفرع `audit/geometric-language-alignment`، نجحت مجموعة الاختبارات المركزة ذات الملفات العشرة بنتيجة **206/206**، 0 إخفاق، خلال `1920.417537 ms`. تضمنت التغطية سجل الأوامر، Semantic Analyzer، خفض QIR والتحقق منه، VM، Web Backend، Browser Runtime، Lexer/Parser واختبارات الحدود.
+
+يثبت ذلك تنفيذ EXECUTE للأوامر المسجلة المسموح بها عبر عمليات QIR القائمة، دون Opcode مستقل، مع اختبارات VM وBrowser Runtime داخل test harness. هذه ليست full suite ولا اختبار نشر إنتاجي. لا تثبت اكتمال PROCESS أو ACTION أو FINISH أو جميع الرموز الهندسية الـ72.
