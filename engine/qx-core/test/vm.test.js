@@ -437,3 +437,15 @@ test("executes EXECUTE commands through existing VM operations", () => {
   assert.equal(result.outputs[0].component, "SHOW");
   assert.equal(result.outputs[0].value, 5);
 });
+
+
+test("executes PROCESS sequentially and preserves declarations in the surrounding scope", () => {
+  const result = runQIR(compile([
+    "⧫() {",
+    "  DATA.CREATE(total, 2)",
+    "  PROCESS.ADD(total, 3)",
+    "}",
+    "PROCESS.CALCULATE(total, total * 2)"
+  ].join("\n")));
+  assert.equal(result.globals.total, 10);
+});
