@@ -408,3 +408,18 @@ test("executes COMPUTE as a pure numeric expression", () => {
   const module = compile("DATA.CREATE(total, ⧬(4 + 5))");
   assert.equal(runQIR(module).globals.total, 9);
 });
+
+test("executes supported TRANSFORM conversions and rejects invalid text values", () => {
+  const result = runQIR(compile([
+    'DATA.CREATE(text, ⧭(42, "TXT"))',
+    'DATA.CREATE(flagText, ⧭(FALSE, "TXT"))',
+    'DATA.CREATE(number, ⧭("12.5", "NUM"))',
+    'DATA.CREATE(flag, ⧭("TRUE", "BOOL"))'
+  ].join("\n")));
+  assert.equal(result.globals.text, "42");
+  assert.equal(result.globals.flagText, "FALSE");
+  assert.equal(result.globals.number, 12.5);
+  assert.equal(result.globals.flag, true);
+  assert.throws(() => runQIR(compile('DATA.CREATE(number, ⧭("12x", "NUM"))')),
+    error => error instanceof QXVMError && error.code === "QX_VM_TRANSFORM_INVALID");
+});
