@@ -403,3 +403,8 @@ test("executes dynamic static UI trees through QIR 1.7 and the host UI lock", ()
   assert.equal(result.outputs[0].tree.children[0].id, "main");
   assert.equal(result.outputs[0].tree.children[0].children[0].children[0].value, "Hello from QX");
 });
+
+test("executes COMPUTE as a pure numeric expression", () => {
+  const module = compile("DATA.CREATE(total, ⧬(4 + 5))");
+  assert.equal(runQIR(module).globals.total, 9);
+});
