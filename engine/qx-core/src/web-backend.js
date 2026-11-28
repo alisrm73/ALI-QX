@@ -1,4 +1,5 @@
 import { parse } from "./parser.js";
+import { ACTION_REGISTRY, resolveAction, isPermissionGranted } from "./action-registry.js";
 import { analyze } from "./semantic-analyzer.js";
 import { lowerToQIR, serializeQIR, validateQIR } from "./qir.js";
 import { COMBINING_CLASS, UNICODE_VERSION } from "./unicode-data.js";
@@ -14,7 +15,7 @@ const LIMITS = Object.freeze({ maxInstructions: 100000, maxCallDepth: 128, maxLi
 function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[ch]);
 }
-function browserRun(module, combiningClassEntries, uiLock, uiRegistry) {
+function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPermissions = []) {
   const LIMITS = Object.freeze({ maxInstructions: 100000, maxCallDepth: 128, maxListLength: 10000, maxStringLength: 1000000 });
   const UNINITIALIZED = Symbol("QX_UNINITIALIZED");
   const clone = value => Array.isArray(value) ? value.map(clone) : value && typeof value === "object" && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null) ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, clone(item)])) : value;
@@ -53,6 +54,7 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry) {
   const functions=new Map([module.initializer,...module.functions].map(x=>[x.id,x]));
   let instructionCount=0;
   const outputs=[];
+  const grantedActionPermissions = Array.isArray(grantedPermissions) ? grantedPermissions : [];
   function validateUITree(treeJson, inst, ctx) {
     if (new TextEncoder().encode(treeJson).length > 65536) fail("QX_UI_TREE_INVALID", "UI component tree exceeds the byte limit", inst, ctx);
     let tree;
@@ -206,6 +208,14 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry) {
             values.set(i.result,json);break;
           }
           case "CALL": {const target=functions.get(o.function);if(!target)fail("QX_VM_UNKNOWN_FUNCTION","Unknown function",i,ctx);const r=execute(target,o.arguments.map(id=>clone(read(id,i))),depth+1);if(i.result)values.set(i.result,r);break;}
+          case "ACTION_CALL": {
+            const action=resolveAction(o.action);
+            if(!action||!action.enabled||action.execution!=="SYNC")fail("QX_VM_ACTION_NOT_ALLOWED","Action is not registered and enabled",i,ctx);
+            if(!isPermissionGranted(action,grantedActionPermissions))fail("QX_VM_ACTION_PERMISSION_DENIED","Host did not grant the required action permission",i,ctx);
+            const args=o.arguments||[];
+            if(action.handler==="UI.SHOW"&&args.length===1&&module.version==="1.9"){outputs.push({component:"SHOW",value:clone(read(args[0],i)),source:i.source});break;}
+            fail("QX_VM_ACTION_NOT_SUPPORTED","Registered action handler is unavailable",i,ctx);break;
+          }
           case "COMMAND_CALL": {
             const args=o.arguments||[];
             if(o.command==="DATA.COUNT"&&args.length===1){const list=read(args[0],i);if(!Array.isArray(list))fail("QX_VM_COMMAND_ARGUMENT","DATA.COUNT requires LIST",i,ctx);if(i.result)values.set(i.result,list.length);break;}
@@ -235,7 +245,7 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry) {
   for(const item of module.globals){const v=globals.get(item.id);if(v!==UNINITIALIZED)result[item.name]=clone(v);}
   return {globals:result,outputs,instructionCount};
 }
-function browserEntry(module, runProgram, combiningClassEntries, uiLock, uiRegistry) {
+function browserEntry(module, runProgram, combiningClassEntries, uiLock, uiRegistry, grantedPermissions) {
 const root=document.getElementById("qx-output");
 const status=document.getElementById("qx-status");
 const runButton=document.getElementById("qx-run-button");
@@ -244,7 +254,7 @@ function run() {
   else if(Array.isArray(root.children))root.children.length=0;
   status.textContent="Running QX program…";
   try {
-    const result=runProgram(module, combiningClassEntries, uiLock, uiRegistry);
+    const result=runProgram(module, combiningClassEntries, uiLock, uiRegistry, grantedPermissions);
     status.textContent="Execution completed";
     for(const item of result.outputs||[]){
       if(item.component==="TEXT"){
@@ -333,8 +343,11 @@ export function generateWebAssets(qir, options = {}) {
   if(hasIntegrationRequest)throw new QXWebBuildError("QX_WEB_INTEGRATION_UNSUPPORTED","INTEGRATION.REQUEST requires a trusted host runtime and is not available in static browser builds");
   const title=typeof options.title==="string"&&options.title.trim()?options.title.trim():"QX Web Project";
   if(title.length>120)throw new QXWebBuildError("QX_WEB_INVALID_TITLE","Project title must be 120 characters or fewer");
+  const grantedPermissions=options.grantedPermissions??[];
+  if(!Array.isArray(grantedPermissions)||grantedPermissions.some(permission=>typeof permission!=="string"||!ACTION_REGISTRY.some(action=>action.requiredPermissions.includes(permission)))||new Set(grantedPermissions).size!==grantedPermissions.length)
+    throw new QXWebBuildError("QX_WEB_INVALID_ACTION_PERMISSIONS","grantedPermissions must contain unique registered permission ids");
   const json=serializeQIR(qir).replace(/</g,"\\u003c");
-  const appJS="const module = "+json+";\nconst combiningClasses = "+JSON.stringify([...COMBINING_CLASS.entries()])+";\nconst uiLock = "+JSON.stringify(uiLock)+";\nconst uiRegistry = "+JSON.stringify(uiRegistry)+";\n("+browserEntry.toString()+")(module, ("+browserRun.toString()+"), combiningClasses, uiLock, uiRegistry);\n";
+  const appJS="const module = "+json+";\\nconst combiningClasses = "+JSON.stringify([...COMBINING_CLASS.entries()])+";\\nconst uiLock = "+JSON.stringify(uiLock)+";\\nconst uiRegistry = "+JSON.stringify(uiRegistry)+";\\nconst actionPermissions = "+JSON.stringify(grantedPermissions)+";\\n("+browserEntry.toString()+")(module, ("+browserRun.toString()+"), combiningClasses, uiLock, uiRegistry, actionPermissions);\\n";
   const html=[
     "<!doctype html>","<html lang=\"en\"><head>","<meta charset=\"utf-8\">",
     "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
