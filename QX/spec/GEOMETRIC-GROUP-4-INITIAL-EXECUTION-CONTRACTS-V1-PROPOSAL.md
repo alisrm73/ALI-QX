@@ -36,7 +36,7 @@
 
 ## 4. حالة التنفيذ والاختبار
 
-أضيف دعم COMPUTE في Semantic Analyzer وQIR lowerer، وأضيفت اختبارات مركزة في Semantic Analyzer وQIR وVM وBrowser Runtime. لم تُشغّل هذه الاختبارات بعد على Termux في هذه المرحلة؛ لذلك لا يسجل هذا المستند نجاحاً اختبارياً. لا يتغير QIR 1.7 ولا تضاف تعليمات VM أو Browser Runtime.
+أضيف دعم COMPUTE في Semantic Analyzer وQIR lowerer، وأضيفت اختبارات مركزة في Semantic Analyzer وQIR وVM وBrowser Runtime. شُغّلت المجموعة المركزة على Termux وأظهرت 184 نجاحاً و3 إخفاقات من أصل 187. الإخفاقات الثلاثة كانت في QIR وVM وBrowser Runtime، وسببها أن `inferExpression` المستخدم أثناء جمع الأنواع العامة لم يتعرف على COMPUTE قبل الوصول إلى lowerExpression. أُصلح ذلك في Commit `efc00b4213f7de1a88497f7193fef2198052a3b1` بإضافة استدلال النوع NUM والتحقق من الوسيط في مرحلة inference. الإصلاح لم يُختبر بعد على Termux، ولذلك تبقى النتيجة النهائية معلقة. لا يتغير QIR 1.7 ولا تضاف تعليمات VM أو Browser Runtime.
 
 ## 5. بوابة إكمال المجموعة
 
