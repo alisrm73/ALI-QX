@@ -506,3 +506,18 @@ test("rejects duplicate UI ids, invalid nesting, and deferred Group 3 symbols", 
     assert.ok(result.diagnostics.some(item => ["QX3070", "QX3071", "QX3073", "QX3074"].includes(item.code)), source);
   }
 });
+
+test("accepts COMPUTE as a pure NUM expression and rejects invalid usage", () => {
+  const valid = check("DATA.CREATE(total, ⧬(4 + 5))");
+  assert.equal(valid.valid, true, JSON.stringify(valid.diagnostics));
+  const invalidSources = [
+    'DATA.CREATE(total, ⧬("nine"))',
+    "DATA.CREATE(total, ⧬())",
+    "DATA.CREATE(total, ⧬(1, 2))",
+    "⧬(1 + 2)"
+  ];
+  for (const source of invalidSources) {
+    const result = check(source);
+    assert.equal(result.valid, false, source);
+  }
+});
