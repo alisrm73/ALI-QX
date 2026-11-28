@@ -613,6 +613,6 @@ test("accepts only registered synchronous ACTION calls with valid signatures", (
     '⧮("UI.UNKNOWN", "hello")',
     '⧮("UI.DISPLAY")',
     '⧮("UI.DISPLAY", 1, 2)',
-    '⧮("UI.DISPLAY", ["not", "allowed"] )'
+    '⧮("UI.DISPLAY", {value: 1})'
   ]) assert.equal(check(source).valid, false, source);
 });
