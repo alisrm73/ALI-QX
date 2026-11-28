@@ -1,5 +1,5 @@
 import { parse } from "./parser.js";
-import { ACTION_REGISTRY, resolveAction, isPermissionGranted } from "./action-registry.js";
+import { ACTION_REGISTRY } from "./action-registry.js";
 import { analyze } from "./semantic-analyzer.js";
 import { lowerToQIR, serializeQIR, validateQIR } from "./qir.js";
 import { COMBINING_CLASS, UNICODE_VERSION } from "./unicode-data.js";
