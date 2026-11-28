@@ -527,3 +527,22 @@ test("browser runtime renders dynamic Group 3 UI trees through QIR 1.7", () => {
   assert.ok(textBlock);
   assert.equal(textBlock.children[0].textContent, "Dynamic browser text");
 });
+
+test("browser runtime executes explicit TRANSFORM conversions through QIR 1.8", () => {
+  const project = buildWebProject([
+    'DATA.CREATE(text, ⧭(42, "TXT"))',
+    'DATA.CREATE(number, ⧭("12.5", "NUM"))',
+    'DATA.CREATE(flag, ⧭("TRUE", "BOOL"))'
+  ].join("\n"));
+  assert.equal(project.metadata.qirVersion, "1.8");
+  const makeNode = () => ({ children: [], textContent: "", className: "", append(...items) { this.children.push(...items); } });
+  const nodes = new Map([["qx-output", makeNode()], ["qx-status", makeNode()]]);
+  const document = { getElementById: id => nodes.get(id), createElement: () => makeNode() };
+  vm.runInNewContext(project.files["app.js"], { document });
+  assert.equal(nodes.get("qx-status").textContent, "Execution completed");
+  const values = new Map(nodes.get("qx-output").children.filter(node => node.className === "qx-value")
+    .map(section => [section.children[0].textContent, section.children[1].textContent]));
+  assert.equal(values.get("text"), "42");
+  assert.equal(values.get("number"), "12.5");
+  assert.equal(values.get("flag"), "true");
+});
