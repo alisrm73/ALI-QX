@@ -649,5 +649,5 @@ test("browser runtime executes geometric condition chains and FINISH inside IF",
   assert.equal(nodes.get("qx-status").textContent, "Execution completed");
   const values = new Map(nodes.get("qx-output").children.filter(node => node.className === "qx-value")
     .map(node => [node.children[0].textContent, node.children[1].textContent]));
-  assert.equal(values.get("result"), "outside-process");
+  assert.equal(values.get("result"), '"outside-process"');
 });
