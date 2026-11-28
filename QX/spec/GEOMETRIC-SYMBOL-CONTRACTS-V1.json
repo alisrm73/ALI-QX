@@ -2279,12 +2279,12 @@
         "lexer": "PRESENT_NOT_RUNTIME_VERIFIED",
         "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
         "rawAst": "PRESENT",
-        "specializedAst": "IMPLEMENTED_PENDING_VERIFICATION",
-        "semanticAnalyzer": "IMPLEMENTED_PENDING_VERIFICATION",
-        "qir": "IMPLEMENTED_PENDING_VERIFICATION",
-        "vm": "IMPLEMENTED_PENDING_VERIFICATION",
-        "backend": "IMPLEMENTED_PENDING_VERIFICATION",
-        "tests": "ADDED_NOT_EXECUTED"
+        "specializedAst": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "semanticAnalyzer": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "qir": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "vm": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "backend": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "tests": "TERMUX_NODE_V24.22.3; GROUP6_FOCUSED_TEST_FILE_15_OF_15; DURATION_776.501_MS; TESTED_COMMIT_NOT_CAPTURED; QX_CORE_NPM_TEST_529_OF_529_ON_HEAD_A59B2A12064B00CF0E3B129AB155753F3AA11B39_WITH_STAGED_TEST_FIXTURE; FIXTURE_COMMIT_REBASED_TO_1F27E46FCEFF0133AF224E8152360D6A039CE030"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -2344,12 +2344,12 @@
         "lexer": "PRESENT_NOT_RUNTIME_VERIFIED",
         "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
         "rawAst": "PRESENT",
-        "specializedAst": "IMPLEMENTED_PENDING_VERIFICATION",
-        "semanticAnalyzer": "IMPLEMENTED_PENDING_VERIFICATION",
-        "qir": "IMPLEMENTED_PENDING_VERIFICATION",
-        "vm": "IMPLEMENTED_PENDING_VERIFICATION",
-        "backend": "IMPLEMENTED_PENDING_VERIFICATION",
-        "tests": "ADDED_NOT_EXECUTED"
+        "specializedAst": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "semanticAnalyzer": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "qir": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "vm": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "backend": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "tests": "TERMUX_NODE_V24.22.3; GROUP6_FOCUSED_TEST_FILE_15_OF_15; DURATION_776.501_MS; TESTED_COMMIT_NOT_CAPTURED; QX_CORE_NPM_TEST_529_OF_529_ON_HEAD_A59B2A12064B00CF0E3B129AB155753F3AA11B39_WITH_STAGED_TEST_FIXTURE; FIXTURE_COMMIT_REBASED_TO_1F27E46FCEFF0133AF224E8152360D6A039CE030"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -2409,12 +2409,12 @@
         "lexer": "PRESENT_NOT_RUNTIME_VERIFIED",
         "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
         "rawAst": "PRESENT",
-        "specializedAst": "IMPLEMENTED_PENDING_VERIFICATION",
-        "semanticAnalyzer": "IMPLEMENTED_PENDING_VERIFICATION",
-        "qir": "IMPLEMENTED_PENDING_VERIFICATION",
-        "vm": "IMPLEMENTED_PENDING_VERIFICATION",
-        "backend": "IMPLEMENTED_PENDING_VERIFICATION",
-        "tests": "ADDED_NOT_EXECUTED"
+        "specializedAst": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "semanticAnalyzer": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "qir": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "vm": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "backend": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "tests": "TERMUX_NODE_V24.22.3; GROUP6_FOCUSED_TEST_FILE_15_OF_15; DURATION_776.501_MS; TESTED_COMMIT_NOT_CAPTURED; QX_CORE_NPM_TEST_529_OF_529_ON_HEAD_A59B2A12064B00CF0E3B129AB155753F3AA11B39_WITH_STAGED_TEST_FIXTURE; FIXTURE_COMMIT_REBASED_TO_1F27E46FCEFF0133AF224E8152360D6A039CE030"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -2474,12 +2474,12 @@
         "lexer": "PRESENT_NOT_RUNTIME_VERIFIED",
         "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
         "rawAst": "PRESENT",
-        "specializedAst": "IMPLEMENTED_PENDING_VERIFICATION",
-        "semanticAnalyzer": "IMPLEMENTED_PENDING_VERIFICATION",
-        "qir": "IMPLEMENTED_PENDING_VERIFICATION",
-        "vm": "IMPLEMENTED_PENDING_VERIFICATION",
-        "backend": "IMPLEMENTED_PENDING_VERIFICATION",
-        "tests": "ADDED_NOT_EXECUTED"
+        "specializedAst": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "semanticAnalyzer": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "qir": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "vm": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "backend": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "tests": "TERMUX_NODE_V24.22.3; GROUP6_FOCUSED_TEST_FILE_15_OF_15; DURATION_776.501_MS; TESTED_COMMIT_NOT_CAPTURED; QX_CORE_NPM_TEST_529_OF_529_ON_HEAD_A59B2A12064B00CF0E3B129AB155753F3AA11B39_WITH_STAGED_TEST_FIXTURE; FIXTURE_COMMIT_REBASED_TO_1F27E46FCEFF0133AF224E8152360D6A039CE030"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -2539,12 +2539,12 @@
         "lexer": "PRESENT_NOT_RUNTIME_VERIFIED",
         "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
         "rawAst": "PRESENT",
-        "specializedAst": "IMPLEMENTED_PENDING_VERIFICATION",
-        "semanticAnalyzer": "IMPLEMENTED_PENDING_VERIFICATION",
-        "qir": "IMPLEMENTED_PENDING_VERIFICATION",
-        "vm": "IMPLEMENTED_PENDING_VERIFICATION",
-        "backend": "IMPLEMENTED_PENDING_VERIFICATION",
-        "tests": "ADDED_NOT_EXECUTED"
+        "specializedAst": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "semanticAnalyzer": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "qir": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "vm": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "backend": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "tests": "TERMUX_NODE_V24.22.3; GROUP6_FOCUSED_TEST_FILE_15_OF_15; DURATION_776.501_MS; TESTED_COMMIT_NOT_CAPTURED; QX_CORE_NPM_TEST_529_OF_529_ON_HEAD_A59B2A12064B00CF0E3B129AB155753F3AA11B39_WITH_STAGED_TEST_FIXTURE; FIXTURE_COMMIT_REBASED_TO_1F27E46FCEFF0133AF224E8152360D6A039CE030"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -2604,12 +2604,12 @@
         "lexer": "PRESENT_NOT_RUNTIME_VERIFIED",
         "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
         "rawAst": "PRESENT",
-        "specializedAst": "IMPLEMENTED_PENDING_VERIFICATION",
-        "semanticAnalyzer": "IMPLEMENTED_PENDING_VERIFICATION",
-        "qir": "IMPLEMENTED_PENDING_VERIFICATION",
-        "vm": "IMPLEMENTED_PENDING_VERIFICATION",
-        "backend": "IMPLEMENTED_PENDING_VERIFICATION",
-        "tests": "ADDED_NOT_EXECUTED"
+        "specializedAst": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "semanticAnalyzer": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "qir": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "vm": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "backend": "IMPLEMENTED; FOCUSED_TERMUX_TEST_FILE_PASS_15_OF_15; TESTED_COMMIT_NOT_CAPTURED",
+        "tests": "TERMUX_NODE_V24.22.3; GROUP6_FOCUSED_TEST_FILE_15_OF_15; DURATION_776.501_MS; TESTED_COMMIT_NOT_CAPTURED; QX_CORE_NPM_TEST_529_OF_529_ON_HEAD_A59B2A12064B00CF0E3B129AB155753F3AA11B39_WITH_STAGED_TEST_FIXTURE; FIXTURE_COMMIT_REBASED_TO_1F27E46FCEFF0133AF224E8152360D6A039CE030"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -5591,13 +5591,38 @@
       "durationMs": 8763.948839,
       "result": "PASS",
       "testTreeState": "The run was executed with the geometric-ast-adapter.test.js fixture correction present in the working tree and staged, before that test-only change was committed.",
-      "subsequentCommit": "98d8b86",
+      "subsequentCommit": "1f27e46fceff0133af224e8152360d6a039ce030",
       "includedCoverage": "Complete qx-core npm test suite as reported by the owner: 529 tests passed, including the corrected EXIT malformed-argument rejection fixture.",
       "limitations": [
-        "The tested HEAD was a59b2a12064b00cf0e3b129ab155753f3aa11b39 with the stated staged test-file modification; commit 98d8b86 was created after the run and was not rerun as a commit.",
+        "The tested HEAD was a59b2a12064b00cf0e3b129ab155753f3aa11b39 with the stated staged test-file modification. The test-only commit was later rebased to 1f27e46fceff0133af224e8152360d6a039ce030; that resulting commit was not rerun as a commit.",
         "This result is the qx-core npm test suite, not a production deployment or external browser test.",
         "The aggregate pass does not independently establish every Group 6 contract or all 72 geometric symbols beyond the tests included in the suite.",
         "No merge to main or deployment was performed."
+      ]
+    },
+    {
+      "date": "2026-11-29",
+      "scope": "Focused Group 6 Loops & Flow Control V1 cross-layer test file, followed by the qx-core full npm test regression suite.",
+      "branch": "audit/geometric-language-alignment",
+      "testedCommit": "NOT_CAPTURED_IN_OWNER_TERMINAL_OUTPUT",
+      "environment": "Termux",
+      "nodeVersion": "v24.22.3",
+      "workingDirectory": "~/ALI-QX-geometric-worktree/engine/qx-core",
+      "testCommand": "node --test test/group-6-loops-flow.test.js",
+      "tests": 15,
+      "pass": 15,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "durationMs": 776.501,
+      "result": "PASS_WITH_TESTED_COMMIT_UNRECORDED",
+      "includedCoverage": "All six Group 6 symbols: specialized AST adaptation; semantic contract/context validation; LOOP condition reevaluation; REPEAT count snapshot, zero iterations and invalid runtime counts; nearest-loop BREAK/CONTINUE; value and valueless RETURN paths; EXIT QIR 2.0 HALT and nested-call propagation; Browser Runtime LOOP/REPEAT/BREAK/CONTINUE and nested EXIT; FINISH nearest-PROCESS regression; EXIT output/global preservation; QIR 2.0 version enforcement.",
+      "limitations": [
+        "The owner-provided terminal excerpt confirms 15/15, Node.js v24.22.3, and 776.501 ms, but does not include git rev-parse HEAD; testedCommit is intentionally not inferred.",
+        "The test command runs one focused Group 6 file, not the complete qx-core suite.",
+        "The subsequent npm test result is separately recorded below and ran on HEAD a59b2a12064b00cf0e3b129ab155753f3aa11b39 with the corrected geometric-ast-adapter.test.js staged in the working tree; it was not run after the test-only commit.",
+        "No external production browser/deployment test, merge to main, or deployment is claimed."
       ]
     }
   ]
