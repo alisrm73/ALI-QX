@@ -627,6 +627,7 @@ test("lowers EXECUTE through existing QIR operations without an EXECUTE opcode",
     '⟁("UI.SHOW", total)'
   ].join("\n"));
   assert.equal(module.version, "1.2");
+  assert.deepEqual(module.globals.map(item => item.name), ["total"]);
   const instructions = module.initializer.blocks.flatMap(block => block.instructions);
   assert.ok(instructions.some(item => item.opcode === "DECLARE" && item.operands.name === "total"));
   assert.ok(instructions.some(item => item.opcode === "BINARY" && item.operands.operator === "+"));
