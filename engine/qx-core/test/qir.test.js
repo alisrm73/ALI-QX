@@ -681,3 +681,17 @@ test("QIR lowerer rejects PROCESS with a missing body", () => {
   ast.body[0].body = null;
   assert.throws(() => lowerToQIR(ast, semantic), error => error.code === "QIR_E_PROCESS_BODY");
 });
+
+
+test("lowers ACTION to a distinct QIR 1.9 ACTION_CALL", () => {
+  const qir = compile('⧮("UI.DISPLAY", "ready")');
+  assert.equal(qir.version, "1.9");
+  const instructions = qir.initializer.blocks.flatMap(block => block.instructions);
+  const action = instructions.find(item => item.opcode === "ACTION_CALL");
+  assert.deepEqual(action.operands, { action: "UI.DISPLAY", arguments: [instructions.find(item => item.opcode === "CONST_TXT").result] });
+  assert.equal(instructions.some(item => item.opcode === "COMMAND_CALL"), false);
+  assert.deepEqual(validateQIR(qir), []);
+  const invalid = structuredClone(qir);
+  invalid.initializer.blocks.flatMap(block => block.instructions).find(item => item.opcode === "ACTION_CALL").operands.action = "UI.UNKNOWN";
+  assert.ok(validateQIR(invalid).some(item => item.code === "QIR_E_ACTION_SCHEMA"));
+});
