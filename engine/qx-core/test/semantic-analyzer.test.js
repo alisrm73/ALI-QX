@@ -521,3 +521,28 @@ test("accepts COMPUTE as a pure NUM expression and rejects invalid usage", () =>
     assert.equal(result.valid, false, source);
   }
 });
+
+test("accepts only explicit supported primitive TRANSFORM conversions", () => {
+  for (const source of [
+    'DATA.CREATE(text, ⧭(42, "TXT"))',
+    'DATA.CREATE(text, ⧭(TRUE, "TXT"))',
+    'DATA.CREATE(number, ⧭("42.5", "NUM"))',
+    'DATA.CREATE(flag, ⧭("FALSE", "BOOL"))',
+    'DATA.CREATE(text, ⧭("already text", "TXT"))'
+  ]) {
+    const result = check(source);
+    assert.equal(result.valid, true, source + ": " + JSON.stringify(result.diagnostics));
+  }
+  for (const source of [
+    'DATA.CREATE(value, ⧭(42, "BOOL"))',
+    'DATA.CREATE(value, ⧭(TRUE, "NUM"))',
+    'DATA.CREATE(value, ⧭([1, 2], "TXT"))',
+    'DATA.CREATE(value, ⧭({ name: "x" }, "TXT"))',
+    'DATA.CREATE(value, ⧭("x", "LIST"))',
+    'DATA.CREATE(value, ⧭(42))',
+    'DATA.CREATE(value, ⧭(42, "TXT", "NUM"))'
+  ]) {
+    const result = check(source);
+    assert.equal(result.valid, false, source);
+  }
+});
