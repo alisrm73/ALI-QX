@@ -17,7 +17,58 @@ function cloneAndAdapt(value) {
     Object.entries(value).map(([key, child]) => [key, cloneAndAdapt(child)])
   );
 
+  if (value.type === "GeometricCallExpression" &&
+      value.group === "CONDITIONS_DECISIONS" &&
+      ["EQUAL", "GREATER", "LESS"].includes(value.symbol) &&
+      Array.isArray(value.args) && value.args.length === 2) {
+    return {
+      type: "BinaryExpression",
+      operator: value.symbol === "EQUAL" ? "==" : value.symbol === "GREATER" ? ">" : "<",
+      left: cloned.args[0],
+      right: cloned.args[1],
+      geometricOperator: value.symbol,
+      location: cloned.location
+    };
+  }
+
   if (value.type !== "GeometricStatement") return cloned;
+
+  if (value.group === "CONDITIONS_DECISIONS") {
+    if (value.symbol === "ELSE") {
+      return {
+        type: "GeometricElseBranch",
+        symbol: value.symbol,
+        args: cloned.args,
+        body: cloned.body,
+        bodyPresent: Array.isArray(value.body),
+        location: cloned.location
+      };
+    }
+    if (value.symbol === "IF" || value.symbol === "ELSE_IF") {
+      const alternateNode = cloned.alternate;
+      const alternate = alternateNode?.type === "GeometricElseBranch"
+        ? (Array.isArray(alternateNode.body) ? alternateNode.body : [])
+        : alternateNode ? [alternateNode] : null;
+      if (alternateNode?.type === "IfStatement") alternateNode.geometricAttached = true;
+      return {
+        type: "IfStatement",
+        test: cloned.args?.[0] ?? null,
+        consequent: Array.isArray(cloned.body) ? cloned.body : [],
+        alternate,
+        geometricSymbol: value.symbol,
+        geometricArgs: cloned.args,
+        geometricBodyPresent: Array.isArray(value.body),
+        geometricAttached: false,
+        geometricAlternate: alternateNode ? {
+          symbol: alternateNode.symbol ?? alternateNode.geometricSymbol,
+          args: alternateNode.args ?? alternateNode.geometricArgs ?? [],
+          bodyPresent: alternateNode.bodyPresent ?? alternateNode.geometricBodyPresent ?? false,
+          location: alternateNode.location
+        } : null,
+        location: cloned.location
+      };
+    }
+  }
 
   const registered = GEOMETRIC_SYMBOL_BY_GLYPH.get(value.glyph);
   const specializedType = DEFINITION_NODE_TYPES[value.symbol];
@@ -43,11 +94,10 @@ function cloneAndAdapt(value) {
 /**
  * Creates a non-mutating semantic-AST view of the parser AST.
  *
- * Only statement-form declarations in the approved first geometric group
- * receive their approved specialized AST type. Arguments, blocks, alternate
- * branches, source locations, and symbol identity are preserved verbatim.
- * GeometricCallExpression nodes and all other symbols remain syntactic nodes
- * because their semantic AST contracts are not yet specified.
+ * Approved geometric declarations, conditional statements, and condition
+ * expressions receive their semantic AST forms. Original symbol identity,
+ * source locations, branch metadata, and malformed nodes remain available
+ * for precise semantic diagnostics. Other geometric symbols stay syntactic.
  */
 export function adaptGeometricAst(program) {
   if (!program || program.type !== "Program" || !Array.isArray(program.body)) {
