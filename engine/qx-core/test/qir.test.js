@@ -662,6 +662,18 @@ test("lowers PROCESS bodies sequentially without introducing a scope or opcode",
   assert.deepEqual(validateQIR(module), []);
 });
 
+test("collects module declarations nested in PROCESS before lowering later commands", () => {
+  const module = compile([
+    "⧫() {",
+    "  ⧫() { DATA.CREATE(total, 2) }",
+    "  PROCESS.ADD(total, 3)",
+    "}",
+    "PROCESS.CALCULATE(total, total * 2)"
+  ].join("\\n"));
+  assert.deepEqual(module.globals.map(item => item.name), ["total"]);
+  assert.deepEqual(validateQIR(module), []);
+});
+
 test("QIR lowerer rejects PROCESS with a missing body", () => {
   const ast = parse("⧫() { DATA.CREATE(total, 1) }");
   const semantic = analyze(ast);
