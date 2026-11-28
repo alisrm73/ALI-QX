@@ -583,3 +583,24 @@ test("browser runtime executes PROCESS sequentially in the surrounding scope", (
     .map(section => [section.children[0].textContent, section.children[1].textContent]));
   assert.equal(values.get("total"), "10");
 });
+
+
+test("browser runtime requires an explicit host grant for ACTION", () => {
+  const source = '⧮("UI.DISPLAY", "ready")';
+  const makeNode = () => ({ children: [], textContent: "", className: "", append(...items) { this.children.push(...items); } });
+  const execute = options => {
+    const project = buildWebProject(source, options);
+    const nodes = new Map([["qx-output", makeNode()], ["qx-status", makeNode()]]);
+    const document = { getElementById: id => nodes.get(id), createElement: () => makeNode() };
+    vm.runInNewContext(project.files["app.js"], { document });
+    return nodes;
+  };
+  const denied = execute();
+  assert.equal(denied.get("qx-status").textContent, "Execution failed");
+  assert.ok(denied.get("qx-output").children.some(node => node.className === "qx-error" && node.textContent.includes("QX_VM_ACTION_PERMISSION_DENIED")));
+  const granted = execute({ grantedPermissions: ["ui.display"] });
+  assert.equal(granted.get("qx-status").textContent, "Execution completed");
+  const output = granted.get("qx-output").children.find(node => node.className === "qx-ui-show");
+  assert.ok(output);
+  assert.equal(output.children[0].textContent, "ready");
+});
