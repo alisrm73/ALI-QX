@@ -546,3 +546,21 @@ test("browser runtime executes explicit TRANSFORM conversions through QIR 1.8", 
   assert.equal(values.get("number"), "12.5");
   assert.equal(values.get("flag"), "true");
 });
+
+
+test("browser runtime executes EXECUTE through existing registered command operations", () => {
+  const project = buildWebProject([
+    '⟁("DATA.CREATE", total, 2)',
+    '⟁("PROCESS.ADD", total, 3)',
+    '⟁("UI.SHOW", total)'
+  ].join("\\n"));
+  assert.equal(project.metadata.qirVersion, "1.2");
+  const makeNode = () => ({ children: [], textContent: "", className: "", append(...items) { this.children.push(...items); } });
+  const nodes = new Map([["qx-output", makeNode()], ["qx-status", makeNode()]]);
+  const document = { getElementById: id => nodes.get(id), createElement: () => makeNode() };
+  vm.runInNewContext(project.files["app.js"], { document });
+  assert.equal(nodes.get("qx-status").textContent, "Execution completed");
+  const output = nodes.get("qx-output").children.find(node => node.className === "qx-ui-show");
+  assert.ok(output);
+  assert.equal(output.children[0].textContent, "5");
+});
