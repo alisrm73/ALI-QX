@@ -16,6 +16,13 @@ function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[ch]);
 }
 function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPermissions = []) {
+  const localActionRegistry = [{
+    id: "UI.DISPLAY", handler: "UI.SHOW", requiredPermissions: ["ui.display"],
+    execution: "SYNC", enabled: true
+  }];
+  const resolveAction = id => localActionRegistry.find(action => action.id === id) ?? null;
+  const isPermissionGranted = (action, permissions) =>
+    Boolean(action) && action.requiredPermissions.every(permission => permissions.includes(permission));
   const LIMITS = Object.freeze({ maxInstructions: 100000, maxCallDepth: 128, maxListLength: 10000, maxStringLength: 1000000 });
   const UNINITIALIZED = Symbol("QX_UNINITIALIZED");
   const clone = value => Array.isArray(value) ? value.map(clone) : value && typeof value === "object" && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null) ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, clone(item)])) : value;
