@@ -585,9 +585,10 @@ class FunctionBuilder {
         this.switchTo(conditionBlock);
         const condition = this.lowerExpression(node.test);
         this.terminate("BRANCH", { condition: condition.value, true_target: bodyBlock.id, false_target: exitBlock.id }, node);
-        this.loopTargets.push({ breakBlock: exitBlock, continueBlock: conditionBlock });
+        const geometricLoop = node.geometricSymbol === "LOOP";
+        if (geometricLoop) this.loopTargets.push({ breakBlock: exitBlock, continueBlock: conditionBlock });
         this.switchTo(bodyBlock); node.body.forEach(statement => this.lowerStatement(statement));
-        this.loopTargets.pop();
+        if (geometricLoop) this.loopTargets.pop();
         if (this.current) this.terminate("JUMP", { target: conditionBlock.id }, node);
         this.switchTo(exitBlock); return;
       }
@@ -596,7 +597,7 @@ class FunctionBuilder {
         if (count.type !== "NUM") fail("QIR_E_REPEAT_COUNT", "REPEAT count must be NUM", node.count);
         const checkedCount = this.value();
         this.emit("REPEAT_INIT", { count: count.value }, "NUM", checkedCount, node);
-        const counter = this.addVariable("__qx_repeat_" + this.tempCounter++, "NUM", "local");
+        const counter = this.addVariable("\u0000qx_repeat_" + this.tempCounter++, "NUM", "local");
         this.emit("DECLARE", { variable: counter.id, name: counter.name, storage: "local", declared_type: "NUM", ...(this.owner.usesImmutable ? { mutable: true } : {}) }, null, null, node);
         this.store(counter, checkedCount, node);
 
@@ -846,7 +847,7 @@ export function validateQIR(module) {
         instructionIds.add(inst.id);
         const terminal = ["BRANCH", "JUMP", "RETURN", "HALT"].includes(inst.opcode);
         if (terminal && i !== block.instructions.length - 1) report("QIR_E_TERMINATOR_POSITION", "Terminator must be last", inst.source, { function: fn.id, block: block.id });
-        if (i === block.instructions.length - 1 && !terminal) report("QIR_E_MISSING_TERMINATOR", "Block must end with BRANCH, JUMP, or RETURN", inst.source, { function: fn.id, block: block.id });
+        if (i === block.instructions.length - 1 && !terminal) report("QIR_E_MISSING_TERMINATOR", "Block must end with BRANCH, JUMP, RETURN, or HALT", inst.source, { function: fn.id, block: block.id });
         if (inst.result) {
           if (valueTypes.has(inst.result) || !validType(inst.type, module.version)) report("QIR_E_VALUE_TYPE", "Duplicate value or invalid result type", inst.source, { function: fn.id, block: block.id });
           valueTypes.set(inst.result, inst.type);
