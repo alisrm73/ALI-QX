@@ -118,7 +118,7 @@ test("rejects malformed or unsupported geometric symbols in statement and expres
     );
     assert.equal(
       statementHasSymbolDiagnostic || (symbol.name === "ELSE" &&
-        statement.diagnostics.some(item => item.code === "QX3105")),
+        statement.diagnostics.some(item => item.code === "QX3106")),
       true,
       `statement: ${symbol.name}`
     );
