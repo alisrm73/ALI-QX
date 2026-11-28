@@ -636,3 +636,8 @@ node --test test/geometric-symbol-lexer.test.js test/geometric-symbol-parser.tes
 ### 5.19 المجموعة الرابعة — قرارات الاستخدام الأولية
 
 تم تثبيت القرارات الجزئية للمجموعة الرابعة في `QX/spec/GEOMETRIC-GROUP-4-INITIAL-EXECUTION-CONTRACTS-V1-PROPOSAL.md`: EXECUTE وPROCESS وACTION وFINISH تعليمات؛ COMPUTE تعبير نقي بوسيط Expression واحد إلزامي من نوع NUM ونتيجة NUM ودون body؛ TRANSFORM تعبير ينتج قيمة جديدة دون تعديل المصدر ضمنياً. بقيت مخططات الوسائط والأنواع والآثار/النطاقات التنفيذية غير المحسومة `UNSPECIFIED`. لم يتغير المصدر التنفيذي بعد، وما زالت الرموز الستة غير مدعومة في Semantic Analyzer وQIR وVM وWeb Backend.
+
+
+### 5.20 المجموعة الرابعة — تنفيذ COMPUTE الأولي
+
+أضيف دعم أولي للرمز `⧬ COMPUTE` كتعبير نقي Expression-only بوسيط واحد من نوع Expression يجب أن يحل إلى NUM، وينتج NUM. يمرر QIR lowerer القيمة العددية الناتجة من التعبير الداخلي مباشرة، مع إعادة استخدام تعليمات QIR العددية الحالية دون opcode جديد أو تغيير إصدار QIR. أضيفت اختبارات Semantic Analyzer وQIR وVM وBrowser Runtime، لكنها لم تُشغّل بعد على Termux؛ لذلك الحالة `IMPLEMENTED_AWAITING_TERMUX_TESTS` وليست نجاحاً مثبتاً. تبقى الرموز EXECUTE وPROCESS وTRANSFORM وACTION وFINISH غير مكتملة دلالياً وتنفيذياً. التفاصيل في `QX/spec/GEOMETRIC-GROUP-4-INITIAL-EXECUTION-CONTRACTS-V1-PROPOSAL.md`.
