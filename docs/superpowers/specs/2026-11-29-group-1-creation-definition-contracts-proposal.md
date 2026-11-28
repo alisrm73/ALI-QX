@@ -1,13 +1,13 @@
-# Group 1 — Creation & Definition: Contract Proposal (V1)
+# Group 1 — Creation & Definition: Approved V1 Contract
 
-**Status:** Proposal for owner review — NOT APPROVED  
+**Status:** DESIGN APPROVED — IMPLEMENTATION IN PROGRESS  
 **Branch:** `audit/geometric-language-alignment`  
 **Scope:** The six Group 1 symbols only: ORIGIN, FORM, CORE, SEED, ROOT, IDENTITY.  
 **Change boundary:** This document is a proposal only. It does not modify the symbol-contract JSON, source code, grammar, AST implementation, Semantic Analyzer, QIR, VM, Web Backend, or tests. No semantic decision is adopted by this document.
 
 ## 1. Purpose
 
-Prepare the unresolved semantic-contract decisions for Group 1 in a form that can be reviewed and approved individually. The existing parser and AST adapter recognize these symbols, but the Semantic Analyzer intentionally blocks them with QX3028 while their semantic contracts remain unspecified. This proposal must not be interpreted as permission to remove that guard or lower these declarations to QIR.
+Define the approved V1 semantics for Group 1. The six-symbol design in Section 12 is the controlling contract; the earlier decision sheets and option axes are retained as design history only. The parser and AST adapter already recognize these symbols. Semantic implementation and QIR metadata work now proceed against this contract, with execution and runtime side effects explicitly excluded.
 
 ## 2. Decisions already approved
 
@@ -56,7 +56,7 @@ Facts confirmed in the current branch:
 - QIR lowering remains unsupported for these declarations; VM and backend execution are therefore not reached.
 - Existing focused AST-adapter evidence is historical and does not establish positive semantic acceptance, QIR lowering, or runtime behavior.
 
-**Required safety invariant:** keep the QX3028 guard and QIR block in place until the owner approves complete contracts and the corresponding implementation and tests are completed.
+**Implementation boundary:** the previous QX3028 guard is no longer a design approval gate. It may be replaced only as each part of the approved semantic contract is implemented and covered by focused tests. QIR lowering remains blocked until validated declaration metadata and validator support are implemented. No runtime instructions or side effects are permitted.
 
 ## 4. Decisions required for every symbol
 
@@ -209,7 +209,7 @@ This choice must be made independently per symbol.
 
 The chosen model may differ by symbol. No runtime behavior is authorized by this proposal.
 
-## 8. Required approval record before implementation
+## 8. Approval record and design authority
 
 For each of the six symbols, approval must identify at minimum:
 
@@ -227,9 +227,9 @@ For each of the six symbols, approval must identify at minimum:
 
 Partial approval of one symbol does not approve the other five. Approval of a high-level description does not authorize implementation until the complete executable contract is specified.
 
-## 9. Implementation and verification gate
+## 9. Implementation and verification sequence
 
-After the owner approves the complete contracts:
+The approved contract is implemented in this order:
 
 1. Update the canonical symbol-contract JSON for only the approved Group 1 symbols.
 2. Implement semantic validation while preserving the approved AST architecture and original syntax metadata.
@@ -416,4 +416,13 @@ No instances, constructors, default values, field initializers, field access, mu
 
 ### 12.12 Approval and implementation gate
 
-The selected signatures and semantics above are the recommended complete V1 design. The canonical contract JSON remains unchanged and Group 1 remains blocked with QX3028 until the owner approves this exact design. After approval, update only the six Group 1 contract entries, then implement semantic validation, QIR metadata validation/lowering, and focused tests. Do not modify the source implementation or remove QX3028 as part of this proposal-only step.
+The signatures and semantics in Sections 12.1–12.11 are the approved Group 1 V1 design baseline. The canonical JSON must reflect this contract for the six Group 1 entries only. Implement semantic validation first, then deterministic QIR declaration metadata and validator support, followed by focused positive/negative tests. VM and Web Backend must not execute Group 1 declarations.
+
+### 12.13 Design approval record
+
+- **Decision:** adopt Sections 12.1–12.11 as the controlling Group 1 V1 design.
+- **Authority:** engineering resolution under the owner's standing execution delegation and prior instruction to resolve design decisions (`احسم`) and continue the approved work; no claim is made that the owner separately approved each individual table row verbatim.
+- **Scope:** ORIGIN, FORM, CORE, SEED, ROOT, and IDENTITY only.
+- **Effect:** canonical contract updates and implementation may proceed without another design-approval pause.
+- **Non-effect:** this design approval does not certify implementation, tests, QIR compatibility, VM behavior, or backend behavior. Those require separate evidence and status updates.
+- **Protected scope:** Groups 2–12, the closed Group 6 implementation, `Mathematics/`, and `main` are unchanged by this approval.
