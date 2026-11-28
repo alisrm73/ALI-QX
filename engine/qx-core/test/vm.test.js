@@ -484,3 +484,23 @@ test("FINISH does not revive a PROCESS after an earlier RETURN", () => {
   ].join("\n")));
   assert.equal(result.globals.result, 7);
 });
+
+test("executes geometric IF, ELSE_IF, ELSE and EQUAL/GREATER/LESS comparisons", () => {
+  const module = compile([
+    "DATA.CREATE(score, 7)",
+    'DATA.CREATE(result, "unset")',
+    "⟡(⟤(score, 3)) {",
+    '  DATA.SET(result, "equal")',
+    "}",
+    "⟣(⟥(score, 3)) {",
+    '  DATA.SET(result, "greater")',
+    "}",
+    "⟢() {",
+    '  DATA.SET(result, "less")',
+    "}",
+    "DATA.CREATE(isLess, ⟦(score, 8))"
+  ].join("\n"));
+  const result = runQIR(module).globals;
+  assert.equal(result.result, "greater");
+  assert.equal(result.isLess, true);
+});
