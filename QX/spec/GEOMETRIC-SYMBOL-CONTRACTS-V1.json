@@ -1404,11 +1404,12 @@
         "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
         "rawAst": "PRESENT",
         "specializedAst": "NOT_REQUIRED_GENERIC_GEOMETRIC_STATEMENT",
-        "semanticAnalyzer": "IMPLEMENTED_AWAITING_TERMUX_VERIFICATION",
-        "qir": "IMPLEMENTED_EXISTING_QIR_OPERATIONS_AWAITING_TERMUX_VERIFICATION",
-        "vm": "EXISTING_OPERATIONS_TEST_ADDED_AWAITING_TERMUX_VERIFICATION",
-        "backend": "EXISTING_OPERATIONS_TEST_ADDED_AWAITING_TERMUX_VERIFICATION",
-        "tests": "EXECUTE_REGISTRY_SEMANTIC_QIR_VM_BROWSER_TESTS_ADDED_NOT_RUN"
+        "semanticAnalyzer": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
+        "qir": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
+        "vm": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
+        "backend": "VERIFIED_BY_FOCUSED_BROWSER_RUNTIME_TESTS",
+        "tests": "PASS_206_OF_206_FOCUSED_TESTS",
+        "testedCommit": "621a5492e377607dc551cb8bd2f9b77d1103f635"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -5408,6 +5409,30 @@
       "durationMs": 493.596423,
       "result": "PASS",
       "limitations": "This evidence verifies the corrected Browser Runtime regression test only. It does not convert the preceding 190/191 run into a clean 191/191 run on this commit, and it is not the full project test suite."
+    },
+    {
+      "date": "2026-11-28",
+      "scope": "Focused Group 4 EXECUTE verification across command registry, Semantic Analyzer, QIR lowering/validation, VM execution, Browser Runtime, Web Backend, lexer/parser and parser boundaries",
+      "branch": "audit/geometric-language-alignment",
+      "testedCommit": "621a5492e377607dc551cb8bd2f9b77d1103f635",
+      "environment": "Termux",
+      "nodeVersion": "v24.22.3",
+      "testCommand": "node --test test/command-registry.test.js test/semantic-analyzer.test.js test/qir.test.js test/vm.test.js test/web-backend.test.js test/web-backend-runtime.test.js test/geometric-symbol-lexer.test.js test/geometric-symbol-parser.test.js test/lexer-parser.test.js test/lexer-parser-boundaries.test.js",
+      "tests": 206,
+      "pass": 206,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "durationMs": 1920.417537,
+      "result": "PASS",
+      "includedCoverage": "Approved registered synchronous statement command allowlist; canonical command ID validation; rejection of malformed, noncanonical, disabled, asynchronous and expression-only targets; QIR lowering through existing operations with no EXECUTE opcode; VM and Browser Runtime execution through registered command operations; surrounding focused regression suites.",
+      "limitations": [
+        "Ten focused test files only; this is not evidence that the full project test suite passed.",
+        "Browser Runtime execution is established within the repository test harness; no external production deployment/browser test is claimed.",
+        "The result verifies EXECUTE only for the approved registered command allowlist; it does not establish completion of PROCESS, ACTION or FINISH.",
+        "The result does not establish completion of all 72 geometric symbols or the full QX implementation."
+      ]
     }
   ]
 }
