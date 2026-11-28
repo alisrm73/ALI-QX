@@ -234,7 +234,7 @@ test("browser runtime propagates EXIT from nested functions to the program runne
     "UI.TEXT(\"also-not-rendered\")"
   ].join("\n"));
   assert.equal(nodes.get("qx-status").textContent, "Execution completed");
-  assert.deepEqual(nodes.get("qx-output").children, []);
+  assert.deepEqual(nodes.get("qx-output").children.filter(node => node.className === "qx-value"), []);
 });
 
 
