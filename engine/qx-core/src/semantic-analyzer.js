@@ -220,7 +220,7 @@ export function analyze(program) {
             constrain(value, ["NUM"], args[0], "QX3005", "COMPUTE requires a NUM expression");
             out = concrete("NUM");
           }
-        } else if (node.group === "EXECUTION_PROCESSING" && ["PROCESS", "EXECUTE"].includes(node.symbol)) {
+        } else if (node.group === "EXECUTION_PROCESSING" && ["PROCESS", "EXECUTE", "FINISH"].includes(node.symbol)) {
           report("QX3028", "Geometric symbol " + node.symbol + " is statement-only and cannot be used as an expression", node);
           geometricArguments(node, scope);
           out = concrete("ERROR");
@@ -458,7 +458,7 @@ export function analyze(program) {
   let uiScreenCount = 0;
   const uiIds = new Set();
 
-  function block(body, scope, fn = null, uiParent = null, allowScreen = false) {
+  function block(body, scope, fn = null, uiParent = null, allowScreen = false, processDepth = 0) {
     let guaranteedReturn = false;
     for (const node of body) {
       if (uiParent && !(node.type === "GeometricStatement" && node.group === "INTERFACE_DESIGN")) {
@@ -484,7 +484,19 @@ export function analyze(program) {
             if (node.alternate) report("QX3085", "PROCESS does not allow an alternate branch", node);
             // PROCESS deliberately reuses the caller's scope: declarations made
             // in the body remain visible after the block.
-            if (hasBody && block(node.body, scope, fn)) guaranteedReturn = true;
+            if (hasBody && block(node.body, scope, fn, null, false, processDepth + 1)) guaranteedReturn = true;
+          } else if (node.symbol === "FINISH") {
+            const args = Array.isArray(node.args) ? node.args : [];
+            if (args.length !== 0) {
+              report("QX3090", "FINISH expects no arguments", node);
+              args.forEach(arg => expression(arg, scope));
+            }
+            if (node.body !== null && node.body !== undefined)
+              report("QX3091", "FINISH does not allow a body", node);
+            if (node.alternate)
+              report("QX3091", "FINISH does not allow an alternate branch", node);
+            if (processDepth === 0)
+              report("QX3092", "FINISH is only valid inside a PROCESS body", node);
           } else {
             report("QX3028", "Geometric execution symbol " + node.symbol + " has no approved statement contract", node);
             geometricArguments(node, scope);
@@ -529,7 +541,7 @@ export function analyze(program) {
           const hasBody = node.body !== null && node.body !== undefined;
           if (hasBody) {
             report("QX3028", "Geometric symbol " + node.symbol + " does not allow a body", node);
-            if (Array.isArray(node.body)) block(node.body, scope, fn);
+            if (Array.isArray(node.body)) block(node.body, scope, fn, null, false, processDepth);
           }
           if (node.alternate) {
             report("QX3028", "Geometric symbol " + node.symbol + " does not allow an alternate branch", node);
@@ -581,8 +593,8 @@ export function analyze(program) {
         } else {
           report("QX3028", "Geometric symbol " + node.symbol + " has no approved semantic contract", node);
           geometricArguments(node, scope);
-          if (Array.isArray(node.body)) block(node.body, scope, fn);
-          if (node.alternate) block(Array.isArray(node.alternate) ? node.alternate : [node.alternate], scope, fn);
+          if (Array.isArray(node.body)) block(node.body, scope, fn, null, false, processDepth);
+          if (node.alternate) block(Array.isArray(node.alternate) ? node.alternate : [node.alternate], scope, fn, null, false, processDepth);
         }
         continue;
       }
@@ -590,13 +602,13 @@ export function analyze(program) {
         case "CommandStatement": command(node, scope); break;
         case "IfStatement": {
           constrain(expression(node.test, scope), ["BOOL"], node.test, "QX3026", "IF condition must be BOOL");
-          const a = block(node.consequent, scope, fn), b = node.alternate ? block(node.alternate, scope, fn) : false;
+          const a = block(node.consequent, scope, fn, null, false, processDepth), b = node.alternate ? block(node.alternate, scope, fn, null, false, processDepth) : false;
           if (a && b) guaranteedReturn = true;
           break;
         }
         case "WhileStatement":
           constrain(expression(node.test, scope), ["BOOL"], node.test, "QX3027", "WHILE condition must be BOOL");
-          block(node.body, scope, fn); break;
+          block(node.body, scope, fn, null, false, processDepth); break;
         case "ReturnStatement": {
           const value = expression(node.argument, scope);
           if (!fn) report("QX3035", "RETURN is only valid inside a function", node);
