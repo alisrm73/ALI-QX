@@ -695,3 +695,17 @@ test("lowers ACTION to a distinct QIR 1.9 ACTION_CALL", () => {
   invalid.initializer.blocks.flatMap(block => block.instructions).find(item => item.opcode === "ACTION_CALL").operands.action = "UI.UNKNOWN";
   assert.ok(validateQIR(invalid).some(item => item.code === "QIR_E_ACTION_SCHEMA"));
 });
+
+
+test("QIR 1.9 ACTION preserves immutable RECORD lowering from earlier versions", () => {
+  const qir = compile([
+    '⊚(profile, {name: "Ali"})',
+    '⧮("UI.DISPLAY", "ready")'
+  ].join("\n"));
+  const instructions = qir.initializer.blocks.flatMap(block => block.instructions);
+  assert.equal(qir.version, "1.9");
+  assert.ok(instructions.some(item => item.opcode === "MAKE_RECORD"));
+  assert.ok(instructions.some(item => item.opcode === "ACTION_CALL"));
+  assert.ok(instructions.some(item => item.opcode === "DECLARE" && item.operands.mutable === false));
+  assert.deepEqual(validateQIR(qir), []);
+});
