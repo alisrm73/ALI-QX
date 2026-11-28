@@ -553,7 +553,7 @@ test("accepts EXECUTE only for approved synchronous registered statement command
     '⟁("DATA.CREATE", total, 2)',
     '⟁("PROCESS.ADD", total, 3)',
     '⟁("UI.SHOW", total)'
-  ].join("\\n"));
+  ].join("\n"));
   assert.equal(result.valid, true, JSON.stringify(result.diagnostics));
   assert.deepEqual(result.symbols.map(item => item.name), ["total"]);
 });
