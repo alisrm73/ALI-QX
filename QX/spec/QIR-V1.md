@@ -1238,3 +1238,8 @@ QIR 1.8 يحتفظ بميزات الإصدارات السابقة، بما في�
 ### 17.19 دليل إعادة اختبار TRANSFORM بعد إصلاح Browser Runtime assertion
 
 نفّذ المستخدم على Termux، عند Commit `88951687436208ebb37f859535e0a5698a490fa7` وباستخدام Node.js `v24.22.3`، الاختبار المحدد `node --test --test-name-pattern="browser runtime executes explicit TRANSFORM conversions through QIR 1.8" test/web-backend-runtime.test.js`. أكد أولاً أن Browser Runtime يعرض قيمة TXT في JSON representation، ولذلك أصبح التوقع `\"42\"` مع علامتي الاقتباس. النتيجة 1/1 نجاح، 0 إخفاق، `493.596423 ms`. المجموعة المركزة السابقة ذات الملفات التسعة سجلت 190/191 قبل سحب إصلاح assertion؛ لذا لا ندعي نجاح 191/191. هذا دليل على اختبار Browser Runtime المستهدف فقط، وليس full suite أو تحققاً إنتاجياً خارج test harness.
+
+
+### 17.20 خفض EXECUTE إلى أوامر QIR المسجلة
+
+يقبل `⟁ EXECUTE` معرّف أمر قانونياً حرفياً في وسيط `StringLiteral` أول، ثم وسائط الأمر المسجل. يتحقق lowerer مرة أخرى من أن الأمر موجود ومفعّل وله توقيع معتمد وموسوم `statementExecutable` ومتزامن، ثم يمرر عقدة `CommandStatement` مكافئة إلى `lowerCommand`. ينتج عن ذلك تعليمات QIR الحالية الخاصة بالأمر (مثل `DECLARE` و`STORE_GLOBAL` و`BINARY` و`COMMAND_CALL`)؛ لا توجد تعليمة `EXECUTE` ولا يتغير إصدار QIR. لا يقبل lowerer body أو alternate branch أو أي أمر غير معتمد. تستمر VM وBrowser Runtime باستخدام عمليات QIR القائمة، ولا تنفذان نصاً ديناميكياً. أضيفت اختبارات QIR وVM وBrowser Runtime، ولم تُشغّل على Termux بعد؛ لذلك لا يسجل هذا القسم نجاحاً تنفيذياً.
