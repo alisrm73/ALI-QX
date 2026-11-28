@@ -564,3 +564,22 @@ test("browser runtime executes EXECUTE through existing registered command opera
   assert.ok(output);
   assert.equal(output.children[0].textContent, "5");
 });
+
+
+test("browser runtime executes PROCESS sequentially in the surrounding scope", () => {
+  const project = buildWebProject([
+    "⧫() {",
+    "  DATA.CREATE(total, 2)",
+    "  PROCESS.ADD(total, 3)",
+    "}",
+    "PROCESS.CALCULATE(total, total * 2)"
+  ].join("\n"));
+  const makeNode = () => ({ children: [], textContent: "", className: "", append(...items) { this.children.push(...items); } });
+  const nodes = new Map([["qx-output", makeNode()], ["qx-status", makeNode()]]);
+  const document = { getElementById: id => nodes.get(id), createElement: () => makeNode() };
+  vm.runInNewContext(project.files["app.js"], { document });
+  assert.equal(nodes.get("qx-status").textContent, "Execution completed");
+  const values = new Map(nodes.get("qx-output").children.filter(node => node.className === "qx-value")
+    .map(section => [section.children[0].textContent, section.children[1].textContent]));
+  assert.equal(values.get("total"), "10");
+});
