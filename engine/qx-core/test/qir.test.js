@@ -605,3 +605,16 @@ test("lowers COMPUTE as a pure NUM expression using existing QIR arithmetic", ()
   assert.equal(instructions.some(item => item.opcode === "COMPUTE"), false);
   assert.deepEqual(validateQIR(module), []);
 });
+
+test("lowers TRANSFORM through QIR 1.8 CAST with explicit primitive types", () => {
+  const module = compile([
+    'DATA.CREATE(text, ⧭(42, "TXT"))',
+    'DATA.CREATE(number, ⧭("12.5", "NUM"))',
+    'DATA.CREATE(flag, ⧭("TRUE", "BOOL"))'
+  ].join("\n"));
+  assert.equal(module.version, "1.8");
+  const instructions = module.initializer.blocks.flatMap(block => block.instructions);
+  assert.equal(instructions.filter(item => item.opcode === "CAST").length, 3);
+  assert.deepEqual(instructions.filter(item => item.opcode === "CAST").map(item => item.type), ["TXT", "NUM", "BOOL"]);
+  assert.deepEqual(validateQIR(module), []);
+});
