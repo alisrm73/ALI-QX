@@ -669,7 +669,7 @@ test("collects module declarations nested in PROCESS before lowering later comma
     "  PROCESS.ADD(total, 3)",
     "}",
     "PROCESS.CALCULATE(total, total * 2)"
-  ].join("\\n"));
+  ].join("\n"));
   assert.deepEqual(module.globals.map(item => item.name), ["total"]);
   assert.deepEqual(validateQIR(module), []);
 });
