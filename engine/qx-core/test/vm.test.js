@@ -460,3 +460,13 @@ test("enforces host-granted permissions before executing ACTION", () => {
   assert.equal(result.outputs[0].component, "SHOW");
   assert.equal(result.outputs[0].value, "ready");
 });
+
+
+test("FINISH exits only the nearest PROCESS and resumes its parent PROCESS", () => {
+  const result = runQIR(compile([
+    "⧫() {", '  UI.SHOW("outer-before")', "  ⧫() {", '    UI.SHOW("inner-before")',
+    "    ⧯()", '    UI.SHOW("inner-after")', "  }", '  UI.SHOW("outer-after-inner")',
+    "  ⧯()", '  UI.SHOW("outer-after-finish")', "}", 'UI.SHOW("outside")'
+  ].join("\n")));
+  assert.deepEqual(result.outputs.map(item => item.value), ["outer-before", "inner-before", "outer-after-inner", "outside"]);
+});
