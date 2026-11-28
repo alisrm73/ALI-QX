@@ -1563,22 +1563,59 @@
         "label": "التنفيذ والمعالجة | Group 4: Execution & Processing"
       },
       "constitutionalFunction": "تحويل البيانات — Transform data",
-      "semanticRole": "PURE_VALUE_TRANSFORMATION",
+      "semanticRole": "PURE_PRIMITIVE_TYPE_CONVERSION",
       "usagePosition": "EXPRESSION_ONLY",
-      "acceptsArguments": "UNSPECIFIED",
-      "argumentSchema": "UNSPECIFIED",
-      "inputTypes": "UNSPECIFIED",
-      "outputType": "UNSPECIFIED",
-      "allowsBody": "UNSPECIFIED",
-      "allowedContexts": "UNSPECIFIED",
-      "preconditions": "UNSPECIFIED",
-      "validationRules": "UNSPECIFIED",
+      "acceptsArguments": "EXACTLY_TWO",
+      "argumentSchema": "TRANSFORM(value: Expression, targetType: StringLiteral(\"NUM\" | \"TXT\" | \"BOOL\"))",
+      "inputTypes": {
+        "NUM": [
+          "NUM",
+          "TXT"
+        ],
+        "TXT": [
+          "NUM",
+          "BOOL",
+          "TXT"
+        ],
+        "BOOL": [
+          "TXT",
+          "BOOL"
+        ]
+      },
+      "outputType": "The exact primitive type named by targetType; same-type requests preserve the original value",
+      "allowsBody": false,
+      "allowedContexts": [
+        "Expression"
+      ],
+      "preconditions": [
+        "targetType must be an exact StringLiteral: NUM, TXT, or BOOL",
+        "source must be NUM, TXT, or BOOL according to the approved conversion matrix",
+        "TXT to NUM accepts only finite decimal strings matching ^-?[0-9]+(\\\\.[0-9]+)?$ with no surrounding whitespace",
+        "TXT to BOOL accepts only exact uppercase TRUE or FALSE",
+        "NUM values must be finite"
+      ],
+      "validationRules": [
+        "NUM to TXT uses ECMAScript finite-number string representation",
+        "BOOL to TXT produces uppercase TRUE or FALSE",
+        "TXT to NUM rejects non-decimal, non-finite, or whitespace-padded strings",
+        "TXT to BOOL rejects every value except exact TRUE and FALSE",
+        "same-type conversion is an identity operation",
+        "NUM to BOOL, BOOL to NUM, LIST, RECORD, and NULL conversions are rejected",
+        "source values are never mutated"
+      ],
       "relations": "UNSPECIFIED",
-      "astEffect": "UNSPECIFIED",
-      "qirLowering": "UNSPECIFIED",
-      "vmRequirements": "UNSPECIFIED",
-      "backendRequirements": "UNSPECIFIED",
-      "possibleErrors": "UNSPECIFIED",
+      "astEffect": "Generic GeometricCallExpression preserved; expression result has the explicit target primitive type",
+      "qirLowering": "QIR 1.8 CAST { value, target_type } for supported non-identity primitive conversions; same-type requests reuse the original ValueId",
+      "vmRequirements": "CAST performs deterministic bounded primitive conversion and raises QX_VM_TRANSFORM_INVALID for invalid runtime text",
+      "backendRequirements": "Browser Runtime implements the same CAST conversion matrix and failure behavior as VM",
+      "possibleErrors": [
+        "QX3028",
+        "QX3005",
+        "QIR_E_GEOMETRIC_ARGUMENT",
+        "QIR_E_TRANSFORM_SCHEMA",
+        "QIR_E_TRANSFORM_TYPE",
+        "QX_VM_TRANSFORM_INVALID"
+      ],
       "requiredTests": [
         "registry identity and Unicode sequence",
         "Lexer tokenization and source locations",
@@ -1593,12 +1630,12 @@
         "lexer": "PRESENT_NOT_RUNTIME_VERIFIED",
         "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
         "rawAst": "PRESENT",
-        "specializedAst": "UNSPECIFIED",
-        "semanticAnalyzer": "UNSUPPORTED",
-        "qir": "UNSUPPORTED",
-        "vm": "NOT_REACHED",
-        "backend": "NOT_REACHED",
-        "tests": "LEXER_AND_PARSER_TESTS_PRESENT_NOT_RUN; SYMBOL_SPECIFIC_SEMANTIC_QIR_RUNTIME_TESTS_ABSENT"
+        "specializedAst": "NOT_REQUIRED_GENERIC_CALL_EXPRESSION",
+        "semanticAnalyzer": "IMPLEMENTED_AWAITING_TERMUX_VERIFICATION",
+        "qir": "QIR_1_8_CAST_IMPLEMENTED_AWAITING_TERMUX_VERIFICATION",
+        "vm": "CAST_IMPLEMENTED_AWAITING_TERMUX_VERIFICATION",
+        "backend": "BROWSER_CAST_IMPLEMENTED_AWAITING_TERMUX_VERIFICATION",
+        "tests": "REGRESSION_TESTS_ADDED_AWAITING_TERMUX_EXECUTION"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -1614,7 +1651,9 @@
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
         "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
-        "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
+        "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md",
+        "QX/spec/GEOMETRIC-GROUP-4-INITIAL-EXECUTION-CONTRACTS-V1-PROPOSAL.md",
+        "QX/spec/QIR-V1.md"
       ]
     },
     {
