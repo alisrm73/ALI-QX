@@ -628,3 +628,35 @@ test("FINISH is statement-only, requires a PROCESS context, and accepts no argum
   assert.ok(check("⧯()").diagnostics.some(item => item.code === "QX3092"));
   assert.ok(check("⧫() { ⧯(1) }").diagnostics.some(item => item.code === "QX3090"));
 });
+
+test("validates geometric IF, ELSE_IF, ELSE chains and comparison contracts", () => {
+  const valid = check([
+    "DATA.CREATE(status, 2)",
+    "DATA.CREATE(selected, FALSE)",
+    "⟡(⟤(status, 1)) {",
+    "  DATA.SET(selected, FALSE)",
+    "}",
+    "⟣(⟤(status, 2)) {",
+    "  DATA.SET(selected, TRUE)",
+    "}",
+    "⟢() {",
+    "  DATA.SET(selected, FALSE)",
+    "}"
+  ].join("\n"));
+  assert.equal(valid.valid, true, JSON.stringify(valid.diagnostics));
+
+  const badCondition = check("⟡(1) {\n  UI.SHOW(TRUE)\n}");
+  assert.ok(badCondition.diagnostics.some(item => item.code === "QX3026"));
+
+  const badListEquality = check("DATA.CREATE(flag, ⟤([1], [1]))");
+  assert.ok(badListEquality.diagnostics.some(item => item.code === "QX3009"));
+
+  const detachedElseIf = check("⟣(TRUE) {\n  UI.SHOW(TRUE)\n}");
+  assert.ok(detachedElseIf.diagnostics.some(item => item.code === "QX3102"));
+
+  const missingBody = check("⟡(TRUE)");
+  assert.ok(missingBody.diagnostics.some(item => item.code === "QX3101"));
+
+  const badElseArguments = check("⟡(TRUE) {\n  UI.SHOW(TRUE)\n}\n⟢(FALSE) {\n  UI.SHOW(FALSE)\n}");
+  assert.ok(badElseArguments.diagnostics.some(item => item.code === "QX3103"));
+});
