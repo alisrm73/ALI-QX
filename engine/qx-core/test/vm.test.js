@@ -449,3 +449,14 @@ test("executes PROCESS sequentially and preserves declarations in the surroundin
   ].join("\n")));
   assert.equal(result.globals.total, 10);
 });
+
+
+test("enforces host-granted permissions before executing ACTION", () => {
+  const module = compile('⧮("UI.DISPLAY", "ready")');
+  assert.throws(() => runQIR(module),
+    error => error instanceof QXVMError && error.code === "QX_VM_ACTION_PERMISSION_DENIED");
+  const result = runQIR(module, { grantedPermissions: ["ui.display"] });
+  assert.equal(result.outputs.length, 1);
+  assert.equal(result.outputs[0].component, "SHOW");
+  assert.equal(result.outputs[0].value, "ready");
+});
