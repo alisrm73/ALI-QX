@@ -631,3 +631,8 @@ node --test test/geometric-symbol-lexer.test.js test/geometric-symbol-parser.tes
 ### 5.18 المجموعة الرابعة — التقسيم الوظيفي المعتمد وحدود العقود
 
 اعتمد صاحب المشروع بتاريخ 2026-11-28 التقسيم الوظيفي عالي المستوى للرموز الستة: EXECUTE نقطة تنفيذ أمر/عملية؛ PROCESS معالجة بيانات ضمن سياق؛ COMPUTE حساب ينتج قيمة؛ TRANSFORM تحويل قيمة أو بنية إلى نتيجة جديدة؛ ACTION إجراء قد تكون له آثار جانبية؛ FINISH إنهاء عملية أو مسار تنفيذ. لا يمثل هذا اعتماداً للتواقيع أو مخططات الوسائط أو مواضع الاستخدام أو أنواع النتائج أو الآثار الجانبية أو نطاق FINISH. التفاصيل والحدود والبنود المفتوحة موثقة في `QX/spec/GEOMETRIC-GROUP-4-INITIAL-EXECUTION-CONTRACTS-V1-PROPOSAL.md`. تظل الرموز غير مدعومة في Semantic Analyzer وQIR وVM وWeb Backend إلى أن تعتمد العقود التفصيلية وتنفذ وتختبر.
+
+
+### 5.19 المجموعة الرابعة — قرارات الاستخدام الأولية
+
+تم تثبيت القرارات الجزئية للمجموعة الرابعة في `QX/spec/GEOMETRIC-GROUP-4-INITIAL-EXECUTION-CONTRACTS-V1-PROPOSAL.md`: EXECUTE وPROCESS وACTION وFINISH تعليمات؛ COMPUTE تعبير نقي بوسيط Expression واحد إلزامي من نوع NUM ونتيجة NUM ودون body؛ TRANSFORM تعبير ينتج قيمة جديدة دون تعديل المصدر ضمنياً. بقيت مخططات الوسائط والأنواع والآثار/النطاقات التنفيذية غير المحسومة `UNSPECIFIED`. لم يتغير المصدر التنفيذي بعد، وما زالت الرموز الستة غير مدعومة في Semantic Analyzer وQIR وVM وWeb Backend.
