@@ -1285,3 +1285,8 @@ QIR 1.8 يحتفظ بميزات الإصدارات السابقة، بما في�
 - لا يدعم QIR 1.9 إجراءات غير مسجلة أو asynchronous أو تنفيذ شيفرة اعتباطية.
 - التحقق المركّز: اجتازت مجموعة Termux ذات الملفات الأحد عشر **221/221** دون إخفاق على Node.js `v24.22.3` عند Commit `8c4698669b371362bcb86dc2106576265204c8de`، وشملت QIR 1.9 ACTION_CALL schema/lowering وVM وBrowser Runtime واختبارات الانحدار المرتبطة. Browser Runtime نُفذ ضمن test harness فقط؛ وهذه ليست مجموعة الاختبارات الكاملة للمشروع. التنفيذ الأولي المسجل هو `UI.DISPLAY` فقط، مع فحص صلاحية `ui.display` fail-closed.
 
+
+
+## FINISH V1 — Existing JUMP lowering
+
+`⧯()` is a statement valid only inside a PROCESS body. The QIR lowerer maintains a nested PROCESS continuation-target stack. FINISH emits the existing `JUMP` terminator to the nearest active PROCESS continuation block; a nested PROCESS therefore consumes its own FINISH without exiting its parent. The continuation block resumes statements after that PROCESS. No `FINISH` opcode is introduced and the QIR version remains unchanged. VM and Browser Runtime execute the existing JUMP instruction. Semantic diagnostics reject arguments (`QX3090`), body/alternate (`QX3091`), and use outside PROCESS (`QX3092`). Focused regression tests have been added but await Termux execution; no passing result is claimed yet.
