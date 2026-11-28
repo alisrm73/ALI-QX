@@ -752,7 +752,7 @@ export function analyze(program) {
   // Validate value use after every procedure/function result has been resolved;
   // this also handles forward calls and procedures returned through other functions.
   for (const fn of functions.values()) {
-    if (!fn.returnNodes.length && fn.valueUses.length)
+    if (!fn.valueReturnNodes.length && fn.valueUses.length)
       report("QX3039", `Procedure ${fn.node.name} is used where a returned value is required`, fn.valueUses[0]);
     if (fn.valueReturnNodes.length && typeOf(fn.result) === "NULL")
       report("QX3038", `Function ${fn.node.name} cannot return NULL as an inferable value`, fn.node);
