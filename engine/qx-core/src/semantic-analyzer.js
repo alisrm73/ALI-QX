@@ -208,7 +208,18 @@ export function analyze(program) {
         report("QX3012", "This command has no approved value-returning expression contract", node); node.args.forEach(a => expression(a, scope)); out = concrete("ERROR"); break;
       }
       case "GeometricCallExpression": {
-        if (node.group === "DATA_STORAGE" && node.symbol === "FETCH") {
+        if (node.group === "EXECUTION_PROCESSING" && node.symbol === "COMPUTE") {
+          const args = Array.isArray(node.args) ? node.args : [];
+          if (args.length !== 1) {
+            report("QX3028", "COMPUTE expects exactly one NUM expression", node);
+            args.forEach(arg => expression(arg, scope));
+            out = concrete("ERROR");
+          } else {
+            const value = expression(args[0], scope);
+            constrain(value, ["NUM"], args[0], "QX3005", "COMPUTE requires a NUM expression");
+            out = concrete("NUM");
+          }
+        } else if (node.group === "DATA_STORAGE" && node.symbol === "FETCH") {
           geometricArguments(node, scope);
           const reference = node.args?.[0];
           if (node.args?.length === 1 && reference?.type === "Identifier") {
