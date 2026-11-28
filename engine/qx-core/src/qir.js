@@ -510,7 +510,7 @@ class ModuleLowerer {
        Object.values(node).some(containsTransform));
     this.usesTransform = containsTransform(program);
     this.usesStaticUI = containsSymbol(program, ["SCREEN"]);
-    this.usesImmutable = this.usesRecord || this.usesStaticUI || containsSymbol(program, ["VALUE"]);
+    this.usesImmutable = this.usesRecord || this.usesStaticUI || this.usesTransform || containsSymbol(program, ["VALUE"]);
     this.collectFunctions();
     this.collectGlobals();
   }
@@ -954,7 +954,7 @@ export function validateQIR(module) {
         const inst = block.instructions[instIndex];
         const op = inst.operands ?? {};
         const refs = [];
-        if (inst.opcode === "UNARY") refs.push(op.value);
+        if (inst.opcode === "UNARY" || inst.opcode === "CAST") refs.push(op.value);
         if (inst.opcode === "BINARY") refs.push(op.left, op.right);
         if (inst.opcode === "MAKE_LIST") refs.push(...(op.elements ?? []));
         if (inst.opcode === "MAKE_RECORD") {
