@@ -625,7 +625,7 @@ test("lowers EXECUTE through existing QIR operations without an EXECUTE opcode",
     '⟁("DATA.CREATE", total, 2)',
     '⟁("PROCESS.ADD", total, 3)',
     '⟁("UI.SHOW", total)'
-  ].join("\\n"));
+  ].join("\n"));
   assert.equal(module.version, "1.2");
   const instructions = module.initializer.blocks.flatMap(block => block.instructions);
   assert.ok(instructions.some(item => item.opcode === "DECLARE" && item.operands.name === "total"));
