@@ -709,3 +709,12 @@ test("QIR 1.9 ACTION preserves immutable RECORD lowering from earlier versions",
   assert.ok(instructions.some(item => item.opcode === "DECLARE" && item.operands.mutable === false));
   assert.deepEqual(validateQIR(qir), []);
 });
+
+
+test("lowers FINISH to the nearest PROCESS continuation using existing JUMP", () => {
+  const module = compile(["⧫() {", '  UI.SHOW("before")', "  ⧯()", '  UI.SHOW("after")', "}", 'UI.SHOW("outside")'].join("\n"));
+  const instructions = module.initializer.blocks.flatMap(block => block.instructions);
+  assert.ok(instructions.some(item => item.opcode === "JUMP"));
+  assert.equal(instructions.some(item => item.opcode === "FINISH"), false);
+  assert.deepEqual(validateQIR(module), []);
+});
