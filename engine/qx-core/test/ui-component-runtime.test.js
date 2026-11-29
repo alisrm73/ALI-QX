@@ -63,6 +63,9 @@ test("validates the new static Window and Layout contracts against exact ui-regi
   assert.throws(() => validateUIComponentTree(tree([
     component("window", "UI.WINDOW", [], { title: "" })
   ]), lock), { code: "QX_UI_PROP_INVALID" });
+  assert.throws(() => validateUIComponentTree(tree([
+    component("window", "UI.WINDOW", [], { title: "x".repeat(201) })
+  ]), lock), { code: "QX_UI_PROP_INVALID" });
 });
 
 test("keeps host registry schemas immutable and enforces strict SemVer", () => {
