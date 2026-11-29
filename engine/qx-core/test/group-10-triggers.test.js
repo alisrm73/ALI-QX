@@ -92,6 +92,20 @@ test("lowers EVENT and TRIGGER into validated QIR 2.4 metadata", () => {
   assert.deepEqual(validateQIR(qir), []);
 });
 
+test("EVENT-only source lowers to QIR 2.4 without an implicit TRIGGER", () => {
+  const ast = parse('⌯(Heartbeat, {})');
+  const semantic = analyze(ast);
+  assert.equal(semantic.valid, true, JSON.stringify(semantic.diagnostics));
+  const qir = lowerToQIR(ast, semantic);
+  assert.equal(qir.version, "2.4");
+  assert.deepEqual(qir.event_metadata_v1.map(event => event.name), ["Heartbeat"]);
+  assert.deepEqual(qir.trigger_metadata_v1, []);
+  const runtime = createQIRRuntime(qir);
+  runtime.runSync();
+  assert.throws(() => runtime.dispatchEvent("Heartbeat", {}),
+    error => error.code === "QX_VM_EVENT_UNBOUND");
+});
+
 test("QIR 2.4 EVENT/TRIGGER metadata round-trips deterministically", () => {
   const ast = parse(validSource);
   const qir = lowerToQIR(ast, analyze(ast));
