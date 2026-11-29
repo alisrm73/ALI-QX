@@ -250,17 +250,24 @@ Proposed semantic AST node: `EventDeclaration`; metadata only. Runtime delivery 
 
 ### 9.4 QIR and compatibility gate
 
-- TRIGGER bindings and EVENT schemas require a separately versioned QIR metadata schema. Do not add them to QIR 2.3 or reinterpret existing metadata.
-- Introduce the next explicit QIR version only after the metadata validator, deterministic serialization, VM dispatch session, and Web host-dispatch API are implemented and tested together.
-- Older QIR versions and programs without EVENT/TRIGGER remain byte-for-byte behaviorally compatible.
-- Invalid EVENT/TRIGGER declarations, unresolved names, duplicate bindings, mismatched handler signatures, and malformed payloads must be rejected before handler execution.
-- Until the versioned QIR and both runtime paths pass their tests, TRIGGER source remains rejected before QIR. This is an implementation gate, not a reason to invent partial runtime behavior.
+- TRIGGER bindings and EVENT schemas use a separately versioned QIR metadata schema. They must not be added to QIR 2.3 or reinterpret existing metadata.
+- QIR 2.4 is the implementation candidate for the dedicated `event_metadata_v1` and `trigger_metadata_v1` fields. It is not considered validated or releasable until deterministic serialization, metadata validation, VM dispatch, Web host-dispatch, and regression tests pass together.
+- Older QIR versions and programs without EVENT/TRIGGER must retain their existing behavior.
+- Invalid EVENT/TRIGGER declarations, unresolved names, duplicate bindings, mismatched handler signatures, malformed payloads, and asynchronous handler paths must be rejected before handler execution.
+- The implementation may be exercised on the current work branch for validation, but no merge, deployment, publication, or release claim is permitted before the full gate passes.
 
 ### 9.5 Current implementation boundary (2026-11-30)
 
-The first TRIGGER implementation slice now specializes the AST node and performs same-module semantic binding validation. It records `trigger_metadata` only in semantic analysis. The handler signature is checked by exact parameter field name and type; parameter order is not used as the matching key. Nested declarations, malformed signatures, unresolved EVENT/FUNCTION names, duplicate EVENT bindings, and mismatched payload signatures receive stable diagnostics.
+The working branch now contains the complete candidate implementation across AST, semantic analysis, QIR 2.4, VM, and Web:
 
-This slice is deliberately not executable. QIR lowering rejects any source containing TRIGGER with `QIR_E_TRIGGER_VERSION_GATE`, and the QIR validator rejects EVENT/TRIGGER metadata fields until the dedicated versioned schema is implemented. No QIR 2.4 metadata, VM dispatch session, Web host-dispatch API, or automatic event source is claimed as implemented. The focused TRIGGER test file has been added; its execution is still pending.
+- AST preserves the original geometric statement and specializes `⌰` as `GeometricTriggerDeclaration`.
+- Semantic analysis resolves one same-module EVENT and one same-module geometric FUNCTION, validates exact parameter names and types independent of parameter order, and rejects duplicate bindings, malformed declarations, unresolved names, and nested TRIGGER declarations.
+- QIR 2.4 carries deterministic `event_metadata_v1` and `trigger_metadata_v1` metadata. The validator rejects unversioned metadata, malformed schemas, duplicate parameter names, invalid payload types, and handlers that can yield through asynchronous host operations.
+- VM exports `createQIRRuntime` with explicit synchronous `dispatchEvent`, exact RECORD payload validation, same-event re-entrancy rejection, and the existing call-depth/instruction limits.
+- Static Web builds expose `window.qxRuntime.dispatchEvent` as an explicit host boundary after the program is run. No automatic EVENT source, timer, queue, polling, or TRIGGER listener is registered; the existing Run-button listener remains a UI control.
+- The focused regression file now contains 15 test cases covering semantic checks, QIR 2.4 metadata/round-trip, malformed metadata, VM dispatch, and Web API generation.
+
+**Validation status:** source and tests are committed to the working branch, but the focused and full test suites have not yet been executed. Therefore QIR 2.4 and TRIGGER remain unvalidated and must not be merged, published, or treated as released functionality.
 
 ## 10. Cross-symbol namespaces and ordering
 
