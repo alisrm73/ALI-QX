@@ -136,6 +136,7 @@ function cloneAndAdapt(value) {
       ...cloned,
       type: "FunctionDeclaration",
       name: nameNode?.type === "Identifier" ? nameNode.name : null,
+      body: Array.isArray(cloned.body) ? cloned.body : [],
       params: schema.map(field => ({
         type: "Identifier",
         name: field.name,
