@@ -60,7 +60,7 @@ const definitions = [
     type: "UI.WINDOW",
     contractVersion: "1.0.0",
     renderer: "window",
-    props: { title: { type: "string", required: true, minimum: 1, maximum: 200 } },
+    props: { title: { type: "string", required: true, minLength: 1, maxLength: 200 } },
     children: { text: false, components: ["UI.CONTAINER", "UI.TEXT_BLOCK"] }
   },
   {
@@ -295,7 +295,9 @@ export function validateUIComponentTreeWithRegistry(input, lockInput, registryIn
       if (rule.required && value === undefined) fail("QX_UI_PROP_REQUIRED", "Missing required property: " + name, node.id);
       if (value !== undefined && (typeof value !== rule.type || (rule.integer && !Number.isSafeInteger(value)) ||
           (rule.minimum !== undefined && value < rule.minimum) || (rule.maximum !== undefined && value > rule.maximum) ||
-          (rule.enum !== undefined && !rule.enum.includes(value))))
+          (rule.enum !== undefined && !rule.enum.includes(value)) ||
+          (rule.minLength !== undefined && value.length < rule.minLength) ||
+          (rule.maxLength !== undefined && value.length > rule.maxLength)))
         fail("QX_UI_PROP_INVALID", "Invalid component property: " + name, node.id);
     }
     if (Buffer.byteLength(JSON.stringify(node.props), "utf8") > activeLimits.maxPropertyBytes)
