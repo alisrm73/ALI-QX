@@ -1,6 +1,6 @@
 # المجموعة الهندسية الثالثة — حدود التوافق وخطة العقود V1
 
-**الحالة:** SCREEN وPANEL وBLOCK منفذة ومختبرة؛ WINDOW وLAYOUT معتمدان ومنفذان على فرع العمل، والاختبارات المركزة بانتظار التشغيل؛ BUTTON مؤجل ومحجوب عن V1.  
+**الحالة:** SCREEN وPANEL وBLOCK وWINDOW وLAYOUT اجتازت التحقق الكامل؛ BUTTON اعتمد مالك المشروع رفع تأجيله ونُفذ على فرع العمل، والتحقق التنفيذي الكامل ما زال مطلوباً.  
 **المستودع:** `alisrm73/ALI-QX`  
 **الفرع:** `audit/geometric-language-alignment`  
 **النطاق:** المجموعة الثالثة فقط: SCREEN, PANEL, BLOCK, WINDOW, BUTTON, LAYOUT.
@@ -181,3 +181,27 @@ Commits التنفيذ:
 - **حدود الإثبات:** النتيجة تخص مجموعة الاختبارات الكاملة في engine/qx-core على Commit المصدر المذكور، ولا تثبت بناء تطبيق إنتاج أو نشره.
 
 وبذلك اجتازت WINDOW وLAYOUT التحقق ضمن مجموعة الاختبارات الكاملة، بما فيها إصلاحات توافق سجل Registry وملف القفل. يظل BUTTON مؤجلاً كما اعتمد المالك. لا دمج إلى main ولا نشر.
+
+## 11. اعتماد وتنفيذ BUTTON — 2026-11-30
+
+وجّه مالك المشروع برفع تأجيل BUTTON وتنفيذه. يحل العقد الجديد في `GEOMETRIC-GROUP-3-BUTTON-CONTRACT-V1.md` محل حالة التأجيل السابقة، مع الحفاظ على QX.UI.TREE والبنية الحالية وإعادة استخدام EVENT/TRIGGER في Group 10.
+
+- الصيغة: `⌑(buttonId, "Label", EventName)`؛ بلا كتلة أو alternate.
+- الموضع في V1: ابن مباشر لـSCREEN فقط.
+- يجب أن يكون EventName معرفاً في الوحدة نفسها عبر EVENT، مرتبطاً بـTRIGGER صالح، وذا payload فارغ.
+- أضيف `UI.BUTTON@1.0.0` في Snapshot جديد `ui-registry-1.3.0`؛ Snapshots 1.0.0 و1.1.0 و1.2.0 محفوظة.
+- يترجم الزر إلى عقدة بيانات ثابتة في QX.UI.TREE. العرض المضيف يستخدم عنصر button أصلياً، ويرسل الضغط عبر dispatchEvent القائم؛ لا JavaScript أو callbacks مصدرية.
+- لا أضيف payload للضغط أو صلاحيات جديدة أو navigation أو form submission أو styling حر.
+
+Commits التنفيذ والاختبارات حتى الآن:
+- العقد: `25533cd2dc287f64f9de68478962bd70b1384f11`.
+- Semantic validation: `8a1a604389eba344485eb05a36874670fa9fb03a`.
+- QIR lowering/schema: `d09603d0c665c765e8fdd64f6d181cc0cd73e8cd`.
+- VM materialization: `25514697e39a37c08d3ae3da1b0e3bddcc0b2b2b`.
+- Web renderer/event dispatch: `365275ad6932a72b9ee76f7ff5e199a435029f05`.
+- Registry 1.3.0: `4062ad9a97f0cfb79a5d2ecf02a5234f25829af0`.
+- Lock fixture: `a7e5d5564eb99eae842a53f190713edc566d4d17`.
+- UI registry regression tests: `075c32a6753a036627a6ddb8b864a5355bfd5fcd`.
+- BUTTON tests: `46454f34e9e6b51971fef228f26aa831c45de102`, `847ac7aca95436bdc3ec1739ad071c04002db450`.
+
+**التحقق:** لم تُسجل بعد نتيجة تشغيل اختبارات لهذه التغييرات؛ لذلك لا يُعلن BUTTON أو Group 3 مغلقاً بعد. يلزم تشغيل الاختبارات بعد تحديث Termux إلى آخر Commit للمصدر.
