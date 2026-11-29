@@ -389,9 +389,9 @@ test("keeps generated registry lock snapshots deterministic and immutable", () =
   const second = createDefaultUILock();
   assert.deepEqual(first, second);
   assert.deepEqual(first.components.map(entry => entry.type + "@" + entry.contractVersion), [
-    "UI.CONTAINER@1.0.0", "UI.CONTAINER@1.1.0", "UI.DIVIDER@1.0.0",
-    "UI.HEADING@1.0.0", "UI.LAYOUT@1.0.0", "UI.TEXT_BLOCK@1.0.0",
-    "UI.WINDOW@1.0.0"
+    "UI.BUTTON@1.0.0", "UI.CONTAINER@1.0.0", "UI.CONTAINER@1.1.0",
+    "UI.DIVIDER@1.0.0", "UI.HEADING@1.0.0", "UI.LAYOUT@1.0.0",
+    "UI.TEXT_BLOCK@1.0.0", "UI.WINDOW@1.0.0"
   ]);
   assert.equal(Object.isFrozen(first), true);
   assert.equal(Object.isFrozen(first.components), true);
