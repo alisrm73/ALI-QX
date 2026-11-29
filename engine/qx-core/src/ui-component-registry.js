@@ -162,7 +162,7 @@ function validateComponentDefinition(input) {
   for (const [name, rule] of Object.entries(definition.props)) {
     if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(name) ||
         !isPlainObject(rule) ||
-        Object.keys(rule).some(key => !["type", "required", "integer", "minimum", "maximum", "enum"].includes(key)) ||
+        Object.keys(rule).some(key => !["type", "required", "integer", "minimum", "maximum", "minLength", "maxLength", "enum"].includes(key)) ||
         !["string", "number", "boolean"].includes(rule.type)) {
       registryFail("Component property rule is invalid");
     }
@@ -179,6 +179,17 @@ function validateComponentDefinition(input) {
     }
     if (rule.minimum !== undefined && rule.maximum !== undefined && rule.minimum > rule.maximum) {
       registryFail("Property minimum cannot exceed maximum");
+    }
+    if ((rule.minLength !== undefined || rule.maxLength !== undefined) && rule.type !== "string") {
+      registryFail("String length bounds require a string property");
+    }
+    for (const key of ["minLength", "maxLength"]) {
+      if (rule[key] !== undefined && (!Number.isSafeInteger(rule[key]) || rule[key] < 0)) {
+        registryFail("String length bounds must be non-negative safe integers");
+      }
+    }
+    if (rule.minLength !== undefined && rule.maxLength !== undefined && rule.minLength > rule.maxLength) {
+      registryFail("String minimum length cannot exceed maximum length");
     }
     if (rule.enum !== undefined && (rule.type !== "string" || !Array.isArray(rule.enum) ||
         rule.enum.length === 0 || !rule.enum.every(value => typeof value === "string") ||
