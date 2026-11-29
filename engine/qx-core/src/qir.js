@@ -14,18 +14,28 @@ function opTree(input) {
     }
     if (!exact(node, ["kind", "id", "type", "version", "props", "children"]) ||
         !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(node.id ?? "") ||
-        !["UI.CONTAINER", "UI.TEXT_BLOCK"].includes(node.type) ||
-        node.version !== "1.0.0" || !exact(node.props, []) || !Array.isArray(node.children) || ids.has(node.id)) { valid = false; return; }
+        !["UI.CONTAINER", "UI.TEXT_BLOCK", "UI.WINDOW", "UI.LAYOUT"].includes(node.type) ||
+        node.version !== "1.0.0" || !node.props || Object.getPrototypeOf(node.props) !== Object.prototype ||
+        !Array.isArray(node.children) || ids.has(node.id)) { valid = false; return; }
     ids.add(node.id);
+    if (node.type === "UI.CONTAINER" || node.type === "UI.TEXT_BLOCK") {
+      if (Object.keys(node.props).length !== 0) valid = false;
+    } else if (node.type === "UI.WINDOW") {
+      if (!exact(node.props, ["titleRef"]) || typeof node.props.titleRef !== "string" || !/^v_[0-9]+$/.test(node.props.titleRef)) valid = false;
+      else valueRefs.push(node.props.titleRef);
+    } else if (node.type === "UI.LAYOUT") {
+      if (!exact(node.props, ["direction"]) || !["ROW", "COLUMN"].includes(node.props.direction)) valid = false;
+    }
     if (node.type === "UI.TEXT_BLOCK" && (node.children.length !== 1 || node.children.some(child => child?.kind !== "text"))) valid = false;
-    if (node.type === "UI.CONTAINER" && node.children.some(child => child?.kind !== "component")) valid = false;
+    if (["UI.CONTAINER", "UI.WINDOW", "UI.LAYOUT"].includes(node.type) && node.children.some(child => child?.kind !== "component")) valid = false;
+    if (["UI.WINDOW", "UI.LAYOUT"].includes(node.type) &&
+        node.children.some(child => !["UI.CONTAINER", "UI.TEXT_BLOCK"].includes(child?.type))) valid = false;
     for (const child of node.children) visit(child, depth + 1);
   };
   if (!exact(input, ["schema", "version", "children"]) || input.schema !== "QX.UI.TREE" || input.version !== "1.0" || !Array.isArray(input.children)) valid = false;
   else for (const child of input.children) { if (child?.kind !== "component") valid = false; visit(child, 1); }
   return { valid, valueRefs };
 }
-
 function validCreationDefinitions(value) {
   const exact = (object, keys) =>
     object !== null &&
@@ -798,6 +808,14 @@ class FunctionBuilder {
         const content = this.lowerExpression(item.args[1]);
         if (content.type !== "TXT") fail("QIR_E_UI_TEXT_TYPE", "BLOCK content must produce TXT", item.args[1]);
         return { kind: "component", id: item.args[0].name, type: "UI.TEXT_BLOCK", version: "1.0.0", props: {}, children: [{ kind: "text", valueRef: content.value }] };
+      }
+      if (item.symbol === "WINDOW") {
+        const title = this.lowerExpression(item.args[1]);
+        if (title.type !== "TXT") fail("QIR_E_UI_TEXT_TYPE", "WINDOW title must produce TXT", item.args[1]);
+        return { kind: "component", id: item.args[0].name, type: "UI.WINDOW", version: "1.0.0", props: { titleRef: title.value }, children: buildChildren(item.body ?? []) };
+      }
+      if (item.symbol === "LAYOUT") {
+        return { kind: "component", id: item.args[0].name, type: "UI.LAYOUT", version: "1.0.0", props: { direction: item.args[1].value }, children: buildChildren(item.body ?? []) };
       }
       fail("QIR_E_UNSUPPORTED_AST", "Unsupported child in static UI tree", item);
     });
