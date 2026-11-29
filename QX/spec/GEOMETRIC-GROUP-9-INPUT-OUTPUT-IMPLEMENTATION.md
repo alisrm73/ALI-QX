@@ -68,3 +68,19 @@ Every instruction must have an exact operation-specific operand schema, valid va
 ## 7. Required verification
 
 Tests must cover all six symbols across semantic analysis, AST preservation, QIR lowering and malformed-QIR rejection, synchronous and asynchronous VM host behavior, browser input/output behavior, local read/write isolation, static-build rejection of RECEIVE, and cross-group regressions. The full `qx-core` suite must pass before Group 9 is declared complete.
+
+## 8. Verification record — 2026-11-29
+
+**Status:** Group 9 implementation and regression verification passed, based on the test output supplied by the repository owner.
+
+The supplied full `qx-core` test run reported:
+
+- Tests: **568**
+- Passed: **568**
+- Failed: **0**
+- Cancelled / skipped / todo: **0 / 0 / 0**
+- Duration: **10075.463185 ms**
+
+The full suite includes the Group 9 test file and its semantic, QIR 2.3 lowering/validation, synchronous and asynchronous VM host, browser input/output, local read/write, and static RECEIVE rejection coverage. The reported all-pass result therefore verifies these Group 9 regression cases together with the full qx-core suite.
+
+**Evidence limits:** The pasted output excerpt does not include the Node.js version, the exact command line, or the tested commit SHA. Those values are intentionally not inferred or fabricated. No CI result is claimed. The result above records the actual counts and duration visible in the supplied output.
