@@ -177,6 +177,56 @@ export function analyze(program) {
     }
   }
 
+  // EVENT declarations define module-local payload schemas at compile time only.
+  // They never dispatch, subscribe, register listeners, or create handlers.
+  const eventDeclarations = semanticProgram.body.filter(node => node.type === "GeometricEventDeclaration");
+  const eventMetadata = [];
+  const eventNames = new Set();
+  for (const node of eventDeclarations) {
+    const args = node.geometricArgs ?? [];
+    const nameNode = args[0];
+    const schemaNode = args[1];
+    if (args.length !== 2 || nameNode?.type !== "Identifier" || schemaNode?.type !== "RecordLiteral") {
+      report("QX3200", "EVENT expects (eventName Identifier, payload RecordLiteral)", node);
+      continue;
+    }
+    const eventName = nameNode.name;
+    if (eventNames.has(eventName)) {
+      report("QX3203", "Duplicate EVENT name in this source module: " + eventName, nameNode);
+      continue;
+    }
+    eventNames.add(eventName);
+    if (node.geometricBodyPresent || node.geometricAlternatePresent) {
+      report("QX3201", "EVENT declarations do not allow a body or alternate branch", node);
+      continue;
+    }
+    const fields = [];
+    const fieldNames = new Set();
+    let validSchema = true;
+    for (const field of schemaNode.fields ?? []) {
+      if (fieldNames.has(field.name)) {
+        report("QX3202", "Duplicate EVENT payload field: " + field.name, field);
+        validSchema = false;
+        continue;
+      }
+      fieldNames.add(field.name);
+      const type = field.value?.type === "StringLiteral" ? field.value.value : null;
+      if (!TYPES.has(type)) {
+        report("QX3204", "EVENT payload field " + field.name + " must use NUM, TXT, BOOL, LIST, or RECORD", field.value ?? field);
+        validSchema = false;
+        continue;
+      }
+      fields.push({ name: field.name, type, location: loc(field) });
+    }
+    if (validSchema) {
+      eventMetadata.push({
+        name: eventName,
+        payload: fields.map(({ name, type }) => ({ name, type })),
+        location: loc(node)
+      });
+    }
+  }
+
   // Register every function before analyzing bodies, enabling forward references.
   // Geometric Group 10 declarations carry explicit types; legacy FUNCTION keeps inference.
   for (const node of semanticProgram.body) if (node.type === "FunctionDeclaration") {
@@ -620,6 +670,10 @@ export function analyze(program) {
           report("QX3183", "MODULE declarations are allowed only at module top level", node);
           continue;
         }
+        if (node.type === "GeometricEventDeclaration" || node.geometricSymbol === "EVENT") {
+          report("QX3205", "EVENT declarations are allowed only at module top level", node);
+          continue;
+        }
         if (node.type === "GeometricComponentDeclaration" || node.geometricSymbol === "COMPONENT") {
           report("QX3194", "COMPONENT declarations are allowed only at module top level", node);
           continue;
@@ -930,7 +984,7 @@ export function analyze(program) {
   }
 
   // Module declarations are analyzed first to establish globals and function contracts.
-  for (const node of semanticProgram.body) if (!["FunctionDeclaration", "ModuleDeclaration", "GeometricComponentDeclaration"].includes(node.type)) block([node], moduleScope, null, null, true);
+  for (const node of semanticProgram.body) if (!["FunctionDeclaration", "ModuleDeclaration", "GeometricComponentDeclaration", "GeometricEventDeclaration"].includes(node.type)) block([node], moduleScope, null, null, true);
   for (const fn of functions.values()) {
     const scope = new Scope(moduleScope, "function"); fn.params.forEach(p => declare(scope, p.node.name, p.cell, p.node, "parameter"));
     const returnsAllPaths = block(fn.node.body, scope, fn);
@@ -1005,6 +1059,7 @@ export function analyze(program) {
     security_definitions_v1: securityAnalysis.declarations,
     module_metadata: moduleMetadata,
     component_metadata: componentMetadata,
+    event_metadata: eventMetadata,
     symbols: [...moduleScope.symbols.values()].map(({ name, cell, kind, location }) => ({ name, type: typeOf(cell), kind, location })),
     functions: [...functions.values()].map(fn => ({ name: fn.node.name, parameters: fn.params.map(p => ({ name: p.node.name, type: typeOf(p.cell) })), returnType: typeOf(fn.result), kind: typeOf(fn.result) === "NULL" ? "procedure" : "function" }))
   };

@@ -174,6 +174,19 @@ function cloneAndAdapt(value) {
     };
   }
 
+  if (value.group === "CALLS_COMPONENTS" && value.symbol === "EVENT") {
+    return {
+      ...cloned,
+      type: "GeometricEventDeclaration",
+      geometricSymbol: "EVENT",
+      geometricGlyph: value.glyph,
+      geometricArgs: Array.isArray(cloned.args) ? cloned.args : [],
+      geometricBodyPresent: Array.isArray(value.body),
+      geometricAlternatePresent: value.alternate !== null && value.alternate !== undefined,
+      syntaxType: "GeometricStatement"
+    };
+  }
+
   if (value.group === "CALLS_COMPONENTS" && value.symbol === "FUNCTION") {
     const args = Array.isArray(cloned.args) ? cloned.args : [];
     const nameNode = args[0] ?? null;
