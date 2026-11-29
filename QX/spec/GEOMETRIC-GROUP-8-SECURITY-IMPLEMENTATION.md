@@ -1,5 +1,7 @@
 # Group 8 — Security & Permissions
 
+**Implementation status:** CLOSED — PASS within the approved metadata-only boundary. This closure does not claim authentication, authorization enforcement, encryption, or runtime data-validation capabilities.
+
 ## Approved declarations
 
 | Symbol | Signature |
@@ -29,3 +31,22 @@ Automated verification results:
 - `git diff --check`: passed.
 
 The full suite completed in 9279.901339 ms on the recorded run.
+
+
+## Verification record — 2026-11-29
+
+**Status: CLOSED — PASS (metadata-only implementation scope).**
+
+The owner supplied the latest full `engine/qx-core` test result after the Group 1 deterministic metadata-ordering repair:
+
+- Tests: **569**
+- Passed: **569**
+- Failed: **0**
+- Cancelled / skipped / todo: **0 / 0 / 0**
+- Duration: **9035.86884 ms**
+
+The full `node --test` suite includes `test/group-8-security-definitions.test.js`. The Group 8 focused suite was previously recorded as 8/8 passing, and the AST adapter suite as 18/18 passing. The latest full-suite result confirms the current Group 8 tests remain green alongside the repository regression suite.
+
+**Evidence limits:** The supplied latest full-suite summary did not include the exact tested commit SHA or Node.js version. Neither is inferred. No CI result is claimed.
+
+**Closure boundary:** Group 8 is closed only for AST recognition, semantic validation, QIR 2.2 descriptive metadata, and malformed-metadata rejection. These declarations remain compile-time/descriptive metadata. They do not authenticate identities, enforce permissions or access control, encrypt data, or execute data validation. No security runtime instruction or host capability is authorized by this closure.
