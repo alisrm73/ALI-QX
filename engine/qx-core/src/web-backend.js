@@ -59,6 +59,7 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
   const functions=new Map([module.initializer,...module.functions].map(x=>[x.id,x]));
   let instructionCount=0;
   const outputs=[];
+  const localStore=new Map();
   const grantedActionPermissions = Array.isArray(grantedPermissions) ? grantedPermissions : [];
   function validateUITree(treeJson, inst, ctx) {
     if (new TextEncoder().encode(treeJson).length > 65536) fail("QX_UI_TREE_INVALID", "UI component tree exceeds the byte limit", inst, ctx);
@@ -240,6 +241,38 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
             if(o.command==="UI.TEXT"&&args.length===1&&["1.2","1.3","1.4","1.5","1.6","1.7","1.8","1.9","2.0","2.1","2.2"].includes(module.version)){const value=read(args[0],i);if(typeof value!=="string"||value.length>LIMITS.maxStringLength)fail("QX_VM_INVALID_TEXT","UI.TEXT requires bounded TXT",i,ctx);outputs.push({component:"TEXT",value,source:i.source});break;}
             fail("QX_VM_COMMAND_NOT_ALLOWED","Command is not available in this QIR version",i,ctx);break;
           }
+          case "IO_CALL": {
+            const args=o.arguments||[];
+            if(o.operation==="OUTPUT"||o.operation==="DISPLAY"){
+              outputs.push({component:o.operation,value:clone(read(args[0],i)),source:i.source});break;
+            }
+            if(o.operation==="INPUT"){
+              const field=document.getElementById("qx-input-"+o.target);
+              if(!field)fail("QX_WEB_INPUT_UNAVAILABLE","Input field is unavailable",i,ctx);
+              let value;
+              if(o.target_type==="TXT")value=field.value;
+              else if(o.target_type==="NUM"){
+                if(field.value.trim()==="")fail("QX_WEB_INPUT_INVALID","A numeric input value is required",i,ctx);
+                value=Number(field.value);
+                if(!Number.isFinite(value))fail("QX_WEB_INPUT_INVALID","Input must be a finite number",i,ctx);
+              }else if(o.target_type==="BOOL")value=Boolean(field.checked);
+              else fail("QX_WEB_INPUT_TYPE","Unsupported browser input type",i,ctx);
+              write(o.target,value,i,globalsById.has(o.target));break;
+            }
+            if(o.operation==="WRITE"){
+              const target=read(args[0],i);
+              if(typeof target!=="string")fail("QX_VM_INVALID_TEXT","WRITE destination must be TXT",i,ctx);
+              localStore.set(target,clone(read(args[1],i)));break;
+            }
+            if(o.operation==="READ"){
+              const source=read(args[0],i);
+              if(typeof source!=="string")fail("QX_VM_INVALID_TEXT","READ source must be TXT",i,ctx);
+              if(!localStore.has(source))fail("QX_VM_IO_SOURCE_NOT_FOUND","No value exists at the requested local source",i,ctx);
+              write(o.target,clone(localStore.get(source)),i,globalsById.has(o.target));break;
+            }
+            if(o.operation==="RECEIVE")fail("QX_WEB_RECEIVE_UNSUPPORTED","RECEIVE requires a trusted host runtime",i,ctx);
+            fail("QX_VM_IO_OPERATION","Unsupported I/O operation",i,ctx);break;
+          }
           case "BRANCH": {const v=read(o.condition,i);if(typeof v!=="boolean")fail("QX_VM_BRANCH_TYPE","BRANCH requires BOOL",i,ctx);blockId=v?o.true_target:o.false_target;transferred=true;break;}
           case "JUMP": blockId=o.target;transferred=true;break;
           case "RETURN": return Object.hasOwn(o,"value")?clone(read(o.value,i)):null;
@@ -260,6 +293,20 @@ function browserEntry(module, runProgram, combiningClassEntries, uiLock, uiRegis
 const root=document.getElementById("qx-output");
 const status=document.getElementById("qx-status");
 const runButton=document.getElementById("qx-run-button");
+ const inputRoot=document.getElementById("qx-inputs");
+ const inputNames=new Map((module.globals||[]).map(item=>[item.id,item.name]));
+ for(const fn of [module.initializer,...(module.functions||[])])for(const block of fn.blocks)for(const inst of block.instructions)
+   if(inst.opcode==="DECLARE"&&inst.operands?.variable&&inst.operands?.name)inputNames.set(inst.operands.variable,inst.operands.name);
+ const inputTargets=new Map();
+ for(const fn of [module.initializer,...(module.functions||[])])for(const block of fn.blocks)for(const inst of block.instructions)
+   if(inst.opcode==="IO_CALL"&&inst.operands?.operation==="INPUT")inputTargets.set(inst.operands.target,inst.operands.target_type);
+ for(const [target,type] of inputTargets){
+   const label=document.createElement("label");label.className="qx-input-label";label.textContent=inputNames.get(target)||"Input";
+   const field=document.createElement("input");field.id="qx-input-"+target;field.className="qx-input";
+   field.type=type==="NUM"?"number":type==="BOOL"?"checkbox":"text";
+   if(type==="NUM")field.step="any";
+   label.append(field);inputRoot.append(label);
+ }
 function run() {
   if(typeof root.replaceChildren==="function")root.replaceChildren();
   else if(Array.isArray(root.children))root.children.length=0;
@@ -270,7 +317,12 @@ function run() {
     for(const item of result.outputs||[]){
       if(item.component==="TEXT"){
         const text=document.createElement("p");text.className="qx-ui-text";text.textContent=item.value;root.append(text);
-      }else if(item.component==="TREE"){
+      }else if(item.component==="OUTPUT"||item.component==="DISPLAY"){
+         const element=document.createElement(item.component==="OUTPUT"?"pre":"p");
+         element.className=item.component==="OUTPUT"?"qx-io-output":"qx-io-display";
+         element.textContent=typeof item.value==="string"?item.value:JSON.stringify(item.value,null,2);
+         root.append(element);
+       }}else if(item.component==="TREE"){
         const registry=new Map((uiRegistry||[]).map(entry=>[entry.type+"@"+entry.contractVersion+"@"+entry.registryRelease,entry]));
         const renderNode=node=>{
           if(node.kind==="text")return document.createTextNode(node.value);
@@ -349,6 +401,9 @@ export function generateWebAssets(qir, options = {}) {
       throw new QXWebBuildError("QX_WEB_UI_LOCK_INVALID","UI component lock validation failed", [{ code: error.code || "QX_UI_LOCK_INVALID", message: "The supplied UI lock does not match the host registry" }]);
     }
   }
+  const hasReceive=[qir.initializer,...qir.functions].some(fn=>
+    fn.blocks.some(block=>block.instructions.some(inst=>inst.opcode==="IO_CALL"&&inst.operands?.operation==="RECEIVE")));
+  if(hasReceive)throw new QXWebBuildError("QX_WEB_RECEIVE_UNSUPPORTED","RECEIVE requires a trusted host runtime and is not available in static browser builds");
   const hasIntegrationRequest=[qir.initializer,...qir.functions].some(fn=>
     fn.blocks.some(block=>block.instructions.some(inst=>inst.opcode==="COMMAND_CALL"&&inst.operands?.command==="INTEGRATION.REQUEST")));
   if(hasIntegrationRequest)throw new QXWebBuildError("QX_WEB_INTEGRATION_UNSUPPORTED","INTEGRATION.REQUEST requires a trusted host runtime and is not available in static browser builds");
@@ -368,7 +423,7 @@ export function generateWebAssets(qir, options = {}) {
     "<header class=\"qx-header\"><p class=\"qx-eyebrow\">ALI-QX · WEB BACKEND</p><h1>"+escapeHTML(title)+"</h1>",
     "<p>Generated from a validated QIR module.</p><p id=\"qx-status\" class=\"qx-status\" role=\"status\" aria-live=\"polite\">Ready to run</p>",
     "<button id=\"qx-run-button\" class=\"qx-run-button\" type=\"button\">Run QX program</button></header>",
-    "<div id=\"qx-output\" class=\"qx-output\" aria-live=\"polite\"></div>",
+    "<div id=\"qx-inputs\" class=\"qx-inputs\"></div>","<div id=\"qx-output\" class=\"qx-output\" aria-live=\"polite\"></div>",
     "<footer>QX V1 · Local execution · No network integrations</footer></main></body></html>"
   ].join("\n");
   const css=[
@@ -378,7 +433,7 @@ export function generateWebAssets(qir, options = {}) {
     ".qx-header, .qx-value { background: #fff; border: 1px solid #e2e7ef; border-radius: 18px; padding: 24px; box-shadow: 0 8px 30px rgb(23 32 51 / 5%); }",
     ".qx-eyebrow, .qx-meta { color: #68758b; font-size: .78rem; letter-spacing: .08em; }",
     "h1 { margin: .25rem 0; font-size: clamp(1.8rem, 5vw, 2.6rem); } .qx-status { color: #176b46; font-weight: 650; } .qx-run-button { margin-top: 8px; padding: 11px 18px; border: 0; border-radius: 10px; background: #2457c5; color: #fff; font: inherit; font-weight: 650; cursor: pointer; } .qx-run-button:focus-visible { outline: 3px solid #91b4ff; outline-offset: 3px; } .qx-run-button:hover { background: #1946a8; }",
-    ".qx-output { display: grid; gap: 14px; margin-top: 18px; } .qx-ui-container { display: grid; gap: 12px; padding: 18px; border: 1px solid #e2e7ef; border-radius: 14px; background: #fff; } .qx-ui-text-block { margin: 0; line-height: 1.6; } .qx-ui-heading { margin: 0; } .qx-ui-divider { width: 100%; border: 0; border-top: 1px solid #e2e7ef; margin: 8px 0; } .qx-value h2 { margin: 0 0 12px; font-size: 1rem; } .qx-ui-text, .qx-ui-show { margin: 0; padding: 16px 18px; border: 1px solid #e2e7ef; border-radius: 12px; background: #fff; line-height: 1.6; overflow-wrap: anywhere; } .qx-ui-show pre { background: transparent; padding: 0; }",
+    ".qx-inputs { display: grid; gap: 12px; margin: 16px 0; }", ".qx-input-label { display: flex; align-items: center; justify-content: space-between; gap: 16px; background: #fff; padding: 12px 16px; border: 1px solid #e2e7ef; border-radius: 12px; }", ".qx-input { max-width: 320px; }", ".qx-io-output { white-space: pre-wrap; }", ".qx-output { display: grid; gap: 14px; margin-top: 18px; } .qx-ui-container { display: grid; gap: 12px; padding: 18px; border: 1px solid #e2e7ef; border-radius: 14px; background: #fff; } .qx-ui-text-block { margin: 0; line-height: 1.6; } .qx-ui-heading { margin: 0; } .qx-ui-divider { width: 100%; border: 0; border-top: 1px solid #e2e7ef; margin: 8px 0; } .qx-value h2 { margin: 0 0 12px; font-size: 1rem; } .qx-ui-text, .qx-ui-show { margin: 0; padding: 16px 18px; border: 1px solid #e2e7ef; border-radius: 12px; background: #fff; line-height: 1.6; overflow-wrap: anywhere; } .qx-ui-show pre { background: transparent; padding: 0; }",
     "pre { margin: 0; padding: 14px; border-radius: 10px; overflow: auto; background: #f5f7fa; white-space: pre-wrap; overflow-wrap: anywhere; }",
     ".qx-error { color: #9b2525; border: 1px solid #efcaca; background: #fff7f7; } footer { margin: 24px 4px; color: #758198; font-size: .8rem; }",
     "@media (max-width: 520px) { .qx-shell { margin: 18px auto; } .qx-header, .qx-value { padding: 18px; } }"
