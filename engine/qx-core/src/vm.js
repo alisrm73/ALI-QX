@@ -70,6 +70,10 @@ function createQIRExecution(module, options = {}) {
   const outputs = [];
   const grantedPermissions = Array.isArray(options.grantedPermissions) ? options.grantedPermissions : [];
   const integrationBroker = options.integrationBroker;
+  const ioHost = options.ioHost;
+  const variableNames = new Map(module.globals.map(item => [item.id, item.name]));
+  for (const fn of [module.initializer, ...module.functions]) for (const block of fn.blocks) for (const inst of block.instructions)
+    if (inst.opcode === "DECLARE" && inst.operands?.variable && inst.operands?.name) variableNames.set(inst.operands.variable, inst.operands.name);
   const usesIntegration = [module.initializer, ...module.functions].some(fn =>
     fn.blocks.some(block => block.instructions.some(inst => inst.opcode === "COMMAND_CALL" && inst.operands?.command === "INTEGRATION.REQUEST")));
 
@@ -401,6 +405,52 @@ function createQIRExecution(module, options = {}) {
               break;
             }
             throw runtimeError("QX_VM_COMMAND_NOT_ALLOWED", "Command is not available in this QIR version", instruction, context);
+          }
+          case "IO_CALL": {
+            const operation = op.operation;
+            const args = op.arguments ?? [];
+            const hostCall = (method, ...values) => {
+              if (typeof ioHost?.[method] !== "function")
+                throw runtimeError("QX_VM_IO_HOST_UNAVAILABLE", "The trusted I/O host does not provide " + method, instruction, context);
+              return ioHost[method](...values);
+            };
+            const valueType = value => value === null ? "NULL" :
+              typeof value === "string" ? "TXT" :
+              typeof value === "number" && Number.isFinite(value) ? "NUM" :
+              typeof value === "boolean" ? "BOOL" :
+              Array.isArray(value) ? "LIST" :
+              value && typeof value === "object" && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null) ? "RECORD" : "INVALID";
+            const assignHostValue = (value, method) => {
+              if (valueType(value) !== op.target_type)
+                throw runtimeError("QX_VM_IO_VALUE_TYPE", method + " returned a value that does not match the target type", instruction, context);
+              if (typeof value === "string") ensureString(value, instruction, frame);
+              if (typeof value === "number") ensureNumber(value, instruction, frame);
+              writeVariable(frame, op.target, cloneValue(value), instruction, globalsById.has(op.target));
+            };
+            if (operation === "OUTPUT" || operation === "DISPLAY") {
+              outputs.push(Object.freeze({ component: operation, value: cloneValue(readValue(frame, args[0], instruction)), source: instruction.source }));
+              break;
+            }
+            if (operation === "INPUT") {
+              const name = variableNames.get(op.target);
+              if (!name) throw runtimeError("QX_VM_IO_TARGET", "Unknown input target", instruction, context);
+              const value = yield hostCall("input", name, op.target_type);
+              assignHostValue(value, "input");
+              break;
+            }
+            if (operation === "READ" || operation === "RECEIVE") {
+              const source = ensureString(readValue(frame, args[0], instruction), instruction, frame);
+              const value = yield hostCall(operation === "READ" ? "read" : "receive", source);
+              assignHostValue(value, operation.toLowerCase());
+              break;
+            }
+            if (operation === "WRITE") {
+              const target = ensureString(readValue(frame, args[0], instruction), instruction, frame);
+              const value = cloneValue(readValue(frame, args[1], instruction));
+              yield hostCall("write", target, value);
+              break;
+            }
+            throw runtimeError("QX_VM_IO_OPERATION", "Unsupported I/O operation: " + operation, instruction, context);
           }
           case "BRANCH": {
             const condition = readValue(frame, op.condition, instruction);
