@@ -1159,7 +1159,19 @@ class ModuleLowerer {
 
 export function lowerToQIR(program, semanticAnalysis) {
   const semanticProgram = adaptGeometricAst(program);
-  const triggerNode = semanticProgram.body.find(node => node.type === "GeometricTriggerDeclaration");
+  const findTrigger = value => {
+    if (!value || typeof value !== "object") return null;
+    if (value.type === "GeometricTriggerDeclaration" || value.geometricSymbol === "TRIGGER") return value;
+    for (const child of Object.values(value)) {
+      if (Array.isArray(child)) {
+        for (const item of child) { const found = findTrigger(item); if (found) return found; }
+      } else if (child && typeof child === "object") {
+        const found = findTrigger(child); if (found) return found;
+      }
+    }
+    return null;
+  };
+  const triggerNode = findTrigger(semanticProgram);
   if (triggerNode || semanticAnalysis?.trigger_metadata?.length) {
     const error = new Error("TRIGGER cannot be lowered until the versioned QIR schema and VM/Web host-dispatch runtime are implemented");
     error.name = "QIRValidationError";
@@ -1189,7 +1201,7 @@ export function validateQIR(module) {
   if (!module || module.format !== "QIR" || !["1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3"].includes(module.version) || module.unicode_version !== "18.0.0") {
     report("QIR_E_SCHEMA", "Invalid QIR module header"); return diagnostics;
   }
-  if (["event_metadata", "trigger_metadata", "event_metadata_v1", "trigger_metadata_v1", "events", "triggers"].some(key => Object.hasOwn(module, key))) {
+  if (["event_metadata", "trigger_metadata", "event_metadata_v1", "trigger_metadata_v1"].some(key => Object.hasOwn(module, key))) {
     report("QIR_E_TRIGGER_VERSION_GATE", "EVENT/TRIGGER metadata is not supported by this QIR schema; it must not be interpreted or ignored");
   }
   if (Object.hasOwn(module, "creation_definitions") &&
