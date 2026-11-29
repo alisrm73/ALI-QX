@@ -30,7 +30,7 @@ test("publishes immutable built-in presentation component releases and exact loc
   ]);
   assert.equal(lock.schema, "QX.UI.COMPONENT-LOCK");
   assert.equal(lock.components.length, 7);
-  assert.deepEqual(lock.components.slice(0, 5).map(entry => entry.type + "@" + entry.contractVersion), [
+  assert.deepEqual(lock.components.map(entry => entry.type + "@" + entry.contractVersion), [
     "UI.CONTAINER@1.0.0", "UI.CONTAINER@1.1.0", "UI.DIVIDER@1.0.0",
     "UI.HEADING@1.0.0", "UI.LAYOUT@1.0.0", "UI.TEXT_BLOCK@1.0.0",
     "UI.WINDOW@1.0.0"
@@ -368,7 +368,8 @@ test("keeps generated registry lock snapshots deterministic and immutable", () =
   assert.deepEqual(first, second);
   assert.deepEqual(first.components.map(entry => entry.type + "@" + entry.contractVersion), [
     "UI.CONTAINER@1.0.0", "UI.CONTAINER@1.1.0", "UI.DIVIDER@1.0.0",
-    "UI.HEADING@1.0.0", "UI.TEXT_BLOCK@1.0.0"
+    "UI.HEADING@1.0.0", "UI.LAYOUT@1.0.0", "UI.TEXT_BLOCK@1.0.0",
+    "UI.WINDOW@1.0.0"
   ]);
   assert.equal(Object.isFrozen(first), true);
   assert.equal(Object.isFrozen(first.components), true);
