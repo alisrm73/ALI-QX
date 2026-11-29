@@ -951,7 +951,8 @@ export function analyze(program) {
     creation_definitions: creationAnalysis.declarations,
     creation_definitions_v2: creationAnalysis.declarationsV2 ?? null,
     integration_definitions_v1: integrationAnalysis.declarations,
-    security_definitions_v1: securityAnalysis.declarations,\n    module_metadata: moduleMetadata,
+    security_definitions_v1: securityAnalysis.declarations,
+    module_metadata: moduleMetadata,
     symbols: [...moduleScope.symbols.values()].map(({ name, cell, kind, location }) => ({ name, type: typeOf(cell), kind, location })),
     functions: [...functions.values()].map(fn => ({ name: fn.node.name, parameters: fn.params.map(p => ({ name: p.node.name, type: typeOf(p.cell) })), returnType: typeOf(fn.result), kind: typeOf(fn.result) === "NULL" ? "procedure" : "function" }))
   };
