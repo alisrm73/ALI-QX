@@ -33,6 +33,12 @@ test("rejects duplicate MODULE declarations in one source module", () => {
   assert.ok(result.diagnostics.some(item => item.code === "QX3182"));
 });
 
+test("a malformed first MODULE still occupies the single declaration slot", () => {
+  const result = analyze(parse("⌬(Billing) {\n  ◉(item, 1)\n}\n⌬(Invoices)"));
+  assert.ok(result.diagnostics.some(item => item.code === "QX3181"));
+  assert.ok(result.diagnostics.some(item => item.code === "QX3182"));
+});
+
 test("rejects MODULE declarations nested inside a function", () => {
   const result = analyze(parse([
     '⌮(identity, {value: "NUM"}, "NUM") {',

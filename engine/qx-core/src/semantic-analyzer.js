@@ -117,7 +117,14 @@ export function analyze(program) {
   // retained in semantic analysis; it does not alter runtime or QIR behavior.
   const moduleDeclarations = semanticProgram.body.filter(node => node.type === "ModuleDeclaration");
   let moduleMetadata = null;
+  let moduleDeclarationSeen = false;
   for (const node of moduleDeclarations) {
+    const duplicate = moduleDeclarationSeen;
+    moduleDeclarationSeen = true;
+    if (duplicate) {
+      report("QX3182", "A source module may declare MODULE at most once", node);
+      continue;
+    }
     const args = node.geometricArgs ?? [];
     if (args.length !== 1 || args[0]?.type !== "Identifier") {
       report("QX3180", "MODULE expects exactly one Identifier argument", node);
@@ -125,10 +132,6 @@ export function analyze(program) {
     }
     if (node.geometricBodyPresent || node.geometricAlternatePresent) {
       report("QX3181", "MODULE does not allow a body or alternate branch", node);
-      continue;
-    }
-    if (moduleMetadata) {
-      report("QX3182", "A source module may declare MODULE at most once", node);
       continue;
     }
     moduleMetadata = { name: args[0].name, location: loc(node) };
