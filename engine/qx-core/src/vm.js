@@ -522,7 +522,6 @@ function createQIRExecution(module, options = {}) {
   }
 
   function dispatchEvent(eventName, payload) {
-    if (!initialized) runSync();
     if (typeof eventName !== "string" || !eventName)
       throw new TypeError("eventName must be a non-empty string");
     const event = [...eventsById.values()].find(item => item.name === eventName);
@@ -560,6 +559,7 @@ function createQIRExecution(module, options = {}) {
     if (!handler)
       throw new QXVMError("QX_VM_EVENT_HANDLER", "TRIGGER handler function is unavailable");
     const args = handler.parameters.map(parameter => cloneValue(descriptors[parameter.name].value));
+    if (!initialized) runSync();
     activeEvents.add(event.id);
     try {
       const generator = executeFunction(handler, args, 1);
