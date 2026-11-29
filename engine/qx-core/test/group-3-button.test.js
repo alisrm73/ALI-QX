@@ -95,8 +95,7 @@ test("Web renderer creates a native button and routes clicks through QX dispatch
 });
 
 test("BUTTON rejects missing, unbound, payload-bearing, and non-module events", () => {
-  const missingEvent = source.replace("SaveClicked, {})", "SaveClicked, {})")
-    .replace("⌑(saveButton, \"Save\", SaveClicked)", '⌑(saveButton, "Save", MissingEvent)');
+  const missingEvent = source.replace('⌑(saveButton, "Save", SaveClicked)', '⌑(saveButton, "Save", MissingEvent)');
   assert.ok(analyze(parse(missingEvent)).diagnostics.some(item => item.code === "QX3075"));
 
   const payloadEvent = source.replace("⌯(SaveClicked, {})", '⌯(SaveClicked, {id: "NUM"})')
