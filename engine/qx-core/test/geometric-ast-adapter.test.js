@@ -62,19 +62,21 @@ test("does not map expression calls or symbols outside the approved first group"
   assert.equal(adapted.body[1].symbol, "DATA");
 });
 
-test("semantic analysis recognizes the approved AST types but blocks unresolved contracts", () => {
+test("semantic analysis validates the six approved Creation and Definition contracts", () => {
   for (const symbol of GEOMETRIC_SYMBOLS.filter(item => item.group === "CREATION_DEFINITION")) {
     const ast = parse(`${symbol.glyph}()`);
     const semantic = analyze(ast);
+    const expectedCodes = symbol.name === "ORIGIN"
+      ? ["QX3132", "QX3133"]
+      : ["QX3130", "QX3131"];
 
-    assert.equal(semantic.valid, false);
-    assert.ok(
-      semantic.diagnostics.some(item =>
-        item.code === "QX3028" &&
-        item.message.includes("has no approved semantic contract")
-      ),
-      symbol.name
-    );
+    assert.equal(semantic.valid, false, symbol.name);
+    for (const code of expectedCodes) {
+      assert.ok(
+        semantic.diagnostics.some(item => item.code === code),
+        `${symbol.name}: expected ${code}`
+      );
+    }
     assert.throws(
       () => lowerToQIR(ast, semantic),
       error => error.code === "QIR_E_SEMANTIC_ERRORS"
@@ -116,6 +118,26 @@ test("rejects malformed or unsupported geometric symbols in statement and expres
       ? `${symbol.glyph}(1)`
       : `${symbol.glyph}()`;
     const statement = analyze(parse(statementSource));
+
+    if (symbol.group === "CREATION_DEFINITION") {
+      const expectedCodes = symbol.name === "ORIGIN"
+        ? ["QX3132", "QX3133"]
+        : ["QX3130", "QX3131"];
+
+      assert.equal(statement.valid, false, symbol.name);
+      for (const code of expectedCodes) {
+        assert.ok(
+          statement.diagnostics.some(item => item.code === code),
+          `statement: ${symbol.name}, expected ${code}`
+        );
+      }
+      assert.throws(
+        () => lowerToQIR(parse(statementSource), statement),
+        error => error.code === "QIR_E_SEMANTIC_ERRORS"
+      );
+      continue;
+    }
+
     assert.equal(statement.valid, false, symbol.name);
     const statementHasSymbolDiagnostic = statement.diagnostics.some(item =>
       item.message.includes(symbol.name)
@@ -145,7 +167,7 @@ test("rejects malformed or unsupported geometric symbols in statement and expres
   }
 });
 
-test("continues rejecting unresolved geometric symbols nested in geometric blocks", () => {
+test("validates malformed Creation and Definition declarations nested in ORIGIN", () => {
   const result = analyze(parse([
     '⬡("app") {',
     '  ⬣("component")',
@@ -153,7 +175,17 @@ test("continues rejecting unresolved geometric symbols nested in geometric block
   ].join("\n")));
 
   assert.equal(result.valid, false);
-  assert.equal(result.diagnostics.filter(item => item.code === "QX3028").length, 2);
+  for (const code of ["QX3137", "QX3147", "QX3156"]) {
+    assert.ok(
+      result.diagnostics.some(item => item.code === code),
+      `expected ${code}`
+    );
+  }
+  assert.equal(
+    result.diagnostics.some(item => item.code === "QX3028"),
+    false,
+    "approved Creation and Definition symbols must not be rejected as unresolved"
+  );
 });
 
 

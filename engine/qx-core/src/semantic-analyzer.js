@@ -1,6 +1,7 @@
 import { resolveCommand } from "./command-registry.js";
 import { resolveAction } from "./action-registry.js";
 import { adaptGeometricAst } from "./geometric-ast-adapter.js";
+import { analyzeCreationDefinitions } from "./creation-definitions.js";
 
 const TYPES = new Set(["TXT", "NUM", "BOOL", "LIST", "RECORD"]);
 const VALUE_TYPES = [...TYPES];
@@ -38,7 +39,8 @@ class Scope {
 
 export function analyze(program) {
   const semanticProgram = adaptGeometricAst(program);
-  const diagnostics = [], moduleScope = new Scope(), functions = new Map();
+  const creationAnalysis = analyzeCreationDefinitions(semanticProgram);
+  const diagnostics = [...creationAnalysis.diagnostics], moduleScope = new Scope(), functions = new Map();
   const reported = new Set();
   const report = (code, message, node) => {
     const l = loc(node), key = `${code}:${l.offset}:${message}`;
@@ -474,6 +476,7 @@ export function analyze(program) {
   function block(body, scope, fn = null, uiParent = null, allowScreen = false, processDepth = 0, loopDepth = 0) {
     let guaranteedReturn = false;
     for (const node of body) {
+      if (creationAnalysis.consumed.has(node)) continue;
       if (uiParent && !(node.type === "GeometricStatement" && node.group === "INTERFACE_DESIGN")) {
         report("QX3070", "Only PANEL and BLOCK declarations are allowed inside a static UI tree", node);
         continue;
@@ -780,6 +783,7 @@ export function analyze(program) {
 
   return {
     type: "SemanticAnalysis", valid: diagnostics.length === 0, diagnostics,
+    creation_definitions: creationAnalysis.declarations,
     symbols: [...moduleScope.symbols.values()].map(({ name, cell, kind, location }) => ({ name, type: typeOf(cell), kind, location })),
     functions: [...functions.values()].map(fn => ({ name: fn.node.name, parameters: fn.params.map(p => ({ name: p.node.name, type: typeOf(p.cell) })), returnType: typeOf(fn.result), kind: typeOf(fn.result) === "NULL" ? "procedure" : "function" }))
   };

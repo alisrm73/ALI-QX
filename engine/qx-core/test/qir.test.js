@@ -742,3 +742,116 @@ test("lowers geometric condition chains and comparisons without a QIR version bu
   );
   assert.deepEqual(validateQIR(qir), []);
 });
+
+test("QIR 2.1 lowers Creation and Definition declarations as metadata", () => {
+  const source = [
+    "⬡(Application) {",
+    '  ⬢(User, {name: "TXT", age: "NUM", active: "BOOL"})',
+    "  ◈(UserCore, User)",
+    "  ⬣(UserCard, UserCore)",
+    '  ⟐(UserCore, "user-core")',
+    "  ⟐(UserCard, 1001)",
+    "  ⬠(UserCard)",
+    "}"
+  ].join("\n");
+
+  const ast = parse(source);
+  const semantic = analyze(ast);
+
+  assert.equal(semantic.valid, true, JSON.stringify(semantic.diagnostics));
+
+  const qir = lowerToQIR(ast, semantic);
+
+  assert.equal(qir.version, "2.1");
+  assert.deepEqual(qir.creation_definitions, semantic.creation_definitions);
+  assert.equal(qir.creation_definitions.origin, "Application");
+  assert.equal(qir.creation_definitions.root, "UserCard");
+  assert.deepEqual(validateQIR(qir), []);
+});
+
+test("QIR 2.1 does not lower Creation and Definition declarations into runtime instructions", () => {
+  const qir = compile([
+    "⬡(Application) {",
+    '  ⬢(User, {name: "TXT"})',
+    "  ◈(UserCore, User)",
+    "  ⬣(UserCard, UserCore)",
+    "  ⬠(UserCard)",
+    "}"
+  ].join("\n"));
+
+  const instructions = qir.initializer.blocks.flatMap(
+    block => block.instructions
+  );
+
+  assert.equal(qir.version, "2.1");
+  assert.ok(instructions.every(item => item.opcode === "RETURN"));
+});
+
+test("QIR 2.1 preserves Creation and Definition metadata through serialization", () => {
+  const qir = compile([
+    "⬡(Application) {",
+    '  ⬢(User, {name: "TXT"})',
+    "  ◈(UserCore, User)",
+    "  ⬣(UserCard, UserCore)",
+    '  ⟐(UserCore, "user-core")',
+    "  ⬠(UserCard)",
+    "}"
+  ].join("\n"));
+
+  const restored = parseQIR(serializeQIR(qir));
+
+  assert.deepEqual(restored, qir);
+  assert.deepEqual(validateQIR(restored), []);
+});
+
+test("QIR 2.1 rejects invalid Creation and Definition metadata", () => {
+  const qir = compile([
+    "⬡(Application) {",
+    '  ⬢(User, {name: "TXT"})',
+    "  ◈(UserCore, User)",
+    "  ⬣(UserCard, UserCore)",
+    '  ⟐(UserCore, "user-core")',
+    "  ⬠(UserCard)",
+    "}"
+  ].join("\n"));
+
+  const invalidRoot = structuredClone(qir);
+  invalidRoot.creation_definitions.root = "MissingSeed";
+
+  assert.ok(
+    validateQIR(invalidRoot).some(
+      item => item.code === "QIR_E_CREATION_DEFINITIONS"
+    )
+  );
+
+  const duplicateIdentity = structuredClone(qir);
+  duplicateIdentity.creation_definitions.identities.push(
+    structuredClone(duplicateIdentity.creation_definitions.identities[0])
+  );
+
+  assert.ok(
+    validateQIR(duplicateIdentity).some(
+      item => item.code === "QIR_E_CREATION_DEFINITIONS"
+    )
+  );
+
+  const wrongVersion = structuredClone(qir);
+  wrongVersion.version = "2.0";
+
+  assert.ok(
+    validateQIR(wrongVersion).some(
+      item => item.code === "QIR_E_CREATION_DEFINITIONS"
+    )
+  );
+});
+
+test("legacy QIR modules retain their version and omit Creation metadata", () => {
+  const qir = compile("DATA.CREATE(total, 4 + 5)");
+
+  assert.equal(qir.version, "1.0");
+  assert.equal(
+    Object.hasOwn(qir, "creation_definitions"),
+    false
+  );
+  assert.deepEqual(validateQIR(qir), []);
+});
