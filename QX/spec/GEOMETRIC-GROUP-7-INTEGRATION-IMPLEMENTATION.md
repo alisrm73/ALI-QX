@@ -1,5 +1,13 @@
 # QX Geometric Language — Group 7 Implementation Record
 
+## Verification status
+
+**CLOSED — PASS within the declarative metadata-only implementation boundary.**
+
+The implemented scope includes parser recognition, identifier and duplicate validation, semantic analysis, QIR 2.2 `integration_definitions_v1` metadata, and QIR metadata validation. The declarations do not emit runtime instructions. No network communication, external I/O, credential access, publishing, module resolution, target/entity resolution, or API runtime behavior is claimed.
+
+Owner-supplied focused evidence: parser/Group 7 tests 15/15 passed; Group 7 integration tests after the LINK/BIND duplicate-relationship cases 11/11 passed. The owner subsequently supplied a full qx-core result of 569/569 passing tests, 0 failures, 0 cancellations, 0 skips, and 0 todos (duration 9035.86884 ms), which includes the Group 7 integration test file. The full-suite output omitted the tested commit SHA and Node.js version; neither is inferred. No new test run is claimed for this documentation update.
+
 ## Scope
 
 Group 7 — Linking & Communication.
@@ -55,4 +63,4 @@ These require explicit contract definitions before implementation.
 
 ## Completion boundary
 
-This record documents the implemented parser, semantic, QIR, validator, and test integration. It does not claim that unspecified runtime semantics have been implemented.
+The declarative metadata-only scope is closed. Remaining unspecified runtime semantics are explicitly deferred and must not be inferred from this closure. Any future work on target/entity resolution, module lookup, export visibility, API behavior, network communication, or external I/O requires separately approved contracts and acceptance tests.
