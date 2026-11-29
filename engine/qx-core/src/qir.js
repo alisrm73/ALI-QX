@@ -1230,7 +1230,12 @@ function validEventTriggerMetadata(module) {
     }
     eventsById.set(event.id, event);
   }
-  const functionsById = new Map(module.functions.map(fn => [fn.id, fn]));
+  const functionsById = new Map();
+  for (const fn of module.functions) {
+    if (!fn || typeof fn !== "object" || typeof fn.id !== "string" ||
+        !fn.id || functionsById.has(fn.id)) return false;
+    functionsById.set(fn.id, fn);
+  }
   const boundEvents = new Set();
   for (const trigger of triggers) {
     if (!exactKeys(trigger, ["event_id", "handler_function_id"]) ||
@@ -1242,10 +1247,14 @@ function validEventTriggerMetadata(module) {
     if (!handler || !Array.isArray(handler.parameters) ||
         handler.parameters.length !== event.payload.length) return false;
     const payloadTypes = new Map(event.payload.map(field => [field.name, field.type]));
-    if (!handler.parameters.every(parameter =>
-      parameter && typeof parameter.name === "string" &&
-      payloadTypes.has(parameter.name) && payloadTypes.get(parameter.name) === parameter.type
-    )) return false;
+    const parameterNames = new Set();
+    if (!handler.parameters.every(parameter => {
+      if (!parameter || typeof parameter.name !== "string" ||
+          parameterNames.has(parameter.name) || !payloadTypes.has(parameter.name) ||
+          payloadTypes.get(parameter.name) !== parameter.type) return false;
+      parameterNames.add(parameter.name);
+      return true;
+    }) || parameterNames.size !== payloadTypes.size) return false;
 
     // Event handlers are synchronous in V1. Reject any transitive operation
     // that can yield to an asynchronous host capability.
@@ -1255,13 +1264,16 @@ function validEventTriggerMetadata(module) {
       if (visited.has(functionId)) continue;
       visited.add(functionId);
       const current = functionsById.get(functionId);
-      if (!current) return false;
-      for (const block of current.blocks ?? []) for (const instruction of block.instructions ?? []) {
+      if (!current || !Array.isArray(current.blocks)) return false;
+      for (const block of current.blocks) {
+        if (!block || !Array.isArray(block.instructions)) return false;
+        for (const instruction of block.instructions) {
         const operation = instruction.operands?.operation;
         if (instruction.opcode === "IO_CALL" && !["OUTPUT", "DISPLAY"].includes(operation)) return false;
         if (instruction.opcode === "COMMAND_CALL" && instruction.operands?.command === "INTEGRATION.REQUEST") return false;
         if (instruction.opcode === "CALL" && typeof instruction.operands?.function === "string")
           pending.push(instruction.operands.function);
+        }
       }
     }
   }
