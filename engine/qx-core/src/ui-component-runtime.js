@@ -68,7 +68,7 @@ const definitions = [
     contractVersion: "1.0.0",
     renderer: "layout",
     props: { direction: { type: "string", required: true, enum: ["ROW", "COLUMN"] } },
-    children: { text: false, components: ["UI.CONTAINER", "UI.TEXT_BLOCK"] }
+    children: { text: false, components: ["UI.CONTAINER", "UI.TEXT_BLOCK"], minComponents: 1 }
   }
 ];
 
@@ -146,7 +146,7 @@ export function getUIComponentRegistry() {
       registry.resolve(definition.type, definition.contractVersion, LEGACY_REGISTRY_RELEASE)),
     ...previousDefinitions.map(definition =>
       registry.resolve(definition.type, definition.contractVersion, PREVIOUS_REGISTRY_RELEASE)),
-    ...definitions.filter(definition => ["UI.WINDOW", "UI.LAYOUT"].includes(definition.type)).map(definition =>
+    ...definitions.map(definition =>
       registry.resolve(definition.type, definition.contractVersion, REGISTRY_RELEASE))
   ];
   return Object.freeze(records.map(item => Object.freeze({
