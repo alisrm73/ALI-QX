@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import vm from "node:vm";
 import { analyze, buildWebProject, createQIRRuntime, lowerToQIR, parse, parseQIR, serializeQIR, validateQIR } from "../src/index.js";
 import { adaptGeometricAst } from "../src/geometric-ast-adapter.js";
 
@@ -202,6 +203,28 @@ test("Web build exposes only an explicit host dispatch API for QIR 2.4", () => {
   assert.equal((assets.files["app.js"].match(/addEventListener/g) || []).length, 1);
   assert.ok(assets.files["app.js"].includes('runButton.addEventListener("click",run)'));
   assert.doesNotMatch(assets.files["app.js"], /setTimeout|setInterval|new EventSource|new WebSocket/);
+});
+
+test("Web TRIGGER host dispatch works without a window global", () => {
+  const assets = buildWebProject(validSource);
+  const makeNode = () => ({
+    children: [], textContent: "", className: "",
+    append(...items) { this.children.push(...items); },
+    replaceChildren(...items) { this.children = [...items]; }
+  });
+  const nodes = new Map([
+    ["qx-output", makeNode()],
+    ["qx-status", makeNode()],
+    ["qx-inputs", makeNode()]
+  ]);
+  const document = {
+    getElementById: id => nodes.get(id) ?? null,
+    createElement: () => makeNode()
+  };
+  const context = { document };
+  vm.runInNewContext(assets.files["app.js"], context);
+  assert.equal(typeof context.qxRuntime?.dispatchEvent, "function");
+  assert.doesNotThrow(() => context.qxRuntime.dispatchEvent("UserCreated", { id: 73, name: "Ali" }));
 });
 
 test("QIR 2.4 rejects malformed or unversioned EVENT/TRIGGER metadata", () => {
