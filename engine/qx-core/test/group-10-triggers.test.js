@@ -57,7 +57,7 @@ test("rejects duplicate TRIGGER bindings for one EVENT", () => {
 
 test("rejects malformed TRIGGER signatures and body forms", () => {
   const malformed = analyze(parse("⌰(UserCreated)"));
-  const body = analyze(parse("⌰(UserCreated, handleUser) {\n  FINISH()\n}"));
+  const body = analyze(parse("⌰(UserCreated, handleUser) {}"));
   assert.ok(malformed.diagnostics.some(item => item.code === "QX3210"));
   assert.ok(body.diagnostics.some(item => item.code === "QX3211"));
 });
