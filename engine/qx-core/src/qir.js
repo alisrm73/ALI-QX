@@ -3,7 +3,7 @@ import { resolveAction } from "./action-registry.js";
 import { adaptGeometricAst } from "./geometric-ast-adapter.js";
 
 function opTree(input) {
-  const valueRefs = []; let nodes = 0, valid = true; const ids = new Set();
+  const valueRefs = [], eventNames = []; let nodes = 0, valid = true; const ids = new Set();
   const exact = (object, keys) => object && Object.getPrototypeOf(object) === Object.prototype && Object.keys(object).sort().join(",") === keys.slice().sort().join(",");
   const visit = (node, depth) => {
     if (++nodes > 1000 || depth > 32 || !node || typeof node !== "object") { valid = false; return; }
@@ -30,7 +30,7 @@ function opTree(input) {
           typeof node.props.labelRef !== "string" || !/^v_[0-9]+$/.test(node.props.labelRef) ||
           typeof node.props.eventName !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(node.props.eventName) ||
           node.children.length !== 0) valid = false;
-      else valueRefs.push(node.props.labelRef);
+      else { valueRefs.push(node.props.labelRef); eventNames.push(node.props.eventName); }
     }
     if (node.type === "UI.TEXT_BLOCK" && (node.children.length !== 1 || node.children.some(child => child?.kind !== "text"))) valid = false;
     if (["UI.CONTAINER", "UI.WINDOW", "UI.LAYOUT"].includes(node.type) && node.children.some(child => child?.kind !== "component")) valid = false;
@@ -40,7 +40,7 @@ function opTree(input) {
   };
   if (!exact(input, ["schema", "version", "children"]) || input.schema !== "QX.UI.TREE" || input.version !== "1.0" || !Array.isArray(input.children)) valid = false;
   else for (const child of input.children) { if (child?.kind !== "component") valid = false; visit(child, 1); }
-  return { valid, valueRefs };
+  return { valid, valueRefs, eventNames };
 }
 function validCreationDefinitions(value) {
   const exact = (object, keys) =>
@@ -1374,6 +1374,10 @@ export function validateQIR(module) {
         if (inst.opcode === "MAKE_UI_TREE") {
           const tree = opTree(inst.operands?.tree);
           if (!["1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3", "2.4"].includes(module.version) || inst.type !== "TXT" || !tree.valid) report("QIR_E_UI_TREE_SCHEMA", "MAKE_UI_TREE requires QIR 1.7, a TXT result, and a valid bounded tree descriptor", inst.source);
+          if (tree.valid && tree.eventNames.some(name => {
+            const event = (module.event_metadata_v1 ?? []).find(item => item.name === name);
+            return !event || event.payload.length !== 0 || !(module.trigger_metadata_v1 ?? []).some(item => item.event_id === event.id);
+          })) report("QIR_E_UI_BUTTON_EVENT", "UI.BUTTON requires a same-module empty EVENT with a valid TRIGGER binding", inst.source);
 
         }
         if (inst.opcode === "CAST") {
