@@ -4,6 +4,7 @@ import { adaptGeometricAst } from "./geometric-ast-adapter.js";
 import { analyzeCreationDefinitions } from "./creation-definitions.js";
 import { analyzeIntegrationDefinitions } from "./integration-definitions.js";
 import { analyzeSecurityDefinitions } from "./security-definitions.js";
+import { resolveUIComponent } from "./ui-component-runtime.js";
 
 const TYPES = new Set(["TXT", "NUM", "BOOL", "LIST", "RECORD"]);
 const VALUE_TYPES = [...TYPES];
@@ -135,6 +136,45 @@ export function analyze(program) {
       continue;
     }
     moduleMetadata = { name: args[0].name, location: loc(node) };
+  }
+
+  // COMPONENT declarations resolve immutable host registry records at compile time only.
+  const componentDeclarations = semanticProgram.body.filter(node => node.type === "ComponentDeclaration");
+  const componentMetadata = [];
+  const componentAliases = new Set();
+  for (const node of componentDeclarations) {
+    const args = node.geometricArgs ?? [];
+    const alias = args[0];
+    const validSignature = args.length === 4 && alias?.type === "Identifier" &&
+      args[1]?.type === "StringLiteral" && args[2]?.type === "StringLiteral" &&
+      args[3]?.type === "StringLiteral";
+    if (!validSignature) {
+      report("QX3190", "COMPONENT expects (alias Identifier, component type StringLiteral, pinned version StringLiteral, registry release StringLiteral)", node);
+      continue;
+    }
+    const aliasName = alias.name;
+    if (componentAliases.has(aliasName)) {
+      report("QX3193", "Duplicate COMPONENT alias in this source module: " + aliasName, alias);
+      continue;
+    }
+    componentAliases.add(aliasName);
+    if (node.geometricBodyPresent || node.geometricAlternatePresent) {
+      report("QX3191", "COMPONENT declarations do not allow a body or alternate branch", node);
+      continue;
+    }
+    try {
+      const record = resolveUIComponent(args[1].value, args[2].value, args[3].value);
+      componentMetadata.push({
+        name: aliasName,
+        type: record.type,
+        contractVersion: record.contractVersion,
+        registryRelease: record.registryRelease,
+        schemaDigest: record.schemaDigest,
+        location: loc(node)
+      });
+    } catch {
+      report("QX3192", "COMPONENT does not resolve to an exact available host registry release", node);
+    }
   }
 
   // Register every function before analyzing bodies, enabling forward references.
@@ -580,6 +620,10 @@ export function analyze(program) {
           report("QX3183", "MODULE declarations are allowed only at module top level", node);
           continue;
         }
+        if (node.type === "ComponentDeclaration" || node.geometricSymbol === "COMPONENT") {
+          report("QX3194", "COMPONENT declarations are allowed only at module top level", node);
+          continue;
+        }
         if (node.group === "EXECUTION_PROCESSING") {
           if (node.symbol === "EXECUTE") {
             execute(node, scope);
@@ -886,7 +930,7 @@ export function analyze(program) {
   }
 
   // Module declarations are analyzed first to establish globals and function contracts.
-  for (const node of semanticProgram.body) if (!["FunctionDeclaration", "ModuleDeclaration"].includes(node.type)) block([node], moduleScope, null, null, true);
+  for (const node of semanticProgram.body) if (!["FunctionDeclaration", "ModuleDeclaration", "ComponentDeclaration"].includes(node.type)) block([node], moduleScope, null, null, true);
   for (const fn of functions.values()) {
     const scope = new Scope(moduleScope, "function"); fn.params.forEach(p => declare(scope, p.node.name, p.cell, p.node, "parameter"));
     const returnsAllPaths = block(fn.node.body, scope, fn);
@@ -960,6 +1004,7 @@ export function analyze(program) {
     integration_definitions_v1: integrationAnalysis.declarations,
     security_definitions_v1: securityAnalysis.declarations,
     module_metadata: moduleMetadata,
+    component_metadata: componentMetadata,
     symbols: [...moduleScope.symbols.values()].map(({ name, cell, kind, location }) => ({ name, type: typeOf(cell), kind, location })),
     functions: [...functions.values()].map(fn => ({ name: fn.node.name, parameters: fn.params.map(p => ({ name: p.node.name, type: typeOf(p.cell) })), returnType: typeOf(fn.result), kind: typeOf(fn.result) === "NULL" ? "procedure" : "function" }))
   };

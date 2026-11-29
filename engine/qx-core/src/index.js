@@ -27,6 +27,7 @@ export {
   UI_TREE_LIMITS,
   createDefaultUILock,
   getUIComponentRegistry,
+  resolveUIComponent,
   validateUIComponentTree,
   validateUIComponentTreeWithRegistry
 } from "./ui-component-runtime.js";

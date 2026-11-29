@@ -154,17 +154,19 @@ Proposed semantic AST node: `ModuleDeclaration`. Lower to deterministic compile-
 
 ## 7. COMPONENT — `⌭` (QX.G10.S03)
 
-### 7.1 Proposed first-slice signature
+### 7.1 Approved first-slice signature
 
 ```qx
-⌭(componentName, registryKey, pinnedVersion)
+⌭(componentName, componentType, pinnedVersion, registryRelease)
 ```
 
 - Usage: statement only.
-- Arity: exactly three arguments.
+- Arity: exactly four arguments.
 - Argument 1: Identifier; module-local component alias.
-- Argument 2: StringLiteral identifying an existing entry in the approved component registry.
-- Argument 3: StringLiteral identifying the exact immutable version already supported by that registry.
+- Argument 2: StringLiteral containing the canonical, case-sensitive component type (for example `UI.HEADING`).
+- Argument 3: StringLiteral containing the exact immutable SemVer component contract version.
+- Argument 4: StringLiteral containing the exact immutable host registry release identifier.
+- Resolution uses the existing read-only registry tuple `(componentType, pinnedVersion, registryRelease)`; no version fallback or registry-release inference is permitted.
 - Body: forbidden in the first slice.
 - Context: module top level only.
 - Output: compile-time component declaration metadata only.
@@ -178,9 +180,9 @@ Proposed semantic AST node: `ModuleDeclaration`. Lower to deterministic compile-
 - COMPONENT is not equivalent to Group 1 SEED. SEED remains the Group 1 compile-time component/entity declaration; COMPONENT is a reference to a reusable registered component definition.
 - Props, state, slots, children, composition, and runtime instantiation are excluded from this first slice.
 
-### 7.3 Required implementation precondition
+### 7.3 Registry resolution and AST
 
-Before source implementation, verify the exact registry key/version schema and its read-only lookup API in the in-scope ALI-QX files. If the existing registry cannot validate this proposed signature without modifying its lifecycle contract, do not implement a guessed adapter; return a narrower contract for owner decision.
+The host registry exposes exact read-only resolution by `(type, contractVersion, registryRelease)`. COMPONENT uses that existing resolver and records only the resolved immutable identity and schema digest as compile-time metadata. It does not mutate registry snapshots, locks, lifecycle records, host policy, upgrade state, or rollback state.
 
 Proposed semantic AST node: `ComponentDeclaration`; compile-time metadata only.
 

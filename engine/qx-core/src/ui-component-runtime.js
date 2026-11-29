@@ -107,6 +107,19 @@ function isSemver(value) {
   return !(match[4] && match[4].split(".").some(part => /^\d+$/.test(part) && part.length > 1 && part.startsWith("0")));
 }
 
+export function resolveUIComponent(type, contractVersion, registryRelease) {
+  const record = registry.resolve(type, contractVersion, registryRelease);
+  return Object.freeze({
+    type: record.type,
+    contractVersion: record.contractVersion,
+    registryRelease: record.registryRelease,
+    schemaDigest: record.schemaDigest,
+    renderer: record.renderer,
+    props: record.props,
+    children: record.children
+  });
+}
+
 export function getUIComponentRegistry() {
   const records = [
     ...legacyDefinitions.map(definition =>
