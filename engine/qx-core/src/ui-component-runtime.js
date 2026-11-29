@@ -61,7 +61,7 @@ const definitions = [
     contractVersion: "1.0.0",
     renderer: "window",
     props: { title: { type: "string", required: true, minLength: 1, maxLength: 200 } },
-    children: { text: false, components: ["UI.CONTAINER", "UI.TEXT_BLOCK"] }
+    children: { text: false, components: ["UI.CONTAINER", "UI.TEXT_BLOCK"], minComponents: 1 }
   },
   {
     type: "UI.LAYOUT",
@@ -303,6 +303,7 @@ export function validateUIComponentTreeWithRegistry(input, lockInput, registryIn
     if (Buffer.byteLength(JSON.stringify(node.props), "utf8") > activeLimits.maxPropertyBytes)
       fail("QX_UI_PROP_LIMIT", "Component properties exceed the byte limit", node.id);
     if (!Array.isArray(node.children)) fail("QX_UI_CHILDREN_INVALID", "Component children must be an array", node.id);
+    if (node.children.length < (definition.children.minComponents ?? 0)) fail("QX_UI_CHILDREN_INVALID", "Component requires more child nodes", node.id);
     const children = node.children.map(child => visit(child, depth + 1, definition.children));
     return { kind: "component", id: node.id, type: node.type, version: node.version, props: { ...node.props }, children };
   }
