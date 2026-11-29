@@ -53,6 +53,13 @@ test("BUTTON lowers to a pinned UI.BUTTON node and dispatches its QX trigger", (
   assert.ok(after.instructionCount > before.instructionCount);
 });
 
+test("QIR rejects BUTTON references without a matching empty EVENT/TRIGGER pair", () => {
+  const qir = compile();
+  const malformed = structuredClone(qir);
+  malformed.trigger_metadata_v1 = [];
+  assert.ok(validateQIR(malformed).some(item => item.code === "QIR_E_UI_BUTTON_EVENT"));
+});
+
 test("UI lock 1.3.0 validates Button labels and exact event-name properties", () => {
   const lock = createDefaultUILock();
   const valid = validateUIComponentTree({
