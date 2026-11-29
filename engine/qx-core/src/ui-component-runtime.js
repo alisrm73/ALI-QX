@@ -11,11 +11,12 @@ export const UI_TREE_LIMITS = Object.freeze({
 });
 
 const LEGACY_REGISTRY_RELEASE = "ui-registry-1.0.0";
-const REGISTRY_RELEASE = "ui-registry-1.1.0";
+const PREVIOUS_REGISTRY_RELEASE = "ui-registry-1.1.0";
+const REGISTRY_RELEASE = "ui-registry-1.2.0";
 const TREE_SCHEMA = "QX.UI.TREE";
 const LOCK_SCHEMA = "QX.UI.COMPONENT-LOCK";
 
-const definitions = [
+const previousDefinitions = [
   {
     type: "UI.CONTAINER",
     contractVersion: "1.0.0",
@@ -53,6 +54,24 @@ const definitions = [
   }
 ];
 
+const definitions = [
+  ...previousDefinitions,
+  {
+    type: "UI.WINDOW",
+    contractVersion: "1.0.0",
+    renderer: "window",
+    props: { title: { type: "string", required: true, minimum: 1, maximum: 200 } },
+    children: { text: false, components: ["UI.CONTAINER", "UI.TEXT_BLOCK"] }
+  },
+  {
+    type: "UI.LAYOUT",
+    contractVersion: "1.0.0",
+    renderer: "layout",
+    props: { direction: { type: "string", required: true, enum: ["ROW", "COLUMN"] } },
+    children: { text: false, components: ["UI.CONTAINER", "UI.TEXT_BLOCK"] }
+  }
+];
+
 const legacyDefinitions = [
   {
     type: "UI.CONTAINER",
@@ -80,6 +99,7 @@ const legacyDefinitions = [
 const registry = createUIComponentRegistry({
   snapshots: [
     { registryRelease: LEGACY_REGISTRY_RELEASE, components: legacyDefinitions },
+    { registryRelease: PREVIOUS_REGISTRY_RELEASE, components: previousDefinitions },
     { registryRelease: REGISTRY_RELEASE, components: definitions }
   ]
 });
@@ -124,7 +144,9 @@ export function getUIComponentRegistry() {
   const records = [
     ...legacyDefinitions.map(definition =>
       registry.resolve(definition.type, definition.contractVersion, LEGACY_REGISTRY_RELEASE)),
-    ...definitions.map(definition =>
+    ...previousDefinitions.map(definition =>
+      registry.resolve(definition.type, definition.contractVersion, PREVIOUS_REGISTRY_RELEASE)),
+    ...definitions.filter(definition => ["UI.WINDOW", "UI.LAYOUT"].includes(definition.type)).map(definition =>
       registry.resolve(definition.type, definition.contractVersion, REGISTRY_RELEASE))
   ];
   return Object.freeze(records.map(item => Object.freeze({
@@ -272,7 +294,8 @@ export function validateUIComponentTreeWithRegistry(input, lockInput, registryIn
       const value = node.props[name];
       if (rule.required && value === undefined) fail("QX_UI_PROP_REQUIRED", "Missing required property: " + name, node.id);
       if (value !== undefined && (typeof value !== rule.type || (rule.integer && !Number.isSafeInteger(value)) ||
-          (rule.minimum !== undefined && value < rule.minimum) || (rule.maximum !== undefined && value > rule.maximum)))
+          (rule.minimum !== undefined && value < rule.minimum) || (rule.maximum !== undefined && value > rule.maximum) ||
+          (rule.enum !== undefined && !rule.enum.includes(value))))
         fail("QX_UI_PROP_INVALID", "Invalid component property: " + name, node.id);
     }
     if (Buffer.byteLength(JSON.stringify(node.props), "utf8") > activeLimits.maxPropertyBytes)
