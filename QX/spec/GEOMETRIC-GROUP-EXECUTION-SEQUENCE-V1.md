@@ -3,8 +3,8 @@
 **Date:** 2026-11-29  
 **Repository:** `alisrm73/ALI-QX`  
 **Working branch:** `audit/geometric-language-alignment`  
-**Audit HEAD before Group 6 closure documentation:** `2e5736358b988adc3eafe036dd768ba09ff41226`  
-**Status:** Group 9 and Group 1 verification checkpoints are closed on owner-supplied Termux test evidence; tested commit SHA and Node.js version were not included in the pasted test summaries.
+**Current branch HEAD after Group 8 closure documentation:** `3a1652bd815c9df910cc6bbf810a12a0078d027d`  
+**Status:** Groups 9, 1, 6, and 8 are closed within their recorded scopes on owner-supplied Termux test evidence. Tested commit SHA and Node.js version are recorded only where the supplied output included them; omitted values are not inferred.
 
 ## 1. Purpose and boundaries
 
@@ -14,10 +14,10 @@ The current branch and its existing work are preserved. No change to the geometr
 
 ## 2. Audit findings that determine the order
 
-1. The working branch currently points to `e3a635080de3f4817e378eef20f87a9be2b7e65b` (`fix(qx): sort Group 1 form metadata deterministically`).
+1. The working branch currently points to `3a1652bd815c9df910cc6bbf810a12a0078d027d` (`docs(qx): close Group 8 metadata verification checkpoint`).
 2. The owner subsequently supplied a full `qx-core` test result for Group 9 verification: 568 tests, 568 passed, 0 failed, 0 cancelled, 0 skipped, 0 todo; duration 10075.463185 ms. The run includes the Group 9 regression tests. The pasted output did not include Node.js version, exact command line, or tested commit SHA, and no CI result is claimed. The result is recorded in `GEOMETRIC-GROUP-9-INPUT-OUTPUT-IMPLEMENTATION.md`.
 3. Group 1 Creation & Definition implementation is present across the semantic analyzer, QIR metadata, and validators. A deterministic FORM metadata ordering defect was fixed in `e3a635080de3f4817e378eef20f87a9be2b7e65b`, with a regression test for multiple FORM declarations. The owner supplied a full `qx-core` result of 569/569 passing tests, zero failures/cancellations/skips/todos, duration 9035.86884 ms. The pasted test summary omitted the tested commit SHA and Node.js version; neither is inferred.
-4. The coverage matrix records Group 8 as unsupported, while recent branch work records a metadata-only implementation. Its exact current coverage and limits must be reconciled against source and tests before the matrix is changed.
+4. Group 8 Security & Permissions is now closed within its implemented metadata-only boundary. The source recognizes all six declarations, validates their identifiers and duplicate/body constraints, emits QIR 2.2 descriptive metadata, and rejects malformed metadata. It does not authenticate, enforce permissions/access control, encrypt, or execute data validation. The owner-supplied latest full qx-core result passed 569/569 tests; the exact tested SHA and Node.js version were not included.
 5. Group 6 LOOP/REPEAT/BREAK/CONTINUE/RETURN/EXIT focused verification is now closed on owner-supplied Termux evidence: 15/15 passed, 0 failed, duration 689.946769 ms. The pasted output omitted the tested commit SHA and Node.js version; neither is inferred. Evidence is recorded in `GEOMETRIC-GROUP-6-LOOPS-FLOW-IMPLEMENTATION.md`.
 6. The 16-item product plan was last updated on 2026-11-22 and records items 14–16 as not started. That plan remains the authority for product-level item sequencing; this document does not rewrite it or imply that geometric groups replace product-plan items.
 
@@ -30,7 +30,7 @@ Only one numbered work package may be active at a time. Each package must pass i
 | 0 | Group 9 — regression verification | Full qx-core suite supplied by owner: 568/568 passed. | Owner-supplied full-suite output. | CLOSED — PASS; evidence recorded in Group 9 implementation record. |
 | 1 | Group 1 — Creation & Definition | Six approved declarations (ORIGIN, FORM, CORE, SEED, ROOT, IDENTITY) across parser/AST, semantic analyzer, QIR, and validators; compile-time only. | Group 9 checkpoint closed; Group 1 implementation and regression suite verified by owner-supplied full-suite evidence. | CLOSED — PASS; 569/569 full qx-core tests passed; evidence recorded below. |
 | 2 | Group 6 — Loops & Flow Control | LOOP, REPEAT, BREAK, CONTINUE, RETURN, EXIT. | Group 1 checkpoint closed; focused Group 6 suite supplied by owner. | CLOSED — PASS; focused suite 15/15 passed, 0 failed; evidence recorded in `GEOMETRIC-GROUP-6-LOOPS-FLOW-IMPLEMENTATION.md`. |
-| 3 | Group 3 — Interface Design | Complete only the currently unsupported symbols WINDOW, BUTTON, LAYOUT after their contracts are approved; preserve existing SCREEN, PANEL, BLOCK behavior. | Contracts and compatibility impact are approved before implementation. | Per-symbol semantic, QIR, VM/backend tests and regression tests; no weakening of existing UI behavior. |
+| 3 | Group 8 — Security & Permissions | Six declarative security symbols; AST, semantic validation, QIR 2.2 metadata, and malformed-metadata rejection only. | Group 6 checkpoint closed; Group 8 implementation and full-suite evidence supplied by owner. | CLOSED — PASS within metadata-only scope; no authentication, authorization enforcement, encryption, or security runtime is claimed. |
 | 4 | Group 3 — Interface Design | Complete only the currently unsupported symbols WINDOW, BUTTON, LAYOUT after their contracts are approved; preserve existing SCREEN, PANEL, BLOCK behavior. | Contracts and compatibility impact are approved before implementation. | Per-symbol semantic, QIR, VM/backend tests and regression tests; no weakening of existing UI behavior. |
 | 5 | Group 7 — Linking & Communication | Define and implement CONNECT, LINK, BIND, IMPORT, EXPORT, API only against approved contracts and explicit host capability boundaries. | Group 3 closed; Group 7 contracts and security/host boundaries approved. | Contract, rejection, permission-boundary, QIR/runtime/backend tests appropriate to the approved scope. No production connector claim without a real tested connector. |
 | 6 | Group 10 — Calls & Components | Define and implement CALL, MODULE, COMPONENT, FUNCTION, EVENT, TRIGGER. | Group 7 closed; call, module, lifecycle, and event semantics approved. | Scope, typing, resolution, lifecycle, and execution tests pass across the layers actually supported. |
@@ -64,6 +64,12 @@ The owner supplied the full `qx-core` test summary: 569 tests, 569 passed, 0 fai
 **Order 2 — Group 6 Loops & Flow Control: CLOSED — PASS (owner-supplied focused Termux test evidence).**
 
 The owner supplied the focused Group 6 result: 15 tests, 15 passed, 0 failed, 0 cancelled, 0 skipped, 0 todo; duration 689.946769 ms. The pasted summary did not include the tested commit SHA or Node.js version. The evidence is recorded in `GEOMETRIC-GROUP-6-LOOPS-FLOW-IMPLEMENTATION.md`. No source change was required by this verification, and the successful focused suite was not rerun.
+
+
+
+**Order 3 — Group 8 Security & Permissions: CLOSED — PASS (metadata-only scope).**
+
+The owner-supplied latest full `qx-core` run reports 569/569 passing tests, 0 failures, 0 cancellations, 0 skips, and 0 todos; duration 9035.86884 ms. The suite includes `test/group-8-security-definitions.test.js`. Historical focused evidence records 8/8 Group 8 tests and 18/18 AST adapter tests passing. The latest pasted full-suite summary omitted the tested commit SHA and Node.js version; neither is inferred. This closure covers descriptive AST/semantic/QIR metadata only and grants no security runtime capability.
 
 Continue only with work already started and still open, in the owner's established sequence. Do not open a new group or work package.
 
