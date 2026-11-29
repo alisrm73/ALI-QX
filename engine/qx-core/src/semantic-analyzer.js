@@ -559,6 +559,52 @@ export function analyze(program) {
           }
           continue;
         }
+        if (node.group === "INPUT_OUTPUT") {
+          const args = Array.isArray(node.args) ? node.args : [];
+          const hasBody = node.body !== null && node.body !== undefined;
+          if (hasBody) report("QX3094", node.symbol + " does not allow a body", node);
+          if (node.alternate) report("QX3094", node.symbol + " does not allow an alternate branch", node);
+          const arity = ({ INPUT: 1, OUTPUT: 1, READ: 2, WRITE: 2, DISPLAY: 1, RECEIVE: 2 })[node.symbol];
+          if (arity === undefined) {
+            report("QX3028", "Geometric input/output symbol " + node.symbol + " has no approved semantic contract", node);
+            geometricArguments(node, scope);
+            continue;
+          }
+          if (args.length !== arity) {
+            report("QX3093", node.symbol + " expects exactly " + arity + " argument(s), received " + args.length, node);
+            args.forEach(arg => expression(arg, scope));
+            continue;
+          }
+          const targetBinding = targetNode => {
+            if (targetNode?.type !== "Identifier") {
+              report("QX3095", node.symbol + " target must be an Identifier", targetNode ?? node);
+              return null;
+            }
+            const found = scope.lookup(targetNode.name);
+            if (!found) {
+              report("QX3003", "Undeclared identifier: " + targetNode.name, targetNode);
+              return null;
+            }
+            if (!["data", "collection"].includes(found.symbol.kind)) {
+              report("QX3096", node.symbol + " target must be a mutable DATA or COLLECTION binding", targetNode);
+              return null;
+            }
+            return found.symbol;
+          };
+          if (node.symbol === "INPUT") {
+            const target = targetBinding(args[0]);
+            if (target) constrain(target.cell, ["TXT", "NUM", "BOOL"], args[0], "QX3097", "INPUT target must have type TXT, NUM, or BOOL");
+          } else if (node.symbol === "OUTPUT" || node.symbol === "DISPLAY") {
+            expression(args[0], scope);
+          } else if (node.symbol === "READ" || node.symbol === "RECEIVE") {
+            constrain(expression(args[0], scope), ["TXT"], args[0], "QX3098", node.symbol + " source must be TXT");
+            targetBinding(args[1]);
+          } else if (node.symbol === "WRITE") {
+            constrain(expression(args[0], scope), ["TXT"], args[0], "QX3098", "WRITE destination must be TXT");
+            expression(args[1], scope);
+          }
+          continue;
+        }
         if (node.group === "DATA_STORAGE") {
           const hasBody = node.body !== null && node.body !== undefined;
           if (hasBody) {
