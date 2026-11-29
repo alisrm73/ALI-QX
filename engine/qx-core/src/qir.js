@@ -1301,7 +1301,7 @@ export function validateQIR(module) {
           const hasTarget = ["INPUT", "READ", "RECEIVE"].includes(operation);
           const expectedKeys = hasTarget ? "arguments,operation,target,target_type" : "arguments,operation";
           const expectedArgs = ({ INPUT: 0, OUTPUT: 1, READ: 1, WRITE: 2, DISPLAY: 1, RECEIVE: 1 })[operation];
-          const argumentTypes = (args ?? []).map(id => valueTypes.get(id));
+          const argumentTypes = Array.isArray(args) ? args.map(id => valueTypes.get(id)) : [];
           const argumentTypesMatch =
             (operation === "READ" || operation === "RECEIVE") ? argumentTypes[0] === "TXT" :
             operation === "WRITE" ? argumentTypes[0] === "TXT" && argumentTypes[1] !== undefined :
