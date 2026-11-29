@@ -16,6 +16,36 @@ test("parses an invocation for every approved geometric symbol", () => {
   }
 });
 
+
+
+test("parses all six Group 7 declarations with their constitutional glyphs and arguments", () => {
+  const cases = [
+    ["CONNECT", "⛓", ["service", "target"]],
+    ["LINK", "⧉", ["source", "target"]],
+    ["BIND", "⧊", ["component", "data"]],
+    ["IMPORT", "⧋", ["module"]],
+    ["EXPORT", "⧌", ["entity"]],
+    ["API", "⧍", ["endpoint"]],
+  ];
+
+  for (const [name, glyph, args] of cases) {
+    const ast = parse(`${glyph}(${args.join(", ")})\n`);
+    assert.equal(ast.body.length, 1, name);
+
+    const node = ast.body[0];
+    assert.equal(node.type, "GeometricStatement", name);
+    assert.equal(node.symbol, name, name);
+    assert.equal(node.glyph, glyph, name);
+    assert.equal(node.group, "LINKING_COMMUNICATION", name);
+    assert.deepEqual(
+      node.args.map((arg) => arg.name),
+      args,
+      name
+    );
+    assert.equal(node.body, null, name);
+  }
+});
+
 test("parses nested geometric calls, expressions, and structural blocks", () => {
   const ast = parse([
     '⬡("app") {',

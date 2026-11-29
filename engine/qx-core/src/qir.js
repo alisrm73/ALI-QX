@@ -111,6 +111,31 @@ function validCreationDefinitions(value) {
   return true;
 }
 
+function validIntegrationDefinitionsV1(value) {
+  const signatures = {
+    CONNECT: ["name", "target"],
+    LINK: ["source", "target"],
+    BIND: ["component", "data"],
+    IMPORT: ["module"],
+    EXPORT: ["entity"],
+    API: ["name"],
+  };
+  if (!Array.isArray(value)) return false;
+  return value.every((item, index) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return false;
+    const keys = Object.keys(item).sort();
+    if (keys.join(",") !== "fields,kind,source_order") return false;
+    const signature = signatures[item.kind];
+    if (!signature || item.source_order !== index) return false;
+    if (!item.fields || typeof item.fields !== "object" || Array.isArray(item.fields)) return false;
+    if (Object.keys(item.fields).sort().join(",") !== [...signature].sort().join(",")) return false;
+    return signature.every(key =>
+      typeof item.fields[key] === "string" &&
+      /^[A-Za-z_][A-Za-z0-9_]*$/.test(item.fields[key])
+    );
+  });
+}
+
 function validCreationDefinitionsV2(value) {
   const exact = (object, keys) =>
     object !== null &&
@@ -773,6 +798,8 @@ class FunctionBuilder {
           this.lowerStaticUI(node);
           return;
         }
+        // Group 7 declarations are module metadata, not runtime instructions.
+        if (node.group === "LINKING_COMMUNICATION") return;
         if (node.group !== "DATA_STORAGE") fail("QIR_E_UNSUPPORTED_AST", "Unsupported geometric statement " + node.symbol, node);
         const args = node.args ?? [];
         if (["DATA", "VALUE", "RECORD"].includes(node.symbol) && args.length === 2 && args[0]?.type === "Identifier") {
@@ -933,6 +960,7 @@ class ModuleLowerer {
     this.analysis = analysis;
     this.creationDefinitions = analysis.creation_definitions ?? null;
     this.creationDefinitionsV2 = analysis.creation_definitions_v2 ?? null;
+    this.integrationDefinitionsV1 = analysis.integration_definitions_v1 ?? null;
     this.globals = [];
     this.globalsByName = new Map();
     this.functionsByName = new Map();
@@ -1061,8 +1089,8 @@ class ModuleLowerer {
     const usesListOperations = instructions.some(inst => ["DATA.ADD", "DATA.REMOVE"].includes(inst.operands?.command));
     const usesIntegration = instructions.some(inst => inst.operands?.command === "INTEGRATION.REQUEST");
     return {
-      format: "QIR", version: this.creationDefinitionsV2 ? "2.2" : this.creationDefinitions ? "2.1" : this.usesHalt || this.usesRepeat ? "2.0" : this.usesAction ? "1.9" : this.usesTransform ? "1.8" : this.usesStaticUI ? "1.7" : this.usesRecord ? "1.6" : this.usesImmutable ? "1.5" : usesUITree ? "1.4" : usesIntegration ? "1.3" : usesUI ? "1.2" : usesListOperations ? "1.1" : "1.0", module_id: "module_0", unicode_version: "18.0.0",
-      globals: this.globals, ...(this.creationDefinitionsV2 ? { creation_definitions_v2: this.creationDefinitionsV2 } : this.creationDefinitions ? { creation_definitions: this.creationDefinitions } : {}), initializer, functions
+      format: "QIR", version: this.creationDefinitionsV2 || this.integrationDefinitionsV1?.length ? "2.2" : this.creationDefinitions ? "2.1" : this.usesHalt || this.usesRepeat ? "2.0" : this.usesAction ? "1.9" : this.usesTransform ? "1.8" : this.usesStaticUI ? "1.7" : this.usesRecord ? "1.6" : this.usesImmutable ? "1.5" : usesUITree ? "1.4" : usesIntegration ? "1.3" : usesUI ? "1.2" : usesListOperations ? "1.1" : "1.0", module_id: "module_0", unicode_version: "18.0.0",
+      globals: this.globals, ...(this.creationDefinitionsV2 ? { creation_definitions_v2: this.creationDefinitionsV2 } : this.creationDefinitions ? { creation_definitions: this.creationDefinitions } : {}), ...(this.integrationDefinitionsV1?.length ? { integration_definitions_v1: this.integrationDefinitionsV1 } : {}), initializer, functions
     };
   }
 }
@@ -1095,6 +1123,10 @@ export function validateQIR(module) {
       (module.version !== "2.2" ||
        !validCreationDefinitionsV2(module.creation_definitions_v2))) {
     report("QIR_E_CREATION_DEFINITIONS_V2", "Invalid Creation and Definition V2 metadata or unsupported QIR version");
+  }
+  if (Object.hasOwn(module, "integration_definitions_v1") &&
+      (module.version !== "2.2" || !validIntegrationDefinitionsV1(module.integration_definitions_v1))) {
+    report("QIR_E_INTEGRATION_DEFINITIONS_V1", "Invalid Group 7 integration definitions metadata or unsupported QIR version");
   }
   const functions = [module.initializer, ...(module.functions ?? [])];
   const functionIds = new Set(), globalIds = new Set(), globalNames = new Set();
