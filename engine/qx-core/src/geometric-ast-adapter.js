@@ -190,5 +190,19 @@ export function adaptGeometricAst(program) {
   if (!program || program.type !== "Program" || !Array.isArray(program.body)) {
     throw new TypeError("adaptGeometricAst expects a QX Program AST");
   }
-  return cloneAndAdapt(program);
+  const adapted = cloneAndAdapt(program);
+  adapted.body = adapted.body.map((node, index) => {
+    const source = program.body[index];
+    if (source?.type === "GeometricCallExpression" &&
+        source.group === "CALLS_COMPONENTS" && source.symbol === "CALL") {
+      return {
+        type: "ExpressionStatement",
+        expression: node,
+        syntaxType: "GeometricCallExpression",
+        location: node.location
+      };
+    }
+    return node;
+  });
+  return adapted;
 }

@@ -26,7 +26,7 @@ test("validates and executes typed geometric FUNCTION and CALL using existing QI
   const semantic = analyze(ast);
   assert.equal(semantic.valid, true, JSON.stringify(semantic.diagnostics));
   const qir = lowerToQIR(ast, semantic);
-  assert.ok(qir.functions[0].blocks.flatMap(block => block.instructions).some(item => item.opcode === "CALL"));
+  assert.ok(qir.initializer.blocks.flatMap(block => block.instructions).some(item => item.opcode === "CALL"));
   assert.deepEqual(runQIR(qir).globals, { total: 42 });
 });
 
