@@ -1170,30 +1170,6 @@ class ModuleLowerer {
 
 export function lowerToQIR(program, semanticAnalysis) {
   const semanticProgram = adaptGeometricAst(program);
-  const findTrigger = value => {
-    if (!value || typeof value !== "object") return null;
-    if (value.type === "GeometricTriggerDeclaration" || value.geometricSymbol === "TRIGGER") return value;
-    for (const child of Object.values(value)) {
-      if (Array.isArray(child)) {
-        for (const item of child) { const found = findTrigger(item); if (found) return found; }
-      } else if (child && typeof child === "object") {
-        const found = findTrigger(child); if (found) return found;
-      }
-    }
-    return null;
-  };
-  const triggerNode = findTrigger(semanticProgram);
-  if (triggerNode || semanticAnalysis?.trigger_metadata?.length) {
-    const error = new Error("TRIGGER cannot be lowered until the versioned QIR schema and VM/Web host-dispatch runtime are implemented");
-    error.name = "QIRValidationError";
-    error.diagnostics = [{
-      code: "QIR_E_TRIGGER_VERSION_GATE",
-      severity: "ERROR",
-      message: "TRIGGER requires the dedicated versioned QIR schema and verified VM/Web dispatch boundary",
-      location: triggerNode?.location ?? null
-    }];
-    throw error;
-  }
   const module = new ModuleLowerer(semanticProgram, semanticAnalysis).lower();
   const diagnostics = validateQIR(module);
   if (diagnostics.length) {
