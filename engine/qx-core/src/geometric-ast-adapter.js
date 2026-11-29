@@ -48,6 +48,26 @@ function cloneAndAdapt(value) {
 
   if (value.type !== "GeometricStatement") return cloned;
 
+  if (value.group === "CALLS_COMPONENTS" && value.symbol === "CALL") {
+    const args = Array.isArray(cloned.args) ? cloned.args : [];
+    const call = {
+      type: "CallExpression",
+      callee: args[0] ?? null,
+      args: args.slice(1),
+      geometricSymbol: "CALL",
+      geometricGlyph: value.glyph,
+      geometricArgs: args,
+      syntaxType: "GeometricCallExpression",
+      location: cloned.location
+    };
+    return {
+      type: "ExpressionStatement",
+      expression: call,
+      syntaxType: "GeometricStatement",
+      location: cloned.location
+    };
+  }
+
   if (value.group === "CONDITIONS_DECISIONS") {
     if (value.symbol === "ELSE") {
       return {
