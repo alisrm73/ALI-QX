@@ -157,6 +157,25 @@ test("VM runtime dispatches only exact EVENT payloads through the bound handler"
     error => error.code === "QX_VM_EVENT_PAYLOAD");
 });
 
+test("VM TRIGGER handler calls share the configured call-depth budget", () => {
+  const source = [
+    '⌯(Ready, {})',
+    '⌮(helper, {}, "BOOL") {',
+    '  ⤷(TRUE)',
+    '}',
+    '⌮(handler, {}, "BOOL") {',
+    '  ⤷(⌘(helper))',
+    '}',
+    '⌰(Ready, handler)'
+  ].join("\n");
+  const ast = parse(source);
+  const qir = lowerToQIR(ast, analyze(ast));
+  const runtime = createQIRRuntime(qir, { limits: { maxCallDepth: 1 } });
+  runtime.runSync();
+  assert.throws(() => runtime.dispatchEvent("Ready", {}),
+    error => error.code === "QX_VM_CALL_DEPTH_LIMIT");
+});
+
 test("VM rejects cyclic nested EVENT RECORD payloads within the dispatch boundary", () => {
   const source = [
     '⌯(UserCreated, {details: "RECORD"})',
@@ -179,6 +198,7 @@ test("Web build exposes only an explicit host dispatch API for QIR 2.4", () => {
   assert.equal(assets.metadata.qirVersion, "2.4");
   assert.match(assets.files["app.js"], /window\.qxRuntime/);
   assert.match(assets.files["app.js"], /dispatchEvent/);
+  assert.match(assets.files["app.js"], /dispatchDepth>=LIMITS\.maxCallDepth/);
   assert.equal((assets.files["app.js"].match(/addEventListener/g) || []).length, 1);
   assert.ok(assets.files["app.js"].includes('runButton.addEventListener("click",run)'));
   assert.doesNotMatch(assets.files["app.js"], /setTimeout|setInterval|new EventSource|new WebSocket/);
