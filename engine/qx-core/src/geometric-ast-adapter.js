@@ -164,7 +164,7 @@ function cloneAndAdapt(value) {
   if (value.group === "CALLS_COMPONENTS" && value.symbol === "COMPONENT") {
     return {
       ...cloned,
-      type: "ComponentDeclaration",
+      type: "GeometricComponentDeclaration",
       geometricSymbol: "COMPONENT",
       geometricGlyph: value.glyph,
       geometricArgs: Array.isArray(cloned.args) ? cloned.args : [],

@@ -9,7 +9,7 @@ test("adapts COMPONENT without changing the parser AST", () => {
   const raw = parse(validSource);
   const adapted = adaptGeometricAst(raw);
   assert.equal(raw.body[0].type, "GeometricStatement");
-  assert.equal(adapted.body[0].type, "ComponentDeclaration");
+  assert.equal(adapted.body[0].type, "GeometricComponentDeclaration");
   assert.equal(adapted.body[0].syntaxType, "GeometricStatement");
   assert.equal(adapted.body[0].geometricGlyph, "⌭");
 });

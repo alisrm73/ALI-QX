@@ -139,7 +139,7 @@ export function analyze(program) {
   }
 
   // COMPONENT declarations resolve immutable host registry records at compile time only.
-  const componentDeclarations = semanticProgram.body.filter(node => node.type === "ComponentDeclaration");
+  const componentDeclarations = semanticProgram.body.filter(node => node.type === "GeometricComponentDeclaration");
   const componentMetadata = [];
   const componentAliases = new Set();
   for (const node of componentDeclarations) {
@@ -620,7 +620,7 @@ export function analyze(program) {
           report("QX3183", "MODULE declarations are allowed only at module top level", node);
           continue;
         }
-        if (node.type === "ComponentDeclaration" || node.geometricSymbol === "COMPONENT") {
+        if (node.type === "GeometricComponentDeclaration" || node.geometricSymbol === "COMPONENT") {
           report("QX3194", "COMPONENT declarations are allowed only at module top level", node);
           continue;
         }
@@ -930,7 +930,7 @@ export function analyze(program) {
   }
 
   // Module declarations are analyzed first to establish globals and function contracts.
-  for (const node of semanticProgram.body) if (!["FunctionDeclaration", "ModuleDeclaration", "ComponentDeclaration"].includes(node.type)) block([node], moduleScope, null, null, true);
+  for (const node of semanticProgram.body) if (!["FunctionDeclaration", "ModuleDeclaration", "GeometricComponentDeclaration"].includes(node.type)) block([node], moduleScope, null, null, true);
   for (const fn of functions.values()) {
     const scope = new Scope(moduleScope, "function"); fn.params.forEach(p => declare(scope, p.node.name, p.cell, p.node, "parameter"));
     const returnsAllPaths = block(fn.node.body, scope, fn);
