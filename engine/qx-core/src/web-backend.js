@@ -322,7 +322,7 @@ function run() {
          element.className=item.component==="OUTPUT"?"qx-io-output":"qx-io-display";
          element.textContent=typeof item.value==="string"?item.value:JSON.stringify(item.value,null,2);
          root.append(element);
-       }}else if(item.component==="TREE"){
+       }else if(item.component==="TREE"){
         const registry=new Map((uiRegistry||[]).map(entry=>[entry.type+"@"+entry.contractVersion+"@"+entry.registryRelease,entry]));
         const renderNode=node=>{
           if(node.kind==="text")return document.createTextNode(node.value);
