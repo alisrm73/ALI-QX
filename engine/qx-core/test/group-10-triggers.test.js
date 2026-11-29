@@ -197,7 +197,7 @@ test("VM rejects cyclic nested EVENT RECORD payloads within the dispatch boundar
 test("Web build exposes only an explicit host dispatch API for QIR 2.4", () => {
   const assets = buildWebProject(validSource);
   assert.equal(assets.metadata.qirVersion, "2.4");
-  assert.match(assets.files["app.js"], /window\.qxRuntime/);
+  assert.match(assets.files["app.js"], /host\.qxRuntime/);
   assert.match(assets.files["app.js"], /dispatchEvent/);
   assert.match(assets.files["app.js"], /dispatchDepth>=LIMITS\.maxCallDepth/);
   assert.equal((assets.files["app.js"].match(/addEventListener/g) || []).length, 1);
