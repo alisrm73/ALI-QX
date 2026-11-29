@@ -190,7 +190,7 @@ No merge to `main`, deployment, or publication was performed.
 
 **Implementation branch:** `audit/geometric-language-alignment`  
 **Scope:** Group 10 TRIGGER from geometric AST adaptation through semantic binding, versioned QIR metadata, VM dispatch session, and static Web host-dispatch boundary.  
-**Latest source implementation commit before this documentation update:** `4565916e0d6703ea2d1db9894a0ab625c3ec2006`  
+**Latest source implementation commit before this documentation update:** `a64f385de6bf695d621cc825c89eaf4eadd5d707`  
 **Contract status records:** `04c3f237f91d732dbe607e0181b4ca00f9a2b8ba`, `c1dc43b7077f6558e90040e562472255d27cdc12`
 
 Implemented commits include:
@@ -208,9 +208,9 @@ Implementation properties:
 - Semantic validation binds one same-module EVENT to one same-module geometric FUNCTION. Handler parameters match payload fields by exact name and type, independent of order.
 - QIR 2.4 stores `event_metadata_v1` and `trigger_metadata_v1`; canonical serialization remains through the existing QIR serializer.
 - QIR validation rejects unversioned metadata, duplicate event/field/parameter identifiers, unsupported payload types, malformed bindings, and handler call paths that can yield through asynchronous host operations.
-- VM `createQIRRuntime` exposes synchronous `dispatchEvent(eventName, payload)`; it validates exact plain-RECORD payloads, rejects same-event re-entrancy, and uses the existing call-depth and instruction budgets.
-- Static Web builds expose `window.qxRuntime.dispatchEvent` after the program's Run action. No autonomous EVENT source or TRIGGER listener is registered.
-- Focused test file: `engine/qx-core/test/group-10-triggers.test.js` — 16 test cases currently authored.
+- VM `createQIRRuntime` exposes synchronous `dispatchEvent(eventName, payload)`; it validates exact plain-RECORD payloads, safely bounds and clones nested LIST/RECORD values, rejects cycles/accessors and same-event re-entrancy, and uses the existing call-depth and instruction budgets.
+- Static Web builds expose `window.qxRuntime.dispatchEvent` after the program's Run action, with matching payload bounds and validation. No autonomous EVENT source or TRIGGER listener is registered.
+- Focused test file: `engine/qx-core/test/group-10-triggers.test.js` — 17 test cases currently authored.
 
 Validation status:
 - The focused TRIGGER tests have **not yet been executed**.
