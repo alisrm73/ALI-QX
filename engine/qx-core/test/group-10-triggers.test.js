@@ -107,6 +107,22 @@ test("QIR validator rejects duplicate handler parameter names", () => {
   assert.ok(validateQIR(malformed).some(item => item.code === "QIR_E_EVENT_TRIGGER_SCHEMA"));
 });
 
+test("QIR 2.4 rejects NULL payload fields and asynchronous host operations in handlers", () => {
+  const ast = parse(validSource);
+  const qir = lowerToQIR(ast, analyze(ast));
+  const nullPayload = structuredClone(qir);
+  nullPayload.event_metadata_v1[0].payload[0].type = "NULL";
+  assert.ok(validateQIR(nullPayload).some(item => item.code === "QIR_E_EVENT_TRIGGER_SCHEMA"));
+  const asyncHandler = structuredClone(qir);
+  asyncHandler.functions[0].blocks[0].instructions.unshift({
+    id: "inst_async_probe",
+    opcode: "IO_CALL",
+    operands: { operation: "INPUT" },
+    source: { line: 1, column: 1, offset: 0 }
+  });
+  assert.ok(validateQIR(asyncHandler).some(item => item.code === "QIR_E_EVENT_TRIGGER_SCHEMA"));
+});
+
 test("VM runtime dispatches only exact EVENT payloads through the bound handler", () => {
   const ast = parse(validSource);
   const qir = lowerToQIR(ast, analyze(ast));
