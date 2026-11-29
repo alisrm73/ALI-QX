@@ -1,6 +1,6 @@
 # Group 10 — Calls & Components: Contract Proposal V1
 
-**Status:** Proposal only — not an approved language contract and not an implementation authorization by itself.  
+**Status:** Approved direction — detailed per-symbol contracts and implementation gates remain pending.  
 **Branch:** `audit/geometric-language-alignment`  
 **Scope:** Group 10 symbols only: CALL, MODULE, COMPONENT, FUNCTION, EVENT, TRIGGER.  
 **Canonical references:**  
@@ -33,9 +33,9 @@ The execution-sequence table currently lists “call, module, lifecycle, and eve
 
 Until a specific owner decision or approved contract is identified for each such field, the explicit `UNSPECIFIED` contract values remain authoritative. This proposal does not silently reinterpret the execution-sequence wording as approval.
 
-## 3. Proposed shared model — for review
+## 3. Approved shared direction
 
-The recommended direction is to keep declarations and executable invocations distinct:
+The owner approved the following direction. This approval establishes the architectural direction, but does not silently resolve the per-symbol decision questions in Section 4 or authorize unspecified runtime behavior. Declarations and executable invocations remain distinct:
 
 1. `MODULE`, `FUNCTION`, `COMPONENT`, and `EVENT` are declaration candidates. Their declaration identity, allowed nesting, lifecycle, and visibility must be specified before semantic registration.
 2. `CALL` is an invocation candidate. It must resolve only to a declared and permitted function; it must not become arbitrary command dispatch.
@@ -50,7 +50,7 @@ The recommended direction is to keep declarations and executable invocations dis
 
 **Constitutional function:** Call a function.
 
-Recommended contract direction:
+Approved direction:
 - Usage: statement and/or expression only after return-value behavior is decided.
 - Target: a declared function identifier, not a free-form command name.
 - Arguments: positional arguments checked against the target function's declared parameter list; no implicit coercion unless separately approved.
@@ -217,8 +217,12 @@ Stages may be split into smaller independent commits. No merge to `main` or depl
 
 ## 9. Current disposition
 
-- This file is a design proposal only.
-- No source file, grammar, symbol contract, QIR version, VM, Web Backend, component registry, or runtime behavior is changed by this proposal.
-- The six symbols remain semantically unsupported until their required contracts are approved and implemented.
+- The owner approved the shared architectural direction recorded in Section 3 and the six per-symbol directions recorded in Section 4.
+- This approval does not yet constitute a complete executable language contract: the explicit unresolved decisions under each symbol remain open and must be settled before implementing the affected behavior.
+- FUNCTION/CALL may proceed only after the remaining signature, syntax, return, scope, recursion, and QIR/VM/Web mapping decisions are made explicit in a contract.
+- MODULE and COMPONENT remain declaration/lifecycle work only after their identity, relationship, nesting, and registry mapping rules are specified.
+- EVENT remains declaration-only; no dispatch, subscription, host-event access, or runtime delivery is authorized.
+- TRIGGER remains non-executable and deferred until event sources, conditions, timing, cancellation, permissions, and resource limits are specified.
+- No source file, grammar, symbol contract, QIR version, VM, Web Backend, component registry, or runtime behavior is changed by this approval record.
 - The existing UI component lifecycle files remain untouched.
-- The next gate is to resolve the explicit decision questions above; implementation must not guess those answers.
+- Next gate: produce the detailed approved contract for the first implementation slice, preserving every unresolved decision as an explicit blocker rather than guessing.
