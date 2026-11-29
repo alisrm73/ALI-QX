@@ -164,7 +164,7 @@ test("VM rejects cyclic nested EVENT RECORD payloads within the dispatch boundar
     '  ⤷(TRUE)',
     '}',
     '⌰(UserCreated, handleUser)'
-  ].join("\\n");
+  ].join("\n");
   const qir = lowerToQIR(parse(source), analyze(parse(source)));
   const runtime = createQIRRuntime(qir);
   runtime.runSync();
