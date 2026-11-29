@@ -674,6 +674,10 @@ export function analyze(program) {
           report("QX3205", "EVENT declarations are allowed only at module top level", node);
           continue;
         }
+        if (node.type === "GeometricTriggerDeclaration" || node.geometricSymbol === "TRIGGER") {
+          report("QX3215", "TRIGGER declarations are allowed only at module top level", node);
+          continue;
+        }
         if (node.type === "GeometricComponentDeclaration" || node.geometricSymbol === "COMPONENT") {
           report("QX3194", "COMPONENT declarations are allowed only at module top level", node);
           continue;
@@ -984,7 +988,7 @@ export function analyze(program) {
   }
 
   // Module declarations are analyzed first to establish globals and function contracts.
-  for (const node of semanticProgram.body) if (!["FunctionDeclaration", "ModuleDeclaration", "GeometricComponentDeclaration", "GeometricEventDeclaration"].includes(node.type)) block([node], moduleScope, null, null, true);
+  for (const node of semanticProgram.body) if (!["FunctionDeclaration", "ModuleDeclaration", "GeometricComponentDeclaration", "GeometricEventDeclaration", "GeometricTriggerDeclaration"].includes(node.type)) block([node], moduleScope, null, null, true);
   for (const fn of functions.values()) {
     const scope = new Scope(moduleScope, "function"); fn.params.forEach(p => declare(scope, p.node.name, p.cell, p.node, "parameter"));
     const returnsAllPaths = block(fn.node.body, scope, fn);
@@ -1051,6 +1055,57 @@ export function analyze(program) {
     else if (inferred === "UNKNOWN") report("QX3036", `Cannot infer a unique type for module variable ${symbol.name}`, { location: symbol.location });
   }
 
+  // TRIGGER binds a validated module-local EVENT schema to a geometric FUNCTION.
+  // This is semantic metadata only: QIR lowering remains explicitly gated until
+  // the versioned schema and both runtime dispatch boundaries are implemented.
+  const triggerMetadata = [];
+  const triggerDeclarations = semanticProgram.body.filter(node => node.type === "GeometricTriggerDeclaration");
+  const triggerBindings = new Set();
+  const eventsByName = new Map(eventMetadata.map(event => [event.name, event]));
+  for (const node of triggerDeclarations) {
+    const args = node.geometricArgs ?? [];
+    if (args.length !== 2 || args[0]?.type !== "Identifier" || args[1]?.type !== "Identifier") {
+      report("QX3210", "TRIGGER expects exactly (eventName Identifier, handlerFunction Identifier)", node);
+      continue;
+    }
+    if (node.geometricBodyPresent || node.geometricAlternatePresent) {
+      report("QX3211", "TRIGGER does not allow a body or alternate branch", node);
+      continue;
+    }
+    const eventName = args[0].name;
+    const handlerName = args[1].name;
+    if (triggerBindings.has(eventName)) {
+      report("QX3212", "An EVENT may have at most one TRIGGER binding in V1: " + eventName, args[0]);
+      continue;
+    }
+    triggerBindings.add(eventName);
+    const event = eventsByName.get(eventName);
+    if (!event) {
+      report("QX3213", "TRIGGER event does not resolve to a valid same-module EVENT: " + eventName, args[0]);
+      continue;
+    }
+    const handler = functions.get(handlerName);
+    if (!handler || !handler.isGeometric) {
+      report("QX3214", "TRIGGER handler must resolve to a same-module geometric FUNCTION: " + handlerName, args[1]);
+      continue;
+    }
+    const signatureMatches = handler.params.length === event.payload.length &&
+      handler.params.every((parameter, index) =>
+        parameter.node.name === event.payload[index].name &&
+        typeOf(parameter.cell) === event.payload[index].type
+      );
+    if (!signatureMatches) {
+      report("QX3216", "TRIGGER handler parameters must exactly match EVENT payload field names, order, and types", args[1]);
+      continue;
+    }
+    triggerMetadata.push({
+      event: eventName,
+      handler: handlerName,
+      payload: event.payload.map(({ name, type }) => ({ name, type })),
+      location: loc(node)
+    });
+  }
+
   return {
     type: "SemanticAnalysis", valid: diagnostics.length === 0, diagnostics,
     creation_definitions: creationAnalysis.declarations,
@@ -1060,6 +1115,7 @@ export function analyze(program) {
     module_metadata: moduleMetadata,
     component_metadata: componentMetadata,
     event_metadata: eventMetadata,
+    trigger_metadata: triggerMetadata,
     symbols: [...moduleScope.symbols.values()].map(({ name, cell, kind, location }) => ({ name, type: typeOf(cell), kind, location })),
     functions: [...functions.values()].map(fn => ({ name: fn.node.name, parameters: fn.params.map(p => ({ name: p.node.name, type: typeOf(p.cell) })), returnType: typeOf(fn.result), kind: typeOf(fn.result) === "NULL" ? "procedure" : "function" }))
   };
