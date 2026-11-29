@@ -1,0 +1,311 @@
+# Group 10 — Detailed Executable Contracts V1 (Decision Draft)
+
+**Status:** DRAFT — proposed concrete defaults for owner review; not yet approved for source implementation.  
+**Branch:** `audit/geometric-language-alignment`  
+**Scope:** Group 10 only: CALL `⌘`, MODULE `⌬`, COMPONENT `⌭`, FUNCTION `⌮`, EVENT `⌯`, TRIGGER `⌰`.  
+**Parent architectural decision:** Group 10 direction approved and recorded in commit `6329552d273d9b58672159ec01d4997f53307c5d`.
+
+## 1. Decision boundary
+
+The owner approved the architectural direction:
+- FUNCTION defines a function; CALL invokes a declared function.
+- MODULE declares a module identity without replacing Group 1 ORIGIN.
+- COMPONENT declarations must preserve the existing component registry and immutable version/lifecycle boundaries.
+- EVENT is declaration-only in the initial slice.
+- TRIGGER remains deferred until its source, conditions, timing, cancellation, permissions, and resource limits are specified.
+
+This document proposes concrete V1 defaults to close the remaining semantic gaps. **None of the proposed signatures, arities, scopes, type restrictions, or AST/QIR mappings below becomes binding until the owner approves this document or a named section.** No source implementation is authorized by this draft alone.
+
+## 2. Shared rules
+
+1. Preserve the six registered glyphs and Unicode identities exactly:
+   - CALL `⌘` U+2318
+   - MODULE `⌬` U+232C
+   - COMPONENT `⌭` U+232D
+   - FUNCTION `⌮` U+232E
+   - EVENT `⌯` U+232F
+   - TRIGGER `⌰` U+2330
+2. Use the existing Grammar V1 generic invocation, expression, statement, and block forms. This draft does not add lexer tokens, English aliases, or grammar productions.
+3. Declarations are compile-time entities. They do not execute when encountered.
+4. Declarations are module-top-level only in V1. They cannot appear inside IF, LOOP, PROCESS, FUNCTION, COMPONENT, or another declaration body unless a later contract explicitly permits it.
+5. Names are case-sensitive QX Identifiers. Duplicate names in the same declaration namespace are errors.
+6. No implicit type conversion. Argument and return types must match exactly.
+7. No cross-module name resolution, dynamic lookup, reflection, arbitrary command dispatch, or host capability is introduced.
+8. Preserve the raw parser AST and exact source locations. Specialized semantic nodes must retain `syntaxType: "GeometricStatement"`, original glyph, symbol name, group, arguments, body-presence, and location.
+9. Any unsupported or invalid Group 10 form must produce a stable semantic diagnostic and be rejected before QIR. No unresolved Group 10 form may be silently dropped or lowered.
+
+## 3. Shared V1 type vocabulary
+
+Proposed accepted declared value types are the existing QX V1 types:
+- `NUM`
+- `TXT`
+- `BOOL`
+- `LIST`
+- `RECORD`
+
+`NULL` is not a declared parameter or return type in this proposal. A function must return a value of its declared type on every reachable return path. Type names are exact string literals in declaration schemas. The implementation must verify these labels against the actual semantic type registry rather than create a parallel type system.
+
+If the current semantic analyzer cannot safely validate one of these types at a function boundary, that type is excluded from the first implementation slice until the gap is resolved; no coercion or approximation is permitted.
+
+## 4. FUNCTION — `⌮` (QX.G10.S04)
+
+### 4.1 Proposed signature
+
+```qx
+⌮(functionName, { parameterName: "TYPE", ... }, "RETURN_TYPE") {
+    <function statements>
+}
+```
+
+- Usage: statement only.
+- Arity: exactly three arguments.
+- Argument 1: Identifier; function name.
+- Argument 2: non-empty or empty RecordLiteral; field names are parameter names and values are StringLiteral type labels from Section 3. Empty record means zero parameters.
+- Argument 3: StringLiteral return type from Section 3.
+- Body: required; ordinary QX executable statements.
+- Context: module top level only.
+- Output: no expression value at declaration site; compile-time function signature metadata only.
+
+### 4.2 Scope and control flow
+
+- Each function has a new lexical scope.
+- Parameters are immutable local bindings for the duration of the call.
+- Local DATA/VALUE/COLLECTION declarations follow their existing contracts and are scoped to the function.
+- A function cannot read or mutate caller-local bindings.
+- Existing module-level binding visibility rules remain unchanged; this draft does not grant functions new authority to mutate module state.
+- Nested FUNCTION declarations, closures, overloads, default parameters, variadic parameters, and mutual/direct recursion are disabled in V1.
+- Every reachable normal completion path must terminate through the existing geometric RETURN symbol `⤷` with exactly one expression of the declared return type.
+- Falling through the end of a value-returning function is a semantic error.
+- RETURN outside a Group 10 FUNCTION remains invalid under existing rules.
+- FINISH, EXIT, BREAK, and CONTINUE retain their existing distinct meanings and cannot substitute for RETURN.
+
+### 4.3 Validation
+
+Reject:
+- wrong arity, non-Identifier function name, non-RecordLiteral parameter schema, duplicate parameter names, invalid type labels, or missing body;
+- duplicate function names in the module namespace;
+- nested declaration placement;
+- parameter/local name collisions where the existing scope rules prohibit them;
+- return type mismatch, missing return on a reachable path, or unsupported control-flow path analysis;
+- recursive or unresolved function references.
+
+### 4.4 AST and lowering boundary
+
+Proposed semantic AST node: `FunctionDeclaration`, retaining original syntax metadata and normalized ordered parameter descriptors. The parser AST remains unchanged. Function declarations do not themselves emit executable instructions. Function body lowering and call-frame behavior require a separately verified QIR mapping; do not assume an existing opcode is compatible without tests.
+
+## 5. CALL — `⌘` (QX.G10.S01)
+
+### 5.1 Proposed signature
+
+```qx
+⌘(functionName, argument1, argument2, ...)
+```
+
+- Usage: expression only in V1.
+- Arity: at least one argument.
+- Argument 1: Identifier resolving to exactly one declared FUNCTION in the current module.
+- Remaining arguments: zero or more ordinary QX expressions, in positional order.
+- Named arguments and argument spreading are not supported.
+- Body and alternate branch are forbidden.
+- Result: expression of the exact declared return type of the target function.
+
+### 5.2 Evaluation and resolution
+
+- Resolve function names statically within the current module.
+- Reject missing, duplicate, ambiguous, or non-function targets.
+- Argument count must equal the declared parameter count.
+- Each argument type must exactly equal the corresponding parameter type.
+- Evaluate arguments left-to-right, exactly once each.
+- No implicit conversion, defaulting, variadic expansion, dynamic dispatch, or external-module lookup.
+- Calls to recursive functions are rejected in V1.
+- CALL used as a standalone statement is rejected; callers must use the expression in a supported value-consuming context.
+
+### 5.3 AST and QIR boundary
+
+Proposed semantic AST node: `FunctionCallExpression`, preserving the original `GeometricCallExpression` source metadata. The QIR mapping must be documented against the actual current instruction schema. If existing QIR cannot represent typed calls and returns without changing its contract, stop at semantic validation and submit a separate versioned QIR proposal; do not introduce an opcode/version implicitly.
+
+## 6. MODULE — `⌬` (QX.G10.S02)
+
+### 6.1 Proposed signature
+
+```qx
+⌬(moduleName)
+```
+
+- Usage: statement only.
+- Arity: exactly one Identifier.
+- Body: forbidden.
+- Context: source-module top level only.
+- Cardinality: optional, at most one MODULE declaration per source module.
+- Output: compile-time module identity metadata only.
+
+### 6.2 Relationship and restrictions
+
+- MODULE identifies the logical QX module namespace.
+- Group 1 ORIGIN remains the application-origin declaration and is neither renamed nor replaced by MODULE.
+- MODULE and ORIGIN may coexist; they are distinct metadata fields.
+- MODULE does not load files, resolve imports, expose exports, or enable cross-module calls.
+- Until Group 7 receives a separate approved executable resolution contract, all Group 10 function resolution is confined to the current source module.
+- Duplicate module names within one compilation unit are rejected. Global package/path uniqueness is deferred because no module loader is authorized.
+
+### 6.3 AST and lowering
+
+Proposed semantic AST node: `ModuleDeclaration`. Lower to deterministic compile-time metadata only; no VM instruction, runtime loader, filesystem access, or network access.
+
+## 7. COMPONENT — `⌭` (QX.G10.S03)
+
+### 7.1 Proposed first-slice signature
+
+```qx
+⌭(componentName, registryKey, pinnedVersion)
+```
+
+- Usage: statement only.
+- Arity: exactly three arguments.
+- Argument 1: Identifier; module-local component alias.
+- Argument 2: StringLiteral identifying an existing entry in the approved component registry.
+- Argument 3: StringLiteral identifying the exact immutable version already supported by that registry.
+- Body: forbidden in the first slice.
+- Context: module top level only.
+- Output: compile-time component declaration metadata only.
+
+### 7.2 Registry and lifecycle boundary
+
+- The declaration must resolve to an existing registry entry and an existing pinned version; it cannot create, replace, upgrade, or mutate registry entries.
+- Preserve the existing registry, version pinning, lifecycle, upgrade, rollback, and compatibility checks unchanged.
+- The module-local alias must be unique.
+- COMPONENT does not instantiate a UI component, create DOM, render, bind events, execute callbacks, or access host APIs.
+- COMPONENT is not equivalent to Group 1 SEED. SEED remains the Group 1 compile-time component/entity declaration; COMPONENT is a reference to a reusable registered component definition.
+- Props, state, slots, children, composition, and runtime instantiation are excluded from this first slice.
+
+### 7.3 Required implementation precondition
+
+Before source implementation, verify the exact registry key/version schema and its read-only lookup API in the in-scope ALI-QX files. If the existing registry cannot validate this proposed signature without modifying its lifecycle contract, do not implement a guessed adapter; return a narrower contract for owner decision.
+
+Proposed semantic AST node: `ComponentDeclaration`; compile-time metadata only.
+
+## 8. EVENT — `⌯` (QX.G10.S05)
+
+### 8.1 Proposed signature
+
+```qx
+⌯(eventName, { payloadField: "TYPE", ... })
+```
+
+- Usage: statement only.
+- Arity: exactly two arguments.
+- Argument 1: Identifier; event name.
+- Argument 2: RecordLiteral payload schema; empty record represents an event with no payload.
+- Field values: StringLiteral type labels from Section 3.
+- Body: forbidden.
+- Context: module top level only.
+- Output: compile-time event schema metadata only.
+
+### 8.2 Restrictions
+
+- Event names are unique in the module event namespace.
+- Payload field names are unique and case-sensitive.
+- Declaring an event does not dispatch, subscribe, register a browser listener, or create a handler.
+- No event source, delivery guarantee, ordering, queue, cancellation, retry, or host integration is enabled.
+- EVENT declarations cannot be referenced by TRIGGER in the first slice because TRIGGER remains blocked.
+
+Proposed semantic AST node: `EventDeclaration`; metadata only. Runtime delivery is out of scope.
+
+## 9. TRIGGER — `⌰` (QX.G10.S06)
+
+**Disposition: DEFERRED / BLOCKED. No executable signature is approved in this draft.**
+
+- Do not lower TRIGGER to QIR.
+- Do not create timers, subscriptions, listeners, background tasks, polling, or automatic dispatch.
+- Reject every TRIGGER occurrence with a stable pre-QIR diagnostic until a separate contract defines event source, condition language and types, frequency, debounce, ordering, cancellation, re-entrancy, permission checks, and resource limits.
+- A future TRIGGER proposal must define how it references EVENT and how execution is bounded and cancelled.
+
+## 10. Cross-symbol namespaces and ordering
+
+Proposed module-local namespaces:
+- Functions: unique function names.
+- Components: unique component aliases.
+- Events: unique event names.
+- Module identity: one optional module name per source module.
+
+Function declarations are collected before validating CALL expressions, allowing forward calls between non-recursive functions in the same source module. A call graph cycle is rejected in V1. COMPONENT and EVENT declarations do not share the function namespace. No implicit name conversion or cross-namespace lookup is allowed.
+
+## 11. Diagnostics and rejection guarantees
+
+The implementation must assign stable diagnostic codes in the existing Group 10 diagnostic range (or another explicitly reserved range after checking the registry). Do not invent codes that collide with existing diagnostics.
+
+At minimum, test diagnostics for:
+- invalid signature/arity/type/body/context;
+- duplicate declarations and parameter names;
+- unresolved or ambiguous CALL target;
+- argument count/type mismatch;
+- return type mismatch and missing return;
+- unsupported recursion;
+- unknown component registry key or pinned version;
+- invalid event payload schema;
+- every TRIGGER use while blocked.
+
+All invalid forms must be rejected before QIR. Tests must prove that invalid Group 10 syntax cannot disappear from the semantic result and cannot be emitted as executable or metadata QIR.
+
+## 12. Required test matrix
+
+### Parser and AST
+- Exact six glyphs and Unicode code points.
+- Statement/expression placement for every symbol.
+- Correct argument count and literal/Identifier/RecordLiteral forms.
+- Required/forbidden body behavior.
+- Exact source location and non-mutation of raw parser AST.
+- No confusion between geometric FUNCTION `⌮` and the existing traditional `FUNCTION` token syntax.
+
+### Semantic
+- Declaration cardinality, module-top-level restrictions, uniqueness, and namespaces.
+- Parameter schema typing, exact argument arity/types, and left-to-right call semantics.
+- Forward function reference, unresolved target, wrong target kind, and cycle rejection.
+- Return type checks and all reachable return paths.
+- MODULE coexistence with ORIGIN without namespace collision.
+- COMPONENT registry key/version positive and negative lookup tests, without registry mutation.
+- EVENT payload schema validation and proof of no dispatch/subscription.
+- TRIGGER rejection in every syntactic position.
+
+### QIR / VM / Web
+- No QIR changes until the call/return mapping is proven against the current schema.
+- QIR validator rejects unsupported Group 10 forms.
+- If a later QIR extension is required, version it explicitly and test old-version compatibility.
+- VM and Web Backend must have parity for every enabled call/return behavior.
+- Prove no runtime side effects for MODULE, COMPONENT declarations, and EVENT declarations.
+- Prove no trigger, timer, listener, or background task is created.
+
+### Regression
+- Group 1 ORIGIN/SEED declarations.
+- Group 3 UI tree and existing component registry lifecycle.
+- Group 6 RETURN/EXIT/LOOP/PROCESS control flow.
+- Group 7 metadata-only IMPORT/EXPORT/CONNECT contracts.
+- Existing traditional FUNCTION syntax and all current QX Core tests.
+
+## 13. Proposed implementation order and gates
+
+| Order | Slice | Entry condition | Exit evidence |
+|---|---|---|---|
+| 1 | Contract approval | Owner approves or edits this draft | Approved contract revision committed |
+| 2 | FUNCTION AST + semantic declaration | Approved syntax/types/scope | Focused parser/AST/semantic tests |
+| 3 | CALL resolution + typing | FUNCTION signatures complete | Focused resolution/type tests; QIR feasibility documented |
+| 4 | QIR/VM/Web calls | Existing mapping proven or versioned proposal approved | QIR validator + VM/Web parity tests |
+| 5 | MODULE metadata | MODULE identity rules approved | Compile-time metadata tests; no loader |
+| 6 | COMPONENT registry reference | Registry schema and read-only lookup verified | Registry positive/negative tests; no lifecycle mutation |
+| 7 | EVENT metadata | Event schema approved | Payload schema tests; no runtime delivery |
+| 8 | TRIGGER | Separate complete event/runtime contract approved | Dedicated safety, lifecycle, and runtime tests |
+
+Each successful implementation slice receives its own independent commit and evidence record. Do not merge to `main`, deploy, or publish.
+
+## 14. Owner decisions requested
+
+Please approve or amend these concrete defaults:
+
+1. FUNCTION: three arguments `(name, parameter RecordLiteral, return-type StringLiteral)`, required body, top-level only, no overloads/nesting/recursion.
+2. CALL: expression-only; first argument is function Identifier; remaining arguments are positional expressions; exact type/arity match; same-module static resolution.
+3. MODULE: optional single top-level Identifier; distinct from ORIGIN; metadata-only; no loader or cross-module resolution.
+4. COMPONENT: three arguments `(alias Identifier, registry-key StringLiteral, pinned-version StringLiteral)`; declaration-only reference to an existing registry entry; no instantiation or lifecycle mutation.
+5. EVENT: event Identifier plus payload RecordLiteral; declaration-only metadata; no dispatch or subscriptions.
+6. TRIGGER: blocked and rejected before QIR until a separate full contract is approved.
+
+A reply of “اعتمد البنود 1–6” approves these defaults as written. Any numbered edits can be stated explicitly. Source implementation begins only after this detailed contract is approved.
