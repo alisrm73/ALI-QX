@@ -162,7 +162,7 @@ function validateComponentDefinition(input) {
   for (const [name, rule] of Object.entries(definition.props)) {
     if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(name) ||
         !isPlainObject(rule) ||
-        Object.keys(rule).some(key => !["type", "required", "integer", "minimum", "maximum"].includes(key)) ||
+        Object.keys(rule).some(key => !["type", "required", "integer", "minimum", "maximum", "enum"].includes(key)) ||
         !["string", "number", "boolean"].includes(rule.type)) {
       registryFail("Component property rule is invalid");
     }
@@ -179,6 +179,11 @@ function validateComponentDefinition(input) {
     }
     if (rule.minimum !== undefined && rule.maximum !== undefined && rule.minimum > rule.maximum) {
       registryFail("Property minimum cannot exceed maximum");
+    }
+    if (rule.enum !== undefined && (rule.type !== "string" || !Array.isArray(rule.enum) ||
+        rule.enum.length === 0 || !rule.enum.every(value => typeof value === "string") ||
+        new Set(rule.enum).size !== rule.enum.length)) {
+      registryFail("String property enum must contain unique string values");
     }
   }
   if (!exactKeys(definition.children, ["text", "components"]) ||
