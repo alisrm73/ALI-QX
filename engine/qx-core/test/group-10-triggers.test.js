@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analyze, buildWebProject, createQIRRuntime, lowerToQIR, parse, validateQIR } from "../src/index.js";
+import { analyze, buildWebProject, createQIRRuntime, lowerToQIR, parse, parseQIR, serializeQIR, validateQIR } from "../src/index.js";
 import { adaptGeometricAst } from "../src/geometric-ast-adapter.js";
 
 const validSource = [
@@ -90,6 +90,21 @@ test("lowers EVENT and TRIGGER into validated QIR 2.4 metadata", () => {
     handler_function_id: "fn_1"
   }]);
   assert.deepEqual(validateQIR(qir), []);
+});
+
+test("QIR 2.4 EVENT/TRIGGER metadata round-trips deterministically", () => {
+  const ast = parse(validSource);
+  const qir = lowerToQIR(ast, analyze(ast));
+  const serialized = serializeQIR(qir);
+  assert.equal(serializeQIR(parseQIR(serialized)), serialized);
+});
+
+test("QIR validator rejects duplicate handler parameter names", () => {
+  const ast = parse(validSource);
+  const qir = lowerToQIR(ast, analyze(ast));
+  const malformed = structuredClone(qir);
+  malformed.functions[0].parameters[1].name = malformed.functions[0].parameters[0].name;
+  assert.ok(validateQIR(malformed).some(item => item.code === "QIR_E_EVENT_TRIGGER_SCHEMA"));
 });
 
 test("VM runtime dispatches only exact EVENT payloads through the bound handler", () => {
