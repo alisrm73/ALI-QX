@@ -190,8 +190,8 @@ No merge to `main`, deployment, or publication was performed.
 
 **Implementation branch:** `audit/geometric-language-alignment`  
 **Scope:** Group 10 TRIGGER from geometric AST adaptation through semantic binding, versioned QIR metadata, VM dispatch session, and static Web host-dispatch boundary.  
-**Latest implementation evidence before this documentation update:** `305081758e2db88a90940119baa689b8f13d7ee9`  
-**Contract status record:** `04c3f237f91d732dbe607e0181b4ca00f9a2b8ba`
+**Latest source implementation commit before this documentation update:** `f4f0a2e94aee0495d7f18bb3b480a21e6f0fb890`  
+**Contract status records:** `04c3f237f91d732dbe607e0181b4ca00f9a2b8ba`, `c1dc43b7077f6558e90040e562472255d27cdc12`
 
 Implemented commits include:
 - `79f82de6daa66e5604c1fd961321e9a69e4c6fe2` — introduce QIR 2.4 EVENT/TRIGGER metadata.
