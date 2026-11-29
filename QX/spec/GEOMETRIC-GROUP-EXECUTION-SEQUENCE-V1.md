@@ -15,7 +15,7 @@ The current branch and its existing work are preserved. No change to the geometr
 ## 2. Audit findings that determine the order
 
 1. The working branch currently points to `11509e2600ce22dff631cb122026441f8a9572fc` (`fix(qir): emit global mutability metadata for QIR 2.3`).
-2. The latest Group 9 focused test report supplied for the preceding source state recorded 559 passed and 9 failed. All nine failures occurred during QIR lowering/validation with `QIR_E_GLOBAL_SCHEMA` / `QIR_E_DECLARE`. The QIR 2.3 global-mutability fix is now committed, but no workflow runs or combined status checks are currently recorded for the audit HEAD. Therefore Group 9 is **unverified after the fix**.
+2. The owner subsequently supplied a full `qx-core` test result for Group 9 verification: 568 tests, 568 passed, 0 failed, 0 cancelled, 0 skipped, 0 todo; duration 10075.463185 ms. The run includes the Group 9 regression tests. The pasted output did not include Node.js version, exact command line, or tested commit SHA, and no CI result is claimed. The result is recorded in `GEOMETRIC-GROUP-9-INPUT-OUTPUT-IMPLEMENTATION.md`.
 3. The coverage matrix records Group 1 as design-approved with semantic and QIR implementation pending. Other project records and earlier work history describe additional Group 1 implementation. This is a source-of-truth conflict; neither status is accepted until current source, tests, and commit evidence are reconciled.
 4. The coverage matrix records Group 8 as unsupported, while recent branch work records a metadata-only implementation. Its exact current coverage and limits must be reconciled against source and tests before the matrix is changed.
 5. The coverage matrix records Group 6 as implemented pending verification. Historical focused and full-suite results exist, but the tested commit SHA is not fully captured for the focused run. Do not silently upgrade this status.
@@ -53,9 +53,9 @@ Only one numbered work package may be active at a time. Each package must pass i
 
 ## 5. Current execution pointer
 
-**Next work package: Order 0 — Group 9 regression verification.**
+**Order 0 — Group 9 regression verification: CLOSED — PASS (owner-supplied test evidence).**
 
-The QIR 2.3 fix is committed but not yet verified by a recorded CI run or a post-fix test result. The next execution step is to run the existing focused Group 9 test file on the current HEAD, repair any remaining demonstrated failure, and then run the qx-core suite. Do not begin Order 1 or another group until Order 0 is closed.
+The supplied full `qx-core` run reports 568/568 passing tests, including the Group 9 regression cases, with zero failures, cancellations, skips, or todos. The verification record is documented in `GEOMETRIC-GROUP-9-INPUT-OUTPUT-IMPLEMENTATION.md`. The pasted output omitted the tested commit SHA and Node.js version; these omissions are explicitly retained as evidence limitations rather than guessed. No subsequent work package is opened by this record. Continue only with work already started and still open, according to the owner's sequencing instruction.
 
 ## 6. Explicit non-goals
 
