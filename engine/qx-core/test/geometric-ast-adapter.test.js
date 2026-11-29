@@ -138,6 +138,14 @@ test("rejects malformed or unsupported geometric symbols in statement and expres
       continue;
     }
 
+    if (symbol.name === "SECURITY") {
+      assert.equal(statement.valid, true, symbol.name);
+      assert.equal(statement.security_definitions_v1.length, 1);
+      assert.equal(statement.security_definitions_v1[0].kind, "SECURITY");
+      assert.doesNotThrow(() => lowerToQIR(parse(statementSource), statement));
+      continue;
+    }
+
     assert.equal(statement.valid, false, symbol.name);
     const statementHasSymbolDiagnostic = statement.diagnostics.some(item =>
       item.message.includes(symbol.name)
