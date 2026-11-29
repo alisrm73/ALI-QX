@@ -1176,20 +1176,20 @@ export function validateQIR(module) {
     report("QIR_E_SCHEMA", "Invalid QIR module header"); return diagnostics;
   }
   if (Object.hasOwn(module, "creation_definitions") &&
-      (module.version !== "2.1" || !validCreationDefinitions(module.creation_definitions))) {
+      (!["2.1", "2.2", "2.3"].includes(module.version) || !validCreationDefinitions(module.creation_definitions))) {
     report("QIR_E_CREATION_DEFINITIONS", "Invalid creation definitions metadata or unsupported QIR version");
   }
   if (Object.hasOwn(module, "creation_definitions_v2") &&
-      (module.version !== "2.2" ||
+      (!["2.2", "2.3"].includes(module.version) ||
        !validCreationDefinitionsV2(module.creation_definitions_v2))) {
     report("QIR_E_CREATION_DEFINITIONS_V2", "Invalid Creation and Definition V2 metadata or unsupported QIR version");
   }
   if (Object.hasOwn(module, "integration_definitions_v1") &&
-      (module.version !== "2.2" || !validIntegrationDefinitionsV1(module.integration_definitions_v1))) {
+      (!["2.2", "2.3"].includes(module.version) || !validIntegrationDefinitionsV1(module.integration_definitions_v1))) {
     report("QIR_E_INTEGRATION_DEFINITIONS_V1", "Invalid Group 7 integration definitions metadata or unsupported QIR version");
   }
   if (Object.hasOwn(module, "security_definitions_v1") &&
-      (module.version !== "2.2" || !validSecurityDefinitionsV1(module.security_definitions_v1))) {
+      (!["2.2", "2.3"].includes(module.version) || !validSecurityDefinitionsV1(module.security_definitions_v1))) {
     report("QIR_E_SECURITY_DEFINITIONS_V1", "Invalid Group 8 security definitions metadata or unsupported QIR version");
   }
   const functions = [module.initializer, ...(module.functions ?? [])];
