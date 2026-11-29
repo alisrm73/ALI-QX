@@ -195,13 +195,13 @@ Commits التنفيذ:
 
 Commits التنفيذ والاختبارات حتى الآن:
 - العقد: `25533cd2dc287f64f9de68478962bd70b1384f11`.
-- Semantic validation: `8a1a604389eba344485eb05a36874670fa9fb03a`.
-- QIR lowering/schema: `d09603d0c665c765e8fdd64f6d181cc0cd73e8cd`.
+- Semantic validation: `8a1a604389eba344485eb05a36874670fa9fb03a`, `db038e52cd2107d79b4139ec04b2e3cbfcca1a2c`.
+- QIR lowering/schema and EVENT/TRIGGER cross-validation: `d09603d0c665c765e8fdd64f6d181cc0cd73e8cd`, `63b1cd75027f0d3c85e06e986539ae6b3d712087`.
 - VM materialization: `25514697e39a37c08d3ae3da1b0e3bddcc0b2b2b`.
 - Web renderer/event dispatch: `365275ad6932a72b9ee76f7ff5e199a435029f05`.
 - Registry 1.3.0: `4062ad9a97f0cfb79a5d2ecf02a5234f25829af0`.
 - Lock fixture: `a7e5d5564eb99eae842a53f190713edc566d4d17`.
-- UI registry regression tests: `075c32a6753a036627a6ddb8b864a5355bfd5fcd`.
-- BUTTON tests: `46454f34e9e6b51971fef228f26aa831c45de102`, `847ac7aca95436bdc3ec1739ad071c04002db450`.
+- UI registry regression tests: `075c32a6753a036627a6ddb8b864a5355bfd5fcd`, `d95c108e440666c9cb45bf96a8b59fc7c26b5e36`.
+- BUTTON tests: `46454f34e9e6b51971fef228f26aa831c45de102`, `847ac7aca95436bdc3ec1739ad071c04002db450`, `6f265d5760a20565b178b52c8a6008f37e53cdab`.
 
 **التحقق:** لم تُسجل بعد نتيجة تشغيل اختبارات لهذه التغييرات؛ لذلك لا يُعلن BUTTON أو Group 3 مغلقاً بعد. يلزم تشغيل الاختبارات بعد تحديث Termux إلى آخر Commit للمصدر.
