@@ -150,6 +150,11 @@ test("VM runtime dispatches only exact EVENT payloads through the bound handler"
     error => error.code === "QX_VM_EVENT_PAYLOAD");
   assert.throws(() => runtime.dispatchEvent("UserCreated", { id: 73 }),
     error => error.code === "QX_VM_EVENT_PAYLOAD");
+  assert.throws(() => runtime.dispatchEvent("UserCreated", { id: 73, name: "Ali", extra: true }),
+    error => error.code === "QX_VM_EVENT_PAYLOAD");
+  const inherited = Object.assign(Object.create({ extra: true }), { id: 73, name: "Ali" });
+  assert.throws(() => runtime.dispatchEvent("UserCreated", inherited),
+    error => error.code === "QX_VM_EVENT_PAYLOAD");
 });
 
 test("Web build exposes only an explicit host dispatch API for QIR 2.4", () => {
