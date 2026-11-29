@@ -18,7 +18,7 @@ test("adapts geometric FUNCTION and CALL while preserving parser AST", () => {
   assert.equal(adapted.body[0].syntaxType, "GeometricStatement");
   assert.equal(adapted.body[0].name, "sum");
   assert.deepEqual(adapted.body[0].declaredParameterTypes.map(x => x.type), ["NUM", "NUM"]);
-  assert.equal(adapted.body[1].args[1].type, "GeometricCallExpression");
+  assert.equal(adapted.body[1].args[1].type, "CallExpression");
 });
 
 test("validates and executes typed geometric FUNCTION and CALL using existing QIR CALL", () => {
