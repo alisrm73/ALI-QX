@@ -14,7 +14,7 @@ The owner approved the architectural direction:
 - EVENT is declaration-only in the initial slice.
 - TRIGGER uses an explicit trusted-host dispatch model with bounded synchronous execution; no autonomous event sources are enabled in V1.
 
-The owner approved all six concrete defaults in Section 14. These signatures, arities, scopes, and restrictions are binding for the V1 Group 10 implementation. Implementation remains staged: FUNCTION/CALL first, then MODULE, COMPONENT, and EVENT; TRIGGER has an approved explicit-host-dispatch contract; its QIR/runtime implementation is gated on a separately versioned QIR schema and VM/Web parity tests. QIR changes are permitted only when existing instructions support the approved call/return contract or a separately versioned QIR proposal is approved.
+The owner approved all six concrete defaults in Section 14. These signatures, arities, scopes, and restrictions are binding for the V1 Group 10 implementation. FUNCTION/CALL, MODULE, COMPONENT, and EVENT have prior implementation records. A TRIGGER candidate implementation now exists on the current work branch across AST, semantic analysis, QIR 2.4, VM, and Web; validation remains pending under the test gate in Section 9.4. QIR changes are permitted only when existing instructions support the approved call/return contract or a separately versioned QIR proposal is approved.
 
 ## 2. Shared rules
 
@@ -342,7 +342,7 @@ All invalid forms must be rejected before QIR. Tests must prove that invalid Gro
 | 5 | MODULE metadata | MODULE identity rules approved | Compile-time metadata tests; no loader |
 | 6 | COMPONENT registry reference | Registry schema and read-only lookup verified | Registry positive/negative tests; no lifecycle mutation |
 | 7 | EVENT metadata | Event schema approved | Payload schema tests; no runtime delivery |
-| 8 | TRIGGER | Approved host-dispatch contract; versioned QIR schema and runtime boundary specified | Semantic binding tests, QIR validator/serialization tests, VM dispatch tests, Web host-dispatch parity, payload validation and resource/re-entrancy tests |
+| 8 | TRIGGER | Candidate QIR 2.4, VM, and Web implementation committed on the work branch; validation pending | Semantic binding tests, QIR validator/serialization tests, VM dispatch tests, Web host-dispatch parity, payload validation and resource/re-entrancy tests |
 
 Each successful implementation slice receives its own independent commit and evidence record. Do not merge to `main`, deploy, or publish.
 
