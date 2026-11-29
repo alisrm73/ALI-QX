@@ -346,6 +346,7 @@ const runButton=document.getElementById("qx-run-button");
 function run() {
   if(typeof root.replaceChildren==="function")root.replaceChildren();
   else if(Array.isArray(root.children))root.children.length=0;
+  delete window.qxRuntime;
   status.textContent="Running QX program…";
   try {
     const result=runProgram(module, combiningClassEntries, uiLock, uiRegistry, grantedPermissions, actionDefinitions);
