@@ -1056,8 +1056,7 @@ export function analyze(program) {
   }
 
   // TRIGGER binds a validated module-local EVENT schema to a geometric FUNCTION.
-  // This is semantic metadata only: QIR lowering remains explicitly gated until
-  // the versioned schema and both runtime dispatch boundaries are implemented.
+  // The resulting metadata is lowered only through the dedicated QIR 2.4 schema.
   const triggerMetadata = [];
   const triggerDeclarations = semanticProgram.body.filter(node => node.type === "GeometricTriggerDeclaration");
   const triggerBindings = new Set();
