@@ -1225,7 +1225,7 @@ function validEventTriggerMetadata(module) {
     for (const field of event.payload) {
       if (!exactKeys(field, ["name", "type"]) ||
           typeof field.name !== "string" || !field.name ||
-          fieldNames.has(field.name) || !validType(field.type, module.version)) return false;
+          fieldNames.has(field.name) || !["NUM", "TXT", "BOOL", "LIST", "RECORD"].includes(field.type)) return false;
       fieldNames.add(field.name);
     }
     eventsById.set(event.id, event);
