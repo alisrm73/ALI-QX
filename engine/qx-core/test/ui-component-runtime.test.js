@@ -52,7 +52,7 @@ test("publishes immutable built-in presentation component releases and exact loc
   assert.ok(lock.components.every(entry => entry.registryRelease === "ui-registry-1.3.0"));
 });
 
-test("validates the new static Window and Layout contracts against exact ui-registry-1.2.0 pins", () => {
+test("validates the new static Window and Layout contracts against exact ui-registry-1.3.0 pins", () => {
   const input = tree([
     component("window", "UI.WINDOW", [
       component("body", "UI.CONTAINER", [
@@ -68,8 +68,8 @@ test("validates the new static Window and Layout contracts against exact ui-regi
   const result = validateUIComponentTree(input, lock);
   assert.equal(result.children[0].props.title, "Account details");
   assert.equal(result.children[1].props.direction, "ROW");
-  assert.equal(lock.components.find(entry => entry.type === "UI.WINDOW").registryRelease, "ui-registry-1.2.0");
-  assert.equal(lock.components.find(entry => entry.type === "UI.LAYOUT").registryRelease, "ui-registry-1.2.0");
+  assert.equal(lock.components.find(entry => entry.type === "UI.WINDOW").registryRelease, "ui-registry-1.3.0");
+  assert.equal(lock.components.find(entry => entry.type === "UI.LAYOUT").registryRelease, "ui-registry-1.3.0");
   assert.throws(() => validateUIComponentTree(tree([
     component("layout", "UI.LAYOUT", [], { direction: "GRID" })
   ]), lock), { code: "QX_UI_PROP_INVALID" });
