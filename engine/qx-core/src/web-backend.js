@@ -353,7 +353,7 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
     };
     for(const field of event.payload){
       const descriptor=descriptors[field.name];
-      if(!descriptor||!Object.hasOwn(descriptor,"value")||valueType(descriptor.value)!==field.type)
+      if(!descriptor||!Object.hasOwn(descriptor,"value")||!descriptor.enumerable||valueType(descriptor.value)!==field.type)
         throw Object.assign(new Error("EVENT payload field has an invalid value or type: "+field.name),{code:"QX_VM_EVENT_PAYLOAD"});
     }
     const handler=functions.get(trigger.handler_function_id);
