@@ -210,7 +210,7 @@ Implementation properties:
 - QIR validation rejects unversioned metadata, duplicate event/field/parameter identifiers, unsupported payload types, malformed bindings, and handler call paths that can yield through asynchronous host operations.
 - VM `createQIRRuntime` exposes synchronous `dispatchEvent(eventName, payload)`; it validates exact plain-RECORD payloads, rejects same-event re-entrancy, and uses the existing call-depth and instruction budgets.
 - Static Web builds expose `window.qxRuntime.dispatchEvent` after the program's Run action. No autonomous EVENT source or TRIGGER listener is registered.
-- Focused test file: `engine/qx-core/test/group-10-triggers.test.js` — 15 test cases currently authored.
+- Focused test file: `engine/qx-core/test/group-10-triggers.test.js` — 16 test cases currently authored.
 
 Validation status:
 - The focused TRIGGER tests have **not yet been executed**.
