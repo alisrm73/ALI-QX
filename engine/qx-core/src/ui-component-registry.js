@@ -197,11 +197,16 @@ function validateComponentDefinition(input) {
       registryFail("String property enum must contain unique string values");
     }
   }
-  if (!exactKeys(definition.children, ["text", "components"]) ||
+  if (!isPlainObject(definition.children) ||
+      Object.keys(definition.children).some(key => !["text", "components", "minComponents"].includes(key)) ||
+      !Object.hasOwn(definition.children, "text") ||
+      !Object.hasOwn(definition.children, "components") ||
       typeof definition.children.text !== "boolean" ||
       !Array.isArray(definition.children.components) ||
       !definition.children.components.every(type => typeof type === "string" && COMPONENT_TYPE_PATTERN.test(type)) ||
-      new Set(definition.children.components).size !== definition.children.components.length) {
+      new Set(definition.children.components).size !== definition.children.components.length ||
+      (definition.children.minComponents !== undefined &&
+        (!Number.isSafeInteger(definition.children.minComponents) || definition.children.minComponents < 0))) {
     registryFail("Component children policy is invalid");
   }
   return definition;
