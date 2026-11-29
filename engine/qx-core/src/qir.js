@@ -14,7 +14,7 @@ function opTree(input) {
     }
     if (!exact(node, ["kind", "id", "type", "version", "props", "children"]) ||
         !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(node.id ?? "") ||
-        !["UI.CONTAINER", "UI.TEXT_BLOCK", "UI.WINDOW", "UI.LAYOUT"].includes(node.type) ||
+        !["UI.CONTAINER", "UI.TEXT_BLOCK", "UI.WINDOW", "UI.LAYOUT", "UI.BUTTON"].includes(node.type) ||
         node.version !== "1.0.0" || !node.props || Object.getPrototypeOf(node.props) !== Object.prototype ||
         !Array.isArray(node.children) || ids.has(node.id)) { valid = false; return; }
     ids.add(node.id);
@@ -25,6 +25,12 @@ function opTree(input) {
       else valueRefs.push(node.props.titleRef);
     } else if (node.type === "UI.LAYOUT") {
       if (!exact(node.props, ["direction"]) || !["ROW", "COLUMN"].includes(node.props.direction)) valid = false;
+    } else if (node.type === "UI.BUTTON") {
+      if (!exact(node.props, ["labelRef", "eventName"]) ||
+          typeof node.props.labelRef !== "string" || !/^v_[0-9]+$/.test(node.props.labelRef) ||
+          typeof node.props.eventName !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(node.props.eventName) ||
+          node.children.length !== 0) valid = false;
+      else valueRefs.push(node.props.labelRef);
     }
     if (node.type === "UI.TEXT_BLOCK" && (node.children.length !== 1 || node.children.some(child => child?.kind !== "text"))) valid = false;
     if (["UI.CONTAINER", "UI.WINDOW", "UI.LAYOUT"].includes(node.type) && node.children.some(child => child?.kind !== "component")) valid = false;
@@ -816,6 +822,11 @@ class FunctionBuilder {
       }
       if (item.symbol === "LAYOUT") {
         return { kind: "component", id: item.args[0].name, type: "UI.LAYOUT", version: "1.0.0", props: { direction: item.args[1].value }, children: buildChildren(item.body ?? []) };
+      }
+      if (item.symbol === "BUTTON") {
+        const label = this.lowerExpression(item.args[1]);
+        if (label.type !== "TXT") fail("QIR_E_UI_TEXT_TYPE", "BUTTON label must produce TXT", item.args[1]);
+        return { kind: "component", id: item.args[0].name, type: "UI.BUTTON", version: "1.0.0", props: { labelRef: label.value, eventName: item.args[2].name }, children: [] };
       }
       fail("QIR_E_UNSUPPORTED_AST", "Unsupported child in static UI tree", item);
     });
