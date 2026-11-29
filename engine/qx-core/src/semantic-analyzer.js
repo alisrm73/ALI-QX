@@ -113,6 +113,27 @@ export function analyze(program) {
     unify(x, y, node); return true;
   };
 
+  // MODULE is a compile-time, module-top-level declaration. Its metadata is
+  // retained in semantic analysis; it does not alter runtime or QIR behavior.
+  const moduleDeclarations = semanticProgram.body.filter(node => node.type === "ModuleDeclaration");
+  let moduleMetadata = null;
+  for (const node of moduleDeclarations) {
+    const args = node.geometricArgs ?? [];
+    if (args.length !== 1 || args[0]?.type !== "Identifier") {
+      report("QX3180", "MODULE expects exactly one Identifier argument", node);
+      continue;
+    }
+    if (node.geometricBodyPresent || node.geometricAlternatePresent) {
+      report("QX3181", "MODULE does not allow a body or alternate branch", node);
+      continue;
+    }
+    if (moduleMetadata) {
+      report("QX3182", "A source module may declare MODULE at most once", node);
+      continue;
+    }
+    moduleMetadata = { name: args[0].name, location: loc(node) };
+  }
+
   // Register every function before analyzing bodies, enabling forward references.
   // Geometric Group 10 declarations carry explicit types; legacy FUNCTION keeps inference.
   for (const node of semanticProgram.body) if (node.type === "FunctionDeclaration") {
@@ -855,7 +876,7 @@ export function analyze(program) {
   }
 
   // Module declarations are analyzed first to establish globals and function contracts.
-  for (const node of semanticProgram.body) if (node.type !== "FunctionDeclaration") block([node], moduleScope, null, null, true);
+  for (const node of semanticProgram.body) if (!["FunctionDeclaration", "ModuleDeclaration"].includes(node.type)) block([node], moduleScope, null, null, true);
   for (const fn of functions.values()) {
     const scope = new Scope(moduleScope, "function"); fn.params.forEach(p => declare(scope, p.node.name, p.cell, p.node, "parameter"));
     const returnsAllPaths = block(fn.node.body, scope, fn);
@@ -927,7 +948,7 @@ export function analyze(program) {
     creation_definitions: creationAnalysis.declarations,
     creation_definitions_v2: creationAnalysis.declarationsV2 ?? null,
     integration_definitions_v1: integrationAnalysis.declarations,
-    security_definitions_v1: securityAnalysis.declarations,
+    security_definitions_v1: securityAnalysis.declarations,\n    module_metadata: moduleMetadata,
     symbols: [...moduleScope.symbols.values()].map(({ name, cell, kind, location }) => ({ name, type: typeOf(cell), kind, location })),
     functions: [...functions.values()].map(fn => ({ name: fn.node.name, parameters: fn.params.map(p => ({ name: p.node.name, type: typeOf(p.cell) })), returnType: typeOf(fn.result), kind: typeOf(fn.result) === "NULL" ? "procedure" : "function" }))
   };
