@@ -135,10 +135,14 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
         const value = node.props[name];
         if (rule.required && value === undefined) fail("QX_UI_PROP_REQUIRED", "Missing UI component property", inst, ctx);
         if (value !== undefined && (typeof value !== rule.type || (rule.integer && !Number.isSafeInteger(value)) ||
-            (rule.minimum !== undefined && value < rule.minimum) || (rule.maximum !== undefined && value > rule.maximum)))
+            (rule.minimum !== undefined && value < rule.minimum) || (rule.maximum !== undefined && value > rule.maximum) ||
+            (rule.enum !== undefined && !rule.enum.includes(value)) ||
+            (rule.minLength !== undefined && value.length < rule.minLength) ||
+            (rule.maxLength !== undefined && value.length > rule.maxLength)))
           fail("QX_UI_PROP_INVALID", "Invalid UI component property", inst, ctx);
       }
       if (!Array.isArray(node.children)) fail("QX_UI_CHILDREN_INVALID", "UI component children must be an array", inst, ctx);
+      if (node.children.length < (definition.children.minComponents || 0)) fail("QX_UI_CHILDREN_INVALID", "UI component requires more child nodes", inst, ctx);
       return { kind: "component", id: node.id, type: node.type, version: node.version,
         props: { ...node.props }, children: node.children.map(child => visit(child, depth + 1, definition.children)) };
     }
