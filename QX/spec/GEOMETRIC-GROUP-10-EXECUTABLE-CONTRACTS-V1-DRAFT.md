@@ -256,6 +256,12 @@ Proposed semantic AST node: `EventDeclaration`; metadata only. Runtime delivery 
 - Invalid EVENT/TRIGGER declarations, unresolved names, duplicate bindings, mismatched handler signatures, and malformed payloads must be rejected before handler execution.
 - Until the versioned QIR and both runtime paths pass their tests, TRIGGER source remains rejected before QIR. This is an implementation gate, not a reason to invent partial runtime behavior.
 
+### 9.5 Current implementation boundary (2026-11-30)
+
+The first TRIGGER implementation slice now specializes the AST node and performs same-module semantic binding validation. It records `trigger_metadata` only in semantic analysis. The handler signature is checked by exact parameter field name and type; parameter order is not used as the matching key. Nested declarations, malformed signatures, unresolved EVENT/FUNCTION names, duplicate EVENT bindings, and mismatched payload signatures receive stable diagnostics.
+
+This slice is deliberately not executable. QIR lowering rejects any source containing TRIGGER with `QIR_E_TRIGGER_VERSION_GATE`, and the QIR validator rejects EVENT/TRIGGER metadata fields until the dedicated versioned schema is implemented. No QIR 2.4 metadata, VM dispatch session, Web host-dispatch API, or automatic event source is claimed as implemented. The focused TRIGGER test file has been added; its execution is still pending.
+
 ## 10. Cross-symbol namespaces and ordering
 
 Proposed module-local namespaces:
