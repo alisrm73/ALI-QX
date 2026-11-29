@@ -128,3 +128,27 @@ After the successful focused rerun, the owner supplied the full `npm test` summa
 This records a successful full-suite run against the local source state pulled at `19a2291fefbd5124e82a1f37d8033d9b6d329cee`. The branch subsequently advanced independently; the test result is not attributed to later commits.
 
 This closes the COMPONENT implementation and validation slice at the recorded source HEAD. It does not claim that EVENT is implemented or that all of Group 10 is complete. TRIGGER remains intentionally deferred and must be rejected before QIR under the approved contract. No merge to `main`, deployment, or publication was performed.
+
+## EVENT declaration-only implementation — full regression evidence
+
+**Implementation source commit:** `1b14863266db81eb0954b7845a4ce851cb3dc32d`  
+**Validated source state:** EVENT implementation at `1b14863266db81eb0954b7845a4ce851cb3dc32d`, included in branch HEAD `6570806ae5f51986eaf963e36cfdb3ef84efd5bb)  
+**Evidence date:** 2026-11-30  
+**Environment:** Termux on Android; Node.js version was not included in the supplied terminal summary.
+
+The owner supplied the full `npm test` summary after the EVENT implementation was present on the working branch:
+
+- Tests: 595
+- Passed: 595
+- Failed: 0
+- Cancelled: 0
+- Skipped: 0
+- Todo: 0
+- Duration: 10422.291031 ms
+
+This is full QX Core regression evidence. The supplied summary does not identify a separately run focused EVENT test, so no focused-test result or focused duration is claimed.
+
+The full suite includes the Group 10 EVENT implementation and its nine added test cases. The implementation is declaration-only: it preserves geometric AST/source metadata, validates top-level event declarations and payload schemas against the existing shared type vocabulary, records compile-time event metadata, and does not add dispatch, subscriptions, listeners, or runtime execution.
+
+This evidence supersedes the earlier pending-EVENT statements above. FUNCTION/CALL, MODULE, COMPONENT, and EVENT implementation/validation slices are now recorded. TRIGGER remains intentionally deferred and must be rejected before QIR under the approved contract. No merge to `main`, deployment, or publication was performed.
+
