@@ -72,7 +72,7 @@
 
 - [الدستور الهندسي للغة QX — QX Geometric Language Specification](<الدستور الهندسي للغة QX — QX Geometric Language Specification.md>).
 - [مصفوفة التوافق والتكامل بين الأبجدية الهندسية والمحرك](QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md).
-- [المخطط المعماري وخطة التنفيذ والتسليم](QX/spec/ALI-QX-16-ITEM-IMPLEMENTATION-PLAN.md).
+- [المخطط المعماري وخطة التنفيذ والتسليم](QX/spec/ALI-QX-MASTER-INTEGRATED-PLAN.md).
 - [نواة QX البرمجية — Lexer/Parser](engine/qx-core/README.md).
 - [مرجع الرموز الرياضية المستقل](Mathematics/README.md).
 - [قرارات وملاحظات المشروع](docs/قرارات وملاحظات المشروع.md).
