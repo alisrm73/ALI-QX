@@ -1089,13 +1089,14 @@ export function analyze(program) {
       report("QX3214", "TRIGGER handler must resolve to a same-module geometric FUNCTION: " + handlerName, args[1]);
       continue;
     }
+    const eventFieldsByName = new Map(event.payload.map(field => [field.name, field.type]));
     const signatureMatches = handler.params.length === event.payload.length &&
-      handler.params.every((parameter, index) =>
-        parameter.node.name === event.payload[index].name &&
-        typeOf(parameter.cell) === event.payload[index].type
+      handler.params.every(parameter =>
+        eventFieldsByName.has(parameter.node.name) &&
+        typeOf(parameter.cell) === eventFieldsByName.get(parameter.node.name)
       );
     if (!signatureMatches) {
-      report("QX3216", "TRIGGER handler parameters must exactly match EVENT payload field names, order, and types", args[1]);
+      report("QX3216", "TRIGGER handler parameters must exactly match EVENT payload field names and types", args[1]);
       continue;
     }
     triggerMetadata.push({
