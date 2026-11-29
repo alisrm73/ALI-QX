@@ -64,6 +64,7 @@ function createQIRExecution(module, options = {}) {
   const eventsById = new Map((module.event_metadata_v1 ?? []).map(event => [event.id, event]));
   const triggersByEventId = new Map((module.trigger_metadata_v1 ?? []).map(trigger => [trigger.event_id, trigger]));
   const activeEvents = new Set();
+  let dispatchDepth = 0;
   let initialized = false;
   const globalsById = new Map(module.globals.map(item => [item.id, item]));
   const globals = new Map(module.globals.map(item => [item.id, UNINITIALIZED]));
@@ -532,6 +533,8 @@ function createQIRExecution(module, options = {}) {
       throw new QXVMError("QX_VM_EVENT_UNBOUND", "EVENT has no TRIGGER binding: " + eventName);
     if (activeEvents.has(event.id))
       throw new QXVMError("QX_VM_EVENT_REENTRANT", "Re-entrant dispatch of the same EVENT is not allowed");
+    if (dispatchDepth >= limits.maxCallDepth)
+      throw new QXVMError("QX_VM_CALL_DEPTH_LIMIT", "Maximum event dispatch depth exceeded");
     const prototype = payload && typeof payload === "object" ? Object.getPrototypeOf(payload) : null;
     if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
         (prototype !== Object.prototype && prototype !== null))
@@ -611,14 +614,16 @@ function createQIRExecution(module, options = {}) {
     const args = handler.parameters.map(parameter => copyEventValue(descriptors[parameter.name].value));
     if (!initialized) runSync();
     activeEvents.add(event.id);
+    dispatchDepth++;
     try {
-      const generator = executeFunction(handler, args, 1);
+      const generator = executeFunction(handler, args, dispatchDepth);
       let step = generator.next();
       while (!step.done) {
         throw new QXVMError("QX_VM_TRIGGER_ASYNC_UNSUPPORTED", "TRIGGER handlers must complete synchronously");
       }
       return resultSnapshot();
     } finally {
+      dispatchDepth--;
       activeEvents.delete(event.id);
     }
   }
