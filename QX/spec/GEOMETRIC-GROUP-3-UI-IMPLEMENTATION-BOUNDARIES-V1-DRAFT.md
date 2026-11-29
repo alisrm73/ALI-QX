@@ -1,6 +1,6 @@
 # المجموعة الهندسية الثالثة — حدود التوافق وخطة العقود V1
 
-**الحالة:** مسودة هندسية؛ اتجاه البناء معتمد، لكن اعتمدت عقود SCREEN وPANEL وBLOCK؛ وتبقى WINDOW وBUTTON وLAYOUT مؤجلة.  
+**الحالة:** SCREEN وPANEL وBLOCK منفذة ومختبرة؛ WINDOW وLAYOUT معتمدان ومنفذان على فرع العمل، والاختبارات المركزة بانتظار التشغيل؛ BUTTON مؤجل ومحجوب عن V1.  
 **المستودع:** `alisrm73/ALI-QX`  
 **الفرع:** `audit/geometric-language-alignment`  
 **النطاق:** المجموعة الثالثة فقط: SCREEN, PANEL, BLOCK, WINDOW, BUTTON, LAYOUT.
@@ -133,7 +133,7 @@
 
 ## 7. بوابة الانتقال إلى التنفيذ
 
-تم اجتياز بوابة الاعتماد للرموز SCREEN وPANEL وBLOCK: اعتمد المستخدم تواقيعها وسياقاتها وحدودها، ثم نُفذ Semantic Analyzer وQIR 1.7 وVM وWeb Runtime، واجتازت الاختبارات المركزة كما هو موثق في القسم 8 وسجل الإثبات. تظل WINDOW وBUTTON وLAYOUT محجوبة برسالة دلالية صريحة حتى اعتماد عقودها وتنفيذها واختبارها. لا يُعد وجود الرمز في Lexer/Parser أو نجاح البناء وحده دليلاً على دعمه.
+تم اجتياز بوابة الاعتماد للرموز SCREEN وPANEL وBLOCK: اعتمد المستخدم تواقيعها وسياقاتها وحدودها، ثم نُفذ Semantic Analyzer وQIR 1.7 وVM وWeb Runtime، واجتازت الاختبارات المركزة كما هو موثق في القسم 8 وسجل الإثبات. تظل BUTTON محجوبة برسالة دلالية صريحة. اعتمد المستخدم عقدَي WINDOW وLAYOUT بتاريخ 2026-11-30، وأضيف لهما Semantic وQIR 1.7 وRegistry وVM وWeb Renderer واختبارات مركزة؛ ولا يعد التنفيذ مغلقاً قبل تشغيل الاختبارات وتوثيق نتائجها الفعلية.
 
 
 
@@ -142,3 +142,23 @@
 تم تشغيل فحوصات Termux على الفرع `audit/geometric-language-alignment` عند Commit المختبَر `ea557ed8639507a2e753be3bfe94ea847c0cbc21` باستخدام Node.js `v24.22.3`. اجتازت ملفات المصدر والاختبارات الثمانية أوامر `node --check`، ثم اجتازت مجموعة الاختبارات المركزة ذات الملفات التسعة بنتيجة **184/184**، دون فشل، خلال `2006.133229 ms`.
 
 النتيجة تثبت مسارات SCREEN/PANEL/BLOCK المعتمدة عبر Semantic Analyzer وQIR 1.7 وVM وWeb asset generation وBrowser Runtime ضمن test harness. لا تعني نجاح full suite أو اختبار إنتاج خارجي. تبقى WINDOW وBUTTON وLAYOUT مؤجلة وغير مدعومة في الإصدار الأول.
+
+
+## 9. استكمال WINDOW وLAYOUT — 2026-11-30
+
+اعتمد مالك المشروع العقدين في `GEOMETRIC-GROUP-3-WINDOW-LAYOUT-CONTRACTS-V1-PROPOSAL.md`.
+
+- `WINDOW` (`◫`): ابن مباشر لـSCREEN، يأخذ Identifier وTXT title، وكتلة غير فارغة من PANEL/BLOCK. يترجم إلى `UI.WINDOW@1.0.0` ضمن Registry `ui-registry-1.2.0`. العنوان يعرض كنص حرفي، بحد 200 محرف.
+- `LAYOUT` (`▤`): ابن مباشر لـSCREEN، يأخذ Identifier واتجاهاً حرفياً ROW أو COLUMN، وكتلة غير فارغة من PANEL/BLOCK. يترجم إلى `UI.LAYOUT@1.0.0` ضمن Registry `ui-registry-1.2.0`.
+- بقي `QX.UI.TREE@1.0` دون تغيير، ولم يضف Opcode جديد؛ استُخدم MAKE_UI_TREE وUI.TREE القائمان.
+- حُفظت Snapshots `ui-registry-1.0.0` و`ui-registry-1.1.0` دون تعديل، وأضيف Snapshot جديد.
+- لا يدعم العقدان الأحداث أو callbacks أو HTML/JS/CSS من المصدر أو التنقل أو الإدخال أو نوافذ النظام.
+- `BUTTON` (`⌑`) مؤجل ومحجوب عن V1.
+
+Commits التنفيذ:
+- Registry property constraints: `a270a670c6c721bb58788016ee61b6c66b4900f1`, `14e52c38f8b3953ae6ff69420bdf9c40e00888fa`.
+- Registry and semantic implementation: `87504eb441014f7f095fe98f7f125799883f5551`, `d19df7ff890d623417a966858cbc66e8ca81ada2`.
+- QIR and runtime: `9de6332522451d874d265bf3cac40c6050f2a29e`, `e1c3388f88509085fa4f1a6088a7bd5052d0a009`, `2d7f294223b052aa5eeab5e520ba7dc8d3510178`.
+- Tests: `50ba0f6db5e5641f558f34bf2929142973fce9f1`, `6574789a23b6b57747dc99fc423df54973a367b4`, `b91f844d49f3a5990774e185a5d5173d7245d79b`.
+
+**التحقق:** تمت إضافة اختبارات تغطي Parser/Semantic/QIR/VM/Web والـRegistry والقيود السلبية. لم يتم حتى الآن تشغيل `npm test` على Termux أو إثبات نجاح CI؛ لذلك تبقى حالة المجموعة قيد التحقق ولا تُعلن مغلقة.
