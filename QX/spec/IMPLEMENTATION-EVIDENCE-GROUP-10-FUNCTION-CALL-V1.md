@@ -127,7 +127,7 @@ After the successful focused rerun, the owner supplied the full `npm test` summa
 
 This records a successful full-suite run against the local source state pulled at `19a2291fefbd5124e82a1f37d8033d9b6d329cee`. The branch subsequently advanced independently; the test result is not attributed to later commits.
 
-This closes the COMPONENT implementation and validation slice at the recorded source HEAD. It does not claim that EVENT is implemented or that all of Group 10 is complete. TRIGGER remains intentionally deferred and must be rejected before QIR under the approved contract. No merge to `main`, deployment, or publication was performed.
+This closes the COMPONENT implementation and validation slice at the recorded source HEAD. It does not claim that EVENT is implemented or that all of Group 10 is complete. TRIGGER candidate implementation is recorded below; focused and full test execution remains pending, so no release status is claimed. No merge to `main`, deployment, or publication was performed.
 
 ## EVENT declaration-only implementation — full regression evidence
 
@@ -150,7 +150,7 @@ This is full QX Core regression evidence. The supplied summary does not identify
 
 The full suite includes the Group 10 EVENT implementation and its nine added test cases. The implementation is declaration-only: it preserves geometric AST/source metadata, validates top-level event declarations and payload schemas against the existing shared type vocabulary, records compile-time event metadata, and does not add dispatch, subscriptions, listeners, or runtime execution.
 
-This evidence supersedes the earlier pending-EVENT statements above. FUNCTION/CALL, MODULE, COMPONENT, and EVENT implementation/validation slices are now recorded. TRIGGER remains intentionally deferred and must be rejected before QIR under the approved contract. No merge to `main`, deployment, or publication was performed.
+This evidence supersedes the earlier pending-EVENT statements above. FUNCTION/CALL, MODULE, COMPONENT, and EVENT implementation/validation slices are now recorded. TRIGGER candidate implementation is recorded below; focused and full test execution remains pending, so no release status is claimed. No merge to `main`, deployment, or publication was performed.
 
 
 
@@ -184,3 +184,39 @@ Remaining implementation gates:
 - Focused and full QX Core test execution, followed by verified evidence and a separate completion commit.
 
 No merge to `main`, deployment, or publication was performed.
+
+
+## TRIGGER QIR 2.4, VM, and Web implementation — validation pending
+
+**Implementation branch:** `audit/geometric-language-alignment`  
+**Scope:** Group 10 TRIGGER from geometric AST adaptation through semantic binding, versioned QIR metadata, VM dispatch session, and static Web host-dispatch boundary.  
+**Latest implementation evidence before this documentation update:** `305081758e2db88a90940119baa689b8f13d7ee9`  
+**Contract status record:** `04c3f237f91d732dbe607e0181b4ca00f9a2b8ba`
+
+Implemented commits include:
+- `79f82de6daa66e5604c1fd961321e9a69e4c6fe2` — introduce QIR 2.4 EVENT/TRIGGER metadata.
+- `093f577ad3fd2cd338b07f2763aa348e9b8dd78c` — add explicit VM event dispatch sessions.
+- `499201bc7c8467fc7c814abad0a702d3166bcc92` — expose explicit Web EVENT dispatch API.
+- `94f461f35586065eab6ff8d41df81c6ca2e90fa2` — harden QIR event handler metadata validation.
+- `f4f0a2e94aee0495d7f18bb3b480a21e6f0fb890` — enable TRIGGER lowering through QIR 2.4.
+- `305081758e2db88a90940119baa689b8f13d7ee9` — add malformed payload and asynchronous-handler validator tests.
+
+Additional compatibility corrections cover QIR 2.4 IO/UI/action version gates, VM runtime export syntax, stale Web runtime cleanup, and contract-aligned EVENT payload types.
+
+Implementation properties:
+- `⌰` is adapted to a specialized AST declaration while preserving the original glyph and source node.
+- Semantic validation binds one same-module EVENT to one same-module geometric FUNCTION. Handler parameters match payload fields by exact name and type, independent of order.
+- QIR 2.4 stores `event_metadata_v1` and `trigger_metadata_v1`; canonical serialization remains through the existing QIR serializer.
+- QIR validation rejects unversioned metadata, duplicate event/field/parameter identifiers, unsupported payload types, malformed bindings, and handler call paths that can yield through asynchronous host operations.
+- VM `createQIRRuntime` exposes synchronous `dispatchEvent(eventName, payload)`; it validates exact plain-RECORD payloads, rejects same-event re-entrancy, and uses the existing call-depth and instruction budgets.
+- Static Web builds expose `window.qxRuntime.dispatchEvent` after the program's Run action. No autonomous EVENT source or TRIGGER listener is registered.
+- Focused test file: `engine/qx-core/test/group-10-triggers.test.js` — 15 test cases currently authored.
+
+Validation status:
+- The focused TRIGGER tests have **not yet been executed**.
+- The full `npm test` suite has **not yet been executed** against this implementation.
+- No Node.js version, Termux output, test count passed, or test duration is asserted.
+- A local GitHub network check from the execution container failed at DNS resolution; no claim is made that this ran or failed the source tests.
+- No GitHub Actions run result has been obtained for these commits.
+
+This is an implementation candidate on the work branch, not a validated or releasable feature. Do not merge to `main`, deploy, publish, or claim release readiness until focused and full regression tests pass. No merge or deployment was performed.
