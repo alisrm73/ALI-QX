@@ -872,6 +872,9 @@ export function analyze(program) {
         case "FunctionDeclaration":
           report("QX3171", "FUNCTION declarations are allowed only at module top level", node);
           break;
+        case "ModuleDeclaration":
+          report("QX3183", "MODULE declarations are allowed only at module top level", node);
+          break;
         default: report("QX3028", "Unsupported statement node: " + node.type, node);
       }
     }
