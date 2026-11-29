@@ -113,7 +113,7 @@ test("Web build exposes only an explicit host dispatch API for QIR 2.4", () => {
   assert.match(assets.files["app.js"], /window\.qxRuntime/);
   assert.match(assets.files["app.js"], /dispatchEvent/);
   assert.equal((assets.files["app.js"].match(/addEventListener/g) || []).length, 1);
-  assert.match(assets.files["app.js"], /runButton\\.addEventListener\\("click",run\\)/);
+  assert.ok(assets.files["app.js"].includes('runButton.addEventListener("click",run)'));
   assert.doesNotMatch(assets.files["app.js"], /setTimeout|setInterval|new EventSource|new WebSocket/);
 });
 
