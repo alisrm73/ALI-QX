@@ -6,6 +6,7 @@ on:
       - "audit/geometric-language-alignment"
     paths:
       - "engine/qx-core/**"
+      - ".github/workflows/group6-validation.yml"
   pull_request:
     branches:
       - "main"
@@ -26,9 +27,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "24.22.3"
-      - name: Install dependencies
-        working-directory: engine/qx-core
-        run: npm ci
       - name: Run QX core test suite
         working-directory: engine/qx-core
         run: npm test
