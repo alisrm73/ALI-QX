@@ -61,6 +61,10 @@ function createQIRExecution(module, options = {}) {
 
   const limits = checkedLimits(options.limits);
   const functions = new Map([module.initializer, ...module.functions].map(fn => [fn.id, fn]));
+  const eventsById = new Map((module.event_metadata_v1 ?? []).map(event => [event.id, event]));
+  const triggersByEventId = new Map((module.trigger_metadata_v1 ?? []).map(trigger => [trigger.event_id, trigger]));
+  const activeEvents = new Set();
+  let initialized = false;
   const globalsById = new Map(module.globals.map(item => [item.id, item]));
   const globals = new Map(module.globals.map(item => [item.id, UNINITIALIZED]));
   const globalMutability = new Map(module.globals.map(item => [item.id, item.mutable !== false]));
@@ -359,7 +363,7 @@ function createQIRExecution(module, options = {}) {
               values.set(instruction.result, list.filter((_, itemIndex) => itemIndex !== index).map(cloneValue));
               break;
             }
-            if (op.command === "INTEGRATION.REQUEST" && args.length === 3 && ["1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3"].includes(module.version)) {
+            if (op.command === "INTEGRATION.REQUEST" && args.length === 3 && ["1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3", "2.4"].includes(module.version)) {
               if (typeof integrationBroker?.request !== "function")
                 throw runtimeError("QX_VM_INTEGRATION_UNAVAILABLE", "No trusted integration broker was supplied", instruction, context);
               const connector = ensureString(readValue(frame, args[0], instruction), instruction, frame);
@@ -381,7 +385,7 @@ function createQIRExecution(module, options = {}) {
               values.set(instruction.result, response);
               break;
             }
-            if (op.command === "UI.TREE" && args.length === 1 && ["1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3"].includes(module.version)) {
+            if (op.command === "UI.TREE" && args.length === 1 && ["1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3", "2.4"].includes(module.version)) {
               if (!options.uiLock)
                 throw runtimeError("QX_VM_UI_LOCK_REQUIRED", "UI.TREE requires the project's qx.ui-lock.json manifest", instruction, context);
               const treeJson = ensureString(readValue(frame, args[0], instruction), instruction, frame);
@@ -393,11 +397,11 @@ function createQIRExecution(module, options = {}) {
               outputs.push(Object.freeze({ component: "TREE", tree, source: instruction.source }));
               break;
             }
-            if (op.command === "UI.SHOW" && args.length === 1 && ["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3"].includes(module.version)) {
+            if (op.command === "UI.SHOW" && args.length === 1 && ["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3", "2.4"].includes(module.version)) {
               outputs.push(Object.freeze({ component: "SHOW", value: cloneValue(readValue(frame, args[0], instruction)), source: instruction.source }));
               break;
             }
-            if (op.command === "UI.TEXT" && args.length === 1 && ["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3"].includes(module.version)) {
+            if (op.command === "UI.TEXT" && args.length === 1 && ["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3", "2.4"].includes(module.version)) {
               const value = readValue(frame, args[0], instruction);
               if (typeof value !== "string") throw runtimeError("QX_VM_INVALID_TEXT", "UI.TEXT requires TXT", instruction, context);
               ensureString(value, instruction, frame);
@@ -489,6 +493,7 @@ function createQIRExecution(module, options = {}) {
   }
 
   function runSync() {
+    if (initialized) return resultSnapshot();
     if (usesIntegration)
       throw new QXVMError("QX_VM_ASYNC_REQUIRED", "QIR module uses INTEGRATION.REQUEST; call runQIRAsync", null, { function: module.initializer.id });
     const generator = executeFunction(module.initializer, [], 1);
@@ -498,10 +503,12 @@ function createQIRExecution(module, options = {}) {
         throw new QXVMError("QX_VM_ASYNC_REQUIRED", "QIR module requires asynchronous execution", null, { function: module.initializer.id });
       step = generator.next(step.value);
     }
+    initialized = true;
     return resultSnapshot();
   }
 
   async function runAsync() {
+    if (initialized) return resultSnapshot();
     if (usesIntegration && typeof integrationBroker?.request !== "function")
       throw new QXVMError("QX_VM_INTEGRATION_UNAVAILABLE", "No trusted integration broker was supplied", null, { function: module.initializer.id });
     const generator = executeFunction(module.initializer, [], 1);
@@ -510,13 +517,66 @@ function createQIRExecution(module, options = {}) {
       try { step = generator.next(await step.value); }
       catch (error) { step = generator.throw(error); }
     }
+    initialized = true;
     return resultSnapshot();
   }
 
-  return Object.freeze({ runSync, runAsync });
+  function dispatchEvent(eventName, payload) {
+    if (!initialized) runSync();
+    if (typeof eventName !== "string" || !eventName)
+      throw new TypeError("eventName must be a non-empty string");
+    const event = [...eventsById.values()].find(item => item.name === eventName);
+    if (!event)
+      throw new QXVMError("QX_VM_UNKNOWN_EVENT", "Unknown EVENT: " + eventName);
+    const trigger = triggersByEventId.get(event.id);
+    if (!trigger)
+      throw new QXVMError("QX_VM_EVENT_UNBOUND", "EVENT has no TRIGGER binding: " + eventName);
+    if (activeEvents.has(event.id))
+      throw new QXVMError("QX_VM_EVENT_REENTRANT", "Re-entrant dispatch of the same EVENT is not allowed");
+    const prototype = payload && typeof payload === "object" ? Object.getPrototypeOf(payload) : null;
+    if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
+        (prototype !== Object.prototype && prototype !== null))
+      throw new QXVMError("QX_VM_EVENT_PAYLOAD", "EVENT payload must be a plain RECORD");
+    const descriptors = Object.getOwnPropertyDescriptors(payload);
+    const suppliedKeys = Reflect.ownKeys(payload);
+    const expectedKeys = event.payload.map(field => field.name);
+    if (suppliedKeys.length !== expectedKeys.length ||
+        suppliedKeys.some(key => typeof key !== "string" || !expectedKeys.includes(key)))
+      throw new QXVMError("QX_VM_EVENT_PAYLOAD", "EVENT payload must contain exactly the declared fields");
+    const typeOfValue = value => value === null ? "NULL" :
+      typeof value === "string" ? "TXT" :
+      typeof value === "number" && Number.isFinite(value) ? "NUM" :
+      typeof value === "boolean" ? "BOOL" :
+      Array.isArray(value) ? "LIST" :
+      value && typeof value === "object" &&
+        (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null) ? "RECORD" : "INVALID";
+    for (const field of event.payload) {
+      const descriptor = descriptors[field.name];
+      if (!descriptor || !Object.hasOwn(descriptor, "value") ||
+          typeOfValue(descriptor.value) !== field.type)
+        throw new QXVMError("QX_VM_EVENT_PAYLOAD", "EVENT payload field has an invalid value or type: " + field.name);
+    }
+    const handler = functions.get(trigger.handler_function_id);
+    if (!handler)
+      throw new QXVMError("QX_VM_EVENT_HANDLER", "TRIGGER handler function is unavailable");
+    const args = handler.parameters.map(parameter => cloneValue(descriptors[parameter.name].value));
+    activeEvents.add(event.id);
+    try {
+      const generator = executeFunction(handler, args, 1);
+      let step = generator.next();
+      while (!step.done) {
+        throw new QXVMError("QX_VM_TRIGGER_ASYNC_UNSUPPORTED", "TRIGGER handlers must complete synchronously");
+      }
+      return resultSnapshot();
+    } finally {
+      activeEvents.delete(event.id);
+    }
+  }
+
+  return Object.freeze({ runSync, runAsync, dispatchEvent });
 }
 
-export function runQIR(module, options = {}) {
+export function createQIRRuntime(module, options = {}) {\n  return createQIRExecution(module, options);\n}\n\nexport function runQIR(module, options = {}) {
   return createQIRExecution(module, options).runSync();
 }
 
