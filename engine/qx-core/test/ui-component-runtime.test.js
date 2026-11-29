@@ -32,11 +32,37 @@ test("publishes immutable built-in presentation component releases and exact loc
   assert.equal(lock.components.length, 7);
   assert.deepEqual(lock.components.slice(0, 5).map(entry => entry.type + "@" + entry.contractVersion), [
     "UI.CONTAINER@1.0.0", "UI.CONTAINER@1.1.0", "UI.DIVIDER@1.0.0",
-    "UI.HEADING@1.0.0", "UI.TEXT_BLOCK@1.0.0",
-    "UI.WINDOW@1.0.0", "UI.LAYOUT@1.0.0"
+    "UI.HEADING@1.0.0", "UI.LAYOUT@1.0.0", "UI.TEXT_BLOCK@1.0.0",
+    "UI.WINDOW@1.0.0"
   ]);
   assert.ok(lock.components.every(entry => /^sha256:[0-9a-f]{64}$/.test(entry.schemaDigest)));
   assert.ok(lock.components.every(entry => entry.registryRelease === "ui-registry-1.2.0"));
+});
+
+test("validates the new static Window and Layout contracts against exact ui-registry-1.2.0 pins", () => {
+  const input = tree([
+    component("window", "UI.WINDOW", [
+      component("body", "UI.CONTAINER", [
+        component("title", "UI.TEXT_BLOCK", [{ kind: "text", value: "Content" }])
+      ])
+    ], { title: "Account details" }),
+    component("layout", "UI.LAYOUT", [
+      component("row", "UI.CONTAINER", [
+        component("status", "UI.TEXT_BLOCK", [{ kind: "text", value: "Active" }])
+      ])
+    ], { direction: "ROW" })
+  ]);
+  const result = validateUIComponentTree(input, lock);
+  assert.equal(result.children[0].props.title, "Account details");
+  assert.equal(result.children[1].props.direction, "ROW");
+  assert.equal(lock.components.find(entry => entry.type === "UI.WINDOW").registryRelease, "ui-registry-1.2.0");
+  assert.equal(lock.components.find(entry => entry.type === "UI.LAYOUT").registryRelease, "ui-registry-1.2.0");
+  assert.throws(() => validateUIComponentTree(tree([
+    component("layout", "UI.LAYOUT", [], { direction: "GRID" })
+  ]), lock), { code: "QX_UI_PROP_INVALID" });
+  assert.throws(() => validateUIComponentTree(tree([
+    component("window", "UI.WINDOW", [], { title: "" })
+  ]), lock), { code: "QX_UI_PROP_INVALID" });
 });
 
 test("keeps host registry schemas immutable and enforces strict SemVer", () => {
