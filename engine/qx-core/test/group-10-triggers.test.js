@@ -157,6 +157,23 @@ test("VM runtime dispatches only exact EVENT payloads through the bound handler"
     error => error.code === "QX_VM_EVENT_PAYLOAD");
 });
 
+test("VM rejects cyclic nested EVENT RECORD payloads within the dispatch boundary", () => {
+  const source = [
+    '⌯(UserCreated, {details: "RECORD"})',
+    '⌮(handleUser, {details: "RECORD"}, "BOOL") {',
+    '  ⤷(TRUE)',
+    '}',
+    '⌰(UserCreated, handleUser)'
+  ].join("\\n");
+  const qir = lowerToQIR(parse(source), analyze(parse(source)));
+  const runtime = createQIRRuntime(qir);
+  runtime.runSync();
+  const cyclic = {};
+  cyclic.self = cyclic;
+  assert.throws(() => runtime.dispatchEvent("UserCreated", { details: cyclic }),
+    error => error.code === "QX_VM_EVENT_PAYLOAD");
+});
+
 test("Web build exposes only an explicit host dispatch API for QIR 2.4", () => {
   const assets = buildWebProject(validSource);
   assert.equal(assets.metadata.qirVersion, "2.4");
