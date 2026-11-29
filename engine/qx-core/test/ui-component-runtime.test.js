@@ -25,13 +25,13 @@ test("publishes immutable built-in presentation component releases and exact loc
     "UI.DIVIDER@1.0.0@ui-registry-1.1.0",
     "UI.HEADING@1.0.0@ui-registry-1.1.0",
     "UI.TEXT_BLOCK@1.0.0@ui-registry-1.1.0",
-    "UI.WINDOW@1.0.0@ui-registry-1.2.0",
-    "UI.LAYOUT@1.0.0@ui-registry-1.2.0",
     "UI.CONTAINER@1.0.0@ui-registry-1.2.0",
     "UI.CONTAINER@1.1.0@ui-registry-1.2.0",
     "UI.DIVIDER@1.0.0@ui-registry-1.2.0",
     "UI.HEADING@1.0.0@ui-registry-1.2.0",
-    "UI.TEXT_BLOCK@1.0.0@ui-registry-1.2.0"
+    "UI.TEXT_BLOCK@1.0.0@ui-registry-1.2.0",
+    "UI.WINDOW@1.0.0@ui-registry-1.2.0",
+    "UI.LAYOUT@1.0.0@ui-registry-1.2.0"
   ]);
   assert.equal(lock.schema, "QX.UI.COMPONENT-LOCK");
   assert.equal(lock.components.length, 7);
