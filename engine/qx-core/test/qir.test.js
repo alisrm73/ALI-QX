@@ -769,6 +769,25 @@ test("QIR 2.2 lowers Creation and Definition declarations as metadata", () => {
   assert.deepEqual(validateQIR(qir), []);
 });
 
+test("QIR 2.2 sorts multiple FORM metadata entries by name before validation", () => {
+  const qir = compile([
+    "⬡(Application) {",
+    '  ⬢(Zebra, {name: "TXT"})',
+    '  ⬢(Alpha, {count: "NUM"})',
+    "  ◈(ZebraCore, Zebra)",
+    "  ◈(AlphaCore, Alpha)",
+    "  ⬣(RootSeed, AlphaCore)",
+    "  ⬠(RootSeed)",
+    "}"
+  ].join("\n"));
+
+  assert.deepEqual(
+    qir.creation_definitions_v2.forms.map(form => form.name),
+    ["Alpha", "Zebra"]
+  );
+  assert.deepEqual(validateQIR(qir), []);
+});
+
 test("QIR 2.2 does not lower Creation and Definition declarations into runtime instructions", () => {
   const qir = compile([
     "⬡(Application) {",

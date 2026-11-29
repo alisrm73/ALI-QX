@@ -406,7 +406,7 @@ export function analyzeCreationDefinitions(program) {
         fields: item.fields.map(field => ({ ...field })),
         source_order: sourceOrder(NODE_TYPES.FORM, item.name)
       }))
-      .sort((a, b) => a.target < b.target ? -1 : a.target > b.target ? 1 : 0),
+      .sort(stableNameOrder),
 
     cores: declarations.cores
       .map(item => ({
