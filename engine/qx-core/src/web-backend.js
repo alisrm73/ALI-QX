@@ -227,7 +227,7 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
             if(!action||!action.enabled||action.execution!=="SYNC")fail("QX_VM_ACTION_NOT_ALLOWED","Action is not registered and enabled",i,ctx);
             if(!isPermissionGranted(action,grantedActionPermissions))fail("QX_VM_ACTION_PERMISSION_DENIED","Host did not grant the required action permission",i,ctx);
             const args=o.arguments||[];
-            if(action.handler==="UI.SHOW"&&args.length===1&&["1.9","2.0"].includes(module.version)){outputs.push({component:"SHOW",value:clone(read(args[0],i)),source:i.source});break;}
+            if(action.handler==="UI.SHOW"&&args.length===1&&["1.9","2.0","2.4"].includes(module.version)){outputs.push({component:"SHOW",value:clone(read(args[0],i)),source:i.source});break;}
             fail("QX_VM_ACTION_NOT_SUPPORTED","Registered action handler is unavailable",i,ctx);break;
           }
           case "COMMAND_CALL": {
