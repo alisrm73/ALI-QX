@@ -156,12 +156,15 @@
 - `BUTTON` (`⌑`) مؤجل ومحجوب عن V1.
 
 Commits التنفيذ:
-- Registry property constraints: `a270a670c6c721bb58788016ee61b6c66b4900f1`, `14e52c38f8b3953ae6ff69420bdf9c40e00888fa`.
+- Registry property/child constraints: `a270a670c6c721bb58788016ee61b6c66b4900f1`, `14e52c38f8b3953ae6ff69420bdf9c40e00888fa`, `2e50ebee3bb1bf44cb5dbd6696948a3c7bbcb35a`, `57154d3e0d8cf365f3517f4f7eba1b67e915677c`.
 - Registry and semantic implementation: `87504eb441014f7f095fe98f7f125799883f5551`, `d19df7ff890d623417a966858cbc66e8ca81ada2`.
-- QIR and runtime: `9de6332522451d874d265bf3cac40c6050f2a29e`, `e1c3388f88509085fa4f1a6088a7bd5052d0a009`, `2d7f294223b052aa5eeab5e520ba7dc8d3510178`.
-- Tests: `50ba0f6db5e5641f558f34bf2929142973fce9f1`, `6574789a23b6b57747dc99fc423df54973a367b4`, `b91f844d49f3a5990774e185a5d5173d7245d79b`, `a9094fbc72a7b49222fba96ebcaa083d5a16df59`, `996a324e7c7766eb5c0fc2fd7a4627370fed948b`, `edf9b0a68fa7f2c764c23fb655094ce0063396cc`, `49d872e8be18257b3edb2bf5aae1d11ac411959a`.
+- QIR and runtime: `9de6332522451d874d265bf3cac40c6050f2a29e`, `e1c3388f88509085fa4f1a6088a7bd5052d0a009`, `2d7f294223b052aa5eeab5e520ba7dc8d3510178`, `385ebfa14801175d7309ee5a63ccfdc0b1d05f47`, `a77de81521becce24a71c5a0e7e32db01c8a68c2`.
+- Tests: `50ba0f6db5e5641f558f34bf2929142973fce9f1`, `6574789a23b6b57747dc99fc423df54973a367b4`, `b91f844d49f3a5990774e185a5d5173d7245d79b`, `a9094fbc72a7b49222fba96ebcaa083d5a16df59`, `996a324e7c7766eb5c0fc2fd7a4627370fed948b`, `edf9b0a68fa7f2c764c23fb655094ce0063396cc`, `49d872e8be18257b3edb2bf5aae1d11ac411959a`, `a8e9065568ef23b80aeff84555a87f63a2dc08ec`.
 
 **التحقق:** تمت إضافة اختبارات تغطي Parser/Semantic/QIR/VM/Web والـRegistry والقيود السلبية. لم يتم حتى الآن تشغيل `npm test` على Termux أو إثبات نجاح CI؛ لذلك تبقى حالة المجموعة قيد التحقق ولا تُعلن مغلقة.
 
 
 آخر تحديث للاختبارات: تمت إضافة تغطية العنوان الديناميكي عبر متغير TXT، واتجاهي ROW/COLUMN، وحد العنوان 200 محرف، وقواعد enum وحدود النص في Registry. Commits هذه الإضافات: `996a324e7c7766eb5c0fc2fd7a4627370fed948b`, `edf9b0a68fa7f2c764c23fb655094ce0063396cc`, `49d872e8be18257b3edb2bf5aae1d11ac411959a`.
+
+
+تم استكمال التحقق البنيوي أيضاً بفرض حد أدنى لطفل واحد في سجل المضيف لكل من WINDOW وLAYOUT، ورفض الشجرة الفارغة في QIR وVM وBrowser Runtime. لا تزال نتائج التشغيل الفعلية مطلوبة قبل إعلان PASS.
