@@ -358,3 +358,10 @@ The owner approved these concrete defaults as written:
 6. TRIGGER: `⌰(eventName, handlerFunction)` is approved as a top-level, statement-only binding between one same-module EVENT and one same-module geometric FUNCTION. The handler parameters must exactly match EVENT payload field names and types. Each EVENT may have at most one binding. Dispatch is synchronous and initiated only by trusted host code through an explicit runtime session API; no autonomous event sources, listeners, timers, queues, polling, retries, or implicit dispatch are enabled. Re-entrant dispatch of the same event is rejected, and execution is bounded by the existing call-depth and instruction budgets. The dedicated QIR metadata schema and VM/Web runtime boundary must pass their specified tests before TRIGGER is considered implemented or released.
 
 Approval confirmation received: “نعتمد”. All six items above are approved, with the TRIGGER details specified in Section 9. The implementation sequence and gates in Section 13 remain binding. Approval does not authorize unversioned QIR changes, merge to `main`, deployment, or publication.
+
+
+## Validation execution
+
+- The complete QX Core test suite is configured to run on pushes to `audit/geometric-language-alignment` through `.github/workflows/geometric-language-validation.yml`.
+- Validation trigger commit: pending.
+- Runtime and test totals: pending workflow result; do not treat as passed until the run completes successfully.
