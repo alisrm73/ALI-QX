@@ -3,8 +3,8 @@
 **Date:** 2026-11-29  
 **Repository:** `alisrm73/ALI-QX`  
 **Working branch:** `audit/geometric-language-alignment`  
-**Audit HEAD:** `11509e2600ce22dff631cb122026441f8a9572fc`  
-**Status:** Execution sequence derived from a read-only repository review. This document records order and gates; it does not claim that any new tests passed or that any group was completed by this commit.
+**Audit HEAD:** `e3a635080de3f4817e378eef20f87a9be2b7e65b`  
+**Status:** Group 9 and Group 1 verification checkpoints are closed on owner-supplied Termux test evidence; tested commit SHA and Node.js version were not included in the pasted test summaries.
 
 ## 1. Purpose and boundaries
 
@@ -14,9 +14,9 @@ The current branch and its existing work are preserved. No change to the geometr
 
 ## 2. Audit findings that determine the order
 
-1. The working branch currently points to `11509e2600ce22dff631cb122026441f8a9572fc` (`fix(qir): emit global mutability metadata for QIR 2.3`).
+1. The working branch currently points to `e3a635080de3f4817e378eef20f87a9be2b7e65b` (`fix(qx): sort Group 1 form metadata deterministically`).
 2. The owner subsequently supplied a full `qx-core` test result for Group 9 verification: 568 tests, 568 passed, 0 failed, 0 cancelled, 0 skipped, 0 todo; duration 10075.463185 ms. The run includes the Group 9 regression tests. The pasted output did not include Node.js version, exact command line, or tested commit SHA, and no CI result is claimed. The result is recorded in `GEOMETRIC-GROUP-9-INPUT-OUTPUT-IMPLEMENTATION.md`.
-3. The coverage matrix records Group 1 as design-approved with semantic and QIR implementation pending. Other project records and earlier work history describe additional Group 1 implementation. This is a source-of-truth conflict; neither status is accepted until current source, tests, and commit evidence are reconciled.
+3. Group 1 Creation & Definition implementation is present across the semantic analyzer, QIR metadata, and validators. A deterministic FORM metadata ordering defect was fixed in `e3a635080de3f4817e378eef20f87a9be2b7e65b`, with a regression test for multiple FORM declarations. The owner supplied a full `qx-core` result of 569/569 passing tests, zero failures/cancellations/skips/todos, duration 9035.86884 ms. The pasted test summary omitted the tested commit SHA and Node.js version; neither is inferred.
 4. The coverage matrix records Group 8 as unsupported, while recent branch work records a metadata-only implementation. Its exact current coverage and limits must be reconciled against source and tests before the matrix is changed.
 5. The coverage matrix records Group 6 as implemented pending verification. Historical focused and full-suite results exist, but the tested commit SHA is not fully captured for the focused run. Do not silently upgrade this status.
 6. The 16-item product plan was last updated on 2026-11-22 and records items 14–16 as not started. That plan remains the authority for product-level item sequencing; this document does not rewrite it or imply that geometric groups replace product-plan items.
@@ -27,7 +27,7 @@ Only one numbered work package may be active at a time. Each package must pass i
 
 | Order | Work package | Scope | Entry condition | Exit / acceptance gate |
 |---:|---|---|---|---|
-| 0 | Group 9 — finish current regression | Validate the QIR 2.3 global-mutability fix against the existing Group 9 tests; repair only failures demonstrated by the tests. Then run the qx-core suite because source changed after the earlier failing run. | Current branch HEAD is `11509e2600ce22dff631cb122026441f8a9572fc`. | Focused Group 9 tests pass; full qx-core suite passes; diff and status are clean; evidence is recorded. No claim of success before actual execution. |
+| 0 | Group 9 — regression verification | Full qx-core suite supplied by owner: 568/568 passed. | Owner-supplied full-suite output. | CLOSED — PASS; evidence recorded in Group 9 implementation record. |
 | 1 | Evidence reconciliation — Groups 1, 6, 8, 9 | Compare current implementation, semantic/QIR/VM/backend tests, contract JSON, coverage matrix, and relevant commits. Resolve stale or contradictory status labels using evidence only. | Work package 0 is closed, or the owner explicitly reprioritizes. | One consistent status per group, with tested SHA and limits recorded where evidence exists. No semantic or runtime changes in this documentation/evidence pass unless separately authorized. |
 | 2 | Group 1 — Creation & Definition | Confirm the six approved declarations (ORIGIN, FORM, CORE, SEED, ROOT, IDENTITY) across parser/AST, semantic analyzer, QIR, and validators. Preserve compile-time declaration boundaries; do not add runtime execution. | Work package 1 confirms the remaining gap and approved contracts. | Positive and negative tests for each approved contract; QIR validation evidence; explicit proof that declarations do not gain unauthorized runtime behavior. |
 | 3 | Group 6 — Loops & Flow Control | Close the verification gap for LOOP, REPEAT, BREAK, CONTINUE, RETURN, EXIT; fix only reproducible regressions. | Work package 1 confirms the exact tested source and remaining verification gap. | Focused Group 6 tests and required regression suite pass on a recorded SHA; unsupported cases remain explicitly rejected. |
@@ -55,7 +55,13 @@ Only one numbered work package may be active at a time. Each package must pass i
 
 **Order 0 — Group 9 regression verification: CLOSED — PASS (owner-supplied test evidence).**
 
-The supplied full `qx-core` run reports 568/568 passing tests, including the Group 9 regression cases, with zero failures, cancellations, skips, or todos. The verification record is documented in `GEOMETRIC-GROUP-9-INPUT-OUTPUT-IMPLEMENTATION.md`. The pasted output omitted the tested commit SHA and Node.js version; these omissions are explicitly retained as evidence limitations rather than guessed. No subsequent work package is opened by this record. Continue only with work already started and still open, according to the owner's sequencing instruction.
+The supplied full `qx-core` run reports 568/568 passing tests, including Group 9 regression cases, with zero failures, cancellations, skips, or todos. The tested commit SHA and Node.js version were absent from the pasted summary and are not inferred.
+
+**Order 1 — Group 1 Creation & Definition: CLOSED — PASS (owner-supplied Termux test evidence).**
+
+The owner supplied the full `qx-core` test summary: 569 tests, 569 passed, 0 failed, 0 cancelled, 0 skipped, 0 todo; duration 9035.86884 ms. This includes the regression test added with the deterministic FORM metadata ordering fix at branch commit `e3a635080de3f4817e378eef20f87a9be2b7e65b`. The pasted test summary did not include its tested SHA or Node.js version, so those details remain unverified. No successful tests were rerun for this documentation update. Group 1 remains compile-time metadata/declarations only; no runtime execution is implied.
+
+Continue only with work already started and still open, in the owner's established sequence. Do not open a new group or work package.
 
 ## 6. Explicit non-goals
 
