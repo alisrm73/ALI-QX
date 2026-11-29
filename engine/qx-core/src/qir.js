@@ -350,7 +350,7 @@ function validCreationDefinitionsV2(value) {
 }
 
 const VALUE_TYPES = new Set(["NUM", "TXT", "BOOL", "LIST", "NULL", "RECORD"]);
-const validType = (type, version) => VALUE_TYPES.has(type) && (type !== "RECORD" || ["1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2"].includes(version));
+const validType = (type, version) => VALUE_TYPES.has(type) && (type !== "RECORD" || ["1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3"].includes(version));
 const locationOf = node => {
   const value = node?.location ?? { line: 1, column: 1, offset: 0 };
   return { line: value.line, column: value.column, offset: value.offset };
@@ -825,6 +825,39 @@ class FunctionBuilder {
         // Group 7 declarations are module metadata, not runtime instructions.
         if (node.group === "LINKING_COMMUNICATION" ||
             node.group === "SECURITY_PERMISSIONS") return;
+        if (node.group === "INPUT_OUTPUT") {
+          const args = node.args ?? [];
+          const targetVariable = target => {
+            const variable = this.variables.get(target.name) ?? this.owner.globalVariable(target.name, this);
+            if (!variable) fail("QIR_E_UNKNOWN_VARIABLE", "Unknown I/O target " + target.name, target);
+            if (variable.mutable === false) fail("QIR_E_IMMUTABLE_WRITE", "I/O cannot update an immutable binding", target);
+            return variable;
+          };
+          const emitIO = (operation, operands) => this.emit("IO_CALL", { operation, ...operands }, null, null, node);
+          if (node.symbol === "INPUT") {
+            const variable = targetVariable(args[0]);
+            emitIO("INPUT", { arguments: [], target: variable.id, target_type: variable.type });
+            return;
+          }
+          if (node.symbol === "OUTPUT" || node.symbol === "DISPLAY") {
+            const value = this.lowerExpression(args[0]);
+            emitIO(node.symbol, { arguments: [value.value] });
+            return;
+          }
+          if (node.symbol === "READ" || node.symbol === "RECEIVE") {
+            const source = this.lowerExpression(args[0]);
+            const variable = targetVariable(args[1]);
+            emitIO(node.symbol, { arguments: [source.value], target: variable.id, target_type: variable.type });
+            return;
+          }
+          if (node.symbol === "WRITE") {
+            const target = this.lowerExpression(args[0]);
+            const value = this.lowerExpression(args[1]);
+            emitIO("WRITE", { arguments: [target.value, value.value] });
+            return;
+          }
+          fail("QIR_E_UNSUPPORTED_AST", "Unsupported Group 9 symbol " + node.symbol, node);
+        }
         if (node.group !== "DATA_STORAGE") fail("QIR_E_UNSUPPORTED_AST", "Unsupported geometric statement " + node.symbol, node);
         const args = node.args ?? [];
         if (["DATA", "VALUE", "RECORD"].includes(node.symbol) && args.length === 2 && args[0]?.type === "Identifier") {
@@ -1114,8 +1147,9 @@ class ModuleLowerer {
     const usesUITree = instructions.some(inst => inst.operands?.command === "UI.TREE");
     const usesListOperations = instructions.some(inst => ["DATA.ADD", "DATA.REMOVE"].includes(inst.operands?.command));
     const usesIntegration = instructions.some(inst => inst.operands?.command === "INTEGRATION.REQUEST");
+    const usesGroup9 = instructions.some(inst => inst.opcode === "IO_CALL");
     return {
-      format: "QIR", version: this.creationDefinitionsV2 || this.integrationDefinitionsV1?.length || this.securityDefinitionsV1?.length ? "2.2" : this.creationDefinitions ? "2.1" : this.usesHalt || this.usesRepeat ? "2.0" : this.usesAction ? "1.9" : this.usesTransform ? "1.8" : this.usesStaticUI ? "1.7" : this.usesRecord ? "1.6" : this.usesImmutable ? "1.5" : usesUITree ? "1.4" : usesIntegration ? "1.3" : usesUI ? "1.2" : usesListOperations ? "1.1" : "1.0", module_id: "module_0", unicode_version: "18.0.0",
+      format: "QIR", version: usesGroup9 ? "2.3" : this.creationDefinitionsV2 || this.integrationDefinitionsV1?.length || this.securityDefinitionsV1?.length ? "2.2" : this.creationDefinitions ? "2.1" : this.usesHalt || this.usesRepeat ? "2.0" : this.usesAction ? "1.9" : this.usesTransform ? "1.8" : this.usesStaticUI ? "1.7" : this.usesRecord ? "1.6" : this.usesImmutable ? "1.5" : usesUITree ? "1.4" : usesIntegration ? "1.3" : usesUI ? "1.2" : usesListOperations ? "1.1" : "1.0", module_id: "module_0", unicode_version: "18.0.0",
       globals: this.globals, ...(this.creationDefinitionsV2 ? { creation_definitions_v2: this.creationDefinitionsV2 } : this.creationDefinitions ? { creation_definitions: this.creationDefinitions } : {}), ...(this.integrationDefinitionsV1?.length ? { integration_definitions_v1: this.integrationDefinitionsV1 } : {}), ...(this.securityDefinitionsV1?.length ? { security_definitions_v1: this.securityDefinitionsV1 } : {}), initializer, functions
     };
   }
@@ -1138,7 +1172,7 @@ export function validateQIR(module) {
   const diagnostics = [];
   const report = (code, message, location = null, extra = {}) =>
     diagnostics.push({ code, severity: "ERROR", message, location, ...extra });
-  if (!module || module.format !== "QIR" || !["1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2"].includes(module.version) || module.unicode_version !== "18.0.0") {
+  if (!module || module.format !== "QIR" || !["1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3"].includes(module.version) || module.unicode_version !== "18.0.0") {
     report("QIR_E_SCHEMA", "Invalid QIR module header"); return diagnostics;
   }
   if (Object.hasOwn(module, "creation_definitions") &&
@@ -1161,7 +1195,7 @@ export function validateQIR(module) {
   const functions = [module.initializer, ...(module.functions ?? [])];
   const functionIds = new Set(), globalIds = new Set(), globalNames = new Set();
   for (const global of module.globals ?? []) {
-    if (!global?.id || globalIds.has(global.id) || globalNames.has(global.name) || !validType(global.type, module.version) || global.storage !== "global" || ["1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2"].includes(module.version) && typeof global.mutable !== "boolean" || !["1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2"].includes(module.version) && Object.hasOwn(global, "mutable"))
+    if (!global?.id || globalIds.has(global.id) || globalNames.has(global.name) || !validType(global.type, module.version) || global.storage !== "global" || ["1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3"].includes(module.version) && typeof global.mutable !== "boolean" || !["1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3"].includes(module.version) && Object.hasOwn(global, "mutable"))
       report("QIR_E_GLOBAL_SCHEMA", "Invalid or duplicate global declaration");
     globalIds.add(global.id); globalNames.add(global.name);
   }
@@ -1211,7 +1245,7 @@ export function validateQIR(module) {
           report("QIR_E_CONSTANT_TYPE", "CONST_NULL has no operands and produces NULL", inst.source);
         if (inst.opcode === "MAKE_UI_TREE") {
           const tree = opTree(inst.operands?.tree);
-          if (!["1.7", "1.8", "1.9", "2.0", "2.1", "2.2"].includes(module.version) || inst.type !== "TXT" || !tree.valid) report("QIR_E_UI_TREE_SCHEMA", "MAKE_UI_TREE requires QIR 1.7, a TXT result, and a valid bounded tree descriptor", inst.source);
+          if (!["1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3"].includes(module.version) || inst.type !== "TXT" || !tree.valid) report("QIR_E_UI_TREE_SCHEMA", "MAKE_UI_TREE requires QIR 1.7, a TXT result, and a valid bounded tree descriptor", inst.source);
 
         }
         if (inst.opcode === "CAST") {
@@ -1219,14 +1253,14 @@ export function validateQIR(module) {
           const targetType = inst.operands?.target_type;
           const allowed = targetType === "TXT" ? ["NUM", "BOOL"] :
             targetType === "NUM" ? ["TXT"] : targetType === "BOOL" ? ["TXT"] : [];
-          if (!["1.8", "2.0", "2.1", "2.2"].includes(module.version) || !allowed.includes(sourceType) || inst.type !== targetType ||
+          if (!["1.8", "2.0", "2.1", "2.2", "2.3"].includes(module.version) || !allowed.includes(sourceType) || inst.type !== targetType ||
               Object.keys(inst.operands ?? {}).sort().join(",") !== "target_type,value")
             report("QIR_E_TRANSFORM_SCHEMA", "CAST requires QIR 1.8 and an approved primitive conversion", inst.source);
         }
         if (inst.opcode === "MAKE_RECORD") {
           const fields = inst.operands?.fields;
           const names = new Set();
-          if (!["1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2"].includes(module.version) || inst.type !== "RECORD" || !Array.isArray(fields) || fields.length > 10000) {
+          if (!["1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3"].includes(module.version) || inst.type !== "RECORD" || !Array.isArray(fields) || fields.length > 10000) {
             report("QIR_E_RECORD_SCHEMA", "MAKE_RECORD requires QIR 1.6 or later, a RECORD result, and a bounded fields array", inst.source);
           } else {
             for (const field of fields) {
@@ -1241,22 +1275,42 @@ export function validateQIR(module) {
 
         if (inst.opcode === "DECLARE") {
           const { variable, declared_type: type, storage } = inst.operands ?? {};
-          if (!variable || !validType(type, module.version) || !["local", "global"].includes(storage) || ["1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2"].includes(module.version) && typeof inst.operands?.mutable !== "boolean" || !["1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2"].includes(module.version) && Object.hasOwn(inst.operands ?? {}, "mutable")) report("QIR_E_DECLARE", "Invalid DECLARE", inst.source);
+          if (!variable || !validType(type, module.version) || !["local", "global"].includes(storage) || ["1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3"].includes(module.version) && typeof inst.operands?.mutable !== "boolean" || !["1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3"].includes(module.version) && Object.hasOwn(inst.operands ?? {}, "mutable")) report("QIR_E_DECLARE", "Invalid DECLARE", inst.source);
           else if (declaredVariables.has(variable)) report("QIR_E_DUPLICATE_DECLARE", "Variable is declared more than once in a function", inst.source);
           else {
             declaredVariables.add(variable);
             variableTypes.set(variable, type); definedVariables.add(variable);
-            if (storage === "global" && ["1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2"].includes(module.version)) {
+            if (storage === "global" && ["1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3"].includes(module.version)) {
               const descriptor = (module.globals ?? []).find(item => item.id === variable);
               if (!descriptor || descriptor.mutable !== inst.operands.mutable)
                 report("QIR_E_IMMUTABLE_SCHEMA", "Global DECLARE mutability differs from its module descriptor", inst.source);
             }
-            if (["1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2"].includes(module.version) && inst.operands.mutable === false) {
+            if (["1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3"].includes(module.version) && inst.operands.mutable === false) {
               if (immutableDeclarationLocations.has(variable)) {
                 report("QIR_E_IMMUTABLE_DECLARE", "Immutable binding must have exactly one DECLARE instruction", inst.source, { function: fn.id, variable });
               } else {
                 immutableDeclarationLocations.set(variable, { functionId: fn.id, blockId: block.id, index: i, storage });
               }
+            }
+          }
+        }
+        if (inst.opcode === "IO_CALL") {
+          const op = inst.operands ?? {};
+          const operation = op.operation;
+          const args = op.arguments;
+          const hasTarget = ["INPUT", "READ", "RECEIVE"].includes(operation);
+          const expectedKeys = hasTarget ? "arguments,operation,target,target_type" : "arguments,operation";
+          const expectedArgs = ({ INPUT: 0, OUTPUT: 1, READ: 1, WRITE: 2, DISPLAY: 1, RECEIVE: 1 })[operation];
+          if (module.version !== "2.3" || !["INPUT", "OUTPUT", "READ", "WRITE", "DISPLAY", "RECEIVE"].includes(operation) ||
+              !Array.isArray(args) || args.length !== expectedArgs ||
+              Object.keys(op).sort().join(",") !== expectedKeys || inst.result || inst.type) {
+            report("QIR_E_IO_SCHEMA", "IO_CALL requires QIR 2.3 and an exact operation-specific schema", inst.source);
+          } else if (hasTarget) {
+            const targetType = variableTypes.get(op.target);
+            if (!definedVariables.has(op.target) || !targetType || targetType !== op.target_type ||
+                immutableVariables.has(op.target) ||
+                (operation === "INPUT" && !["TXT", "NUM", "BOOL"].includes(targetType))) {
+              report("QIR_E_IO_TARGET", "IO_CALL target must be an existing mutable binding with the declared target type", inst.source);
             }
           }
         }
@@ -1269,10 +1323,10 @@ export function validateQIR(module) {
           const target = inst.operands?.target;
           if (blocks.has(target)) predecessors.get(target).add(block.id); else report("QIR_E_JUMP_TARGET", "Invalid jump target", inst.source);
         }
-        if (inst.opcode === "HALT" && (!["2.0", "2.1", "2.2"].includes(module.version) || Object.keys(inst.operands ?? {}).length !== 0))
+        if (inst.opcode === "HALT" && (!["2.0", "2.1", "2.2", "2.3"].includes(module.version) || Object.keys(inst.operands ?? {}).length !== 0))
           report("QIR_E_HALT_SCHEMA", "HALT requires QIR 2.0 and no operands", inst.source);
         if (inst.opcode === "REPEAT_INIT") {
-          if (!["2.0", "2.1", "2.2"].includes(module.version) || inst.type !== "NUM" || Object.keys(inst.operands ?? {}).sort().join(",") !== "count")
+          if (!["2.0", "2.1", "2.2", "2.3"].includes(module.version) || inst.type !== "NUM" || Object.keys(inst.operands ?? {}).sort().join(",") !== "count")
             report("QIR_E_REPEAT_INIT_SCHEMA", "REPEAT_INIT requires QIR 2.0, a NUM result, and one count reference", inst.source);
           if (valueTypes.get(inst.operands?.count) !== "NUM")
             report("QIR_E_REPEAT_INIT_TYPE", "REPEAT_INIT count must reference NUM", inst.source);
@@ -1283,7 +1337,7 @@ export function validateQIR(module) {
           if (fn.return_type !== "NULL" && !hasValue) report("QIR_E_RETURN_TYPE", "Function must return a value", inst.source);
           if (hasValue && valueTypes.has(inst.operands.value) && valueTypes.get(inst.operands.value) !== fn.return_type) report("QIR_E_RETURN_TYPE", "RETURN value type differs from function return type", inst.source);
         }
-        if (!["CONST_NUM","CONST_TXT","CONST_BOOL","CONST_NULL","DECLARE","LOAD","STORE_LOCAL","STORE_GLOBAL","UNARY","BINARY","CAST","MAKE_LIST","MAKE_RECORD","MAKE_UI_TREE","CALL","COMMAND_CALL","ACTION_CALL","REPEAT_INIT","BRANCH","JUMP","RETURN","HALT"].includes(inst.opcode))
+        if (!["CONST_NUM","CONST_TXT","CONST_BOOL","CONST_NULL","DECLARE","LOAD","STORE_LOCAL","STORE_GLOBAL","UNARY","BINARY","CAST","MAKE_LIST","MAKE_RECORD","MAKE_UI_TREE","CALL","COMMAND_CALL","ACTION_CALL","IO_CALL","REPEAT_INIT","BRANCH","JUMP","RETURN","HALT"].includes(inst.opcode))
           report("QIR_E_UNKNOWN_OPCODE", "Unknown opcode " + inst.opcode, inst.source);
       }
     }
@@ -1404,6 +1458,7 @@ export function validateQIR(module) {
         if (inst.opcode === "MAKE_UI_TREE") for (const id of opTree(op.tree).valueRefs) if (valueTypes.get(id) !== "TXT") report("QIR_E_UI_TREE_TEXT", "UI tree text references must resolve to TXT values", inst.source);
         if (inst.opcode === "MAKE_UI_TREE") refs.push(...opTree(op.tree).valueRefs);
         if (inst.opcode === "CALL" || inst.opcode === "COMMAND_CALL" || inst.opcode === "ACTION_CALL") refs.push(...(op.arguments ?? []));
+        if (inst.opcode === "IO_CALL") refs.push(...(op.arguments ?? []));
         if (inst.opcode === "BRANCH") refs.push(op.condition);
         if (inst.opcode === "STORE_LOCAL" || inst.opcode === "STORE_GLOBAL") refs.push(op.value);
         if (inst.opcode === "RETURN" && Object.hasOwn(op, "value")) refs.push(op.value);
@@ -1432,6 +1487,7 @@ export function validateQIR(module) {
             report("QIR_E_IMMUTABLE_WRITE", "Immutable variable cannot be assigned more than once", inst.source, { function: fn.id, block: block.id, variable: op.variable });
           possiblyInitializedImmutable.add(op.variable);
         }
+        if (inst.opcode === "IO_CALL" && op.target && flow?.trackedVariables.has(op.target)) initializedVariables.add(op.target);
         if (inst.opcode === "DECLARE" && flow?.trackedVariables.has(op.variable)) {
           if (op.parameter === true) initializedVariables.add(op.variable);
           else initializedVariables.delete(op.variable);
@@ -1451,7 +1507,7 @@ export function validateQIR(module) {
           const targetType = op.target_type;
           const allowed = targetType === "TXT" ? ["NUM", "BOOL"] :
             targetType === "NUM" ? ["TXT"] : targetType === "BOOL" ? ["TXT"] : [];
-          if (!["1.8", "2.0", "2.1", "2.2"].includes(module.version) || !allowed.includes(sourceType) || inst.type !== targetType)
+          if (!["1.8", "2.0", "2.1", "2.2", "2.3"].includes(module.version) || !allowed.includes(sourceType) || inst.type !== targetType)
             report("QIR_E_TRANSFORM_TYPE", "CAST source and target types are incompatible", inst.source);
         }
         if (inst.opcode === "UNARY") {
@@ -1488,18 +1544,18 @@ export function validateQIR(module) {
           if (op.command === "DATA.COUNT") {
             if (!argumentsMatch || !resultMatches) report("QIR_E_COMMAND_SIGNATURE", "DATA.COUNT requires its registered signature", inst.source);
           } else if (op.command === "DATA.ADD") {
-            if (!["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2"].includes(module.version) || !argumentsMatch || !resultMatches) report("QIR_E_COMMAND_SIGNATURE", "DATA.ADD requires its registered signature in QIR 1.1 or later", inst.source);
+            if (!["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3"].includes(module.version) || !argumentsMatch || !resultMatches) report("QIR_E_COMMAND_SIGNATURE", "DATA.ADD requires its registered signature in QIR 1.1 or later", inst.source);
           } else if (op.command === "DATA.REMOVE") {
-            if (!["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2"].includes(module.version) || !argumentsMatch || !resultMatches) report("QIR_E_COMMAND_SIGNATURE", "DATA.REMOVE requires its registered signature in QIR 1.1 or later", inst.source);
+            if (!["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3"].includes(module.version) || !argumentsMatch || !resultMatches) report("QIR_E_COMMAND_SIGNATURE", "DATA.REMOVE requires its registered signature in QIR 1.1 or later", inst.source);
           } else if (op.command === "UI.SHOW") {
-            if (!["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2"].includes(module.version) || !argumentsMatch || !resultMatches) report("QIR_E_COMMAND_SIGNATURE", "UI.SHOW requires its registered signature in QIR 1.2 or later", inst.source);
+            if (!["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3"].includes(module.version) || !argumentsMatch || !resultMatches) report("QIR_E_COMMAND_SIGNATURE", "UI.SHOW requires its registered signature in QIR 1.2 or later", inst.source);
           } else if (op.command === "UI.TEXT") {
-            if (!["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2"].includes(module.version) || !argumentsMatch || !resultMatches) report("QIR_E_COMMAND_SIGNATURE", "UI.TEXT requires its registered signature in QIR 1.2 or later", inst.source);
+            if (!["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3"].includes(module.version) || !argumentsMatch || !resultMatches) report("QIR_E_COMMAND_SIGNATURE", "UI.TEXT requires its registered signature in QIR 1.2 or later", inst.source);
           } else if (op.command === "UI.TREE") {
-            if (!["1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2"].includes(module.version) || !argumentsMatch || !resultMatches)
+            if (!["1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3"].includes(module.version) || !argumentsMatch || !resultMatches)
               report("QIR_E_COMMAND_SIGNATURE", "UI.TREE requires its registered signature in QIR 1.4", inst.source);
           } else if (op.command === "INTEGRATION.REQUEST") {
-            if (!["1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2"].includes(module.version) || !argumentsMatch || !resultMatches)
+            if (!["1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3"].includes(module.version) || !argumentsMatch || !resultMatches)
               report("QIR_E_COMMAND_SIGNATURE", "INTEGRATION.REQUEST requires its registered signature in QIR 1.3 or later", inst.source);
           } else {
             report("QIR_E_COMMAND_NOT_ALLOWED", "Command is not allowed in QIR", inst.source);
@@ -1511,7 +1567,7 @@ export function validateQIR(module) {
           const parameters = action?.signature?.parameters ?? [];
           const argumentsMatch = Boolean(action) && args.length === parameters.length &&
             parameters.every((parameter, index) => parameter.types?.includes(valueTypes.get(args[index])));
-          if (!["1.9", "2.0", "2.1", "2.2"].includes(module.version) || !action || !action.enabled || action.execution !== "SYNC" ||
+          if (!["1.9", "2.0", "2.1", "2.2", "2.3"].includes(module.version) || !action || !action.enabled || action.execution !== "SYNC" ||
               !argumentsMatch || inst.result || inst.type ||
               Object.keys(op).sort().join(",") !== "action,arguments")
             report("QIR_E_ACTION_SCHEMA", "ACTION_CALL requires QIR 1.9 and an enabled registered synchronous action signature", inst.source);
@@ -1548,7 +1604,7 @@ export function validateQIR(module) {
       }
     }
   }
-  if (["1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2"].includes(module.version)) {
+  if (["1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3"].includes(module.version)) {
     for (const global of module.globals ?? []) {
       if (global.mutable !== false) continue;
       const declaration = immutableDeclarationLocations.get(global.id);
@@ -1607,7 +1663,7 @@ export function validateQIR(module) {
             report("QIR_E_CALL_RESULT", "Value-returning CALL must capture its result", inst.source);
         }
       }
-      if (inst.opcode === "COMMAND_CALL" && !["DATA.COUNT", ...(["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2"].includes(module.version) ? ["DATA.ADD", "DATA.REMOVE"] : []), ...(["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2"].includes(module.version) ? ["UI.SHOW", "UI.TEXT"] : []), ...(["1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2"].includes(module.version) ? ["INTEGRATION.REQUEST"] : []), ...(["1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2"].includes(module.version) ? ["UI.TREE"] : [])].includes(inst.operands?.command))
+      if (inst.opcode === "COMMAND_CALL" && !["DATA.COUNT", ...(["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3"].includes(module.version) ? ["DATA.ADD", "DATA.REMOVE"] : []), ...(["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3"].includes(module.version) ? ["UI.SHOW", "UI.TEXT"] : []), ...(["1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3"].includes(module.version) ? ["INTEGRATION.REQUEST"] : []), ...(["1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3"].includes(module.version) ? ["UI.TREE"] : [])].includes(inst.operands?.command))
         report("QIR_E_COMMAND_NOT_ALLOWED", "Command is not allowed by this QIR version", inst.source);
     }
   }
