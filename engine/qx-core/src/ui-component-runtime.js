@@ -12,7 +12,8 @@ export const UI_TREE_LIMITS = Object.freeze({
 
 const LEGACY_REGISTRY_RELEASE = "ui-registry-1.0.0";
 const PREVIOUS_REGISTRY_RELEASE = "ui-registry-1.1.0";
-const REGISTRY_RELEASE = "ui-registry-1.2.0";
+const WINDOW_LAYOUT_REGISTRY_RELEASE = "ui-registry-1.2.0";
+const REGISTRY_RELEASE = "ui-registry-1.3.0";
 const TREE_SCHEMA = "QX.UI.TREE";
 const LOCK_SCHEMA = "QX.UI.COMPONENT-LOCK";
 
@@ -54,7 +55,7 @@ const previousDefinitions = [
   }
 ];
 
-const definitions = [
+const windowLayoutDefinitions = [
   ...previousDefinitions,
   {
     type: "UI.WINDOW",
@@ -69,6 +70,20 @@ const definitions = [
     renderer: "layout",
     props: { direction: { type: "string", required: true, enum: ["ROW", "COLUMN"] } },
     children: { text: false, components: ["UI.CONTAINER", "UI.TEXT_BLOCK"], minComponents: 1 }
+  }
+];
+
+const definitions = [
+  ...windowLayoutDefinitions,
+  {
+    type: "UI.BUTTON",
+    contractVersion: "1.0.0",
+    renderer: "button",
+    props: {
+      label: { type: "string", required: true, minLength: 1, maxLength: 120 },
+      eventName: { type: "string", required: true, minLength: 1, maxLength: 64 }
+    },
+    children: { text: false, components: [] }
   }
 ];
 
@@ -100,6 +115,7 @@ const registry = createUIComponentRegistry({
   snapshots: [
     { registryRelease: LEGACY_REGISTRY_RELEASE, components: legacyDefinitions },
     { registryRelease: PREVIOUS_REGISTRY_RELEASE, components: previousDefinitions },
+    { registryRelease: WINDOW_LAYOUT_REGISTRY_RELEASE, components: windowLayoutDefinitions },
     { registryRelease: REGISTRY_RELEASE, components: definitions }
   ]
 });
@@ -146,6 +162,8 @@ export function getUIComponentRegistry() {
       registry.resolve(definition.type, definition.contractVersion, LEGACY_REGISTRY_RELEASE)),
     ...previousDefinitions.map(definition =>
       registry.resolve(definition.type, definition.contractVersion, PREVIOUS_REGISTRY_RELEASE)),
+    ...windowLayoutDefinitions.map(definition =>
+      registry.resolve(definition.type, definition.contractVersion, WINDOW_LAYOUT_REGISTRY_RELEASE)),
     ...definitions.map(definition =>
       registry.resolve(definition.type, definition.contractVersion, REGISTRY_RELEASE))
   ];
