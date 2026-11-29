@@ -215,7 +215,7 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
                 if(typeof value!=="string"||value.length>10000||(totalText+=value.length)>50000)fail("QX_VM_UI_TREE_TEXT_LIMIT","UI tree text limit exceeded",i,ctx);
                 return {kind:"text",value};
               }
-              return {kind:"component",id:node.id,type:node.type,version:node.version,props:{},children:node.children.map(child=>materialize(child,depth+1))};
+              const props=node.type==="UI.WINDOW"?{title:read(node.props.titleRef,i)}:node.props;if(node.type==="UI.WINDOW"&&typeof props.title!=="string")fail("QX_VM_INVALID_TEXT","WINDOW title must be TXT",i,ctx);return {kind:"component",id:node.id,type:node.type,version:node.version,props,children:node.children.map(child=>materialize(child,depth+1))};
             };
             const tree={schema:o.tree.schema,version:o.tree.version,children:o.tree.children.map(child=>materialize(child,1))};
             const json=JSON.stringify(tree);
@@ -415,6 +415,8 @@ function run() {
           else if(definition.renderer==="text-block"){element=document.createElement("p");element.className="qx-ui-text-block";}
           else if(definition.renderer==="heading"){element=document.createElement("h"+node.props.level);element.className="qx-ui-heading";}
           else if(definition.renderer==="divider"){element=document.createElement("hr");element.className="qx-ui-divider";}
+          else if(definition.renderer==="window"){element=document.createElement("section");element.className="qx-ui-window";const title=document.createElement("h2");title.textContent=node.props.title;element.append(title);}
+          else if(definition.renderer==="layout"){element=document.createElement("div");element.className="qx-ui-layout";element.style.display="flex";element.style.flexDirection=node.props.direction==="ROW"?"row":"column";}
           else throw new Error("Unsupported host UI renderer");
           for(const child of node.children)element.append(renderNode(child));
           return element;
