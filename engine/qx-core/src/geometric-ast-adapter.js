@@ -54,7 +54,7 @@ function cloneAndAdapt(value) {
         type: "GeometricElseBranch",
         symbol: value.symbol,
         args: cloned.args,
-        body: cloned.body,
+        body: Array.isArray(cloned.body) ? cloned.body : [],
         bodyPresent: Array.isArray(value.body),
         location: cloned.location
       };

@@ -41,6 +41,12 @@ test("rejects geometric FUNCTION return and parameter type mismatches", () => {
   assert.ok(semantic.diagnostics.some(item => item.code === "QX3038" || item.code === "QX3037"));
 });
 
+test("rejects a missing geometric FUNCTION body without crashing semantic analysis", () => {
+  const semantic = analyze(parse('⌮(identity, {value: "NUM"}, "NUM")'));
+  assert.equal(semantic.valid, false);
+  assert.ok(semantic.diagnostics.some(item => item.code === "QX3161"));
+});
+
 test("rejects geometric CALL as a standalone statement and rejects TRIGGER before QIR", () => {
   const bare = analyze(parse([
     '⌮(identity, {value: "NUM"}, "NUM") {',
