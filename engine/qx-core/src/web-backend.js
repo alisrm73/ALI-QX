@@ -57,6 +57,9 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
   const initializedGlobals=new Set();
   const declaredImmutableGlobals=new Set();
   const functions=new Map([module.initializer,...module.functions].map(x=>[x.id,x]));
+  const eventsById=new Map((module.event_metadata_v1||[]).map(event=>[event.id,event]));
+  const triggersByEventId=new Map((module.trigger_metadata_v1||[]).map(trigger=>[trigger.event_id,trigger]));
+  const activeEvents=new Set();
   let instructionCount=0;
   const outputs=[];
   const localStore=new Map();
@@ -285,9 +288,42 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
     }
   }
   execute(module.initializer,[],1);
-  const result={};
-  for(const item of module.globals){const v=globals.get(item.id);if(v!==UNINITIALIZED)result[item.name]=clone(v);}
-  return {globals:result,outputs,instructionCount};
+  function snapshot() {
+    const result={};
+    for(const item of module.globals){const v=globals.get(item.id);if(v!==UNINITIALIZED)result[item.name]=clone(v);}
+    return {globals:result,outputs:outputs.map(item=>({...item})),instructionCount};
+  }
+  function dispatchEvent(eventName,payload) {
+    if(typeof eventName!=="string"||!eventName)throw Object.assign(new Error("eventName must be a non-empty string"),{code:"QX_VM_UNKNOWN_EVENT"});
+    const event=[...eventsById.values()].find(item=>item.name===eventName);
+    if(!event)throw Object.assign(new Error("Unknown EVENT: "+eventName),{code:"QX_VM_UNKNOWN_EVENT"});
+    const trigger=triggersByEventId.get(event.id);
+    if(!trigger)throw Object.assign(new Error("EVENT has no TRIGGER binding: "+eventName),{code:"QX_VM_EVENT_UNBOUND"});
+    if(activeEvents.has(event.id))throw Object.assign(new Error("Re-entrant dispatch of the same EVENT is not allowed"),{code:"QX_VM_EVENT_REENTRANT"});
+    const prototype=payload&&typeof payload==="object"?Object.getPrototypeOf(payload):null;
+    if(!payload||typeof payload!=="object"||Array.isArray(payload)||(prototype!==Object.prototype&&prototype!==null))
+      throw Object.assign(new Error("EVENT payload must be a plain RECORD"),{code:"QX_VM_EVENT_PAYLOAD"});
+    const descriptors=Object.getOwnPropertyDescriptors(payload),keys=Reflect.ownKeys(payload);
+    const expected=event.payload.map(field=>field.name);
+    if(keys.length!==expected.length||keys.some(key=>typeof key!=="string"||!expected.includes(key)))
+      throw Object.assign(new Error("EVENT payload must contain exactly the declared fields"),{code:"QX_VM_EVENT_PAYLOAD"});
+    const valueType=value=>value===null?"NULL":typeof value==="string"?"TXT":
+      typeof value==="number"&&Number.isFinite(value)?"NUM":typeof value==="boolean"?"BOOL":
+      Array.isArray(value)?"LIST":value&&typeof value==="object"&&
+      (Object.getPrototypeOf(value)===Object.prototype||Object.getPrototypeOf(value)===null)?"RECORD":"INVALID";
+    for(const field of event.payload){
+      const descriptor=descriptors[field.name];
+      if(!descriptor||!Object.hasOwn(descriptor,"value")||valueType(descriptor.value)!==field.type)
+        throw Object.assign(new Error("EVENT payload field has an invalid value or type: "+field.name),{code:"QX_VM_EVENT_PAYLOAD"});
+    }
+    const handler=functions.get(trigger.handler_function_id);
+    if(!handler)throw Object.assign(new Error("TRIGGER handler function is unavailable"),{code:"QX_VM_EVENT_HANDLER"});
+    const args=handler.parameters.map(parameter=>clone(descriptors[parameter.name].value));
+    activeEvents.add(event.id);
+    try { execute(handler,args,1); return snapshot(); }
+    finally { activeEvents.delete(event.id); }
+  }
+  return {...snapshot(),dispatchEvent};
 }
 function browserEntry(module, runProgram, combiningClassEntries, uiLock, uiRegistry, grantedPermissions, actionDefinitions) {
 const root=document.getElementById("qx-output");
@@ -313,6 +349,7 @@ function run() {
   status.textContent="Running QX program…";
   try {
     const result=runProgram(module, combiningClassEntries, uiLock, uiRegistry, grantedPermissions, actionDefinitions);
+    if(module.version==="2.4")window.qxRuntime=Object.freeze({dispatchEvent:(eventName,payload)=>result.dispatchEvent(eventName,payload)});
     status.textContent="Execution completed";
     for(const item of result.outputs||[]){
       if(item.component==="TEXT"){
