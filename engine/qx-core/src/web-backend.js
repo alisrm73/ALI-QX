@@ -60,6 +60,7 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
   const eventsById=new Map((module.event_metadata_v1||[]).map(event=>[event.id,event]));
   const triggersByEventId=new Map((module.trigger_metadata_v1||[]).map(trigger=>[trigger.event_id,trigger]));
   const activeEvents=new Set();
+  let dispatchDepth=0;
   let instructionCount=0;
   const outputs=[];
   const localStore=new Map();
@@ -300,6 +301,7 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
     const trigger=triggersByEventId.get(event.id);
     if(!trigger)throw Object.assign(new Error("EVENT has no TRIGGER binding: "+eventName),{code:"QX_VM_EVENT_UNBOUND"});
     if(activeEvents.has(event.id))throw Object.assign(new Error("Re-entrant dispatch of the same EVENT is not allowed"),{code:"QX_VM_EVENT_REENTRANT"});
+    if(dispatchDepth>=LIMITS.maxCallDepth)throw Object.assign(new Error("Maximum event dispatch depth exceeded"),{code:"QX_VM_CALL_DEPTH_LIMIT"});
     const prototype=payload&&typeof payload==="object"?Object.getPrototypeOf(payload):null;
     if(!payload||typeof payload!=="object"||Array.isArray(payload)||(prototype!==Object.prototype&&prototype!==null))
       throw Object.assign(new Error("EVENT payload must be a plain RECORD"),{code:"QX_VM_EVENT_PAYLOAD"});
@@ -360,8 +362,9 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
     if(!handler)throw Object.assign(new Error("TRIGGER handler function is unavailable"),{code:"QX_VM_EVENT_HANDLER"});
     const args=handler.parameters.map(parameter=>copyEventValue(descriptors[parameter.name].value));
     activeEvents.add(event.id);
-    try { execute(handler,args,1); return snapshot(); }
-    finally { activeEvents.delete(event.id); }
+    dispatchDepth++;
+    try { execute(handler,args,dispatchDepth); return snapshot(); }
+    finally { dispatchDepth--; activeEvents.delete(event.id); }
   }
   return {...snapshot(),dispatchEvent};
 }
