@@ -31,17 +31,18 @@ test("publishes immutable built-in presentation component releases and exact loc
     "UI.HEADING@1.0.0@ui-registry-1.2.0",
     "UI.TEXT_BLOCK@1.0.0@ui-registry-1.2.0",
     "UI.WINDOW@1.0.0@ui-registry-1.2.0",
-    "UI.LAYOUT@1.0.0@ui-registry-1.2.0"
+    "UI.LAYOUT@1.0.0@ui-registry-1.2.0",
+    "UI.BUTTON@1.0.0@ui-registry-1.3.0"
   ]);
   assert.equal(lock.schema, "QX.UI.COMPONENT-LOCK");
-  assert.equal(lock.components.length, 7);
+  assert.equal(lock.components.length, 8);
   assert.deepEqual(lock.components.map(entry => entry.type + "@" + entry.contractVersion), [
-    "UI.CONTAINER@1.0.0", "UI.CONTAINER@1.1.0", "UI.DIVIDER@1.0.0",
+    "UI.BUTTON@1.0.0", "UI.CONTAINER@1.0.0", "UI.CONTAINER@1.1.0", "UI.DIVIDER@1.0.0",
     "UI.HEADING@1.0.0", "UI.LAYOUT@1.0.0", "UI.TEXT_BLOCK@1.0.0",
     "UI.WINDOW@1.0.0"
   ]);
   assert.ok(lock.components.every(entry => /^sha256:[0-9a-f]{64}$/.test(entry.schemaDigest)));
-  assert.ok(lock.components.every(entry => entry.registryRelease === "ui-registry-1.2.0"));
+  assert.ok(lock.components.every(entry => entry.registryRelease === "ui-registry-1.3.0"));
 });
 
 test("validates the new static Window and Layout contracts against exact ui-registry-1.2.0 pins", () => {
