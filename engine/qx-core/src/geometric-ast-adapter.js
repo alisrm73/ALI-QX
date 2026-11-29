@@ -63,7 +63,7 @@ function cloneAndAdapt(value) {
     return {
       type: "ExpressionStatement",
       expression: call,
-      syntaxType: "GeometricStatement",
+      syntaxType: "GeometricCallStatement",
       location: cloned.location
     };
   }
