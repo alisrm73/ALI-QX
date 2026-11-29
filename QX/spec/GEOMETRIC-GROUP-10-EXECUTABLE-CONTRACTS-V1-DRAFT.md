@@ -265,7 +265,7 @@ The working branch now contains the complete candidate implementation across AST
 - QIR 2.4 carries deterministic `event_metadata_v1` and `trigger_metadata_v1` metadata. The validator rejects unversioned metadata, malformed schemas, duplicate parameter names, invalid payload types, and handlers that can yield through asynchronous host operations.
 - VM exports `createQIRRuntime` with explicit synchronous `dispatchEvent`, exact RECORD payload validation, same-event re-entrancy rejection, and the existing call-depth/instruction limits.
 - Static Web builds expose `window.qxRuntime.dispatchEvent` as an explicit host boundary after the program is run. No automatic EVENT source, timer, queue, polling, or TRIGGER listener is registered; the existing Run-button listener remains a UI control.
-- The focused regression file now contains 15 test cases covering semantic checks, QIR 2.4 metadata/round-trip, malformed metadata, VM dispatch, and Web API generation.
+- The focused regression file now contains 16 test cases covering semantic checks, QIR 2.4 metadata/round-trip, malformed metadata, VM dispatch, and Web API generation.
 
 **Validation status:** source and tests are committed to the working branch, but the focused and full test suites have not yet been executed. Therefore QIR 2.4 and TRIGGER remain unvalidated and must not be merged, published, or treated as released functionality.
 
