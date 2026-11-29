@@ -753,6 +753,26 @@ export function analyze(program) {
             }
             if (!hasBody || node.body.length === 0) report("QX3070", "LAYOUT requires a non-empty body", node);
             if (hasBody) block(node.body, scope, fn, "LAYOUT");
+          } else if (node.symbol === "BUTTON") {
+            if (uiParent !== "SCREEN") report("QX3070", "BUTTON is allowed only as a direct child of SCREEN in V1", node);
+            if (args.length !== 3 || args[0]?.type !== "Identifier" || args[2]?.type !== "Identifier") {
+              report("QX3070", "BUTTON expects (Identifier id, TXT label, EVENT Identifier)", node);
+              args.forEach((arg, index) => { if (index === 1) expression(arg, scope); });
+            } else {
+              if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(args[0].name)) report("QX3074", "UI node id must match the host component ID format", args[0]);
+              else if (uiIds.has(args[0].name)) report("QX3071", "Duplicate UI node id: " + args[0].name, args[0]);
+              else uiIds.add(args[0].name);
+              constrain(expression(args[1], scope), ["TXT"], args[1], "QX3072", "BUTTON label must be TXT");
+              const event = eventMetadata.find(item => item.name === args[2].name);
+              if (!event) report("QX3075", "BUTTON event must resolve to a valid same-module EVENT", args[2]);
+              else if (event.payload.length !== 0) report("QX3075", "BUTTON V1 requires an EVENT with an empty payload", args[2]);
+              const triggerBound = semanticProgram.body.some(item =>
+                item.type === "GeometricTriggerDeclaration" &&
+                item.geometricArgs?.[0]?.type === "Identifier" &&
+                item.geometricArgs[0].name === args[2].name);
+              if (!triggerBound) report("QX3075", "BUTTON event requires an existing TRIGGER binding", args[2]);
+            }
+            if (hasBody) report("QX3070", "BUTTON does not allow a body", node);
           } else if (node.symbol === "PANEL") {
             if (!uiParent || !["SCREEN", "PANEL", "WINDOW", "LAYOUT"].includes(uiParent)) report("QX3070", "PANEL is allowed only inside SCREEN, PANEL, WINDOW, or LAYOUT", node);
             if (args.length !== 1 || args[0]?.type !== "Identifier") report("QX3070", "PANEL expects exactly one Identifier id", node);
