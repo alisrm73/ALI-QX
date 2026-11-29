@@ -311,6 +311,46 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
       typeof value==="number"&&Number.isFinite(value)?"NUM":typeof value==="boolean"?"BOOL":
       Array.isArray(value)?"LIST":value&&typeof value==="object"&&
       (Object.getPrototypeOf(value)===Object.prototype||Object.getPrototypeOf(value)===null)?"RECORD":"INVALID";
+    const copyEventValue=(value,depth=0,active=new WeakSet())=>{
+      const invalid=message=>{throw Object.assign(new Error(message),{code:"QX_VM_EVENT_PAYLOAD"});};
+      if(depth>32)invalid("EVENT payload nesting exceeds the runtime limit");
+      if(value===null||typeof value==="boolean")return value;
+      if(typeof value==="string"){if(value.length>LIMITS.maxStringLength)invalid("EVENT payload text exceeds the runtime limit");return value;}
+      if(typeof value==="number"){if(!Number.isFinite(value))invalid("EVENT payload contains a non-finite NUM");return value;}
+      if(!value||typeof value!=="object")invalid("EVENT payload contains an unsupported value");
+      if(active.has(value))invalid("EVENT payload cannot contain circular values");
+      active.add(value);
+      try{
+        const descriptors=Object.getOwnPropertyDescriptors(value);
+        if(Array.isArray(value)){
+          if(value.length>LIMITS.maxListLength)invalid("EVENT payload LIST exceeds the runtime limit");
+          const keys=Reflect.ownKeys(value);
+          if(keys.some(key=>key!=="length"&&(typeof key!=="string"||!/^(0|[1-9][0-9]*)$/.test(key)||Number(key)>=value.length)))
+            invalid("EVENT payload LIST has unsupported properties");
+          const items=[];
+          for(let index=0;index<value.length;index++){
+            const descriptor=descriptors[String(index)];
+            if(!descriptor||!Object.hasOwn(descriptor,"value")||!descriptor.enumerable)
+              invalid("EVENT payload LIST must contain only enumerable data items");
+            items.push(copyEventValue(descriptor.value,depth+1,active));
+          }
+          return items;
+        }
+        const prototype=Object.getPrototypeOf(value);
+        if(prototype!==Object.prototype&&prototype!==null)invalid("EVENT payload RECORD must be a plain object");
+        const keys=Reflect.ownKeys(value);
+        if(keys.length>LIMITS.maxListLength||keys.some(key=>typeof key!=="string"))
+          invalid("EVENT payload RECORD exceeds the runtime limit or contains symbol keys");
+        const entries=[];
+        for(const key of keys){
+          const descriptor=descriptors[key];
+          if(!descriptor||!Object.hasOwn(descriptor,"value")||!descriptor.enumerable)
+            invalid("EVENT payload RECORD must contain only enumerable data fields");
+          entries.push([key,copyEventValue(descriptor.value,depth+1,active)]);
+        }
+        return Object.fromEntries(entries);
+      }finally{active.delete(value);}
+    };
     for(const field of event.payload){
       const descriptor=descriptors[field.name];
       if(!descriptor||!Object.hasOwn(descriptor,"value")||valueType(descriptor.value)!==field.type)
@@ -318,7 +358,7 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
     }
     const handler=functions.get(trigger.handler_function_id);
     if(!handler)throw Object.assign(new Error("TRIGGER handler function is unavailable"),{code:"QX_VM_EVENT_HANDLER"});
-    const args=handler.parameters.map(parameter=>clone(descriptors[parameter.name].value));
+    const args=handler.parameters.map(parameter=>copyEventValue(descriptors[parameter.name].value));
     activeEvents.add(event.id);
     try { execute(handler,args,1); return snapshot(); }
     finally { activeEvents.delete(event.id); }
