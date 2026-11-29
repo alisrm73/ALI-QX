@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analyze, lowerToQIR, parse } from "../src/index.js";
+import { analyze, buildWebProject, createQIRRuntime, lowerToQIR, parse, validateQIR } from "../src/index.js";
 import { adaptGeometricAst } from "../src/geometric-ast-adapter.js";
 
 const validSource = [
@@ -74,13 +74,55 @@ test("rejects TRIGGER nested inside a FUNCTION", () => {
   assert.ok(result.diagnostics.some(item => item.code === "QX3215"));
 });
 
-test("keeps TRIGGER out of QIR until the versioned runtime boundary exists", () => {
+test("lowers EVENT and TRIGGER into validated QIR 2.4 metadata", () => {
   const ast = parse(validSource);
   const semantic = analyze(ast);
   assert.equal(semantic.valid, true, JSON.stringify(semantic.diagnostics));
-  assert.throws(
-    () => lowerToQIR(ast, semantic),
-    error => error.name === "QIRValidationError" &&
-      error.diagnostics?.some(item => item.code === "QIR_E_TRIGGER_VERSION_GATE")
-  );
+  const qir = lowerToQIR(ast, semantic);
+  assert.equal(qir.version, "2.4");
+  assert.deepEqual(qir.event_metadata_v1, [{
+    id: "event_0",
+    name: "UserCreated",
+    payload: [{ name: "id", type: "NUM" }, { name: "name", type: "TXT" }]
+  }]);
+  assert.deepEqual(qir.trigger_metadata_v1, [{
+    event_id: "event_0",
+    handler_function_id: "fn_1"
+  }]);
+  assert.deepEqual(validateQIR(qir), []);
+});
+
+test("VM runtime dispatches only exact EVENT payloads through the bound handler", () => {
+  const ast = parse(validSource);
+  const qir = lowerToQIR(ast, analyze(ast));
+  const runtime = createQIRRuntime(qir);
+  const before = runtime.runSync();
+  const after = runtime.dispatchEvent("UserCreated", { name: "Ali", id: 73 });
+  assert.ok(after.instructionCount > before.instructionCount);
+  assert.throws(() => runtime.dispatchEvent("Missing", { id: 73, name: "Ali" }),
+    error => error.code === "QX_VM_UNKNOWN_EVENT");
+  assert.throws(() => runtime.dispatchEvent("UserCreated", { id: "73", name: "Ali" }),
+    error => error.code === "QX_VM_EVENT_PAYLOAD");
+  assert.throws(() => runtime.dispatchEvent("UserCreated", { id: 73 }),
+    error => error.code === "QX_VM_EVENT_PAYLOAD");
+});
+
+test("Web build exposes only an explicit host dispatch API for QIR 2.4", () => {
+  const assets = buildWebProject(validSource);
+  assert.equal(assets.metadata.qirVersion, "2.4");
+  assert.match(assets.files["app.js"], /window\.qxRuntime/);
+  assert.match(assets.files["app.js"], /dispatchEvent/);
+  assert.doesNotMatch(assets.files["app.js"], /addEventListener\(["'](?:click|load|message|online|offline)/);
+});
+
+test("QIR 2.4 rejects malformed or unversioned EVENT/TRIGGER metadata", () => {
+  const qir = lowerToQIR(parse(validSource), analyze(parse(validSource)));
+  const malformed = structuredClone(qir);
+  malformed.trigger_metadata_v1[0].event_id = "missing";
+  assert.ok(validateQIR(malformed).some(item => item.code === "QIR_E_EVENT_TRIGGER_SCHEMA"));
+  const unversioned = structuredClone(qir);
+  delete unversioned.event_metadata_v1;
+  delete unversioned.trigger_metadata_v1;
+  unversioned.event_metadata = [];
+  assert.ok(validateQIR(unversioned).some(item => item.code === "QIR_E_TRIGGER_VERSION_GATE"));
 });
