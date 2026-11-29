@@ -334,7 +334,7 @@ function createQIRExecution(module, options = {}) {
             if (!isPermissionGranted(action, grantedPermissions))
               throw runtimeError("QX_VM_ACTION_PERMISSION_DENIED", "Host did not grant the required action permission", instruction, context);
             const args = op.arguments ?? [];
-            if (action.handler === "UI.SHOW" && args.length === 1 && ["1.9", "2.0"].includes(module.version)) {
+            if (action.handler === "UI.SHOW" && args.length === 1 && ["1.9", "2.0", "2.4"].includes(module.version)) {
               outputs.push(Object.freeze({ component: "SHOW", value: cloneValue(readValue(frame, args[0], instruction)), source: instruction.source }));
               break;
             }
