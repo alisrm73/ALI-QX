@@ -1,6 +1,6 @@
 # Group 10 — Detailed Executable Contracts V1 (Decision Draft)
 
-**Status:** DRAFT — proposed concrete defaults for owner review; not yet approved for source implementation.  
+**Status:** APPROVED — owner approved all six decisions in Section 14; implementation proceeds in staged slices.  
 **Branch:** `audit/geometric-language-alignment`  
 **Scope:** Group 10 only: CALL `⌘`, MODULE `⌬`, COMPONENT `⌭`, FUNCTION `⌮`, EVENT `⌯`, TRIGGER `⌰`.  
 **Parent architectural decision:** Group 10 direction approved and recorded in commit `6329552d273d9b58672159ec01d4997f53307c5d`.
@@ -14,7 +14,7 @@ The owner approved the architectural direction:
 - EVENT is declaration-only in the initial slice.
 - TRIGGER remains deferred until its source, conditions, timing, cancellation, permissions, and resource limits are specified.
 
-This document proposes concrete V1 defaults to close the remaining semantic gaps. **None of the proposed signatures, arities, scopes, type restrictions, or AST/QIR mappings below becomes binding until the owner approves this document or a named section.** No source implementation is authorized by this draft alone.
+The owner approved all six concrete defaults in Section 14. These signatures, arities, scopes, and restrictions are binding for the V1 Group 10 implementation. Implementation remains staged: FUNCTION/CALL first, then MODULE, COMPONENT, and EVENT; TRIGGER remains blocked. QIR changes are permitted only when existing instructions support the approved call/return contract or a separately versioned QIR proposal is approved.
 
 ## 2. Shared rules
 
@@ -297,9 +297,9 @@ All invalid forms must be rejected before QIR. Tests must prove that invalid Gro
 
 Each successful implementation slice receives its own independent commit and evidence record. Do not merge to `main`, deploy, or publish.
 
-## 14. Owner decisions requested
+## 14. Approved owner decisions
 
-Please approve or amend these concrete defaults:
+The owner approved these concrete defaults as written:
 
 1. FUNCTION: three arguments `(name, parameter RecordLiteral, return-type StringLiteral)`, required body, top-level only, no overloads/nesting/recursion.
 2. CALL: expression-only; first argument is function Identifier; remaining arguments are positional expressions; exact type/arity match; same-module static resolution.
@@ -308,4 +308,4 @@ Please approve or amend these concrete defaults:
 5. EVENT: event Identifier plus payload RecordLiteral; declaration-only metadata; no dispatch or subscriptions.
 6. TRIGGER: blocked and rejected before QIR until a separate full contract is approved.
 
-A reply of “اعتمد البنود 1–6” approves these defaults as written. Any numbered edits can be stated explicitly. Source implementation begins only after this detailed contract is approved.
+Approval confirmation received: “نعتمد”. All six items above are approved without amendments. The implementation sequence and gates in Section 13 remain binding; approval does not authorize TRIGGER execution or unversioned QIR changes.
