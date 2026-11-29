@@ -660,7 +660,7 @@ export function analyze(program) {
       if (integrationAnalysis.consumed.has(node)) continue;
       if (securityAnalysis.consumed.has(node)) continue;
       if (uiParent && !(node.type === "GeometricStatement" && node.group === "INTERFACE_DESIGN")) {
-        report("QX3070", "Only PANEL and BLOCK declarations are allowed inside a static UI tree", node);
+        report("QX3070", "Only approved UI declarations are allowed inside a static UI tree", node);
         continue;
       }
       // Geometric statements without approved semantic contracts are rejected
@@ -727,8 +727,34 @@ export function analyze(program) {
             if (args.length !== 0) report("QX3070", "SCREEN expects no arguments", node);
             if (!hasBody) report("QX3070", "SCREEN requires a body", node);
             if (hasBody) block(node.body, scope, fn, "SCREEN");
+          } else if (node.symbol === "WINDOW") {
+            if (uiParent !== "SCREEN") report("QX3070", "WINDOW is allowed only as a direct child of SCREEN", node);
+            if (args.length !== 2 || args[0]?.type !== "Identifier") {
+              report("QX3070", "WINDOW expects an Identifier id and a TXT title expression", node);
+              args.forEach((arg, index) => { if (index > 0) expression(arg, scope); });
+            } else {
+              if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(args[0].name)) report("QX3074", "UI node id must match the host component ID format", args[0]);
+              else if (uiIds.has(args[0].name)) report("QX3071", "Duplicate UI node id: " + args[0].name, args[0]);
+              else uiIds.add(args[0].name);
+              constrain(expression(args[1], scope), ["TXT"], args[1], "QX3072", "WINDOW title must be TXT");
+            }
+            if (!hasBody || node.body.length === 0) report("QX3070", "WINDOW requires a non-empty body", node);
+            if (hasBody) block(node.body, scope, fn, "WINDOW");
+          } else if (node.symbol === "LAYOUT") {
+            if (uiParent !== "SCREEN") report("QX3070", "LAYOUT is allowed only as a direct child of SCREEN", node);
+            if (args.length !== 2 || args[0]?.type !== "Identifier" || args[1]?.type !== "StringLiteral" ||
+                !["ROW", "COLUMN"].includes(args[1]?.value)) {
+              report("QX3070", 'LAYOUT expects (Identifier id, "ROW" or "COLUMN")', node);
+              args.forEach((arg, index) => { if (index > 1) expression(arg, scope); });
+            } else {
+              if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(args[0].name)) report("QX3074", "UI node id must match the host component ID format", args[0]);
+              else if (uiIds.has(args[0].name)) report("QX3071", "Duplicate UI node id: " + args[0].name, args[0]);
+              else uiIds.add(args[0].name);
+            }
+            if (!hasBody || node.body.length === 0) report("QX3070", "LAYOUT requires a non-empty body", node);
+            if (hasBody) block(node.body, scope, fn, "LAYOUT");
           } else if (node.symbol === "PANEL") {
-            if (!uiParent || !["SCREEN", "PANEL"].includes(uiParent)) report("QX3070", "PANEL is allowed only inside SCREEN or PANEL", node);
+            if (!uiParent || !["SCREEN", "PANEL", "WINDOW", "LAYOUT"].includes(uiParent)) report("QX3070", "PANEL is allowed only inside SCREEN, PANEL, WINDOW, or LAYOUT", node);
             if (args.length !== 1 || args[0]?.type !== "Identifier") report("QX3070", "PANEL expects exactly one Identifier id", node);
             else if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(args[0].name)) report("QX3074", "UI node id must match the host component ID format", args[0]);
             else if (uiIds.has(args[0].name)) report("QX3071", "Duplicate UI node id: " + args[0].name, args[0]);
@@ -736,7 +762,7 @@ export function analyze(program) {
             if (!hasBody) report("QX3070", "PANEL requires a body", node);
             if (hasBody) block(node.body, scope, fn, "PANEL");
           } else if (node.symbol === "BLOCK") {
-            if (!uiParent || !["SCREEN", "PANEL"].includes(uiParent)) report("QX3070", "BLOCK is allowed only inside SCREEN or PANEL", node);
+            if (!uiParent || !["SCREEN", "PANEL", "WINDOW", "LAYOUT"].includes(uiParent)) report("QX3070", "BLOCK is allowed only inside SCREEN, PANEL, WINDOW, or LAYOUT", node);
             if (args.length !== 2 || args[0]?.type !== "Identifier") {
               report("QX3070", "BLOCK expects an Identifier id and a TXT expression", node);
             } else {
