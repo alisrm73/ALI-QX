@@ -60,3 +60,25 @@ Relevant repair commits:
 
 This evidence closes the MODULE semantic-validation slice only. It does not claim that COMPONENT or EVENT is implemented, that Group 10 is complete, or that the full QX Core regression suite has passed after these changes. TRIGGER remains intentionally deferred under the approved contract. No merge to `main`, deployment, or publication was performed.
 
+## COMPONENT registry precondition audit — implementation blocked pending contract clarification
+
+**Audited source HEAD:** `399c0afd214febd2f6b2d7006920a8edb4448d4b`  
+**Scope:** Read-only inspection of the in-scope QX Core registry implementation, public exports, registry tests, and approved Group 10 COMPONENT contract. No source files were changed.
+
+Confirmed existing registry model:
+- `createUIComponentRegistry()` exposes read-only `resolve(type, contractVersion, registryRelease)`, `getRelease(registryRelease)`, `listReleases(type, registryRelease)`, and `createSnapshot(registryRelease)`.
+- Exact resolution requires the three-part tuple `(type, contractVersion, registryRelease)`; an unavailable exact tuple throws `QXUIRegistryError` with `QX_UI_RELEASE_UNAVAILABLE`.
+- Registry snapshots and resolved records are immutable; the tests verify exact version resolution, immutable snapshots, and no silent fallback.
+- `getUIComponentRegistry()` is publicly exported and returns the host's immutable records, including `type`, `contractVersion`, `registryRelease`, and `schemaDigest`. It returns a list, not a resolver.
+- The host currently has two registry releases. In particular, `UI.CONTAINER@1.0.0` exists in both `ui-registry-1.0.0` and `ui-registry-1.1.0`; therefore `(type, pinnedVersion)` alone is not a unique registry identity.
+
+**Blocking contract mismatch:** the approved Group 10 signature `⌭(componentName, registryKey, pinnedVersion)` defines the second argument only as a StringLiteral identifying an existing registry entry, but it does not define a canonical `registryKey` schema or how that key supplies the required `registryRelease`. The current registry has no `registryKey` field or two-argument exact resolver. Inferring a composite key or silently selecting a registry release would invent semantics and could resolve a different immutable release.
+
+**No COMPONENT source implementation was made.** This is the explicit stop condition in Section 7.3 of the approved contract, not an implementation failure.
+
+Owner decision required before implementation. The contract must choose one exact mapping:
+1. Define `registryKey` as a canonical composite that unambiguously contains both component `type` and `registryRelease`, with a specified parser/format; keep the three-argument declaration and resolve the tuple `(type, pinnedVersion, registryRelease)`; or
+2. Amend the declaration to carry `type`, `pinnedVersion`, and `registryRelease` as distinct literal arguments (four arguments including the local alias).
+
+Do not implement COMPONENT until one mapping is explicitly approved. This audit does not alter the approved contract, registry, lifecycle, versioning, or rollback behavior.
+
