@@ -1033,12 +1033,14 @@ class ModuleLowerer {
        Object.values(node).some(containsTransform));
     this.usesTransform = containsTransform(program);
     this.usesAction = containsSymbol(program, ["ACTION"]);
+    // QIR 2.3 inherits the explicit global mutability field introduced in QIR 1.5.
+    this.usesGroup9 = containsSymbol(program, ["INPUT", "OUTPUT", "READ", "WRITE", "DISPLAY", "RECEIVE"]);
     const containsAdaptedSymbol = (node, symbol) => Array.isArray(node) ? node.some(item => containsAdaptedSymbol(item, symbol)) :
       !!node && typeof node === "object" && (node.geometricSymbol === symbol || Object.values(node).some(value => containsAdaptedSymbol(value, symbol)));
     this.usesRepeat = containsAdaptedSymbol(program, "REPEAT");
     this.usesHalt = containsAdaptedSymbol(program, "EXIT");
     this.usesStaticUI = containsSymbol(program, ["SCREEN"]);
-    this.usesImmutable = this.usesRecord || this.usesStaticUI || this.usesTransform || this.usesAction || this.usesRepeat || this.usesHalt || containsSymbol(program, ["VALUE"]);
+    this.usesImmutable = this.usesRecord || this.usesStaticUI || this.usesTransform || this.usesAction || this.usesRepeat || this.usesHalt || this.usesGroup9 || containsSymbol(program, ["VALUE"]);
     this.collectFunctions();
     this.collectGlobals();
   }
