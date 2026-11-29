@@ -1418,7 +1418,7 @@ export function validateQIR(module) {
             operation === "WRITE" ? argumentTypes[0] === "TXT" && argumentTypes[1] !== undefined :
             operation === "INPUT" ? true :
             ["OUTPUT", "DISPLAY"].includes(operation) ? argumentTypes[0] !== undefined : false;
-          if (module.version !== "2.3" || !["INPUT", "OUTPUT", "READ", "WRITE", "DISPLAY", "RECEIVE"].includes(operation) ||
+          if (!["2.3", "2.4"].includes(module.version) || !["INPUT", "OUTPUT", "READ", "WRITE", "DISPLAY", "RECEIVE"].includes(operation) ||
               !Array.isArray(args) || args.length !== expectedArgs || !argumentTypesMatch ||
               Object.keys(op).sort().join(",") !== expectedKeys || inst.result || inst.type) {
             report("QIR_E_IO_SCHEMA", "IO_CALL requires QIR 2.3 and an exact operation-specific schema", inst.source);
