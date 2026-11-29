@@ -306,7 +306,7 @@ The owner approved these concrete defaults as written:
 1. FUNCTION: three arguments `(name, parameter RecordLiteral, return-type StringLiteral)`, required body, top-level only, no overloads/nesting/recursion.
 2. CALL: expression-only; first argument is function Identifier; remaining arguments are positional expressions; exact type/arity match; same-module static resolution.
 3. MODULE: optional single top-level Identifier; distinct from ORIGIN; metadata-only; no loader or cross-module resolution.
-4. COMPONENT: three arguments `(alias Identifier, registry-key StringLiteral, pinned-version StringLiteral)`; declaration-only reference to an existing registry entry; no instantiation or lifecycle mutation.
+4. COMPONENT: four arguments `(alias Identifier, componentType StringLiteral, pinnedVersion StringLiteral, registryRelease StringLiteral)`; exact read-only resolution by `(componentType, pinnedVersion, registryRelease)`; declaration-only metadata; no instantiation or lifecycle mutation.
 5. EVENT: event Identifier plus payload RecordLiteral; declaration-only metadata; no dispatch or subscriptions.
 6. TRIGGER: blocked and rejected before QIR until a separate full contract is approved.
 
