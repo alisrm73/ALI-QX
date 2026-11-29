@@ -221,10 +221,11 @@ test("Web TRIGGER host dispatch works without a window global", () => {
     getElementById: id => nodes.get(id) ?? null,
     createElement: () => makeNode()
   };
-  const context = { document };
-  vm.runInNewContext(assets.files["app.js"], context);
+  const context = vm.createContext({ document });
+  vm.runInContext(assets.files["app.js"], context);
   assert.equal(typeof context.qxRuntime?.dispatchEvent, "function");
-  assert.doesNotThrow(() => context.qxRuntime.dispatchEvent("UserCreated", { id: 73, name: "Ali" }));
+  const payload = vm.runInContext('({ id: 73, name: "Ali" })', context);
+  assert.doesNotThrow(() => context.qxRuntime.dispatchEvent("UserCreated", payload));
 });
 
 test("QIR 2.4 rejects malformed or unversioned EVENT/TRIGGER metadata", () => {
