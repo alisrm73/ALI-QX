@@ -763,6 +763,7 @@ export function analyze(program) {
               else if (uiIds.has(args[0].name)) report("QX3071", "Duplicate UI node id: " + args[0].name, args[0]);
               else uiIds.add(args[0].name);
               constrain(expression(args[1], scope), ["TXT"], args[1], "QX3072", "BUTTON label must be TXT");
+              if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(args[2].name)) report("QX3075", "BUTTON EVENT name must be a bounded QX Identifier", args[2]);
               const event = eventMetadata.find(item => item.name === args[2].name);
               if (!event) report("QX3075", "BUTTON event must resolve to a valid same-module EVENT", args[2]);
               else if (event.payload.length !== 0) report("QX3075", "BUTTON V1 requires an EVENT with an empty payload", args[2]);
