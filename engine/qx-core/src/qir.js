@@ -29,7 +29,7 @@ function opTree(input) {
     if (node.type === "UI.TEXT_BLOCK" && (node.children.length !== 1 || node.children.some(child => child?.kind !== "text"))) valid = false;
     if (["UI.CONTAINER", "UI.WINDOW", "UI.LAYOUT"].includes(node.type) && node.children.some(child => child?.kind !== "component")) valid = false;
     if (["UI.WINDOW", "UI.LAYOUT"].includes(node.type) &&
-        node.children.some(child => !["UI.CONTAINER", "UI.TEXT_BLOCK"].includes(child?.type))) valid = false;
+        (node.children.length === 0 || node.children.some(child => !["UI.CONTAINER", "UI.TEXT_BLOCK"].includes(child?.type)))) valid = false;
     for (const child of node.children) visit(child, depth + 1);
   };
   if (!exact(input, ["schema", "version", "children"]) || input.schema !== "QX.UI.TREE" || input.version !== "1.0" || !Array.isArray(input.children)) valid = false;
