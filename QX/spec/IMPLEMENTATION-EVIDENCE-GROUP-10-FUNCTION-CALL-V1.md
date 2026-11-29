@@ -82,3 +82,49 @@ Owner decision required before implementation. The contract must choose one exac
 
 Do not implement COMPONENT until one mapping is explicitly approved. This audit does not alter the approved contract, registry, lifecycle, versioning, or rollback behavior.
 
+
+
+## COMPONENT exact registry resolution — implementation and regression evidence
+
+**Owner-approved signature:** `⌭(componentName, componentType, pinnedVersion, registryRelease)`  
+**Validated source HEAD:** `19a2291fefbd5124e82a1f37d8033d9b6d329cee`  
+**Evidence date:** 2026-11-30  
+**Environment:** Termux on Android; Node.js version was not included in the supplied output.
+
+The owner selected the explicit four-argument mapping so the declaration supplies the exact registry identity required by the existing read-only resolver: `(type, contractVersion, registryRelease)`. This supersedes the earlier open mapping question in the registry audit above.
+
+The implementation:
+- Adapts COMPONENT declarations while preserving the parser AST and original geometric source metadata.
+- Resolves the exact component type, pinned contract version, and registry release through the existing registry model.
+- Records compile-time metadata only; it does not instantiate, mutate, upgrade, or replace registry components.
+- Rejects malformed declarations, unavailable exact tuples, duplicate aliases, and nested declarations.
+
+### Focused test result
+
+The owner supplied the successful rerun of `node --test test/group-10-components.test.js`:
+
+- Tests: 6
+- Passed: 6
+- Failed: 0
+- Cancelled: 0
+- Skipped: 0
+- Todo: 0
+- Duration: 574.134077 ms
+
+An earlier focused run had 5 passes and 1 failure: the valid COMPONENT case received Group 1 ORIGIN diagnostics (`QX3130` and `QX3131`). The subsequent supplied rerun passed all six cases. No claim is made here about a specific intervening source change because none was included in the supplied evidence.
+
+### Full QX Core regression result
+
+After the successful focused rerun, the owner supplied the full `npm test` summary:
+
+- Tests: 586
+- Passed: 586
+- Failed: 0
+- Cancelled: 0
+- Skipped: 0
+- Todo: 0
+- Duration: 8999.121685 ms
+
+This records a successful full-suite run against the local source state pulled at `19a2291fefbd5124e82a1f37d8033d9b6d329cee`. The branch subsequently advanced independently; the test result is not attributed to later commits.
+
+This closes the COMPONENT implementation and validation slice at the recorded source HEAD. It does not claim that EVENT is implemented or that all of Group 10 is complete. TRIGGER remains intentionally deferred and must be rejected before QIR under the approved contract. No merge to `main`, deployment, or publication was performed.
