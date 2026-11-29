@@ -112,7 +112,9 @@ test("Web build exposes only an explicit host dispatch API for QIR 2.4", () => {
   assert.equal(assets.metadata.qirVersion, "2.4");
   assert.match(assets.files["app.js"], /window\.qxRuntime/);
   assert.match(assets.files["app.js"], /dispatchEvent/);
-  assert.doesNotMatch(assets.files["app.js"], /addEventListener\(["'](?:click|load|message|online|offline)/);
+  assert.equal((assets.files["app.js"].match(/addEventListener/g) || []).length, 1);
+  assert.match(assets.files["app.js"], /runButton\\.addEventListener\\("click",run\\)/);
+  assert.doesNotMatch(assets.files["app.js"], /setTimeout|setInterval|new EventSource|new WebSocket/);
 });
 
 test("QIR 2.4 rejects malformed or unversioned EVENT/TRIGGER metadata", () => {
