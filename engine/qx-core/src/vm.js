@@ -311,7 +311,8 @@ function createQIRExecution(module, options = {}) {
                 if (value.length > 10000 || (totalText += value.length) > 50000) throw runtimeError("QX_VM_UI_TREE_TEXT_LIMIT", "UI tree text limit exceeded", instruction, context);
                 return { kind: "text", value };
               }
-              return { kind: "component", id: node.id, type: node.type, version: node.version, props: {}, children: node.children.map(child => materialize(child, depth + 1)) };
+              const props = node.type === "UI.WINDOW" ? { title: ensureString(readValue(frame, node.props.titleRef, instruction), instruction, frame) } : node.props;
+              return { kind: "component", id: node.id, type: node.type, version: node.version, props, children: node.children.map(child => materialize(child, depth + 1)) };
             };
             const tree = { schema: op.tree.schema, version: op.tree.version, children: op.tree.children.map(child => materialize(child, 1)) };
             const json = JSON.stringify(tree);
