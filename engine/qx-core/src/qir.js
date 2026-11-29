@@ -1194,7 +1194,7 @@ function validEventTriggerMetadata(module) {
         typeof event.id !== "string" || !event.id ||
         typeof event.name !== "string" || !event.name ||
         eventIds.has(event.id) || eventNames.has(event.name) ||
-        !Array.isArray(event.payload)) return false;
+        !Array.isArray(event.payload) || event.payload.length > 10000) return false;
     eventIds.add(event.id);
     eventNames.add(event.name);
     const fieldNames = new Set();
