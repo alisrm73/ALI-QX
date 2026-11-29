@@ -264,10 +264,10 @@ The working branch now contains the complete candidate implementation across AST
 - Semantic analysis resolves one same-module EVENT and one same-module geometric FUNCTION, validates exact parameter names and types independent of parameter order, and rejects duplicate bindings, malformed declarations, unresolved names, and nested TRIGGER declarations.
 - QIR 2.4 carries deterministic `event_metadata_v1` and `trigger_metadata_v1` metadata. The validator rejects unversioned metadata, malformed schemas, duplicate parameter names, invalid payload types, and handlers that can yield through asynchronous host operations.
 - VM exports `createQIRRuntime` with explicit synchronous `dispatchEvent`, exact RECORD payload validation, bounded safe cloning of nested LIST/RECORD values, circular/accessor rejection, same-event re-entrancy rejection, and a shared dispatch-depth counter enforced against the existing `maxCallDepth` limit; handler function calls continue to consume that same execution-depth budget.
-- Static Web builds expose `window.qxRuntime.dispatchEvent` as an explicit host boundary after the program is run, with matching bounded payload cloning and validation. No automatic EVENT source, timer, queue, polling, or TRIGGER listener is registered; the existing Run-button listener remains a UI control.
+- Static Web builds expose `host.qxRuntime.dispatchEvent` as an explicit host boundary after the program is run. The generated runtime selects `window` in browsers and `globalThis` in non-browser hosts, preserving the same bounded payload cloning and validation without requiring a `window` global. No automatic EVENT source, timer, queue, polling, or TRIGGER listener is registered; the existing Run-button listener remains a UI control.
 - The focused regression file now contains 18 test cases covering semantic checks, QIR 2.4 metadata/round-trip, malformed metadata, VM dispatch, and Web API generation.
 
-**Validation status:** source and tests are committed to the working branch, but the focused and full test suites have not yet been executed. Therefore QIR 2.4 and TRIGGER remain unvalidated and must not be merged, published, or treated as released functionality.
+**Validation status (2026-11-30):** the owner-provided Termux run of the complete QX Core suite passed at commit `a663efd0473b9d91d79013edddfdcb422c8e87eb`: 614 tests passed, 0 failed, duration `9280.330494 ms`. This includes the regression proving Web TRIGGER host dispatch works without a `window` global. No Node.js version was included in this run output. The result validates the current branch implementation; it does not authorize merge, publication, deployment, or release.
 
 ## 10. Cross-symbol namespaces and ordering
 
@@ -363,5 +363,9 @@ Approval confirmation received: “نعتمد”. All six items above are approv
 ## Validation execution
 
 - The complete QX Core test suite is configured to run on pushes to `audit/geometric-language-alignment` through `.github/workflows/geometric-language-validation.yml`.
-- Validation trigger commit: pending.
-- Runtime and test totals: pending workflow result; do not treat as passed until the run completes successfully.
+- Termux validation commit: `a663efd0473b9d91d79013edddfdcb422c8e87eb`.
+- Command: `npm test` (complete QX Core suite).
+- Result supplied from the project Termux environment: **614 passed, 0 failed, 0 cancelled, 0 skipped, 0 todo**.
+- Duration: `9280.330494 ms`.
+- Node.js version: not included in the supplied output; intentionally not inferred.
+- The GitHub Actions workflow was configured, but no Actions run result is recorded here; the validation evidence above is the actual Termux test output.
