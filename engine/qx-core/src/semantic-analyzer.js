@@ -576,6 +576,10 @@ export function analyze(program) {
       // Geometric statements without approved semantic contracts are rejected
       // uniformly, regardless of whether the adapter specialized their AST type.
       if (node.type === "GeometricStatement" || node.syntaxType === "GeometricStatement") {
+        if (node.type === "ModuleDeclaration" || node.geometricSymbol === "MODULE") {
+          report("QX3183", "MODULE declarations are allowed only at module top level", node);
+          continue;
+        }
         if (node.group === "EXECUTION_PROCESSING") {
           if (node.symbol === "EXECUTE") {
             execute(node, scope);
