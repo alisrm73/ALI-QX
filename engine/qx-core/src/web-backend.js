@@ -389,11 +389,12 @@ const runButton=document.getElementById("qx-run-button");
 function run() {
   if(typeof root.replaceChildren==="function")root.replaceChildren();
   else if(Array.isArray(root.children))root.children.length=0;
-  delete window.qxRuntime;
+  const host = typeof window === "undefined" ? globalThis : window;
+  delete host.qxRuntime;
   status.textContent="Running QX program…";
   try {
     const result=runProgram(module, combiningClassEntries, uiLock, uiRegistry, grantedPermissions, actionDefinitions);
-    if(module.version==="2.4")window.qxRuntime=Object.freeze({dispatchEvent:(eventName,payload)=>result.dispatchEvent(eventName,payload)});
+    if(module.version==="2.4")host.qxRuntime=Object.freeze({dispatchEvent:(eventName,payload)=>result.dispatchEvent(eventName,payload)});
     status.textContent="Execution completed";
     for(const item of result.outputs||[]){
       if(item.component==="TEXT"){
