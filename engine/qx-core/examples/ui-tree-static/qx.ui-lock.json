@@ -29,7 +29,7 @@
     {
       "type": "UI.LAYOUT",
       "contractVersion": "1.0.0",
-      "schemaDigest": "sha256:3ba044f6b23eddc367d542d4db4a4279176fc4c839d0dc6ed48fa1405406807a",
+      "schemaDigest": "sha256:7d034067f232632c55bcbbcbb55073ee302cbf82f8a240547b9ed99a315369b2",
       "registryRelease": "ui-registry-1.2.0"
     },
     {
