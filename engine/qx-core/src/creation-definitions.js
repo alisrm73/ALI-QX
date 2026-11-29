@@ -356,8 +356,118 @@ export function analyzeCreationDefinitions(program) {
     }
   }
 
+
+  const stableNameOrder = (a, b) =>
+    a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+
+  const stableId = (kind, name) =>
+    `g1:${kind}:${encodeURIComponent(name)}`;
+
+  const sourceOrder = (type, name) =>
+    origin.body.findIndex(node =>
+      node?.type === type &&
+      node.args?.[0]?.name === name
+    );
+
+  const formIds = new Map(
+    declarations.forms.map(item => [
+      item.name,
+      stableId("FORM", item.name)
+    ])
+  );
+
+  const coreIds = new Map(
+    declarations.cores.map(item => [
+      item.name,
+      stableId("CORE", item.name)
+    ])
+  );
+
+  const seedIds = new Map(
+    declarations.seeds.map(item => [
+      item.name,
+      stableId("SEED", item.name)
+    ])
+  );
+
+  const declarationsV2 = {
+    schema_version: "2.2",
+
+    origin: {
+      id: stableId("ORIGIN", declarations.origin),
+      name: declarations.origin,
+      source_order: topLevel.indexOf(origin)
+    },
+
+    forms: declarations.forms
+      .map(item => ({
+        id: formIds.get(item.name),
+        name: item.name,
+        fields: item.fields.map(field => ({ ...field })),
+        source_order: sourceOrder(NODE_TYPES.FORM, item.name)
+      }))
+      .sort((a, b) => a.target < b.target ? -1 : a.target > b.target ? 1 : 0),
+
+    cores: declarations.cores
+      .map(item => ({
+        id: coreIds.get(item.name),
+        name: item.name,
+        form: item.form,
+        form_id: formIds.get(item.form) ?? null,
+        source_order: sourceOrder(NODE_TYPES.CORE, item.name)
+      }))
+      .sort(stableNameOrder),
+
+    seeds: declarations.seeds
+      .map(item => ({
+        id: seedIds.get(item.name),
+        name: item.name,
+        core: item.core,
+        core_id: coreIds.get(item.core) ?? null,
+        source_order: sourceOrder(NODE_TYPES.SEED, item.name)
+      }))
+      .sort(stableNameOrder),
+
+    root: declarations.root === null ? null : {
+      id: stableId("ROOT", declarations.root),
+      seed: declarations.root,
+      seed_id: seedIds.get(declarations.root) ?? null,
+      source_order: sourceOrder(NODE_TYPES.ROOT, declarations.root)
+    },
+
+    identities: declarations.identities
+      .map(item => {
+        const targetId =
+          coreIds.get(item.target) ??
+          seedIds.get(item.target) ??
+          null;
+
+        const targetKind = coreIds.has(item.target)
+          ? "CORE"
+          : seedIds.has(item.target)
+            ? "SEED"
+            : null;
+
+        return {
+          id: stableId("IDENTITY", item.target),
+          target: item.target,
+          target_kind: targetKind,
+          target_id: targetId,
+          value: { ...item.value },
+          identity_key:
+            `${item.value.type}:${String(item.value.value)}`,
+          source_order: origin.body.findIndex(node =>
+            node?.type === NODE_TYPES.IDENTITY &&
+            node.args?.[0]?.name === item.target
+          )
+        };
+      })
+      .sort((a, b) => a.target < b.target ? -1 : a.target > b.target ? 1 : 0)
+  };
+
   return {
     declarations,
+    declarationsV2,
     diagnostics,
     consumed
   };

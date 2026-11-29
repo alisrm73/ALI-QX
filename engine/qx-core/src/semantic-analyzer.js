@@ -784,6 +784,7 @@ export function analyze(program) {
   return {
     type: "SemanticAnalysis", valid: diagnostics.length === 0, diagnostics,
     creation_definitions: creationAnalysis.declarations,
+    creation_definitions_v2: creationAnalysis.declarationsV2 ?? null,
     symbols: [...moduleScope.symbols.values()].map(({ name, cell, kind, location }) => ({ name, type: typeOf(cell), kind, location })),
     functions: [...functions.values()].map(fn => ({ name: fn.node.name, parameters: fn.params.map(p => ({ name: p.node.name, type: typeOf(p.cell) })), returnType: typeOf(fn.result), kind: typeOf(fn.result) === "NULL" ? "procedure" : "function" }))
   };
