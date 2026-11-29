@@ -10,8 +10,9 @@ import {
   validateQIR
 } from "../src/index.js";
 
-const source = `△() {
-  ◫(details, "Account details") {
+const source = `DATA.CREATE(windowTitle, "Account details")
+△() {
+  ◫(details, windowTitle) {
     ▱(profile) {
       ▰(name, "Ali")
     }
@@ -20,6 +21,9 @@ const source = `△() {
     ▱(content) {
       ▰(status, "Active")
     }
+  }
+  ▤(sideColumn, "COLUMN") {
+    ▰(note, "Vertical content")
   }
 }`;
 
@@ -34,11 +38,12 @@ function compile(input) {
 
 test("WINDOW and LAYOUT preserve their geometric symbols and parse as UI declarations", () => {
   const ast = parse(source);
-  const screen = ast.body[0];
+  const screen = ast.body.find(node => node.symbol === "SCREEN");
   assert.equal(screen.symbol, "SCREEN");
-  assert.deepEqual(screen.body.map(node => node.symbol), ["WINDOW", "LAYOUT"]);
+  assert.deepEqual(screen.body.map(node => node.symbol), ["WINDOW", "LAYOUT", "LAYOUT"]);
   assert.equal(screen.body[0].glyph, "◫");
   assert.equal(screen.body[1].glyph, "▤");
+  assert.equal(screen.body[2].glyph, "▤");
 });
 
 test("WINDOW and LAYOUT compile to pinned static UI component tree data", () => {
@@ -47,7 +52,7 @@ test("WINDOW and LAYOUT compile to pinned static UI component tree data", () => 
   const result = runQIR(qir, { uiLock });
   assert.equal(result.outputs.length, 1);
   assert.equal(result.outputs[0].component, "TREE");
-  const [windowNode, layoutNode] = result.outputs[0].tree.children;
+  const [windowNode, layoutNode, columnNode] = result.outputs[0].tree.children;
   assert.equal(windowNode.type, "UI.WINDOW");
   assert.equal(windowNode.props.title, "Account details");
   assert.equal(windowNode.children[0].type, "UI.CONTAINER");
@@ -55,6 +60,8 @@ test("WINDOW and LAYOUT compile to pinned static UI component tree data", () => 
   assert.equal(layoutNode.type, "UI.LAYOUT");
   assert.deepEqual(layoutNode.props, { direction: "ROW" });
   assert.equal(layoutNode.children[0].type, "UI.CONTAINER");
+  assert.equal(columnNode.type, "UI.LAYOUT");
+  assert.deepEqual(columnNode.props, { direction: "COLUMN" });
 });
 
 test("browser build includes host-controlled Window and Layout renderers", () => {
