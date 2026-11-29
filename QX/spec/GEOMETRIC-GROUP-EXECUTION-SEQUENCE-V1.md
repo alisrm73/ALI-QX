@@ -3,7 +3,7 @@
 **Date:** 2026-11-29  
 **Repository:** `alisrm73/ALI-QX`  
 **Working branch:** `audit/geometric-language-alignment`  
-**Current branch HEAD after Group 8 closure documentation:** `3a1652bd815c9df910cc6bbf810a12a0078d027d`  
+**Group 8 closure checkpoint immediately before this sequence reconciliation:** `3a1652bd815c9df910cc6bbf810a12a0078d027d`  
 **Status:** Groups 9, 1, 6, and 8 are closed within their recorded scopes on owner-supplied Termux test evidence. Tested commit SHA and Node.js version are recorded only where the supplied output included them; omitted values are not inferred.
 
 ## 1. Purpose and boundaries
@@ -14,7 +14,7 @@ The current branch and its existing work are preserved. No change to the geometr
 
 ## 2. Audit findings that determine the order
 
-1. The working branch currently points to `3a1652bd815c9df910cc6bbf810a12a0078d027d` (`docs(qx): close Group 8 metadata verification checkpoint`).
+1. The Group 8 closure checkpoint was committed as `3a1652bd815c9df910cc6bbf810a12a0078d027d` (`docs(qx): close Group 8 metadata verification checkpoint`); this sequence reconciliation follows that checkpoint.
 2. The owner subsequently supplied a full `qx-core` test result for Group 9 verification: 568 tests, 568 passed, 0 failed, 0 cancelled, 0 skipped, 0 todo; duration 10075.463185 ms. The run includes the Group 9 regression tests. The pasted output did not include Node.js version, exact command line, or tested commit SHA, and no CI result is claimed. The result is recorded in `GEOMETRIC-GROUP-9-INPUT-OUTPUT-IMPLEMENTATION.md`.
 3. Group 1 Creation & Definition implementation is present across the semantic analyzer, QIR metadata, and validators. A deterministic FORM metadata ordering defect was fixed in `e3a635080de3f4817e378eef20f87a9be2b7e65b`, with a regression test for multiple FORM declarations. The owner supplied a full `qx-core` result of 569/569 passing tests, zero failures/cancellations/skips/todos, duration 9035.86884 ms. The pasted test summary omitted the tested commit SHA and Node.js version; neither is inferred.
 4. Group 8 Security & Permissions is now closed within its implemented metadata-only boundary. The source recognizes all six declarations, validates their identifiers and duplicate/body constraints, emits QIR 2.2 descriptive metadata, and rejects malformed metadata. It does not authenticate, enforce permissions/access control, encrypt, or execute data validation. The owner-supplied latest full qx-core result passed 569/569 tests; the exact tested SHA and Node.js version were not included.
