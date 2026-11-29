@@ -31,7 +31,7 @@ Relevant implementation commit:
 
 - This evidence records successful regression tests; it does not claim that the entire Group 10 is complete.
 - MODULE, COMPONENT, and EVENT remain pending implementation and their own validation/evidence commits.
-- TRIGGER remains intentionally blocked and must be rejected before QIR under the approved contract.
+- TRIGGER semantic binding validation is implemented in a staged slice; lowering remains intentionally blocked before QIR until the versioned schema and VM/Web runtime boundary are complete.
 - No merge to `main`, deployment, or publication was performed.
 
 ## MODULE declaration validation evidence
@@ -152,3 +152,35 @@ The full suite includes the Group 10 EVENT implementation and its nine added tes
 
 This evidence supersedes the earlier pending-EVENT statements above. FUNCTION/CALL, MODULE, COMPONENT, and EVENT implementation/validation slices are now recorded. TRIGGER remains intentionally deferred and must be rejected before QIR under the approved contract. No merge to `main`, deployment, or publication was performed.
 
+
+
+## TRIGGER semantic binding slice — implementation committed, tests pending
+
+**Implementation branch:** `audit/geometric-language-alignment`  
+**Scope:** AST specialization, same-module EVENT/FUNCTION binding validation, QIR lowering gate, and focused regression tests.
+
+Commits:
+- `523708be2da6be91325d568d0f399618141cf045` — adapt geometric TRIGGER declarations to a specialized AST node.
+- `a6e80725856f9e9b3b49f589806af134d02b414c` — validate TRIGGER signature, EVENT/FUNCTION resolution, duplicate bindings, and payload field-name/type correspondence.
+- `4c9873387ebba6dd4e23fd28256325f720deb75d` — match handler parameters by field name rather than positional coincidence.
+- `99897557cff2f2b9b601a8ca958fa4e9f7265199` — reject TRIGGER before QIR and reject unsupported EVENT/TRIGGER QIR metadata.
+- `6f0cfdd88f36f9d0c0d56d7a21394b071a7a98bf` — extend the QIR gate to nested TRIGGER declarations.
+- `012bb9c5dbb4506ad471ade7c6c1d59469c59a4a` — add focused Group 10 TRIGGER tests.
+- `2549f5e3c3edbb67f9a3d225e9c0f5da2303eb9c` — simplify the malformed-body test fixture.
+
+Documentation:
+- `06641ae6db015c3b9c54655a10cdb18bca4a8d0a` — record the current TRIGGER implementation boundary in the approved contract document.
+
+Test status:
+- Added `engine/qx-core/test/group-10-triggers.test.js`.
+- Tests have **not yet been executed**. No pass count, runtime, Node.js version, or Termux result is asserted.
+- A GitHub Actions run was not available for the test commit.
+- Local network access to GitHub from the execution container was unavailable; this is not evidence of a source or test failure.
+
+Remaining implementation gates:
+- Dedicated versioned QIR schema and deterministic serialization.
+- Explicit VM runtime session with synchronous `dispatchEvent`, exact payload validation, re-entrancy rejection, and existing execution limits.
+- Matching Web host-dispatch boundary or explicit rejection until parity is proven.
+- Focused and full QX Core test execution, followed by verified evidence and a separate completion commit.
+
+No merge to `main`, deployment, or publication was performed.
