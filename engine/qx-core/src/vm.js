@@ -601,7 +601,7 @@ function createQIRExecution(module, options = {}) {
     };
     for (const field of event.payload) {
       const descriptor = descriptors[field.name];
-      if (!descriptor || !Object.hasOwn(descriptor, "value") ||
+      if (!descriptor || !Object.hasOwn(descriptor, "value") || !descriptor.enumerable ||
           typeOfValue(descriptor.value) !== field.type)
         throw new QXVMError("QX_VM_EVENT_PAYLOAD", "EVENT payload field has an invalid value or type: " + field.name);
     }
