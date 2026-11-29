@@ -31,6 +31,21 @@ function cloneAndAdapt(value) {
     };
   }
 
+  if (value.type === "GeometricCallExpression" &&
+      value.group === "CALLS_COMPONENTS" && value.symbol === "CALL") {
+    const args = Array.isArray(cloned.args) ? cloned.args : [];
+    return {
+      type: "CallExpression",
+      callee: args[0] ?? null,
+      args: args.slice(1),
+      geometricSymbol: "CALL",
+      geometricGlyph: value.glyph,
+      geometricArgs: args,
+      syntaxType: "GeometricCallExpression",
+      location: cloned.location
+    };
+  }
+
   if (value.type !== "GeometricStatement") return cloned;
 
   if (value.group === "CONDITIONS_DECISIONS") {
@@ -111,6 +126,34 @@ function cloneAndAdapt(value) {
       default:
         return cloned;
     }
+  }
+
+  if (value.group === "CALLS_COMPONENTS" && value.symbol === "FUNCTION") {
+    const args = Array.isArray(cloned.args) ? cloned.args : [];
+    const nameNode = args[0] ?? null;
+    const schema = args[1]?.type === "RecordLiteral" ? args[1].fields : [];
+    return {
+      ...cloned,
+      type: "FunctionDeclaration",
+      name: nameNode?.type === "Identifier" ? nameNode.name : null,
+      params: schema.map(field => ({
+        type: "Identifier",
+        name: field.name,
+        location: field.location ?? field.value?.location ?? cloned.location
+      })),
+      declaredParameterTypes: schema.map(field => ({
+        name: field.name,
+        type: field.value?.type === "StringLiteral" ? field.value.value : null,
+        location: field.location ?? cloned.location
+      })),
+      declaredReturnType: args[2]?.type === "StringLiteral" ? args[2].value : null,
+      geometricArgs: args,
+      geometricSymbol: "FUNCTION",
+      geometricGlyph: value.glyph,
+      geometricBodyPresent: Array.isArray(value.body),
+      geometricAlternatePresent: value.alternate !== null && value.alternate !== undefined,
+      syntaxType: "GeometricStatement"
+    };
   }
 
   const registered = GEOMETRIC_SYMBOL_BY_GLYPH.get(value.glyph);

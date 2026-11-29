@@ -113,10 +113,57 @@ export function analyze(program) {
     unify(x, y, node); return true;
   };
 
-  // Register every function before analyzing bodies, enabling forward and recursive calls.
+  // Register every function before analyzing bodies, enabling forward references.
+  // Geometric Group 10 declarations carry explicit types; legacy FUNCTION keeps inference.
   for (const node of semanticProgram.body) if (node.type === "FunctionDeclaration") {
-    if (functions.has(node.name)) report("QX3001", "Duplicate function declaration: " + node.name, node);
-    else functions.set(node.name, { node, params: node.params.map(p => ({ node: p, cell: new TypeCell(`${node.name}.${p.name}`) })), result: new TypeCell(`${node.name}.return`), returnNodes: [], valueReturnNodes: [], voidReturnNodes: [], valueUses: [] });
+    if (functions.has(node.name)) {
+      report("QX3001", "Duplicate function declaration: " + node.name, node);
+      continue;
+    }
+    const params = (node.params ?? []).map(p => ({ node: p, cell: new TypeCell(`${node.name}.${p.name}`) }));
+    const fn = {
+      node, params, result: new TypeCell(`${node.name}.return`),
+      returnNodes: [], valueReturnNodes: [], voidReturnNodes: [], valueUses: [],
+      calls: [], isGeometric: node.geometricSymbol === "FUNCTION"
+    };
+    if (fn.isGeometric) {
+      const args = node.geometricArgs ?? [];
+      if (args.length !== 3 || args[0]?.type !== "Identifier" ||
+          args[1]?.type !== "RecordLiteral" || args[2]?.type !== "StringLiteral") {
+        report("QX3160", "FUNCTION expects (name Identifier, parameter RecordLiteral, return-type StringLiteral)", node);
+      }
+      if (!node.geometricBodyPresent) report("QX3161", "FUNCTION requires a body", node);
+      if (node.geometricAlternatePresent) report("QX3162", "FUNCTION does not allow an alternate branch", node);
+      const declared = node.declaredParameterTypes ?? [];
+      const names = new Set();
+      for (let i = 0; i < declared.length; i++) {
+        const item = declared[i];
+        if (!item.name || names.has(item.name)) {
+          report("QX3163", "FUNCTION parameter names must be unique valid identifiers", item);
+          continue;
+        }
+        names.add(item.name);
+        if (!TYPES.has(item.type)) {
+          report("QX3164", "FUNCTION parameter " + item.name + " has an unsupported type", item);
+          continue;
+        }
+        if (fn.params[i]) fn.params[i].cell.allowed = new Set([item.type]);
+      }
+      if (!TYPES.has(node.declaredReturnType)) {
+        report("QX3165", "FUNCTION return type must be one of NUM, TXT, BOOL, LIST, RECORD", node);
+      } else {
+        fn.result.allowed = new Set([node.declaredReturnType]);
+      }
+    }
+    functions.set(node.name, fn);
+  }
+
+  function statementContains(parent, target) {
+    if (!parent || typeof parent !== "object") return false;
+    if (parent === target) return true;
+    return Object.values(parent).some(value =>
+      Array.isArray(value) ? value.some(item => statementContains(item, target)) :
+      value && typeof value === "object" ? statementContains(value, target) : false);
   }
 
   function declare(scope, name, cell, node, kind = "variable") {
@@ -290,12 +337,27 @@ export function analyze(program) {
       }
       case "CallExpression": {
         const fn = node.callee?.type === "Identifier" ? functions.get(node.callee.name) : null;
-        if (!fn) { report("QX3033", "Unknown function: " + (node.callee?.name ?? "<expression>"), node.callee ?? node); node.args.forEach(a => expression(a, scope)); out = concrete("ERROR"); break; }
+        if (node.geometricSymbol === "CALL" && node.callee?.type !== "Identifier") {
+          report("QX3166", "CALL first argument must be a function Identifier", node.callee ?? node);
+        }
+        if (!fn) {
+          report(node.geometricSymbol === "CALL" ? "QX3167" : "QX3033",
+            "Unknown function: " + (node.callee?.name ?? "<expression>"), node.callee ?? node);
+          node.args.forEach(a => expression(a, scope)); out = concrete("ERROR"); break;
+        }
         if (requireValue) fn.valueUses.push(node);
-        if (node.args.length !== fn.params.length) report("QX3034", `${fn.node.name} expects ${fn.params.length} arguments, received ${node.args.length}`, node);
+        if (fn.isGeometric || node.geometricSymbol === "CALL") {
+          const caller = [...functions.values()].find(candidate => candidate.node.body?.some(statement => statement === node || statementContains(statement, node)));
+          if (caller) caller.calls.push(fn.node.name);
+        }
+        if (node.args.length !== fn.params.length) report(
+          node.geometricSymbol === "CALL" ? "QX3168" : "QX3034",
+          `${fn.node.name} expects ${fn.params.length} arguments, received ${node.args.length}`, node);
         node.args.forEach((arg, i) => {
           const actual = expression(arg, scope);
-          if (fn.params[i]) join(fn.params[i].cell, actual, arg, "QX3037", `Argument ${i + 1} of ${fn.node.name} has an incompatible type`);
+          if (fn.params[i]) join(fn.params[i].cell, actual, arg,
+            node.geometricSymbol === "CALL" ? "QX3169" : "QX3037",
+            `Argument ${i + 1} of ${fn.node.name} has an incompatible type`);
         });
         out = fn.result; break;
       }
@@ -777,9 +839,14 @@ export function analyze(program) {
           break;
         }
         case "ExpressionStatement":
-          // A bare function call may be a procedure statement; calls nested in
-          // any value expression still require a return value.
+          // Legacy procedure calls remain statements. Geometric Group 10 CALL
+          // is expression-only by its approved contract.
+          if (node.expression?.geometricSymbol === "CALL")
+            report("QX3170", "CALL is expression-only and cannot be a standalone statement", node);
           expression(node.expression, scope, node.expression?.type !== "CallExpression");
+          break;
+        case "FunctionDeclaration":
+          report("QX3171", "FUNCTION declarations are allowed only at module top level", node);
           break;
         default: report("QX3028", "Unsupported statement node: " + node.type, node);
       }
@@ -802,7 +869,29 @@ export function analyze(program) {
   for (const fn of functions.values()) {
     if (fn.voidReturnNodes.length && fn.valueReturnNodes.length)
       report("QX3038", `Function ${fn.node.name} cannot mix valueless and value-bearing return paths`, fn.node);
+    if (fn.isGeometric && (fn.voidReturnNodes.length || !fn.valueReturnNodes.length))
+      report("QX3172", "FUNCTION requires a value RETURN on every reachable completion path", fn.node);
   }
+
+  // Group 10 V1 forbids direct and mutual recursion. Legacy FUNCTION syntax is unchanged.
+  const visiting = new Set(), visited = new Set();
+  function visitGeometricCalls(name, stack = []) {
+    if (visiting.has(name)) {
+      const cycle = [...stack, name];
+      for (const member of new Set(cycle)) {
+        const item = functions.get(member);
+        if (item?.isGeometric) report("QX3173", "Recursive FUNCTION call cycle is not supported in V1", item.node);
+      }
+      return;
+    }
+    if (visited.has(name)) return;
+    visiting.add(name);
+    const item = functions.get(name);
+    for (const target of item?.calls ?? []) visitGeometricCalls(target, [...stack, name]);
+    visiting.delete(name);
+    visited.add(name);
+  }
+  for (const fn of functions.values()) if (fn.isGeometric) visitGeometricCalls(fn.node.name);
 
   // Validate value use after every procedure/function result has been resolved;
   // this also handles forward calls and procedures returned through other functions.
