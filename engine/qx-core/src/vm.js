@@ -576,7 +576,11 @@ function createQIRExecution(module, options = {}) {
   return Object.freeze({ runSync, runAsync, dispatchEvent });
 }
 
-export function createQIRRuntime(module, options = {}) {\n  return createQIRExecution(module, options);\n}\n\nexport function runQIR(module, options = {}) {
+export function createQIRRuntime(module, options = {}) {
+  return createQIRExecution(module, options);
+}
+
+export function runQIR(module, options = {}) {
   return createQIRExecution(module, options).runSync();
 }
 
