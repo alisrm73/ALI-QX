@@ -7,7 +7,8 @@ import {
   createQIRRuntime,
   lowerToQIR,
   parse,
-  validateQIR
+  validateQIR,
+  validateUIComponentTree
 } from "../src/index.js";
 
 const source = [
@@ -50,6 +51,31 @@ test("BUTTON lowers to a pinned UI.BUTTON node and dispatches its QX trigger", (
   });
   const after = runtime.dispatchEvent("SaveClicked", {});
   assert.ok(after.instructionCount > before.instructionCount);
+});
+
+test("UI lock 1.3.0 validates Button labels and exact event-name properties", () => {
+  const lock = createDefaultUILock();
+  const valid = validateUIComponentTree({
+    schema: "QX.UI.TREE",
+    version: "1.0",
+    children: [{
+      kind: "component",
+      id: "saveButton",
+      type: "UI.BUTTON",
+      version: "1.0.0",
+      props: { label: "Save", eventName: "SaveClicked" },
+      children: []
+    }]
+  }, lock);
+  assert.equal(valid.children[0].props.label, "Save");
+  assert.equal(lock.components.find(item => item.type === "UI.BUTTON").registryRelease, "ui-registry-1.3.0");
+  assert.throws(() => validateUIComponentTree({
+    schema: "QX.UI.TREE", version: "1.0",
+    children: [{
+      kind: "component", id: "badButton", type: "UI.BUTTON", version: "1.0.0",
+      props: { label: "", eventName: "SaveClicked" }, children: []
+    }]
+  }, lock), { code: "QX_UI_PROP_INVALID" });
 });
 
 test("Web renderer creates a native button and routes clicks through QX dispatchEvent", () => {
