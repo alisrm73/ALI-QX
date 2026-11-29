@@ -12,9 +12,9 @@ The owner approved the architectural direction:
 - MODULE declares a module identity without replacing Group 1 ORIGIN.
 - COMPONENT declarations must preserve the existing component registry and immutable version/lifecycle boundaries.
 - EVENT is declaration-only in the initial slice.
-- TRIGGER remains deferred until its source, conditions, timing, cancellation, permissions, and resource limits are specified.
+- TRIGGER uses an explicit trusted-host dispatch model with bounded synchronous execution; no autonomous event sources are enabled in V1.
 
-The owner approved all six concrete defaults in Section 14. These signatures, arities, scopes, and restrictions are binding for the V1 Group 10 implementation. Implementation remains staged: FUNCTION/CALL first, then MODULE, COMPONENT, and EVENT; TRIGGER remains blocked. QIR changes are permitted only when existing instructions support the approved call/return contract or a separately versioned QIR proposal is approved.
+The owner approved all six concrete defaults in Section 14. These signatures, arities, scopes, and restrictions are binding for the V1 Group 10 implementation. Implementation remains staged: FUNCTION/CALL first, then MODULE, COMPONENT, and EVENT; TRIGGER has an approved explicit-host-dispatch contract; its QIR/runtime implementation is gated on a separately versioned QIR schema and VM/Web parity tests. QIR changes are permitted only when existing instructions support the approved call/return contract or a separately versioned QIR proposal is approved.
 
 ## 2. Shared rules
 
@@ -215,12 +215,46 @@ Proposed semantic AST node: `EventDeclaration`; metadata only. Runtime delivery 
 
 ## 9. TRIGGER — `⌰` (QX.G10.S06)
 
-**Disposition: DEFERRED / BLOCKED. No executable signature is approved in this draft.**
+**Disposition: APPROVED FOR A CONTROLLED, EXPLICIT-HOST-DISPATCH V1.** TRIGGER is an event-to-function binding; it is not a timer, listener, polling task, or autonomous background process.
 
-- Do not lower TRIGGER to QIR.
-- Do not create timers, subscriptions, listeners, background tasks, polling, or automatic dispatch.
-- Reject every TRIGGER occurrence with a stable pre-QIR diagnostic until a separate contract defines event source, condition language and types, frequency, debounce, ordering, cancellation, re-entrancy, permission checks, and resource limits.
-- A future TRIGGER proposal must define how it references EVENT and how execution is bounded and cancelled.
+### 9.1 Approved signature
+
+```qx
+⌰(eventName, handlerFunction)
+```
+
+- Usage: statement only; exactly two Identifier arguments.
+- Context: module top level only; no body or alternate branch.
+- `eventName` must resolve to exactly one top-level EVENT declaration in the same source module.
+- `handlerFunction` must resolve to exactly one top-level geometric Group 10 FUNCTION in the same source module.
+- At most one TRIGGER binding may target a given EVENT in V1. Duplicate bindings are semantic errors.
+- TRIGGER names and FUNCTION names remain in their separate namespaces.
+
+### 9.2 Handler contract
+
+- EVENT payload fields are mapped to FUNCTION parameters by exact field name, not positional coincidence.
+- The handler must declare exactly the same number of parameters as the EVENT payload schema; each parameter name and type must exactly match the corresponding payload field name and type.
+- An empty EVENT payload therefore requires a zero-parameter handler.
+- The handler must satisfy all existing Group 10 FUNCTION return-path and recursion rules. Its declared return value is discarded by event dispatch; no new VOID/NULL function type is introduced.
+- No implicit conversion, default field, extra field, missing field, or undeclared field is allowed.
+
+### 9.3 Explicit event source and dispatch API
+
+- V1 event sources are trusted host code only. The host explicitly dispatches a named event through a runtime session API; QX source does not gain a new event-emission glyph or implicit event source.
+- Dispatch accepts one event name and one RECORD payload. The payload must contain exactly the EVENT schema's fields and each value must have the declared QX type.
+- Dispatch invokes the bound FUNCTION once, passing values in the EVENT schema's declared field order after validating exact field-name/type correspondence.
+- Dispatch is synchronous in V1. Asynchronous handlers, queued delivery, retries, debounce, timers, subscriptions, browser listeners, polling, and automatic dispatch are excluded.
+- Re-entrant dispatch of the same event while its handler is active is rejected. Dispatch depth is bounded by the runtime's existing maximum call depth and instruction budget.
+- The runtime exposes dispatch only through an explicit trusted host API. It does not expose arbitrary function invocation, dynamic function names, reflection, or unrestricted host capabilities.
+- A static Web build must provide the same explicit host-dispatch boundary without registering browser or system event listeners automatically. If that boundary cannot be implemented with VM/Web parity, Web build generation must reject TRIGGER-bearing QIR rather than silently omit the binding.
+
+### 9.4 QIR and compatibility gate
+
+- TRIGGER bindings and EVENT schemas require a separately versioned QIR metadata schema. Do not add them to QIR 2.3 or reinterpret existing metadata.
+- Introduce the next explicit QIR version only after the metadata validator, deterministic serialization, VM dispatch session, and Web host-dispatch API are implemented and tested together.
+- Older QIR versions and programs without EVENT/TRIGGER remain byte-for-byte behaviorally compatible.
+- Invalid EVENT/TRIGGER declarations, unresolved names, duplicate bindings, mismatched handler signatures, and malformed payloads must be rejected before handler execution.
+- Until the versioned QIR and both runtime paths pass their tests, TRIGGER source remains rejected before QIR. This is an implementation gate, not a reason to invent partial runtime behavior.
 
 ## 10. Cross-symbol namespaces and ordering
 
@@ -295,7 +329,7 @@ All invalid forms must be rejected before QIR. Tests must prove that invalid Gro
 | 5 | MODULE metadata | MODULE identity rules approved | Compile-time metadata tests; no loader |
 | 6 | COMPONENT registry reference | Registry schema and read-only lookup verified | Registry positive/negative tests; no lifecycle mutation |
 | 7 | EVENT metadata | Event schema approved | Payload schema tests; no runtime delivery |
-| 8 | TRIGGER | Separate complete event/runtime contract approved | Dedicated safety, lifecycle, and runtime tests |
+| 8 | TRIGGER | Approved host-dispatch contract; versioned QIR schema and runtime boundary specified | Semantic binding tests, QIR validator/serialization tests, VM dispatch tests, Web host-dispatch parity, payload validation and resource/re-entrancy tests |
 
 Each successful implementation slice receives its own independent commit and evidence record. Do not merge to `main`, deploy, or publish.
 
