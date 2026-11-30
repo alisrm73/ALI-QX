@@ -1,6 +1,7 @@
 # Group 11 — Errors & Diagnostics: Executable Contracts V1 Proposal
 
-**Status:** PROPOSAL — NOT APPROVED FOR IMPLEMENTATION  
+**Status:** OWNER-APPROVED — IMPLEMENTATION AUTHORIZED
+**Approval:** Owner approval received 2026-11-30; the six signatures and EXCEPTION/RECOVER structure are approved as written.  
 **Repository:** `alisrm73/ALI-QX`  
 **Target branch:** `audit/group-11-errors-diagnostics`  
 **Baseline:** `main` at `8e62e228b8b8a6059201560bc53d03480e1741b5`  
@@ -124,7 +125,7 @@ The recommended model above deliberately separates:
 - DEBUG: opt-in diagnostic trace.
 - LOG: structured informational event.
 
-**Approval gate:** No semantic implementation, QIR version bump, AST adapter change, or source-code change is authorized by this proposal alone. After the owner approves or revises the signatures and EXCEPTION/RECOVER structure, implementation proceeds in the approved scope.
+**Approval record:** The owner approved this proposal on 2026-11-30. Implementation is authorized within Group 11 only, including semantic AST, QIR 2.5 if required, VM and browser runtime, focused regression tests, and implementation evidence. Existing Groups 1–10, the 72 glyph definitions, and Grammar V1 remain unchanged.
 
 ## 8. Non-goals
 
