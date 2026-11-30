@@ -478,3 +478,147 @@ User / QX Studio (واجهة مستقلة)
 - لا يُعتبر وجود Commit توثيقي موافقة على الدمج أو النشر.
 
 **القرار التنفيذي:** نُكمل ALI-QX فوق المحرك الحالي، ونحافظ على Web، ونضيف Android APK عبر Android Native Host + WebView + Bridge محدود + Gradle، ونفصل تماماً بين مجموعات اللغة الـ12 وبنود المنتج الـ16. هذه هي الخطة التكاملية الوحيدة التي يُبنى عليها العمل التالي.
+
+
+---
+
+## 13. سجل التدقيق الجذري للمشروع — 2026-11-30
+
+**نوع الفحص:** مراجعة ساكنة شاملة لشجرة المستودع والوثائق وعقود الرموز وطبقات المحرك والاختبارات وملفات CI، على رأس الفرع المحدد أدناه.  
+**المستودع:** `alisrm73/ALI-QX`  
+**الفرع:** `audit/geometric-language-alignment`  
+**رأس المصدر عند الفحص:** `efda648f9f6f6f420c921711e1908d28ef545f7d`  
+**نطاق الشجرة:** 187 مدخلاً؛ استُبعدت جميع مسارات `Mathematics/` (16 مدخلاً)، وبقي 171 ملفاً ضمن نطاق ALI-QX.  
+**حدود الفحص:** لم تُعدّل ملفات المصدر أو العقود في هذه المراجعة، ولم تُشغّل اختبارات Node أو Gradle. لذلك تُسجل نتائج الاختبار أدناه كتاريخية مع SHA المصدر المعروف، ولا تُنسب إلى رأس الفرع الحالي.
+
+### 13.1 ملخص النتائج التنفيذية
+
+1. الأبجدية الهندسية موجودة في الدستور والسجل التنفيذي: 12 مجموعة × 6 رموز = 72 رمزاً. لم يظهر نقص في عدد الرموز في الجرد الموثق.
+2. المشكلة الأكبر الحالية ليست غياب كل التنفيذ؛ بل **انحراف سجل العقود ومصفوفة التغطية عن حالة المصدر**. عدة مجموعات منفذة جزئياً أو كلياً ما زالت مسجلة آلياً على أنها UNSUPPORTED أو BLOCKED.
+3. Group 11 وGroup 12 غير منفذتين كعقود لغة متكاملة، ولا يجوز اعتبار وجود Project Diagnostics أو Build Planner بديلاً عنهما.
+4. مجموعتا 7 و8 تعملان حالياً ضمن حدود metadata-only؛ لا يوجد اتصال خارجي فعلي ولا إنفاذ صلاحيات أو تشفير وقت التشغيل ضمن هذا التنفيذ.
+5. Group 9 لديها تنفيذ I/O حقيقي لكنه محصور بقدرات المضيف المعتمدة، وليس وصولاً حراً إلى نظام التشغيل أو الشبكة.
+6. لا يوجد Android Backend أو Gradle Project Generator أو Android Manifest أو Gradle Wrapper أو APK داخل شجرة ALI-QX الحالية.
+7. لا توجد Workflow Runs على الفرع عند الفحص، وCombined Status لرأس الفرع لا يعرض checks. الأدلة التاريخية لا تثبت نجاح الاختبارات على HEAD الحالي.
+8. الفرع متقدم عن `main` بـ642 Commit ومتأخر عنه بصفر Commit. هذه معلومة تكامل وإصدار مهمة، وليست إذناً بالدمج.
+
+### 13.2 التعارضات المؤكدة بين المصدر والوثائق
+
+| المعرّف | موضع التعارض | ما يثبته المصدر الحالي | حالة المرجع القديم | المعالجة المطلوبة |
+|---|---|---|---|---|
+| AUD-01 | Group 1 | `creation-definitions.js` ينفذ التحليل الدلالي ويولد `creation_definitions_v2`؛ وQIR يتحقق من metadata V2 على الإصدارات 2.2–2.4. | سجل JSON يصف Semantic بأنه BLOCKED وQIR بأنه UNSUPPORTED. | مزامنة العقود والاختبارات مع تنفيذ compile-time metadata، دون اختراع Runtime behavior. |
+| AUD-02 | Group 3 | Semantic Analyzer واختبارات WINDOW/LAYOUT/BUTTON موجودة، مع SCREEN/PANEL/BLOCK في مسار UI. | JSON ومصفوفة التغطية تصف WINDOW/BUTTON/LAYOUT بأنها UNSUPPORTED. | تحديث حالة الرموز الستة وعقود UI وفق المصدر والاختبارات. |
+| AUD-03 | Group 7 | `integration-definitions.js` يتحقق من التصريحات وينتج QIR 2.2 metadata. | JSON يسجل الرموز الستة UNSUPPORTED. | تسجيلها كتصريحات metadata-only، مع الإبقاء على غياب الشبكة وحل الوحدات والاعتمادات الخارجية. |
+| AUD-04 | Group 8 | `security-definitions.js` يتحقق من التصريحات وينتج QIR 2.2 metadata. | JSON يسجل الرموز الستة UNSUPPORTED. | تسجيلها كتصريحات وصفية فقط؛ لا تدّعِ AUTH أو ACCESS أو ENCRYPT كإنفاذ Runtime. |
+| AUD-05 | Group 9 | Semantic/QIR 2.3/VM/Web تنفذ IO_CALL ضمن حدود ioHost وWeb runtime المحدود. | JSON يسجل الرموز الستة UNSUPPORTED. | تحديث السجل إلى التنفيذ المثبت والقيود الدقيقة، بما فيها رفض RECEIVE في البناء الثابت بلا host موثوق. |
+| AUD-06 | Group 10 | مسارات CALL/FUNCTION/MODULE/COMPONENT/EVENT/TRIGGER موجودة في AST/Semantic/QIR 2.4/VM/Web والاختبارات. | JSON يسجل الرموز الستة UNSUPPORTED. | مطابقة كل رمز على حدة؛ لا تعميم دعم رمز على بقية المجموعة دون اختبار. |
+| AUD-07 | سجل التغطية | المصدر الحالي يتضمن تنفيذات أحدث من بعض تقارير المجموعات. | `2026-11-29-geometric-symbol-coverage-matrix-v1.md` يسجل حالات سابقة، ومنها Group 1 pending وGroups 7–10 unsupported، ويعلن JSON مصدراً للحالة رغم تقادمه. | تحديث المصفوفة بعد مطابقة كل رمز، أو إلغاء ادعاء أنها تعكس الحالة الحالية حتى اكتمال المطابقة. |
+| AUD-08 | توافق المحرك | المصدر الحالي يتضمن Group 1 QIR V2 وGroups 7–10. | `GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md` يحتوي أوصافاً تاريخية تقول إن Group 1 محجوبة وإن QIR غير مدعوم. | تحويله إلى سجل توافق تاريخي واضح أو تحديثه بالأدلة الجديدة. |
+| AUD-09 | مصدر التوليد | بصمة الدستور الحالية في شجرة الفرع هي `430816e0efffdac383d4436eaf7e2853d972b1a4`. | JSON يسجل `generatedFrom.constitutionBlobSha` بقيمة أقدم `65422713de06b36f0c292e4fc847b02c35eb5b6a`. | إعادة توليد/تحديث بصمة المصدر عند مزامنة السجل، والتحقق آلياً من التطابق. |
+
+**قاعدة حاكمة:** لا يُحل أي تعارض بمجرد تغيير كلمة الحالة. يجب ربط كل رمز بالـglyph والاسم الدستوري وUnicode والعقد والطبقات المنفذة والاختبارات والقيود، ثم تحديث السجل من الأدلة.
+
+### 13.3 حالة المجموعات الاثنتي عشرة بعد مطابقة المصدر المتاح
+
+| المجموعة | الحالة الفنية التي يدعمها المصدر/الدليل الحالي | الفجوة أو القيد المتبقي |
+|---:|---|---|
+| 1 — Creation & Definition | تحليل Semantic وإنتاج QIR 2.2 metadata V2؛ declarations compile-time فقط ولا تنتج تعليمات Runtime. | سجل العقود قديم؛ يلزم مطابقة كاملة للعقد والاختبارات السلبية والإيجابية مع V2. |
+| 2 — Data & Storage | DATA/STORE/FETCH/VALUE/RECORD/COLLECTION موجودة في Semantic/QIR/VM/Web. | FETCH يشارك TypeCell ويؤجل حسم بعض الأنواع المجهولة إلى constraint resolution؛ يلزم تثبيت حالات النجاح والفشل في اختبارات محددة. |
+| 3 — Interface & Design | الرموز الستة لها مسار UI؛ اختبارات WINDOW/LAYOUT/BUTTON موجودة. | JSON قديم؛ دليل 628/628 تاريخي على المصدر `a97caee44d3cb7bf8e7a1178ce51dad6a72277b3` وليس HEAD الحالي. |
+| 4 — Execution & Processing | EXECUTE/PROCESS/COMPUTE/TRANSFORM/ACTION/FINISH لها مسارات Semantic/QIR/Runtime. | إصلاح TRANSFORM لديه دليل regression مستهدف سابق؛ يجب تثبيت دليله النهائي عند مرحلة التحقق دون إعادة بناء المجموعة. |
+| 5 — Conditions & Decisions | مغلقة V1 وفق قرار المالك والدليل التاريخي 238/238. | الحفاظ على القيود المعتمدة، ومنها عدم دعم LIST equality؛ لا توسعة ضمنية. |
+| 6 — Loops & Flow | تنفيذ LOOP/REPEAT/BREAK/CONTINUE/RETURN/EXIT واختبارات focused 15/15. | SHA المصدر لم يُسجل في دليل التشغيل السابق؛ لا يُعاد الاختبار دون تغير مبرر، وتُربط النتيجة بمصدرها عند بوابة التحقق المناسبة. |
+| 7 — Linking & Communication | تصريحات metadata مع تحقق Semantic وQIR 2.2. | لا network أو external I/O أو credentials أو module resolution أو publishing؛ أي توسيع يحتاج قراراً وعقوداً. |
+| 8 — Security & Permissions | تصريحات metadata مع تحقق Semantic وQIR 2.2. | لا authentication/authorization enforcement ولا encryption Runtime؛ لا يجوز وصفها كحماية تنفيذية. |
+| 9 — Input & Output | QIR 2.3 IO_CALL وVM host operations وWeb input/output وrun-scoped local store. | صلاحيات host محدودة؛ لا filesystem أو network عامين؛ RECEIVE يحتاج trusted host ولا يعمل في static browser build. |
+| 10 — Calls & Components | FUNCTION/CALL/MODULE/COMPONENT/EVENT/TRIGGER موزعة على AST/Semantic/QIR 2.4/VM/Web. | يلزم تحديث العقود القديمة لكل رمز؛ دليل full suite 614/614 تاريخي على المصدر `a663efd0473b9d91d79013edddfdcb422c8e87eb`. |
+| 11 — Errors & Diagnostics | لا يوجد عقد لغة مكتمل أو مسار تنفيذ متكامل للرموز الستة. | تصميم العقود أولاً: source locations، propagation، severity، recovery boundaries، debug/log separation، وحماية السجلات من تسريب الأسرار. |
+| 12 — Build & Runtime | لا يوجد تنفيذ متكامل للرموز الستة كمسار لغة/Build Orchestrator. | تصميم العقود والفصل بين compile/build/package/run/deploy/version، ثم Web/Android target backends؛ Android Gradle generator غير موجود. |
+
+### 13.4 فجوات البنية والاختبار والتكامل
+
+- **FND-01 — سجل العقود:** `GEOMETRIC-SYMBOL-CONTRACTS-V1.json` يحتوي 72 رمزاً و12 مجموعة، لكنه `1.0-draft / DRAFT` وحالاته قديمة. لا يُعتمد حالياً كلوحة حالة تنفيذ.
+- **FND-02 — مصفوفة التغطية:** تحتاج تحديثاً بعد مطابقة المصدر؛ لا يجوز أن تبقى مصدر قرار يصف ميزات منفذة بأنها غير مدعومة.
+- **FND-03 — الوثائق التاريخية:** يجب تمييز المقترحات والمسودات وسجلات الإغلاق القديمة عن الحالة الحالية، دون حذف أدلة تاريخية مفيدة.
+- **FND-04 — الاختبارات:** لا يوجد دليل CI حديث على HEAD الحالي. نتيجة Group 3 (628/628) وGroup 10 (614/614) وغيرها تاريخية ومقيدة بـSHA المصدر المذكور. لا يُعلن نجاح جديد قبل تشغيل فعلي.
+- **FND-05 — CI:** تسعة ملفات Workflow موجودة في الشجرة، لكن لم تظهر Runs للفرع عند الفحص؛ وCombined Status فارغ. يجب التأكد من trigger/path filters وتوحيد بيئة Node المعتمدة قبل الاعتماد على CI كدليل.
+- **FND-06 — نقطة الاختبار:** `engine/qx-core/package.json` هو manifest الذي يحدد `npm test = node --test` وNode `>=22`. لم يظهر root package manifest أو root build orchestrator مستقل.
+- **FND-07 — Android:** لا توجد ملفات Gradle أو Android Manifest أو APK أو Android Backend في ALI-QX. يجب تنفيذ ذلك داخل Group 12/Target Backend، لا الخلط مع APK تطبيق QX Studio الموجود في مستودع آخر.
+- **FND-08 — مسافة الدمج:** الفرع متقدم عن main بـ642 Commit وbehind بـ0 عند الفحص. يبقى العمل على الفرع الحالي، ويُترك الدمج لقرار منفصل.
+- **FND-09 — حدود Group 7/8:** يجب أن تبقى الحالة metadata-only كما هي حالياً إلى أن يعتمد المالك عقود Runtime جديدة؛ لا تُخترع صلاحيات أو اتصالات من أسماء الرموز.
+- **FND-10 — ازدواج الصياغة:** المحرك يحافظ على شريحة الأوامر التقليدية `DOMAIN.COMMAND` بالتوازي مع الرموز الهندسية. يجب توثيق حدود التوافق والانتقال حتى لا تُعرض الصياغة القديمة على أنها بديل عن الأبجدية الهندسية.
+
+### 13.5 أدلة المصدر التي استند إليها التدقيق
+
+| الملف | بصمة Blob على رأس الفرع | دلالة الفحص |
+|---|---|---|
+| `الدستور الهندسي للغة QX — QX Geometric Language Specification.md` | `430816e0efffdac383d4436eaf7e2853d972b1a4` | 12 مجموعة و72 هوية/وظيفة معتمدة. |
+| `engine/qx-core/src/geometric-symbols.js` | `52ab0f9341e5cb2105c528c157b4b7faa5c32e86` | سجل الرموز التنفيذي؛ 72 إدخالاً. |
+| `engine/qx-core/src/creation-definitions.js` | `234d91486400d4a9a156d213e4566044c5de8e57` | تحليل Group 1 وإنتاج metadata V2. |
+| `engine/qx-core/src/semantic-analyzer.js` | `9b758dcf9c7938b0594e76d04c9262312f832f1f` | ربط مجموعات اللغة بمسار Semantic. |
+| `engine/qx-core/src/qir.js` | `63bff2df026eb43ee22cd198b3cebeb064f632d8` | QIR 2.2/2.3/2.4 والتحقق من metadata وIO. |
+| `engine/qx-core/src/integration-definitions.js` | `7c3e90d8631a96a49172da57d8986b9d1e45715b` | Group 7 metadata-only. |
+| `engine/qx-core/src/security-definitions.js` | `b39dc4b27e26d89e61031a6895a3bdc6e6482b56` | Group 8 metadata-only. |
+| `engine/qx-core/src/vm.js` | `e03fe04d3bb6c6b9a89cbbef6a3b4cb5e6be97de` | VM execution وIO host boundary. |
+| `engine/qx-core/src/web-backend.js` | `33ea30447fe259bea1fdb729ef8fb987e1a61e02` | Web runtime وIO boundary. |
+| `QX/spec/GEOMETRIC-SYMBOL-CONTRACTS-V1.json` | `4bfaa278e9678b63bcf65bd10a31cd5b737b6ea5` | 72 عقداً، لكن الحالة DRAFT وبصمة الدستور المولّد منه قديمة. |
+| `docs/superpowers/specs/2026-11-29-geometric-symbol-coverage-matrix-v1.md` | `015bc975dc715cc902357c63303b6b1e53746ea9` | مصفوفة تاريخية متعارضة مع التنفيذ الحالي في مجموعات متعددة. |
+
+---
+
+## 14. مخطط العمل المعتمد بعد التدقيق — الأولوية الأولى مجموعات اللغة الـ12
+
+**قرار ترتيب البناء:** تبدأ الأعمال التالية بمجموعات لغة QX الهندسية الاثنتي عشرة قبل توسيع بنود المنتج الأخرى. لا يعني ذلك إعادة كتابة المجموعات المنفذة؛ يبدأ العمل بتوحيد العقود والأدلة، ثم تُعالج الفجوات الحقيقية فقط.
+
+### 14.1 بوابة البداية — توحيد مرجع الرموز الـ72
+
+هذه هي أول مهمة تنفيذية بعد هذا التدقيق:
+
+1. مطابقة الدستور مع `geometric-symbols.js` وسجل العقود لكل رمز: glyph، الاسم، المجموعة، Unicode sequence، والهوية الداخلية.
+2. تحديث `GEOMETRIC-SYMBOL-CONTRACTS-V1.json` من المصدر والقرارات المعتمدة والاختبارات، مع تحديث بصمة الدستور الصحيحة.
+3. تحديث مصفوفة التغطية وملف توافق المحرك كي يعكسا حالة كل رمز الفعلية.
+4. تمييز حالات IMPLEMENTED وPARTIAL وMETADATA_ONLY وRUNTIME_SUPPORTED وUNSUPPORTED وNOT_DESIGNED بمعانٍ موحدة.
+5. منع أي عقد يحتوي UNSPECIFIED من المرور إلى Semantic/QIR كقدرة قابلة للتنفيذ.
+6. عدم تغيير أي glyph أو اسم أو وظيفة دستورية أو Grammar معتمدة خلال عملية المزامنة.
+
+**بوابة الخروج:** 72/72 رمزاً متطابقة الهوية، ولكل رمز عقد وحالة تنفيذ وقيد واختبار أو سبب موثق لعدم الدعم.
+
+### 14.2 تسلسل العمل حسب المجموعات
+
+| الترتيب | المجموعة | نقطة البدء الفعلية | ما يُنفذ | شرط الإغلاق |
+|---:|---|---|---|---|
+| 1 | Group 1 — Creation & Definition | مطابقة التنفيذ الحالي مع العقد | تدقيق ORIGIN/FORM/CORE/SEED/ROOT/IDENTITY، تثبيت metadata V2، اختبارات الحدود وQIR validator، وعدم إضافة Runtime instructions. | عقد V2 والسجل والاختبارات متطابقة، ولا توجد حالة تنفيذ قديمة. |
+| 2 | Group 2 — Data & Storage | FETCH وقيود الأنواع | اختبار DATA/STORE/FETCH/VALUE/RECORD/COLLECTION، وحسم constraint resolution للمعاملات المحلية، وتوثيق الحالات غير المحسومة. | جميع الحالات المسموح بها والمرفوضة موثقة ومختبرة؛ لا DATA.GET أو رمز جديد دون قرار. |
+| 3 | Group 3 — Interface & Design | تحديث العقود إلى تنفيذ UI الفعلي | مطابقة SCREEN/PANEL/BLOCK/WINDOW/BUTTON/LAYOUT مع UI Registry وQIR وشجرة المكونات وWeb renderer. | سجل المجموعة يعكس الرموز الستة، مع إثبات عدم كسر UI Registry/Events. |
+| 4 | Group 4 — Execution & Processing | تثبيت دليل TRANSFORM وبقية حدود التنفيذ | مطابقة EXECUTE/PROCESS/COMPUTE/TRANSFORM/ACTION/FINISH مع Semantic/QIR/VM/Web؛ إصلاح الخلل الفعلي فقط. | اختبارات الانحدار والحدود تمر، ولا يُعاد بناء التنفيذ القائم. |
+| 5 | Group 5 — Conditions & Decisions | الحفاظ على إغلاق V1 | مطابقة IF/ELSE/ELSE_IF/EQUAL/GREATER/LESS مع Grammar وSemantic/QIR والقيود المعتمدة. | إغلاق V1 محفوظ، بما فيه قيد LIST equality. |
+| 6 | Group 6 — Loops & Flow | الحفاظ على إغلاق V1 | مطابقة LOOP/REPEAT/BREAK/CONTINUE/RETURN/EXIT مع QIR 2.0 HALT/REPEAT_INIT وVM/Web. | لا تغيير غير مطلوب؛ أي تعديل يختبر focused ثم integration. |
+| 7 | Group 7 — Linking & Communication | تثبيت حد metadata-only | مطابقة CONNECT/LINK/BIND/IMPORT/EXPORT/API وسجل QIR؛ لا شبكة أو import resolution تلقائي. | العقد والسجل يعلنان بدقة ما هو metadata وما هو مؤجل. |
+| 8 | Group 8 — Security & Permissions | تثبيت حد metadata-only | مطابقة SECURITY/AUTH/PERMISSION/ACCESS/ENCRYPT/VALIDATE؛ لا ادعاء بإنفاذ أمني غير موجود. | حدود الأمان معلنة؛ أي Runtime enforcement يحتاج موافقة وعقوداً ونموذج تهديد. |
+| 9 | Group 9 — Input & Output | تثبيت host capability boundary | مطابقة INPUT/OUTPUT/READ/WRITE/DISPLAY/RECEIVE في Semantic/QIR 2.3/VM/Web، واختبار host sync/async والرفض الآمن. | لا وصول غير مصرح للنظام أو الشبكة؛ كل عملية مرتبطة بقدرة host صريحة. |
+| 10 | Group 10 — Calls & Components | مزامنة العقود مع التنفيذ | مطابقة CALL/MODULE/COMPONENT/FUNCTION/EVENT/TRIGGER مع AST وSemantic وQIR 2.4 وVM/Web. | كل رمز له عقد مستقل واختبارات positive/negative؛ لا تعميم دعم المجموعة. |
+| 11 | Group 11 — Errors & Diagnostics | تصميم العقود قبل البرمجة | تحديد WARNING/ERROR/RECOVER/DEBUG/EXCEPTION/LOG، ومواقع المصدر وانتشار الأخطاء وحدود الاستعادة والسجلات الآمنة. | اعتماد العقود ثم تنفيذ Lexer/Parser/AST/Semantic/QIR/VM/Web واختبارات الفشل والاستعادة. |
+| 12 | Group 12 — Build & Runtime | تصميم دورة البناء والـtargets | تحديد BUILD/COMPILE/PACKAGE/RUN/DEPLOY/VERSION، وربطها بـTarget Build Planner وWeb/Android Backend وGradle. | دورة البناء والتشغيل والتجميع موثقة ومختبرة، وAPK ينتج عبر Gradle ويعمل مستقلاً. |
+
+### 14.3 قواعد الانتقال بين المجموعات
+
+- لا ننتقل من مجموعة إلى التي تليها قبل إغلاق عقد المجموعة الحالية أو تسجيل استثناء معتمد.
+- لا يُعاد تنفيذ مجموعة مغلقة لمجرد أن سجلها قديم؛ تُصحح الوثائق والعقود أولاً.
+- لا يُعتبر metadata-only دعماً Runtime.
+- لا تُستحدث دلالات أو صلاحيات أو معاملات أو رموز جديدة بالتخمين.
+- كل إصلاح مصدر يسبقه فحص نطاق واعتماديات واحد، ثم تعديل واختبارات متدرجة، ثم توثيق وCommit مستقل.
+- لا يعاد تشغيل اختبار ناجح دون تغير المصدر أو البيئة أو طلب صريح.
+- لا دمج إلى `main` ولا نشر ولا إصدار دون موافقة صريحة.
+
+### 14.4 ما يأتي بعد إغلاق مجموعات اللغة
+
+بعد إغلاق المجموعات الاثنتي عشرة وعقودها، يُستكمل مسار المنتج وفق الاعتماديات:
+
+1. ربط Group 12 مع Web Backend وAndroid Native Host + WebView + typed Bridge.
+2. بناء Android Project Generator وGradle Wrapper وإنتاج Debug APK ثم Release APK ضمن صلاحيات التوقيع المعتمدة.
+3. إكمال التصدير المحلي والتحقق من المحتوى والبصمات (Product item 14).
+4. حسم نطاق التكاملات الخارجية (Product item 7) بقرار المالك.
+5. إكمال MCP (Product item 15) بعد استقرار الواجهات.
+6. تنفيذ Release Gate (Product item 16) بدورة E2E للويب وAPK.
+
+**قرار البدء التالي:** ابدأ ببوابة 14.1 ثم Group 1؛ لأن أول عائق مثبت حالياً هو انحراف سجل العقود عن التنفيذ، وليس غياب كل محرك اللغة. بعد تثبيت Group 1 نتابع Groups 2–12 بالترتيب أعلاه.
