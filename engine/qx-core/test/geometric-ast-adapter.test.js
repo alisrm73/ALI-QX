@@ -399,3 +399,18 @@ test("maps Group 5 condition chains and comparison calls without mutating the pa
   assert.equal(raw.body[0].args[0].type, "GeometricCallExpression");
   assert.equal(raw.body[0].alternate.symbol, "ELSE_IF");
 });
+
+
+test("maps Group 11 diagnostic statements to specialized semantic AST nodes", () => {
+  const expected = new Map([
+    ["WARNING", "WarningStatement"], ["ERROR", "ErrorStatement"],
+    ["RECOVER", "RecoverClause"], ["DEBUG", "DebugStatement"],
+    ["EXCEPTION", "ExceptionStatement"], ["LOG", "LogStatement"]
+  ]);
+  for (const [symbol, type] of expected) {
+    const glyph = GEOMETRIC_SYMBOLS.find(item => item.name === symbol).glyph;
+    const adapted = adaptGeometricAst(parse(`${glyph}()`));
+    assert.equal(adapted.body[0].type, type);
+    assert.equal(adapted.body[0].syntaxType, "GeometricStatement");
+  }
+});
