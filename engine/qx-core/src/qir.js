@@ -619,7 +619,7 @@ class FunctionBuilder {
     const left = this.lowerExpression(node.left);
     const tempName = "$qir_sc_" + this.tempCounter++;
     const temp = this.addVariable(tempName, "BOOL");
-    this.emit("DECLARE", { variable: temp.id, name: tempName, storage: "local", declared_type: "BOOL", generated: true, ...(this.(owner.usesImmutable || owner.usesGroup11) ? { mutable: true } : {}) }, null, null, node);
+    this.emit("DECLARE", { variable: temp.id, name: tempName, storage: "local", declared_type: "BOOL", generated: true, ...((this.owner.usesImmutable || this.owner.usesGroup11) ? { mutable: true } : {}) }, null, null, node);
     const evalRight = this.newBlock(), shortcut = this.newBlock(), merge = this.newBlock();
     if (node.operator === "AND") this.terminate("BRANCH", { condition: left.value, true_target: evalRight.id, false_target: shortcut.id }, node);
     else this.terminate("BRANCH", { condition: left.value, true_target: shortcut.id, false_target: evalRight.id }, node);
@@ -657,7 +657,7 @@ class FunctionBuilder {
           fail("QIR_E_COMMAND_ARGUMENT", "DATA.CREATE initial value does not match its registered type", args[1]);
         const storage = this.descriptor.kind === "module_initializer" ? "global" : "local";
         const variable = this.addVariable(args[0].name, value.type, storage);
-        this.emit("DECLARE", { variable: variable.id, name: variable.name, storage, declared_type: value.type, ...(this.(owner.usesImmutable || owner.usesGroup11) ? { mutable: true } : {}) }, null, null, node);
+        this.emit("DECLARE", { variable: variable.id, name: variable.name, storage, declared_type: value.type, ...((this.owner.usesImmutable || this.owner.usesGroup11) ? { mutable: true } : {}) }, null, null, node);
         this.store(variable, value.value, node); return;
       }
       case "DATA.SET":
@@ -956,7 +956,7 @@ class FunctionBuilder {
           const storage = this.descriptor.kind === "module_initializer" ? "global" : "local";
           const mutable = !["VALUE", "RECORD"].includes(node.symbol);
           const variable = this.addVariable(args[0].name, value.type, storage, false, mutable);
-          this.emit("DECLARE", { variable: variable.id, name: variable.name, storage, declared_type: value.type, ...(this.(owner.usesImmutable || owner.usesGroup11) ? { mutable } : {}) }, null, null, node);
+          this.emit("DECLARE", { variable: variable.id, name: variable.name, storage, declared_type: value.type, ...((this.owner.usesImmutable || this.owner.usesGroup11) ? { mutable } : {}) }, null, null, node);
           this.store(variable, value.value, node);
           return;
         }
@@ -976,7 +976,7 @@ class FunctionBuilder {
           const variable = this.addVariable(args[0].name, "LIST", storage);
           const empty = this.value();
           this.emit("MAKE_LIST", { elements: [] }, "LIST", empty, node);
-          this.emit("DECLARE", { variable: variable.id, name: variable.name, storage, declared_type: "LIST", ...(this.(owner.usesImmutable || owner.usesGroup11) ? { mutable: true } : {}) }, null, null, node);
+          this.emit("DECLARE", { variable: variable.id, name: variable.name, storage, declared_type: "LIST", ...((this.owner.usesImmutable || this.owner.usesGroup11) ? { mutable: true } : {}) }, null, null, node);
           this.store(variable, empty, node);
           return;
         }
@@ -1047,7 +1047,7 @@ class FunctionBuilder {
         const checkedCount = this.value();
         this.emit("REPEAT_INIT", { count: count.value }, "NUM", checkedCount, node);
         const counter = this.addVariable("\u0000qx_repeat_" + this.tempCounter++, "NUM", "local");
-        this.emit("DECLARE", { variable: counter.id, name: counter.name, storage: "local", declared_type: "NUM", ...(this.(owner.usesImmutable || owner.usesGroup11) ? { mutable: true } : {}) }, null, null, node);
+        this.emit("DECLARE", { variable: counter.id, name: counter.name, storage: "local", declared_type: "NUM", ...((this.owner.usesImmutable || this.owner.usesGroup11) ? { mutable: true } : {}) }, null, null, node);
         this.store(counter, checkedCount, node);
 
         const conditionBlock = this.newBlock(), bodyBlock = this.newBlock();
