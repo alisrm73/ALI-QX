@@ -5734,6 +5734,49 @@
         "Lexer/Parser integration and QIR validator integration were not executed by these supplemental checks.",
         "No Termux Node version, repository HEAD test execution, or full regression pass is claimed."
       ]
+    },
+    {
+        "date": "2026-11-30",
+        "scope": "Group 1 Creation & Definition focused test and full qx-core regression suite",
+        "branch": "audit/geometric-language-alignment",
+        "testedBaseCommit": "856e4dac17680be5211db8d657a4995a7bdee395",
+        "testFixCommit": "56af0629d47a000460c5dc8a2e29e58e1c593fcb",
+        "environment": "Termux",
+        "nodeVersion": "v24.22.3",
+        "workingDirectory": "~/ALI-QX-geometric-worktree/engine/qx-core",
+        "workingTreeAtTest": "The Group 1 test file contained the diagnostic-expectation correction; two unrelated untracked files existed at repository root and were not included.",
+        "commands": [
+            {
+                "command": "node --test test/creation-definitions.test.js",
+                "result": "PASS",
+                "tests": 8,
+                "passed": 8,
+                "failed": 0,
+                "cancelled": 0,
+                "skipped": 0,
+                "todo": 0,
+                "durationMs": 466.345461
+            },
+            {
+                "command": "npm test",
+                "result": "PASS",
+                "tests": 633,
+                "passed": 633,
+                "failed": 0,
+                "cancelled": 0,
+                "skipped": 0,
+                "todo": 0,
+                "durationMs": 10168.4418
+            }
+        ],
+        "result": "PASS_FOCUSED_AND_FULL_QX_CORE",
+        "includedCoverage": "Focused Group 1 tests and the complete qx-core Node test suite, including its Semantic and QIR tests.",
+        "limitations": [
+            "Tests ran on the working tree above testedBaseCommit before the test-only correction was committed; testFixCommit records that correction.",
+            "No GitHub Actions or external CI success is claimed.",
+            "No VM or Web Runtime execution is claimed for Group 1 declarations; their QIR representation is compile-time metadata.",
+            "No merge to main, deployment, or release was performed."
+        ]
     }
   ]
 }
