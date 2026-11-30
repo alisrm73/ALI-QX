@@ -228,7 +228,7 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
             if(json.length>LIMITS.maxStringLength)fail("QX_VM_INVALID_TEXT","UI tree JSON exceeds the text limit",i,ctx);
             values.set(i.result,json);break;
           }
-          case "CALL": {const target=functions.get(o.function);if(!target)fail("QX_VM_UNKNOWN_FUNCTION","Unknown function",i,ctx);let r;try{r=execute(target,o.arguments.map(id=>clone(read(id,i))),depth+1);}catch(error){if(error?.qxLanguageError!==true||!handlers.length)throw error;const handler=handlers.pop();vars.set(handler.errorVariable,error.envelope);initializedVars.add(handler.errorVariable);mutableVars.set(handler.errorVariable,false);blockId=handler.target;transferred=true;break;}if(r===PROGRAM_HALTED)return PROGRAM_HALTED;if(i.result)values.set(i.result,r);break;}
+          case "CALL": {const target=functions.get(o.function);if(!target)fail("QX_VM_UNKNOWN_FUNCTION","Unknown function",i,ctx);let r;try{r=execute(target,o.arguments.map(id=>clone(read(id,i))),depth+1);}catch(error){if(error?.qxLanguageError!==true||!handlers.length)throw error;const handler=handlers.pop();vars.set(handler.errorVariable,{...error.envelope,handled:true});initializedVars.add(handler.errorVariable);mutableVars.set(handler.errorVariable,false);blockId=handler.target;transferred=true;break;}if(r===PROGRAM_HALTED)return PROGRAM_HALTED;if(i.result)values.set(i.result,r);break;}
           case "ACTION_CALL": {
             const action=resolveAction(o.action);
             if(!action||!action.enabled||action.execution!=="SYNC")fail("QX_VM_ACTION_NOT_ALLOWED","Action is not registered and enabled",i,ctx);
