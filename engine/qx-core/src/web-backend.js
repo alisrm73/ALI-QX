@@ -404,7 +404,7 @@ function run() {
   status.textContent="Running QX program…";
   try {
     const result=runProgram(module, combiningClassEntries, uiLock, uiRegistry, grantedPermissions, actionDefinitions);
-    if(module.version==="2.4")host.qxRuntime=Object.freeze({dispatchEvent:(eventName,payload)=>result.dispatchEvent(eventName,payload)});
+    if(["2.4","2.5"].includes(module.version))host.qxRuntime=Object.freeze({dispatchEvent:(eventName,payload)=>result.dispatchEvent(eventName,payload)});
     status.textContent="Execution completed";
     for(const item of result.outputs||[]){
       if(item.component==="TEXT"){
@@ -438,6 +438,12 @@ function run() {
         const pre=document.createElement("pre");pre.textContent=typeof item.value==="string"?item.value:JSON.stringify(item.value,null,2);
         section.append(pre);root.append(section);
       }
+    }
+    for(const diagnostic of result.diagnostics||[]){
+      const detail=document.createElement("pre");
+      detail.className="qx-diagnostic qx-diagnostic-"+String(diagnostic.kind||"info").toLowerCase();
+      detail.textContent=(diagnostic.kind||"INFO")+(diagnostic.code?" ["+diagnostic.code+"]":"")+": "+diagnostic.message;
+      root.append(detail);
     }
     const entries=Object.entries(result.globals);
     if(!entries.length&&!(result.outputs||[]).length){const p=document.createElement("p");p.textContent="Program completed. No UI output or global values were produced.";root.append(p);}
