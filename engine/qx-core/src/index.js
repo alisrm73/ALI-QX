@@ -119,3 +119,8 @@ export {
 } from "./build-blueprint.js";
 
 export { exportProjectDeliveryPackage, PROJECT_EXPORT_LIMITS } from "./project-export.js";
+
+export { createWebBuildAdapter } from "./web-build-adapter.js";
+
+export { generateAndroidProject } from "./android-backend.js";
+export { createAndroidBuildAdapter } from "./android-build-adapter.js";

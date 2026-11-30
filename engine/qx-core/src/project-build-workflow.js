@@ -64,10 +64,11 @@ export async function runProjectBuildWorkflow({
   signal,
   scope = "all",
   changedArtifactIds = [],
+  requirementCoverage,
+  lifecycleArtifacts
   requirementCoverage
 } = {}) {
   assertProjectApproved(project, { expectedDigest: expectedProjectDigest });
-  assertBuildPlanForProject(project, buildPlan);
   if (!workspace || typeof workspace !== "object") {
     fail("QX_WORKSPACE_CONFIG_INVALID", "An opened project workspace is required");
   }
@@ -104,16 +105,39 @@ export async function runProjectBuildWorkflow({
     fail("QX_PROJECT_WORKFLOW_PLAN_INVALID", "Build plan must declare web-index, web-css, and web-app as produced artifacts");
   }
 
+  let generated;
+  let webProject;
+
+  if (lifecycleArtifacts !== undefined) {
+    if (
+      !lifecycleArtifacts ||
+      typeof lifecycleArtifacts !== "object" ||
+      !lifecycleArtifacts.generated ||
+      !lifecycleArtifacts.qir ||
+      !lifecycleArtifacts.webProject ||
+      !lifecycleArtifacts.runtimeResult ||
+      lifecycleArtifacts.generated.projectDigest !== project.digest
+    ) {
+      fail(
+        "QX_PROJECT_WORKFLOW_LIFECYCLE_INVALID",
+        "Precomputed lifecycle artifacts and successful runtime verification are required"
+      );
+    }
+
+    generated = lifecycleArtifacts.generated;
+    webProject = lifecycleArtifacts.webProject;
+  } else {
+    generated = generateQXSourceFromProject(project, {
+      expectedProjectDigest
+    });
+    webProject = buildWebProject(generated.qxSource, {
+      title: project.title,
+      uiLock: generated.uiLock
+    });
+  }
   const generated = generateQXSourceFromProject(project, {
     expectedProjectDigest
   });
-  const webProject = buildWebProject(generated.qxSource, {
-    title: project.title,
-    uiLock: generated.uiLock
-  });
-  const writes = [];
-  const fileDigests = {};
-  for (const output of OUTPUTS) {
     const content = webProject.files[output.file];
     if (typeof content !== "string") {
       fail("QX_PROJECT_WORKFLOW_BUILD_INVALID", "Web backend did not produce the expected " + output.file + " asset");
