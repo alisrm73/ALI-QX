@@ -1,4 +1,5 @@
 import { tokenize } from "./lexer.js";
+import { resolveCommand } from "./command-registry.js";
 
 export class QXParseError extends Error {
   constructor(code, message, token) { super(message); this.name = "QXParseError"; this.code = code; this.location = { line: token.line, column: token.column, offset: token.offset }; this.token = token; }
@@ -140,6 +141,13 @@ export class Parser {
   expression(min = 0) {
     let left = this.prefix();
     while (true) {
+      if (this.match("DOT")) {
+        const property = this.consume("IDENTIFIER", "Expected record field name after '.'");
+        if (left.type === "Identifier" && resolveCommand(left.name, property.value))
+          this.fail("QX2013", "A qualified command expression must include arguments");
+        left = { type: "MemberExpression", object: left, property: { type: "Identifier", name: property.value, location: this.loc(property) }, location: this.loc(left) };
+        continue;
+      }
       const precedence = PREC.get(this.peek().type);
       if (precedence === undefined || precedence < min) break;
       const token = this.tokens[this.i++], operator = OP.get(token.type);
@@ -171,9 +179,9 @@ export class Parser {
       return { type: "UnaryExpression", operator, argument: this.expression(6), location: this.loc(token) };
     }
     if (this.match("IDENTIFIER")) {
-      if (this.match("DOT")) {
+      if (this.check("DOT") && this.peek(1).type === "IDENTIFIER" && this.peek(2).type === "LPAREN") {
+        this.match("DOT");
         const command = this.consume("IDENTIFIER", "Expected command name after domain separator");
-        if (!this.check("LPAREN")) this.fail("QX2013", "A qualified command expression must include arguments");
         return { type: "CommandCallExpression", domain: token.value, command: command.value, args: this.args(), location: this.loc(token) };
       }
       const callee = { type: "Identifier", name: token.value, location: this.loc(token) };

@@ -874,3 +874,32 @@ test("legacy QIR modules retain their version and omit Creation metadata", () =>
   );
   assert.deepEqual(validateQIR(qir), []);
 });
+
+
+test("lowers Group 11 diagnostics and exception handlers to QIR 2.5", () => {
+  const qir = compile([
+    'DATA.CREATE(message, "notice")',
+    "⚠(message)",
+    "⛒(message)",
+    '⛕("audit", {count: 3, active: TRUE})',
+    "⛓️‍💥() {",
+    '  ⚠("normal protected path")',
+    "  ⛑(normalError) {",
+    '    ⛕("normal recovery", {code: normalError.code})',
+    "  }",
+    "}",
+    "⛓️‍💥() {",
+    '  ⛔("E_SAMPLE", message)',
+    "  ⛑(error) {",
+    '    ⛕("handled", {code: "E_SAMPLE"})',
+    "  }",
+    "}"
+  ].join("\n"));
+  assert.equal(qir.version, "2.5");
+  const instructions = qir.initializer.blocks.flatMap(block => block.instructions);
+  assert.ok(instructions.some(item => item.opcode === "DIAGNOSTIC"));
+  assert.ok(instructions.some(item => item.opcode === "TRY_PUSH"));
+  assert.ok(instructions.some(item => item.opcode === "TRY_POP"));
+  assert.ok(instructions.some(item => item.opcode === "RAISE"));
+  assert.deepEqual(validateQIR(qir), []);
+});

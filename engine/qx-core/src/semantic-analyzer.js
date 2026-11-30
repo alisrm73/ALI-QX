@@ -11,7 +11,7 @@ const VALUE_TYPES = [...TYPES];
 const GEOMETRIC_EXPRESSION_TYPES = new Set([
   "NumberLiteral", "StringLiteral", "BooleanLiteral", "NullLiteral", "Identifier",
   "GroupExpression", "ListLiteral", "RecordLiteral", "UnaryExpression", "BinaryExpression",
-  "CommandCallExpression", "GeometricCallExpression", "CallExpression"
+  "CommandCallExpression", "GeometricCallExpression", "CallExpression", "MemberExpression"
 ]);
 const GEOMETRIC_ARGUMENT_SCHEMAS = Object.freeze({
   DATA: ["Identifier", "Expression"],
@@ -300,6 +300,29 @@ export function analyze(program) {
         else out = found.symbol.cell;
         break;
       }
+      case "MemberExpression": {
+        const property = node.property?.name;
+        const rootObject = node.object?.type === "MemberExpression" ? node.object.object : node.object;
+        const rootBinding = rootObject?.type === "Identifier" ? scope.lookup(rootObject.name) : null;
+        if (!rootBinding || rootBinding.symbol.kind !== "recover_error") {
+          report("QX3237", "Only the read-only RECOVER error record exposes member fields", node);
+          expression(node.object, scope);
+          out = concrete("ERROR");
+        } else if (node.object?.type === "MemberExpression" && node.object.property?.name === "location" &&
+            ["line", "column", "offset"].includes(property)) {
+          out = concrete("NUM");
+        } else {
+          const fields = { code: "TXT", message: "TXT", location: "RECORD" };
+          if (!Object.hasOwn(fields, property)) {
+            report("QX3238", "Unknown RECOVER error field: " + property, node.property ?? node);
+            out = concrete("ERROR");
+          } else if (node.object?.type === "MemberExpression") {
+            report("QX3239", "Only location.line, location.column, and location.offset are nested RECOVER fields", node);
+            out = concrete("ERROR");
+          } else out = concrete(fields[property]);
+        }
+        break;
+      }
       case "GroupExpression": out = expression(node.expression, scope, requireValue); break;
       case "ListLiteral": node.elements.forEach(e => expression(e, scope)); out = concrete("LIST"); break;
       case "RecordLiteral": {
@@ -515,7 +538,7 @@ export function analyze(program) {
         expression(node.args[1], scope);
         return;
       }
-      if (found.symbol.kind === "value") report("QX3028", "Cannot reassign immutable VALUE binding: " + node.args[0].name, node.args[0]);
+      if (["value", "recover_error"].includes(found.symbol.kind)) report("QX3028", "Cannot reassign immutable binding: " + node.args[0].name, node.args[0]);
       if (cmd.id === "DATA.SET" && scope.kind === "function" && found.scope.kind !== "function")
         report("QX3020", "Use DATA.SET_GLOBAL to update a module variable inside a function", node);
       if (signature.result.scope === "function" && scope.kind !== "function")
@@ -841,6 +864,75 @@ export function analyze(program) {
           } else if (node.symbol === "WRITE") {
             constrain(expression(args[0], scope), ["TXT"], args[0], "QX3098", "WRITE destination must be TXT");
             expression(args[1], scope);
+          }
+          continue;
+        }
+        if (node.group === "ERRORS_DIAGNOSTICS") {
+          const args = Array.isArray(node.args) ? node.args : [];
+          const hasBody = Array.isArray(node.body);
+          const hasAlternate = node.alternate !== null && node.alternate !== undefined;
+          const textArgument = (arg, label) => {
+            if (!arg) return false;
+            constrain(expression(arg, scope), ["TXT"], arg, "QX3220",
+              node.symbol + " " + label + " must be TXT");
+            return true;
+          };
+          if (hasAlternate) report("QX3221", node.symbol + " does not allow an alternate branch", node);
+          if (node.symbol === "WARNING" || node.symbol === "DEBUG") {
+            if (args.length !== 1) report("QX3222", node.symbol + " expects exactly one TXT message", node);
+            if (args[0]) textArgument(args[0], "message");
+            for (const extra of args.slice(1)) expression(extra, scope);
+            if (hasBody) report("QX3223", node.symbol + " does not allow a body", node);
+          } else if (node.symbol === "ERROR") {
+            if (args.length !== 2) report("QX3224", "ERROR expects a TXT code and TXT message", node);
+            if (args[0]) textArgument(args[0], "code");
+            if (args[1]) textArgument(args[1], "message");
+            for (const extra of args.slice(2)) expression(extra, scope);
+            if (hasBody) report("QX3223", "ERROR does not allow a body", node);
+          } else if (node.symbol === "LOG") {
+            if (args.length < 1 || args.length > 2) report("QX3225", "LOG expects a TXT message and an optional RECORD", node);
+            if (args[0]) textArgument(args[0], "message");
+            if (args[1]) {
+              if (args[1].type !== "RecordLiteral") report("QX3226", "LOG fields must be a RECORD literal", args[1]);
+              const fields = args[1].fields ?? [];
+              const names = new Set();
+              for (const field of fields) {
+                if (names.has(field.name)) report("QX3227", "LOG field names must be unique", field);
+                names.add(field.name);
+                const value = expression(field.value, scope);
+                if (field.value?.type !== "NullLiteral")
+                  constrain(value, ["TXT", "NUM", "BOOL"], field.value, "QX3228",
+                    "LOG fields must contain scalar TXT, NUM, BOOL, or NULL values");
+              }
+            }
+            for (const extra of args.slice(2)) expression(extra, scope);
+            if (hasBody) report("QX3223", "LOG does not allow a body", node);
+          } else if (node.symbol === "EXCEPTION") {
+            if (args.length !== 0) { report("QX3229", "EXCEPTION does not accept arguments", node); args.forEach(arg => expression(arg, scope)); }
+            if (!hasBody) report("QX3230", "EXCEPTION requires a protected body", node);
+            if (hasAlternate) report("QX3221", "EXCEPTION does not allow an alternate branch", node);
+            const body = node.body ?? [];
+            const recoveries = body.filter(item => item.group === "ERRORS_DIAGNOSTICS" && item.symbol === "RECOVER");
+            if (recoveries.length !== 1) report("QX3231", "EXCEPTION requires exactly one final direct RECOVER clause", recoveries[1] ?? node);
+            if (recoveries.length === 1 && body.at(-1) !== recoveries[0])
+              report("QX3232", "RECOVER must be the final direct clause inside EXCEPTION", recoveries[0]);
+            const recovery = recoveries[0] ?? null;
+            const protectedBody = recovery ? body.filter(item => item !== recovery) : body;
+            block(protectedBody, new Scope(scope, "exception"), fn, null, false, processDepth, loopDepth);
+            if (recovery) {
+              const recoverArgs = recovery.args ?? [];
+              if (recoverArgs.length !== 1 || recoverArgs[0]?.type !== "Identifier")
+                report("QX3233", "RECOVER expects exactly one error Identifier", recovery);
+              if (!Array.isArray(recovery.body)) report("QX3234", "RECOVER requires a handler body", recovery);
+              if (recovery.alternate) report("QX3235", "RECOVER does not allow an alternate branch", recovery);
+              const handlerScope = new Scope(scope, "recover");
+              if (recoverArgs[0]?.type === "Identifier")
+                declare(handlerScope, recoverArgs[0].name, concrete("RECORD"), recoverArgs[0], "recover_error");
+              block(recovery.body ?? [], handlerScope, fn, null, false, processDepth, loopDepth);
+            }
+          } else if (node.symbol === "RECOVER") {
+            report("QX3236", "RECOVER is only valid as the final direct clause of EXCEPTION", node);
+            if (hasBody) block(node.body, scope, fn, null, false, processDepth, loopDepth);
           }
           continue;
         }

@@ -63,6 +63,7 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
   let dispatchDepth=0;
   let instructionCount=0;
   const outputs=[];
+  const diagnostics=[];
   const localStore=new Map();
   const grantedActionPermissions = Array.isArray(grantedPermissions) ? grantedPermissions : [];
   function validateUITree(treeJson, inst, ctx) {
@@ -181,6 +182,7 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
     const read=(id,i)=>{if(!values.has(id))fail("QX_VM_UNDEFINED_VALUE","Unavailable value: "+id,i,ctx);return values.get(id);};
     const readVar=(id,i)=>{const v=globalsById.has(id)?globals.get(id):vars.get(id);if(v===undefined||v===UNINITIALIZED)fail("QX_VM_UNINITIALIZED_VARIABLE","Uninitialized variable: "+id,i,ctx);return v;};
     const mutableVars=new Map(params.map(i=>[i.operands.variable,i.operands.mutable!==false]));
+    const handlers=[];
     const initializedVars=new Set(params.map(i=>i.operands.variable));
     const declaredImmutableVars=new Set();
     const write=(id,v,i,g)=>{if(g){if(!globalsById.has(id))fail("QX_VM_UNKNOWN_GLOBAL","Unknown global: "+id,i,ctx);if(globalMutability.get(id)===false&&!declaredImmutableGlobals.has(id))fail("QX_VM_IMMUTABLE_DECLARE","Immutable global must be declared before initialization",i,ctx);if(globalMutability.get(id)===false&&initializedGlobals.has(id))fail("QX_VM_IMMUTABLE_WRITE","Cannot reassign an immutable global",i,ctx);globals.set(id,clone(v));initializedGlobals.add(id);}else{if(!vars.has(id))fail("QX_VM_UNKNOWN_LOCAL","Unknown local: "+id,i,ctx);if(mutableVars.get(id)===false&&!declaredImmutableVars.has(id))fail("QX_VM_IMMUTABLE_DECLARE","Immutable local must be declared before initialization",i,ctx);if(mutableVars.get(id)===false&&initializedVars.has(id))fail("QX_VM_IMMUTABLE_WRITE","Cannot reassign an immutable local",i,ctx);vars.set(id,clone(v));initializedVars.add(id);}};
@@ -209,6 +211,7 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
           }
           case "CAST": {const v=read(o.value,i);let r;if(o.target_type==="TXT"&&typeof v==="number"&&Number.isFinite(v))r=String(v);else if(o.target_type==="TXT"&&typeof v==="boolean")r=v?"TRUE":"FALSE";else if(o.target_type==="NUM"&&typeof v==="string"&&/^-?[0-9]+(?:\.[0-9]+)?$/.test(v)&&Number.isFinite(Number(v)))r=Number(v);else if(o.target_type==="BOOL"&&v==="TRUE")r=true;else if(o.target_type==="BOOL"&&v==="FALSE")r=false;else fail("QX_VM_TRANSFORM_INVALID","TRANSFORM source value cannot be converted to "+o.target_type,i,ctx);values.set(i.result,r);break;}
           case "MAKE_LIST": if(o.elements.length>LIMITS.maxListLength)fail("QX_VM_LIST_LIMIT","List limit exceeded",i,ctx);values.set(i.result,o.elements.map(id=>clone(read(id,i))));break;
+          case "RECORD_GET": {const record=read(o.record,i);if(!record||typeof record!=="object"||Array.isArray(record)||(Object.getPrototypeOf(record)!==Object.prototype&&Object.getPrototypeOf(record)!==null)||!Object.hasOwn(record,o.field))fail("QX_VM_RECORD_FIELD","RECOVER error record field is unavailable",i,ctx);values.set(i.result,clone(record[o.field]));break;}
           case "MAKE_RECORD": if(o.fields.length>LIMITS.maxListLength)fail("QX_VM_RECORD_FIELD_LIMIT","Record field limit exceeded",i,ctx);values.set(i.result,Object.fromEntries(o.fields.map(field=>[field.name,clone(read(field.value,i))])));break;
           case "MAKE_UI_TREE": {
             let nodeCount=0,totalText=0;
@@ -226,13 +229,13 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
             if(json.length>LIMITS.maxStringLength)fail("QX_VM_INVALID_TEXT","UI tree JSON exceeds the text limit",i,ctx);
             values.set(i.result,json);break;
           }
-          case "CALL": {const target=functions.get(o.function);if(!target)fail("QX_VM_UNKNOWN_FUNCTION","Unknown function",i,ctx);const r=execute(target,o.arguments.map(id=>clone(read(id,i))),depth+1);if(r===PROGRAM_HALTED)return PROGRAM_HALTED;if(i.result)values.set(i.result,r);break;}
+          case "CALL": {const target=functions.get(o.function);if(!target)fail("QX_VM_UNKNOWN_FUNCTION","Unknown function",i,ctx);let r;try{r=execute(target,o.arguments.map(id=>clone(read(id,i))),depth+1);}catch(error){if(error?.qxLanguageError!==true||!handlers.length)throw error;const handler=handlers.pop();vars.set(handler.errorVariable,{...error.envelope,handled:true});initializedVars.add(handler.errorVariable);mutableVars.set(handler.errorVariable,false);blockId=handler.target;transferred=true;break;}if(r===PROGRAM_HALTED)return PROGRAM_HALTED;if(i.result)values.set(i.result,r);break;}
           case "ACTION_CALL": {
             const action=resolveAction(o.action);
             if(!action||!action.enabled||action.execution!=="SYNC")fail("QX_VM_ACTION_NOT_ALLOWED","Action is not registered and enabled",i,ctx);
             if(!isPermissionGranted(action,grantedActionPermissions))fail("QX_VM_ACTION_PERMISSION_DENIED","Host did not grant the required action permission",i,ctx);
             const args=o.arguments||[];
-            if(action.handler==="UI.SHOW"&&args.length===1&&["1.9","2.0","2.4"].includes(module.version)){outputs.push({component:"SHOW",value:clone(read(args[0],i)),source:i.source});break;}
+            if(action.handler==="UI.SHOW"&&args.length===1&&["1.9","2.0","2.4", "2.5"].includes(module.version)){outputs.push({component:"SHOW",value:clone(read(args[0],i)),source:i.source});break;}
             fail("QX_VM_ACTION_NOT_SUPPORTED","Registered action handler is unavailable",i,ctx);break;
           }
           case "COMMAND_CALL": {
@@ -240,13 +243,13 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
             if(o.command==="DATA.COUNT"&&args.length===1){const list=read(args[0],i);if(!Array.isArray(list))fail("QX_VM_COMMAND_ARGUMENT","DATA.COUNT requires LIST",i,ctx);if(i.result)values.set(i.result,list.length);break;}
             if(o.command==="DATA.ADD"&&args.length===2){const list=read(args[0],i),value=read(args[1],i);if(!Array.isArray(list))fail("QX_VM_COMMAND_ARGUMENT","DATA.ADD requires LIST",i,ctx);if(list.length>=LIMITS.maxListLength)fail("QX_VM_LIST_LIMIT","Maximum list length exceeded",i,ctx);values.set(i.result,[...list.map(clone),clone(value)]);break;}
             if(o.command==="DATA.REMOVE"&&args.length===2){const list=read(args[0],i),index=read(args[1],i);if(!Array.isArray(list))fail("QX_VM_COMMAND_ARGUMENT","DATA.REMOVE requires LIST",i,ctx);if(!Number.isSafeInteger(index)||index<0||index>=list.length)fail("QX_VM_LIST_INDEX","DATA.REMOVE index must be a valid zero-based integer within the list",i,ctx);values.set(i.result,list.filter((_,n)=>n!==index).map(clone));break;}
-            if(o.command==="UI.TREE"&&args.length===1&&["1.4","1.5","1.6","1.7","1.8","1.9","2.0","2.1","2.2","2.3","2.4"].includes(module.version)){
+            if(o.command==="UI.TREE"&&args.length===1&&["1.4","1.5","1.6","1.7","1.8","1.9","2.0","2.1","2.2","2.3","2.4", "2.5"].includes(module.version)){
               const json=read(args[0],i);
               if(typeof json!=="string"||json.length>LIMITS.maxStringLength)fail("QX_VM_INVALID_TEXT","UI.TREE requires bounded TXT JSON",i,ctx);
               outputs.push({component:"TREE",tree:validateUITree(json,i,ctx),source:i.source});break;
             }
-            if(o.command==="UI.SHOW"&&args.length===1&&["1.2","1.3","1.4","1.5","1.6","1.7","1.8","1.9","2.0","2.1","2.2","2.3","2.4"].includes(module.version)){outputs.push({component:"SHOW",value:clone(read(args[0],i)),source:i.source});break;}
-            if(o.command==="UI.TEXT"&&args.length===1&&["1.2","1.3","1.4","1.5","1.6","1.7","1.8","1.9","2.0","2.1","2.2","2.3","2.4"].includes(module.version)){const value=read(args[0],i);if(typeof value!=="string"||value.length>LIMITS.maxStringLength)fail("QX_VM_INVALID_TEXT","UI.TEXT requires bounded TXT",i,ctx);outputs.push({component:"TEXT",value,source:i.source});break;}
+            if(o.command==="UI.SHOW"&&args.length===1&&["1.2","1.3","1.4","1.5","1.6","1.7","1.8","1.9","2.0","2.1","2.2","2.3","2.4", "2.5"].includes(module.version)){outputs.push({component:"SHOW",value:clone(read(args[0],i)),source:i.source});break;}
+            if(o.command==="UI.TEXT"&&args.length===1&&["1.2","1.3","1.4","1.5","1.6","1.7","1.8","1.9","2.0","2.1","2.2","2.3","2.4", "2.5"].includes(module.version)){const value=read(args[0],i);if(typeof value!=="string"||value.length>LIMITS.maxStringLength)fail("QX_VM_INVALID_TEXT","UI.TEXT requires bounded TXT",i,ctx);outputs.push({component:"TEXT",value,source:i.source});break;}
             fail("QX_VM_COMMAND_NOT_ALLOWED","Command is not available in this QIR version",i,ctx);break;
           }
           case "IO_CALL": {
@@ -281,6 +284,10 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
             if(o.operation==="RECEIVE")fail("QX_WEB_RECEIVE_UNSUPPORTED","RECEIVE requires a trusted host runtime",i,ctx);
             fail("QX_VM_IO_OPERATION","Unsupported I/O operation",i,ctx);break;
           }
+          case "DIAGNOSTIC": {if(o.kind!=="DEBUG"||window.__QX_DEBUG_ENABLED__===true){const message=read(o.message,i);if(typeof message!=="string"||message.length>LIMITS.maxStringLength)fail("QX_VM_INVALID_TEXT","Diagnostic message must be bounded TXT",i,ctx);const fields=o.kind==="LOG"?Object.fromEntries((o.fields||[]).map(field=>[field.name,clone(read(field.value,i))])):undefined;diagnostics.push({kind:o.kind,code:null,message,...(o.kind==="LOG"?{fields}:{}),location:i.source||null,function:fn.id,handled:false});}break;}
+          case "TRY_PUSH": handlers.push({target:o.target,errorVariable:o.error_variable});break;
+          case "TRY_POP": if(!handlers.length)fail("QX_VM_HANDLER_STACK","Exception handler stack underflow",i,ctx);handlers.pop();break;
+          case "RAISE": {const code=read(o.code,i),message=read(o.message,i);if(typeof code!=="string"||!code.length||code.length>LIMITS.maxStringLength||typeof message!=="string"||!message.length||message.length>LIMITS.maxStringLength)fail("QX_VM_ERROR_TEXT","ERROR code and message must be non-empty bounded TXT",i,ctx);const envelope={kind:"ERROR",code,message,location:i.source||null,function:fn.id,handled:handlers.length>0};const handler=handlers.pop();if(!handler){const error=Object.assign(new Error(o.message),{code:"QX_LANGUAGE_ERROR",qxLanguageError:true,envelope});throw error;}vars.set(handler.errorVariable,{code:envelope.code,message:envelope.message,location:envelope.location});initializedVars.add(handler.errorVariable);mutableVars.set(handler.errorVariable,false);blockId=handler.target;transferred=true;break;}
           case "BRANCH": {const v=read(o.condition,i);if(typeof v!=="boolean")fail("QX_VM_BRANCH_TYPE","BRANCH requires BOOL",i,ctx);blockId=v?o.true_target:o.false_target;transferred=true;break;}
           case "JUMP": blockId=o.target;transferred=true;break;
           case "RETURN": return Object.hasOwn(o,"value")?clone(read(o.value,i)):null;
@@ -296,7 +303,7 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
   function snapshot() {
     const result={};
     for(const item of module.globals){const v=globals.get(item.id);if(v!==UNINITIALIZED)result[item.name]=clone(v);}
-    return {globals:result,outputs:outputs.map(item=>({...item})),instructionCount};
+    return {globals:result,outputs:outputs.map(item=>({...item})),diagnostics:diagnostics.map(item=>({...item})),instructionCount};
   }
   function dispatchEvent(eventName,payload) {
     if(typeof eventName!=="string"||!eventName)throw Object.assign(new Error("eventName must be a non-empty string"),{code:"QX_VM_UNKNOWN_EVENT"});
@@ -398,7 +405,7 @@ function run() {
   status.textContent="Running QX program…";
   try {
     const result=runProgram(module, combiningClassEntries, uiLock, uiRegistry, grantedPermissions, actionDefinitions);
-    if(module.version==="2.4")host.qxRuntime=Object.freeze({dispatchEvent:(eventName,payload)=>result.dispatchEvent(eventName,payload)});
+    if(["2.4","2.5"].includes(module.version))host.qxRuntime=Object.freeze({dispatchEvent:(eventName,payload)=>result.dispatchEvent(eventName,payload)});
     status.textContent="Execution completed";
     for(const item of result.outputs||[]){
       if(item.component==="TEXT"){
@@ -432,6 +439,12 @@ function run() {
         const pre=document.createElement("pre");pre.textContent=typeof item.value==="string"?item.value:JSON.stringify(item.value,null,2);
         section.append(pre);root.append(section);
       }
+    }
+    for(const diagnostic of result.diagnostics||[]){
+      const detail=document.createElement("pre");
+      detail.className="qx-diagnostic qx-diagnostic-"+String(diagnostic.kind||"info").toLowerCase();
+      detail.textContent=(diagnostic.kind||"INFO")+(diagnostic.code?" ["+diagnostic.code+"]":"")+": "+diagnostic.message;
+      root.append(detail);
     }
     const entries=Object.entries(result.globals);
     if(!entries.length&&!(result.outputs||[]).length){const p=document.createElement("p");p.textContent="Program completed. No UI output or global values were produced.";root.append(p);}

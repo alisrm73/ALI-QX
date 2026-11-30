@@ -24,6 +24,14 @@ export class QXVMError extends Error {
   }
 }
 
+class QXLanguageError extends QXVMError {
+  constructor(envelope, instruction, context) {
+    super("QX_LANGUAGE_ERROR", envelope.message, instruction, context);
+    this.name = "QXLanguageError";
+    this.envelope = envelope;
+  }
+}
+
 function checkedLimits(overrides = {}) {
   const limits = { ...DEFAULT_LIMITS, ...overrides };
   for (const [name, value] of Object.entries(limits)) {
@@ -73,6 +81,7 @@ function createQIRExecution(module, options = {}) {
   const declaredImmutableGlobals = new Set();
   const state = { instructions: 0 };
   const outputs = [];
+  const runtimeDiagnostics = [];
   const grantedPermissions = Array.isArray(options.grantedPermissions) ? options.grantedPermissions : [];
   const integrationBroker = options.integrationBroker;
   const ioHost = options.ioHost;
@@ -209,7 +218,7 @@ function createQIRExecution(module, options = {}) {
     const initializedVariables = new Set(parameterDeclarations.map(instruction => instruction.operands.variable));
     const declaredImmutableVariables = new Set();
     parameterDeclarations.forEach((instruction, index) => variables.set(instruction.operands.variable, args[index]));
-    const frame = { variables, values, context, mutableVariables, initializedVariables, declaredImmutableVariables };
+    const frame = { variables, values, context, mutableVariables, initializedVariables, declaredImmutableVariables, handlers: [] };
 
     let blockId = fn.entry_block;
     while (true) {
@@ -296,6 +305,15 @@ function createQIRExecution(module, options = {}) {
             values.set(instruction.result, op.elements.map(id => cloneValue(readValue(frame, id, instruction))));
             break;
           }
+          case "RECORD_GET": {
+            const record = readValue(frame, op.record, instruction);
+            if (!record || typeof record !== "object" || Array.isArray(record) ||
+                (Object.getPrototypeOf(record) !== Object.prototype && Object.getPrototypeOf(record) !== null) ||
+                !Object.hasOwn(record, op.field))
+              throw runtimeError("QX_VM_RECORD_FIELD", "RECOVER error record field is unavailable", instruction, context);
+            values.set(instruction.result, cloneValue(record[op.field]));
+            break;
+          }
           case "MAKE_RECORD": {
             if (op.fields.length > limits.maxListLength)
               throw runtimeError("QX_VM_RECORD_FIELD_LIMIT", "Maximum record field count exceeded", instruction, context);
@@ -324,7 +342,19 @@ function createQIRExecution(module, options = {}) {
             const target = functions.get(op.function);
             if (!target) throw runtimeError("QX_VM_UNKNOWN_FUNCTION", "Unknown function: " + op.function, instruction, context);
             const callArgs = op.arguments.map(id => cloneValue(readValue(frame, id, instruction)));
-            const result = yield* executeFunction(target, callArgs, depth + 1);
+            let result;
+            try {
+              result = yield* executeFunction(target, callArgs, depth + 1);
+            } catch (error) {
+              if (!(error instanceof QXLanguageError) || !frame.handlers.length) throw error;
+              const handler = frame.handlers.pop();
+              frame.variables.set(handler.errorVariable, Object.freeze({ code: error.envelope.code, message: error.envelope.message, location: error.envelope.location }));
+              frame.initializedVariables.add(handler.errorVariable);
+              frame.mutableVariables.set(handler.errorVariable, false);
+              blockId = handler.target;
+              transferred = true;
+              break;
+            }
             if (result === PROGRAM_HALTED) return PROGRAM_HALTED;
             if (instruction.result) values.set(instruction.result, result);
             break;
@@ -336,7 +366,7 @@ function createQIRExecution(module, options = {}) {
             if (!isPermissionGranted(action, grantedPermissions))
               throw runtimeError("QX_VM_ACTION_PERMISSION_DENIED", "Host did not grant the required action permission", instruction, context);
             const args = op.arguments ?? [];
-            if (action.handler === "UI.SHOW" && args.length === 1 && ["1.9", "2.0", "2.4"].includes(module.version)) {
+            if (action.handler === "UI.SHOW" && args.length === 1 && ["1.9", "2.0", "2.4", "2.5"].includes(module.version)) {
               outputs.push(Object.freeze({ component: "SHOW", value: cloneValue(readValue(frame, args[0], instruction)), source: instruction.source }));
               break;
             }
@@ -365,7 +395,7 @@ function createQIRExecution(module, options = {}) {
               values.set(instruction.result, list.filter((_, itemIndex) => itemIndex !== index).map(cloneValue));
               break;
             }
-            if (op.command === "INTEGRATION.REQUEST" && args.length === 3 && ["1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3", "2.4"].includes(module.version)) {
+            if (op.command === "INTEGRATION.REQUEST" && args.length === 3 && ["1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3", "2.4", "2.5"].includes(module.version)) {
               if (typeof integrationBroker?.request !== "function")
                 throw runtimeError("QX_VM_INTEGRATION_UNAVAILABLE", "No trusted integration broker was supplied", instruction, context);
               const connector = ensureString(readValue(frame, args[0], instruction), instruction, frame);
@@ -387,7 +417,7 @@ function createQIRExecution(module, options = {}) {
               values.set(instruction.result, response);
               break;
             }
-            if (op.command === "UI.TREE" && args.length === 1 && ["1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3", "2.4"].includes(module.version)) {
+            if (op.command === "UI.TREE" && args.length === 1 && ["1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3", "2.4", "2.5"].includes(module.version)) {
               if (!options.uiLock)
                 throw runtimeError("QX_VM_UI_LOCK_REQUIRED", "UI.TREE requires the project's qx.ui-lock.json manifest", instruction, context);
               const treeJson = ensureString(readValue(frame, args[0], instruction), instruction, frame);
@@ -399,11 +429,11 @@ function createQIRExecution(module, options = {}) {
               outputs.push(Object.freeze({ component: "TREE", tree, source: instruction.source }));
               break;
             }
-            if (op.command === "UI.SHOW" && args.length === 1 && ["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3", "2.4"].includes(module.version)) {
+            if (op.command === "UI.SHOW" && args.length === 1 && ["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3", "2.4", "2.5"].includes(module.version)) {
               outputs.push(Object.freeze({ component: "SHOW", value: cloneValue(readValue(frame, args[0], instruction)), source: instruction.source }));
               break;
             }
-            if (op.command === "UI.TEXT" && args.length === 1 && ["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3", "2.4"].includes(module.version)) {
+            if (op.command === "UI.TEXT" && args.length === 1 && ["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3", "2.4", "2.5"].includes(module.version)) {
               const value = readValue(frame, args[0], instruction);
               if (typeof value !== "string") throw runtimeError("QX_VM_INVALID_TEXT", "UI.TEXT requires TXT", instruction, context);
               ensureString(value, instruction, frame);
@@ -458,6 +488,38 @@ function createQIRExecution(module, options = {}) {
             }
             throw runtimeError("QX_VM_IO_OPERATION", "Unsupported I/O operation: " + operation, instruction, context);
           }
+          case "DIAGNOSTIC": {
+            if (op.kind !== "DEBUG" || options.debugEnabled === true) {
+              const fields = op.kind === "LOG" ? Object.fromEntries((op.fields ?? []).map(field =>
+                [field.name, cloneValue(readValue(frame, field.value, instruction))])) : undefined;
+              runtimeDiagnostics.push(Object.freeze({ kind: op.kind, code: null, message: ensureString(readValue(frame, op.message, instruction), instruction, frame),
+                ...(op.kind === "LOG" ? { fields: Object.freeze(fields) } : {}),
+                location: instruction.source ?? null, function: fn.id, handled: false }));
+            }
+            break;
+          }
+          case "TRY_PUSH":
+            frame.handlers.push({ target: op.target, errorVariable: op.error_variable });
+            break;
+          case "TRY_POP":
+            if (!frame.handlers.length) throw runtimeError("QX_VM_HANDLER_STACK", "Exception handler stack underflow", instruction, context);
+            frame.handlers.pop();
+            break;
+          case "RAISE": {
+            const errorCode = ensureString(readValue(frame, op.code, instruction), instruction, frame);
+            const errorMessage = ensureString(readValue(frame, op.message, instruction), instruction, frame);
+            if (!errorCode.length || !errorMessage.length) throw runtimeError("QX_VM_ERROR_TEXT", "ERROR code and message must be non-empty TXT", instruction, context);
+            const languageError = Object.freeze({ kind: "ERROR", code: errorCode, message: errorMessage,
+              location: instruction.source ?? null, function: fn.id, handled: frame.handlers.length > 0 });
+            const handler = frame.handlers.pop();
+            if (!handler) throw new QXLanguageError(languageError, instruction, context);
+            frame.variables.set(handler.errorVariable, Object.freeze({ code: languageError.code, message: languageError.message, location: languageError.location }));
+            frame.initializedVariables.add(handler.errorVariable);
+            frame.mutableVariables.set(handler.errorVariable, false);
+            blockId = handler.target;
+            transferred = true;
+            break;
+          }
           case "BRANCH": {
             const condition = readValue(frame, op.condition, instruction);
             if (typeof condition !== "boolean")
@@ -490,6 +552,7 @@ function createQIRExecution(module, options = {}) {
     return Object.freeze({
       globals: Object.freeze(resultGlobals),
       outputs: Object.freeze(outputs.map(item => Object.freeze({ ...item }))),
+      diagnostics: Object.freeze(runtimeDiagnostics.map(item => Object.freeze({ ...item }))),
       instructionCount: state.instructions
     });
   }

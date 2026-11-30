@@ -1,5 +1,10 @@
 import { GEOMETRIC_SYMBOL_BY_GLYPH } from "./geometric-symbols.js";
 
+const DIAGNOSTIC_NODE_TYPES = Object.freeze({
+  WARNING: "WarningStatement", ERROR: "ErrorStatement", EXCEPTION: "ExceptionStatement",
+  RECOVER: "RecoverClause", DEBUG: "DebugStatement", LOG: "LogStatement"
+});
+
 const DEFINITION_NODE_TYPES = Object.freeze({
   ORIGIN: "OriginDeclaration",
   FORM: "FormDefinition",
@@ -230,6 +235,12 @@ function cloneAndAdapt(value) {
   }
 
   const registered = GEOMETRIC_SYMBOL_BY_GLYPH.get(value.glyph);
+  const diagnosticType = DIAGNOSTIC_NODE_TYPES[value.symbol];
+  if (diagnosticType && registered?.name === value.symbol && registered?.group === "ERRORS_DIAGNOSTICS" && value.group === "ERRORS_DIAGNOSTICS") {
+    return { ...cloned, type: diagnosticType, syntaxType: "GeometricStatement", geometricSymbol: value.symbol, geometricGlyph: value.glyph,
+      geometricArgs: Array.isArray(cloned.args) ? cloned.args : [], geometricBodyPresent: Array.isArray(value.body),
+      geometricAlternatePresent: value.alternate !== null && value.alternate !== undefined };
+  }
   const specializedType = DEFINITION_NODE_TYPES[value.symbol];
 
   if (

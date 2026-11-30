@@ -79,3 +79,21 @@ test("rejects QIR 1.5 immutable global initialization without DECLARE", () => {
     error instanceof QXWebBuildError && error.code === "QX_WEB_INVALID_QIR" &&
     error.diagnostics.some(item => item.code === "QIR_E_IMMUTABLE_DECLARE"));
 });
+
+
+test("emits Group 11 QIR 2.5 diagnostic and handler instructions into Web assets", () => {
+  const project = buildWebProject([
+    'DATA.CREATE(message, "notice")',
+    "⚠(message)",
+    "⛓️‍💥() {",
+    '  ⛔("E_WEB", message)',
+    "  ⛑(error) {",
+    '    UI.SHOW("safe recovery")',
+    "  }",
+    "}"
+  ].join("\n"));
+  assert.equal(project.metadata.qirVersion, "2.5");
+  assert.match(project.files["app.js"], /DIAGNOSTIC/);
+  assert.match(project.files["app.js"], /TRY_PUSH/);
+  assert.match(project.files["app.js"], /RAISE/);
+});

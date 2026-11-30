@@ -177,7 +177,7 @@ User / QX Studio (واجهة مستقلة)
 | 8 | Security & Permissions: `⛨ SECURITY`, `⛉ AUTH`, `⛊ PERMISSION`, `⛋ ACCESS`, `⛌ ENCRYPT`, `⛍ VALIDATE` | تصريحات metadata والتحقق موجودة؛ لا authentication/authorization enforcement ولا encryption runtime ولا runtime data validation. | لا تسويق metadata على أنها حماية تنفيذية. أي enforcement لاحق يحتاج عقداً منفصلاً ونموذج تهديد واختبارات. |
 | 9 | Input & Output: `⊞ INPUT`, `⊟ OUTPUT`, `⊠ READ`, `⊡ WRITE`, `⊢ DISPLAY`, `⊣ RECEIVE` | مسار IO_CALL في QIR 2.3 وتنفيذ VM/Browser وقراءة/كتابة محلية موجود ضمن حدود host المصرح. RECEIVE غير المدعوم يُرفض في المسار الثابت. | الحفاظ على صلاحيات host والحدود؛ لا ادعاء بوجود وصول غير محدود للنظام أو الشبكة. |
 | 10 | Calls & Components: `⌘ CALL`, `⌬ MODULE`, `⌭ COMPONENT`, `⌮ FUNCTION`, `⌯ EVENT`, `⌰ TRIGGER` | تنفيذ V1 موجود في Semantic/QIR 2.4/VM/Web مع أدلة تاريخية؛ full suite 614/614 عند source commit `a663efd0473b9d91d79013edddfdcb422c8e87eb`. | مطابقة مسودات Group 10 القديمة مع التنفيذ؛ لا إعادة بناء الوظائف الموجودة. |
-| 11 | Errors & Diagnostics: `⚠ WARNING`, `⛔ ERROR`, `⛑ RECOVER`, `⛒ DEBUG`, `⛓️‍💥 EXCEPTION`, `⛕ LOG` | غير منفذة كعقود لغة مكتملة. وجود Project Diagnostics في منتج ALI-QX لا يعني أن رموز Group 11 منفذة. | تصميم وتنفيذ العقود عبر Lexer/Parser/AST/Semantic/QIR/VM/Web، مع propagation وsource locations وrecovery boundaries وsafe logging واختبارات. |
+| 11 | Errors & Diagnostics: `⚠ WARNING`, `⛔ ERROR`, `⛑ RECOVER`, `⛒ DEBUG`, `⛓️‍💥 EXCEPTION`, `⛕ LOG` | منفذة عبر Parser/AST/Semantic/QIR 2.5/VM/Web؛ Group 11 مغلقة ومتحقق منها على commit `327950fb5fecb3f0e194a3fe0b011b75e28185cd` مع full suite بنتيجة 642/642. | الحفاظ على حدود الاستثناءات والسجلات الآمنة وتوافق QIR؛ لا إعادة فتح المجموعة دون خلل مثبت أو قرار مالك. |
 | 12 | Build & Runtime: `⬟ BUILD`, `⬢⃝ COMPILE`, `⬣⃝ PACKAGE`, `⬤ RUN`, `⬥ DEPLOY`, `⬦ VERSION` | غير منفذة كرموز لغة متكاملة. وجود build planner أو project-build-workflow APIs لا يعني تنفيذ هذه الرموز. لا يوجد Android Backend/Gradle project generator في ALI-QX حالياً. | تصميم وتنفيذ العقود وTarget Build Planner وWeb/Android backends، مع صلاحيات تنفيذ وتوقيع ونشر محكومة. |
 
 ### 4.1 قواعد إغلاق أي رمز
@@ -532,7 +532,7 @@ User / QX Studio (واجهة مستقلة)
 | 8 — Security & Permissions | تصريحات metadata مع تحقق Semantic وQIR 2.2. | لا authentication/authorization enforcement ولا encryption Runtime؛ لا يجوز وصفها كحماية تنفيذية. |
 | 9 — Input & Output | QIR 2.3 IO_CALL وVM host operations وWeb input/output وrun-scoped local store. | صلاحيات host محدودة؛ لا filesystem أو network عامين؛ RECEIVE يحتاج trusted host ولا يعمل في static browser build. |
 | 10 — Calls & Components | FUNCTION/CALL/MODULE/COMPONENT/EVENT/TRIGGER موزعة على AST/Semantic/QIR 2.4/VM/Web. | يلزم تحديث العقود القديمة لكل رمز؛ دليل full suite 614/614 تاريخي على المصدر `a663efd0473b9d91d79013edddfdcb422c8e87eb`. |
-| 11 — Errors & Diagnostics | لا يوجد عقد لغة مكتمل أو مسار تنفيذ متكامل للرموز الستة. | تصميم العقود أولاً: source locations، propagation، severity، recovery boundaries، debug/log separation، وحماية السجلات من تسريب الأسرار. |
+| 11 — Errors & Diagnostics | العقود الستة منفذة عبر Parser/AST/Semantic/QIR 2.5/VM/Web؛ الحالة IMPLEMENTED — VERIFIED على `327950fb5fecb3f0e194a3fe0b011b75e28185cd`. full suite: 642/642 PASS. | مغلقة؛ الحفاظ على source locations، nearest-handler propagation، وفصل أخطاء اللغة عن أخطاء المضيف، مع عدم تغيير حدود الأمان. |
 | 12 — Build & Runtime | لا يوجد تنفيذ متكامل للرموز الستة كمسار لغة/Build Orchestrator. | تصميم العقود والفصل بين compile/build/package/run/deploy/version، ثم Web/Android target backends؛ Android Gradle generator غير موجود. |
 
 ### 13.4 فجوات البنية والاختبار والتكامل
@@ -597,7 +597,7 @@ User / QX Studio (واجهة مستقلة)
 | 8 | Group 8 — Security & Permissions | تثبيت حد metadata-only | مطابقة SECURITY/AUTH/PERMISSION/ACCESS/ENCRYPT/VALIDATE؛ لا ادعاء بإنفاذ أمني غير موجود. | حدود الأمان معلنة؛ أي Runtime enforcement يحتاج موافقة وعقوداً ونموذج تهديد. |
 | 9 | Group 9 — Input & Output | تثبيت host capability boundary | مطابقة INPUT/OUTPUT/READ/WRITE/DISPLAY/RECEIVE في Semantic/QIR 2.3/VM/Web، واختبار host sync/async والرفض الآمن. | لا وصول غير مصرح للنظام أو الشبكة؛ كل عملية مرتبطة بقدرة host صريحة. |
 | 10 | Group 10 — Calls & Components | مزامنة العقود مع التنفيذ | مطابقة CALL/MODULE/COMPONENT/FUNCTION/EVENT/TRIGGER مع AST وSemantic وQIR 2.4 وVM/Web. | كل رمز له عقد مستقل واختبارات positive/negative؛ لا تعميم دعم المجموعة. |
-| 11 | Group 11 — Errors & Diagnostics | تصميم العقود قبل البرمجة | تحديد WARNING/ERROR/RECOVER/DEBUG/EXCEPTION/LOG، ومواقع المصدر وانتشار الأخطاء وحدود الاستعادة والسجلات الآمنة. | اعتماد العقود ثم تنفيذ Lexer/Parser/AST/Semantic/QIR/VM/Web واختبارات الفشل والاستعادة. |
+| 11 | Group 11 — Errors & Diagnostics | مغلقة ومتحقق منها | التنفيذ عبر Parser/AST/Semantic/QIR 2.5/VM/Web مثبت على `327950fb5fecb3f0e194a3fe0b011b75e28185cd`؛ full suite 642/642 PASS. | لا إعادة تنفيذ؛ الانتقال إلى Group 12 وفق الخطة المعتمدة. |
 | 12 | Group 12 — Build & Runtime | تصميم دورة البناء والـtargets | تحديد BUILD/COMPILE/PACKAGE/RUN/DEPLOY/VERSION، وربطها بـTarget Build Planner وWeb/Android Backend وGradle. | دورة البناء والتشغيل والتجميع موثقة ومختبرة، وAPK ينتج عبر Gradle ويعمل مستقلاً. |
 
 ### 14.3 قواعد الانتقال بين المجموعات
@@ -621,7 +621,7 @@ User / QX Studio (واجهة مستقلة)
 5. إكمال MCP (Product item 15) بعد استقرار الواجهات.
 6. تنفيذ Release Gate (Product item 16) بدورة E2E للويب وAPK.
 
-**قرار البدء التالي:** ابدأ ببوابة 14.1 ثم Group 1؛ لأن أول عائق مثبت حالياً هو انحراف سجل العقود عن التنفيذ، وليس غياب كل محرك اللغة. بعد تثبيت Group 1 نتابع Groups 2–12 بالترتيب أعلاه.
+**قرار البدء التالي:** Groups 1–10 مغلقة وفق قرارات المالك. Group 11 مغلقة ومتحقق منها على commit `327950fb5fecb3f0e194a3fe0b011b75e28185cd` بنتيجة 642/642. الانتقال التالي هو Group 12 — Build & Runtime وفق نطاقها وعقودها المعتمدة، دون إعادة فتح المجموعات المغلقة.
 
 
 ---
