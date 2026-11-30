@@ -9,11 +9,11 @@
 
 ## 1. Group-level status
 
-**Group 1 design decision:** The V1 design in `2026-11-29-group-1-creation-definition-contracts-proposal.md` Sections 12.1–12.11 was adopted under the owner's standing engineering delegation and recorded in commit `02b65118a62e583431c71539b4b9ddbb49f66973`. Canonical contracts for the six symbols were updated in commit `6ac95c394289193ffde183853c34aafac1938b3a` and normalized in `7e1d086ab055488c15de09c3f812b1cb146871fe`. This approves the design only; semantic implementation and QIR support remain pending. No runtime execution is authorized.
+**Group 1 design decision:** The V1 design in `2026-11-29-group-1-creation-definition-contracts-proposal.md` Sections 12.1–12.11 was adopted under the owner's standing engineering delegation and recorded in commit `02b65118a62e583431c71539b4b9ddbb49f66973`. Canonical contracts for the six symbols were updated in commit `6ac95c394289193ffde183853c34aafac1938b3a` and normalized in `7e1d086ab055488c15de09c3f812b1cb146871fe`. The design was subsequently implemented as compile-time Semantic declarations and QIR 2.2 metadata. The 2026-11-30 reconciliation updates the six contracts to reflect source implementation; the newly expanded focused tests are pending execution. No VM or Web Runtime execution is authorized or claimed.
 
 | Group | Name | Symbols | Semantic status recorded in contract JSON | QIR status recorded in contract JSON |
 |---:|---|---|---|---|
-| 1 | Creation & Definition | ORIGIN, FORM, CORE, SEED, ROOT, IDENTITY | DESIGN_APPROVED; SEMANTIC_IMPLEMENTATION_PENDING | UNSUPPORTED_PENDING_METADATA_SCHEMA_AND_VALIDATOR |
+| 1 | Creation & Definition | ORIGIN, FORM, CORE, SEED, ROOT, IDENTITY | IMPLEMENTED; FOCUSED_TESTS_PRESENT_PENDING_EXECUTION | METADATA_ONLY_QIR_2_2; VALIDATOR_PRESENT; TEST_EXECUTION_PENDING |
 | 2 | Data Storage | DATA, STORE, FETCH, VALUE, RECORD, COLLECTION | IMPLEMENTED; IMPLEMENTED_TYPED_EXPRESSION; UNKNOWN_LOCAL_PARAMETER_TYPES_DEFERRED_UNTIL_CONSTRAINT_RESOLUTION; IMPLEMENTED_IMMUTABLE_VALUE_BINDING_DECLARATION_AND_STORE_REJECTION; RECORD_TYPE_AND_IMMUTABLE_BINDING_IMPLEMENTED; DUPLICATE_FIELD_NULL_AND_FETCH_RULES_ADDED; TERMUX_FOCUSED_SEMANTIC_TESTS_PASSED_75_WITH_VM | IMPLEMENTED_EXISTING_QIR_V1_OPCODES; TERMUX_FOCUSED_TESTS_PASSED; IMPLEMENTED_QIR_1_5_IMMUTABLE_METADATA_AND_VALIDATOR_ENFORCEMENT; QIR_1_6_RECORD_TYPE_AND_MAKE_RECORD_VALIDATOR_IMPLEMENTED; TERMUX_FOCUSED_QIR_TESTS_PASSED_44_WITH_WEB_BACKEND |
 | 3 | Interface Design | SCREEN, PANEL, BLOCK, WINDOW, BUTTON, LAYOUT | VERIFIED_BY_FOCUSED_TERMUX_TESTS; UNSUPPORTED | VERIFIED_QIR_1_7; UNSUPPORTED |
 | 4 | Execution & Processing | EXECUTE, PROCESS, COMPUTE, TRANSFORM, ACTION, FINISH | VERIFIED_BY_FOCUSED_TERMUX_TESTS; IMPLEMENTED_VERIFIED_FOCUSED_TESTS; IMPLEMENTED; FOCUSED_TERMUX_VERIFIED | VERIFIED_BY_FOCUSED_TERMUX_TESTS; VERIFIED_SEQUENTIAL_INLINE_LOWERING_AND_GLOBAL_COLLECTION; QIR_1_9_ACTION_CALL_VERIFIED_FOCUSED_TESTS; IMPLEMENTED_EXISTING_JUMP_LOWERING; FOCUSED_TERMUX_VERIFIED |
@@ -32,12 +32,12 @@ The status strings below are copied from each symbol's `implementationStatus` fi
 
 | ID | Glyph | Registry symbol | Semantic role | Position | Arguments | Body | Semantic analyzer | QIR | VM | Backend |
 |---|---|---|---|---|---|---|---|---|---|---|
-| QX.G01.S01 | ⬡ | ORIGIN | COMPILE_TIME_MODULE_DECLARATION_NAMESPACE | STATEMENT_ONLY | EXACTLY_ONE_IDENTIFIER | REQUIRED | BLOCKED_PENDING_IMPLEMENTATION | UNSUPPORTED_PENDING_METADATA_SCHEMA | NO_RUNTIME_EXECUTION_BY_DESIGN | NO_RUNTIME_EXECUTION_BY_DESIGN |
-| QX.G01.S02 | ⬢ | FORM | COMPILE_TIME_STRUCTURAL_SCHEMA | STATEMENT_ONLY | IDENTIFIER_AND_NON_EMPTY_RECORD_SCHEMA | FORBIDDEN | BLOCKED_PENDING_IMPLEMENTATION | UNSUPPORTED_PENDING_METADATA_SCHEMA | NO_RUNTIME_EXECUTION_BY_DESIGN | NO_RUNTIME_EXECUTION_BY_DESIGN |
-| QX.G01.S03 | ◈ | CORE | COMPILE_TIME_CORE_ENTITY_TYPE | STATEMENT_ONLY | TWO_IDENTIFIERS | FORBIDDEN | BLOCKED_PENDING_IMPLEMENTATION | UNSUPPORTED_PENDING_METADATA_SCHEMA | NO_RUNTIME_EXECUTION_BY_DESIGN | NO_RUNTIME_EXECUTION_BY_DESIGN |
-| QX.G01.S04 | ⬣ | SEED | COMPILE_TIME_COMPONENT_DECLARATION | STATEMENT_ONLY | TWO_IDENTIFIERS | FORBIDDEN | BLOCKED_PENDING_IMPLEMENTATION | UNSUPPORTED_PENDING_METADATA_SCHEMA | NO_RUNTIME_EXECUTION_BY_DESIGN | NO_RUNTIME_EXECUTION_BY_DESIGN |
-| QX.G01.S05 | ⬠ | ROOT | COMPILE_TIME_ROOT_SEED_SELECTION | STATEMENT_ONLY | ONE_SEED_IDENTIFIER | FORBIDDEN | BLOCKED_PENDING_IMPLEMENTATION | UNSUPPORTED_PENDING_METADATA_SCHEMA | NO_RUNTIME_EXECUTION_BY_DESIGN | NO_RUNTIME_EXECUTION_BY_DESIGN |
-| QX.G01.S06 | ⟐ | IDENTITY | COMPILE_TIME_IMMUTABLE_IDENTITY | STATEMENT_ONLY | IDENTIFIER_AND_LITERAL | FORBIDDEN | BLOCKED_PENDING_IMPLEMENTATION | UNSUPPORTED_PENDING_METADATA_SCHEMA | NO_RUNTIME_EXECUTION_BY_DESIGN | NO_RUNTIME_EXECUTION_BY_DESIGN |
+| QX.G01.S01 | ⬡ | ORIGIN | COMPILE_TIME_MODULE_DECLARATION_NAMESPACE | STATEMENT_ONLY | EXACTLY_ONE_IDENTIFIER | REQUIRED | IMPLEMENTED | METADATA_ONLY_QIR_2_2; VALIDATOR_PRESENT | NO_RUNTIME_EXECUTION_BY_DESIGN | NO_RUNTIME_EXECUTION_BY_DESIGN |
+| QX.G01.S02 | ⬢ | FORM | COMPILE_TIME_STRUCTURAL_SCHEMA | STATEMENT_ONLY | IDENTIFIER_AND_NON_EMPTY_RECORD_SCHEMA | FORBIDDEN | IMPLEMENTED | METADATA_ONLY_QIR_2_2; VALIDATOR_PRESENT | NO_RUNTIME_EXECUTION_BY_DESIGN | NO_RUNTIME_EXECUTION_BY_DESIGN |
+| QX.G01.S03 | ◈ | CORE | COMPILE_TIME_CORE_ENTITY_TYPE | STATEMENT_ONLY | TWO_IDENTIFIERS | FORBIDDEN | IMPLEMENTED | METADATA_ONLY_QIR_2_2; VALIDATOR_PRESENT | NO_RUNTIME_EXECUTION_BY_DESIGN | NO_RUNTIME_EXECUTION_BY_DESIGN |
+| QX.G01.S04 | ⬣ | SEED | COMPILE_TIME_COMPONENT_DECLARATION | STATEMENT_ONLY | TWO_IDENTIFIERS | FORBIDDEN | IMPLEMENTED | METADATA_ONLY_QIR_2_2; VALIDATOR_PRESENT | NO_RUNTIME_EXECUTION_BY_DESIGN | NO_RUNTIME_EXECUTION_BY_DESIGN |
+| QX.G01.S05 | ⬠ | ROOT | COMPILE_TIME_ROOT_SEED_SELECTION | STATEMENT_ONLY | ONE_SEED_IDENTIFIER | FORBIDDEN | IMPLEMENTED | METADATA_ONLY_QIR_2_2; VALIDATOR_PRESENT | NO_RUNTIME_EXECUTION_BY_DESIGN | NO_RUNTIME_EXECUTION_BY_DESIGN |
+| QX.G01.S06 | ⟐ | IDENTITY | COMPILE_TIME_IMMUTABLE_IDENTITY | STATEMENT_ONLY | IDENTIFIER_AND_LITERAL | FORBIDDEN | IMPLEMENTED | METADATA_ONLY_QIR_2_2; VALIDATOR_PRESENT | NO_RUNTIME_EXECUTION_BY_DESIGN | NO_RUNTIME_EXECUTION_BY_DESIGN |
 | QX.G02.S01 | ◉ | DATA | MUTABLE_BINDING_DECLARATION | STATEMENT_ONLY | REQUIRED_EXACT_COUNT | FORBIDDEN | IMPLEMENTED | IMPLEMENTED_EXISTING_QIR_V1_OPCODES; TERMUX_FOCUSED_TESTS_PASSED | EXECUTION_VERIFIED_BY_TERMUX_FOCUSED_TESTS | WEB_ASSET_BUILD_VERIFIED_BY_TERMUX_FOCUSED_TESTS |
 | QX.G02.S02 | ◍ | STORE | MUTABLE_BINDING_ASSIGNMENT | STATEMENT_ONLY | REQUIRED_EXACT_COUNT | FORBIDDEN | IMPLEMENTED | IMPLEMENTED_EXISTING_QIR_V1_OPCODES; TERMUX_FOCUSED_TESTS_PASSED | EXECUTION_VERIFIED_BY_TERMUX_FOCUSED_TESTS | WEB_ASSET_BUILD_VERIFIED_BY_TERMUX_FOCUSED_TESTS |
 | QX.G02.S03 | ◌ | FETCH | INITIALIZED_BINDING_READ_EXPRESSION | EXPRESSION_ONLY | REQUIRED_EXACT_COUNT | FORBIDDEN | IMPLEMENTED_TYPED_EXPRESSION; UNKNOWN_LOCAL_PARAMETER_TYPES_DEFERRED_UNTIL_CONSTRAINT_RESOLUTION | IMPLEMENTED_EXISTING_QIR_V1_OPCODES; TERMUX_FOCUSED_TESTS_PASSED | EXECUTION_VERIFIED_BY_TERMUX_FOCUSED_TESTS | WEB_ASSET_BUILD_VERIFIED_BY_TERMUX_FOCUSED_TESTS |
@@ -109,7 +109,7 @@ The status strings below are copied from each symbol's `implementationStatus` fi
 
 | Group | Relevant test locations / evidence | Interpretation |
 |---:|---|---|
-| 1 | `engine/qx-core/test/geometric-ast-adapter.test.js` | Tests specialized AST mapping, preservation, statement-only rejection, QX3028 blocking, and QIR refusal. These are not positive semantic/QIR/runtime acceptance tests because the six contracts remain unresolved. |
+| 1 | `engine/qx-core/test/creation-definitions.test.js`, `qir.test.js`, and `geometric-ast-adapter.test.js` | Semantic tests now include positive metadata generation and negative declaration/reference/identity cases; five additional focused tests were committed in `78ef77289b01871890e2d320ef8a14616ab757e9` but have not yet been executed. Existing QIR tests cover V2 metadata lowering, deterministic ordering, no runtime instructions, serialization, and invalid metadata rejection. VM/Web Runtime execution is intentionally not part of Group 1. |
 | 2 | `engine/qx-core/test/semantic-analyzer.test.js`, `qir.test.js`, `vm.test.js`, and web-backend tests | Positive and negative semantic and execution coverage exists for DATA/STORE/FETCH/VALUE/RECORD/COLLECTION. Per-symbol historical run details remain as recorded in the JSON; do not infer a single full-suite pass from focused runs. |
 | 3 | UI tree semantic/QIR/VM/backend test suites; `semantic-analyzer.test.js` includes the SCREEN/PANEL/BLOCK hierarchy test | SCREEN/PANEL/BLOCK are supported in the recorded contract. WINDOW/BUTTON/LAYOUT remain unsupported and unspecified. |
 | 4 | `engine/qx-core/test/semantic-analyzer.test.js`, `qir.test.js`, group-specific focused test files | Focused evidence is recorded per symbol in the contract JSON. TRANSFORM's prior 190/191 run was not a complete pass; a targeted 1/1 regression pass is recorded. |
@@ -126,7 +126,7 @@ The current generic unsupported-symbol test in `geometric-ast-adapter.test.js` c
 - semantic type constraints;
 - QIR validation and VM/backend behavior for supported symbols.
 
-For Group 1, the current tests intentionally assert `QX3028` because its semantic contracts are unresolved. Do not remove that guard or create positive semantic fixtures until the six Group 1 contracts are separately approved.
+For Group 1, the approved contracts now have positive Semantic and QIR metadata fixtures. Keep the generic `QX3028` rejection for symbols whose contracts remain unresolved; do not extend positive fixtures beyond the six Group 1 declarations.
 
 ## 5. Status interpretation
 
@@ -140,7 +140,7 @@ For Group 1, the current tests intentionally assert `QX3028` because its semanti
 ## 6. Reconciliation items (no contract changes implied)
 
 1. Group 6 evidence fields have been reconciled with the owner-reported 15/15 focused Termux run and 529/529 qx-core regression run. The focused run's tested commit SHA was not present in the terminal output and remains explicitly unrecorded; the 529/529 run's HEAD and modified working-tree state remain explicit.
-2. Keep Group 1 blocked until its six declaration contracts are explicitly specified and approved.
+2. Group 1 contracts and source implementation are reconciled; keep its verification state pending until the focused test files execute successfully on a recorded commit.
 3. Keep Group 3 WINDOW/BUTTON/LAYOUT blocked until their contracts are approved.
 4. Do not treat the generic 72-symbol negative test as a complete symbol conformance suite.
 5. For Groups 7–12, define and approve contracts before semantic implementation; do not infer contracts from English names or glyphs.
@@ -148,3 +148,13 @@ For Group 1, the current tests intentionally assert `QX3028` because its semanti
 ## 7. Scope and verification
 
 This document was generated from the two source files named above and cross-checked for 72 registry/contract glyph-and-group matches. It does not change source code, language contracts, the QIR schema, or runtime behavior. No tests were run as part of this documentation-only change. The 529/529 and 15/15 results are historical user-provided Termux evidence, not tests run by this documentation commit.
+
+
+## 8. Group 1 source reconciliation — 2026-11-30
+
+- Source implementation: `creation-definitions.js` validates ORIGIN/FORM/CORE/SEED/ROOT/IDENTITY and emits deterministic `creation_definitions_v2` schema 2.2 metadata.
+- Semantic Analyzer consumes Group 1 declarations as compile-time declarations; QIR lowering carries metadata only. The QIR validator accepts this V2 metadata on QIR 2.2–2.4 and validates its exact schema and references.
+- The six Group 1 declarations do not produce VM instructions or Web Runtime side effects by design.
+- Focused tests expanded in commit `78ef77289b01871890e2d320ef8a14616ab757e9`; contract registry reconciled in commit `27a12bd97d815ea6281b52be177282f97f5cbacf`.
+- Test execution status: **NOT RUN on these commits**. GitHub combined status returned no checks for the test commit. Do not mark Group 1 VERIFIED until `node --test test/creation-definitions.test.js` and the required QIR/semantic integration regression run successfully with the tested commit SHA recorded.
+- No VM or Web Runtime support is implied by compile-time metadata support.
