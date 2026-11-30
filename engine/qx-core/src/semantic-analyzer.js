@@ -538,7 +538,7 @@ export function analyze(program) {
         expression(node.args[1], scope);
         return;
       }
-      if (found.symbol.kind === "value") report("QX3028", "Cannot reassign immutable VALUE binding: " + node.args[0].name, node.args[0]);
+      if (["value", "recover_error"].includes(found.symbol.kind)) report("QX3028", "Cannot reassign immutable binding: " + node.args[0].name, node.args[0]);
       if (cmd.id === "DATA.SET" && scope.kind === "function" && found.scope.kind !== "function")
         report("QX3020", "Use DATA.SET_GLOBAL to update a module variable inside a function", node);
       if (signature.result.scope === "function" && scope.kind !== "function")
@@ -913,7 +913,7 @@ export function analyze(program) {
             if (hasAlternate) report("QX3221", "EXCEPTION does not allow an alternate branch", node);
             const body = node.body ?? [];
             const recoveries = body.filter(item => item.group === "ERRORS_DIAGNOSTICS" && item.symbol === "RECOVER");
-            if (recoveries.length > 1) report("QX3231", "EXCEPTION allows exactly one final direct RECOVER clause at most", recoveries[1]);
+            if (recoveries.length !== 1) report("QX3231", "EXCEPTION requires exactly one final direct RECOVER clause", recoveries[1] ?? node);
             if (recoveries.length === 1 && body.at(-1) !== recoveries[0])
               report("QX3232", "RECOVER must be the final direct clause inside EXCEPTION", recoveries[0]);
             const recovery = recoveries[0] ?? null;
