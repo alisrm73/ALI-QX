@@ -865,14 +865,20 @@ class FunctionBuilder {
         if (!recovery) { body.forEach(statement => this.lowerStatement(statement)); return; }
         const handler = this.newBlock(), merge = this.newBlock();
         const errorName = recovery.args[0].name;
-        const errorVariable = this.addVariable(errorName, "RECORD", "local", false, false);
+        const errorKey = "\u0000qx_recover_" + this.tempCounter++;
+        const errorVariable = this.addVariable(errorKey, "RECORD", "local", false, false);
+        errorVariable.name = errorName;
         this.emit("DECLARE", { variable: errorVariable.id, name: errorName, storage: "local", declared_type: "RECORD", mutable: false }, null, null, recovery);
         this.emit("TRY_PUSH", { target: handler.id, error_variable: errorVariable.id }, null, null, node);
         for (const statement of body.slice(0, -1)) this.lowerStatement(statement);
         const protectedFalls = !!this.current;
         if (protectedFalls) { this.emit("TRY_POP", {}, null, null, node); this.terminate("JUMP", { target: merge.id }, node); }
         this.switchTo(handler);
+        const previousErrorBinding = this.variables.get(errorName);
+        this.variables.set(errorName, errorVariable);
         for (const statement of recovery.body ?? []) this.lowerStatement(statement);
+        if (previousErrorBinding) this.variables.set(errorName, previousErrorBinding);
+        else this.variables.delete(errorName);
         const handlerFalls = !!this.current;
         if (handlerFalls) this.terminate("JUMP", { target: merge.id }, recovery);
         if (protectedFalls || handlerFalls) this.switchTo(merge);
