@@ -682,3 +682,34 @@ test("rejects detached ELSE, malformed comparison arity, and incompatible ordere
   const incompatibleOrder = check('DATA.CREATE(flag, ⟥(1, "2"))');
   assert.ok(incompatibleOrder.diagnostics.some(item => item.code === "QX3010"));
 });
+
+
+test("validates Group 11 diagnostic statements and exception recovery structure", () => {
+  const valid = check([
+    '⚠("warning")',
+    '⛒("debug")',
+    '⛕("event", {count: 3, active: TRUE, note: "ok"})',
+    '⛔("E_SAMPLE", "recoverable")',
+    "⛓️‍💥() {",
+    '  ⛔("E_INNER", "handled")',
+    "  ⛑(error) {",
+    '    ⛕("handled", {code: "E_INNER"})',
+    "  }",
+    "}"
+  ].join("\n"));
+  assert.equal(valid.valid, true, JSON.stringify(valid.diagnostics));
+});
+
+test("rejects malformed Group 11 arguments and detached RECOVER clauses", () => {
+  const badWarning = check('⚠(1)');
+  assert.ok(badWarning.diagnostics.some(item => item.code === "QX3220"));
+  const detached = check('⛑(error) {\n  UI.SHOW(TRUE)\n}');
+  assert.ok(detached.diagnostics.some(item => item.code === "QX3236"));
+  const misplaced = check([
+    "⛓️‍💥() {",
+    "  ⛑(error) { UI.SHOW(TRUE) }",
+    "  UI.SHOW(FALSE)",
+    "}"
+  ].join("\n"));
+  assert.ok(misplaced.diagnostics.some(item => item.code === "QX3232"));
+});
