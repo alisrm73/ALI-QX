@@ -81,7 +81,7 @@ function createQIRExecution(module, options = {}) {
   const declaredImmutableGlobals = new Set();
   const state = { instructions: 0 };
   const outputs = [];
-  const diagnostics = [];
+  const runtimeDiagnostics = [];
   const grantedPermissions = Array.isArray(options.grantedPermissions) ? options.grantedPermissions : [];
   const integrationBroker = options.integrationBroker;
   const ioHost = options.ioHost;
@@ -492,7 +492,7 @@ function createQIRExecution(module, options = {}) {
             if (op.kind !== "DEBUG" || options.debugEnabled === true) {
               const fields = op.kind === "LOG" ? Object.fromEntries((op.fields ?? []).map(field =>
                 [field.name, cloneValue(readValue(frame, field.value, instruction))])) : undefined;
-              diagnostics.push(Object.freeze({ kind: op.kind, code: null, message: ensureString(readValue(frame, op.message, instruction), instruction, frame),
+              runtimeDiagnostics.push(Object.freeze({ kind: op.kind, code: null, message: ensureString(readValue(frame, op.message, instruction), instruction, frame),
                 ...(op.kind === "LOG" ? { fields: Object.freeze(fields) } : {}),
                 location: instruction.source ?? null, function: fn.id, handled: false }));
             }
@@ -552,7 +552,7 @@ function createQIRExecution(module, options = {}) {
     return Object.freeze({
       globals: Object.freeze(resultGlobals),
       outputs: Object.freeze(outputs.map(item => Object.freeze({ ...item }))),
-      diagnostics: Object.freeze(diagnostics.map(item => Object.freeze({ ...item }))),
+      diagnostics: Object.freeze(runtimeDiagnostics.map(item => Object.freeze({ ...item }))),
       instructionCount: state.instructions
     });
   }
