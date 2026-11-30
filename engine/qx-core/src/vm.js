@@ -483,7 +483,7 @@ function createQIRExecution(module, options = {}) {
             if (op.kind !== "DEBUG" || options.debugEnabled === true) {
               const fields = op.kind === "LOG" ? Object.fromEntries((op.fields ?? []).map(field =>
                 [field.name, cloneValue(readValue(frame, field.value, instruction))])) : undefined;
-              diagnostics.push(Object.freeze({ kind: op.kind, message: ensureString(readValue(frame, op.message, instruction), instruction, frame),
+              diagnostics.push(Object.freeze({ kind: op.kind, code: null, message: ensureString(readValue(frame, op.message, instruction), instruction, frame),
                 ...(op.kind === "LOG" ? { fields: Object.freeze(fields) } : {}),
                 location: instruction.source ?? null, function: fn.id, handled: false }));
             }
