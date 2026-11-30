@@ -844,6 +844,75 @@ export function analyze(program) {
           }
           continue;
         }
+        if (node.group === "ERRORS_DIAGNOSTICS") {
+          const args = Array.isArray(node.args) ? node.args : [];
+          const hasBody = Array.isArray(node.body);
+          const hasAlternate = node.alternate !== null && node.alternate !== undefined;
+          const textArgument = (arg, label) => {
+            if (arg?.type !== "StringLiteral") {
+              report("QX3220", node.symbol + " " + label + " must be a TXT literal", arg ?? node);
+              if (arg) expression(arg, scope);
+              return false;
+            }
+            return true;
+          };
+          if (hasAlternate) report("QX3221", node.symbol + " does not allow an alternate branch", node);
+          if (node.symbol === "WARNING" || node.symbol === "DEBUG") {
+            if (args.length !== 1) report("QX3222", node.symbol + " expects exactly one TXT message", node);
+            if (args[0]) textArgument(args[0], "message");
+            for (const extra of args.slice(1)) expression(extra, scope);
+            if (hasBody) report("QX3223", node.symbol + " does not allow a body", node);
+          } else if (node.symbol === "ERROR") {
+            if (args.length !== 2) report("QX3224", "ERROR expects a TXT code and TXT message", node);
+            if (args[0]) textArgument(args[0], "code");
+            if (args[1]) textArgument(args[1], "message");
+            for (const extra of args.slice(2)) expression(extra, scope);
+            if (hasBody) report("QX3223", "ERROR does not allow a body", node);
+          } else if (node.symbol === "LOG") {
+            if (args.length < 1 || args.length > 2) report("QX3225", "LOG expects a TXT message and an optional RECORD", node);
+            if (args[0]) textArgument(args[0], "message");
+            if (args[1]) {
+              if (args[1].type !== "RecordLiteral") report("QX3226", "LOG fields must be a RECORD literal", args[1]);
+              const fields = args[1].fields ?? [];
+              const names = new Set();
+              for (const field of fields) {
+                if (names.has(field.name)) report("QX3227", "LOG field names must be unique", field);
+                names.add(field.name);
+                if (!["StringLiteral", "NumberLiteral", "BooleanLiteral", "NullLiteral"].includes(field.value?.type))
+                  report("QX3228", "LOG fields must contain bounded scalar literals only", field.value ?? field);
+              }
+            }
+            for (const extra of args.slice(2)) expression(extra, scope);
+            if (hasBody) report("QX3223", "LOG does not allow a body", node);
+          } else if (node.symbol === "EXCEPTION") {
+            if (args.length !== 0) { report("QX3229", "EXCEPTION does not accept arguments", node); args.forEach(arg => expression(arg, scope)); }
+            if (!hasBody) report("QX3230", "EXCEPTION requires a protected body", node);
+            if (hasAlternate) report("QX3221", "EXCEPTION does not allow an alternate branch", node);
+            const body = node.body ?? [];
+            const recoveries = body.filter(item => item.group === "ERRORS_DIAGNOSTICS" && item.symbol === "RECOVER");
+            if (recoveries.length > 1) report("QX3231", "EXCEPTION allows exactly one final direct RECOVER clause at most", recoveries[1]);
+            if (recoveries.length === 1 && body.at(-1) !== recoveries[0])
+              report("QX3232", "RECOVER must be the final direct clause inside EXCEPTION", recoveries[0]);
+            const recovery = recoveries[0] ?? null;
+            const protectedBody = recovery ? body.slice(0, -1) : body;
+            block(protectedBody, new Scope(scope, "exception"), fn, null, false, processDepth, loopDepth);
+            if (recovery) {
+              const recoverArgs = recovery.args ?? [];
+              if (recoverArgs.length !== 1 || recoverArgs[0]?.type !== "Identifier")
+                report("QX3233", "RECOVER expects exactly one error Identifier", recovery);
+              if (!Array.isArray(recovery.body)) report("QX3234", "RECOVER requires a handler body", recovery);
+              if (recovery.alternate) report("QX3235", "RECOVER does not allow an alternate branch", recovery);
+              const handlerScope = new Scope(scope, "recover");
+              if (recoverArgs[0]?.type === "Identifier")
+                declare(handlerScope, recoverArgs[0].name, concrete("RECORD"), recoverArgs[0], "value");
+              block(recovery.body ?? [], handlerScope, fn, null, false, processDepth, loopDepth);
+            }
+          } else if (node.symbol === "RECOVER") {
+            report("QX3236", "RECOVER is only valid as the final direct clause of EXCEPTION", node);
+            if (hasBody) block(node.body, scope, fn, null, false, processDepth, loopDepth);
+          }
+          continue;
+        }
         if (node.group === "DATA_STORAGE") {
           const hasBody = node.body !== null && node.body !== undefined;
           if (hasBody) {
