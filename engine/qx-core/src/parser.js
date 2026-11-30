@@ -176,7 +176,7 @@ export class Parser {
       return { type: "UnaryExpression", operator, argument: this.expression(6), location: this.loc(token) };
     }
     if (this.match("IDENTIFIER")) {
-      if (this.check("DOT") && this.peek(2).type === "IDENTIFIER" && this.peek(3).type === "LPAREN") {
+      if (this.check("DOT") && this.peek(1).type === "IDENTIFIER" && this.peek(2).type === "LPAREN") {
         this.match("DOT");
         const command = this.consume("IDENTIFIER", "Expected command name after domain separator");
         return { type: "CommandCallExpression", domain: token.value, command: command.value, args: this.args(), location: this.loc(token) };
