@@ -63,6 +63,7 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
   let dispatchDepth=0;
   let instructionCount=0;
   const outputs=[];
+  const diagnostics=[];
   const localStore=new Map();
   const grantedActionPermissions = Array.isArray(grantedPermissions) ? grantedPermissions : [];
   function validateUITree(treeJson, inst, ctx) {
@@ -181,6 +182,7 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
     const read=(id,i)=>{if(!values.has(id))fail("QX_VM_UNDEFINED_VALUE","Unavailable value: "+id,i,ctx);return values.get(id);};
     const readVar=(id,i)=>{const v=globalsById.has(id)?globals.get(id):vars.get(id);if(v===undefined||v===UNINITIALIZED)fail("QX_VM_UNINITIALIZED_VARIABLE","Uninitialized variable: "+id,i,ctx);return v;};
     const mutableVars=new Map(params.map(i=>[i.operands.variable,i.operands.mutable!==false]));
+    const handlers=[];
     const initializedVars=new Set(params.map(i=>i.operands.variable));
     const declaredImmutableVars=new Set();
     const write=(id,v,i,g)=>{if(g){if(!globalsById.has(id))fail("QX_VM_UNKNOWN_GLOBAL","Unknown global: "+id,i,ctx);if(globalMutability.get(id)===false&&!declaredImmutableGlobals.has(id))fail("QX_VM_IMMUTABLE_DECLARE","Immutable global must be declared before initialization",i,ctx);if(globalMutability.get(id)===false&&initializedGlobals.has(id))fail("QX_VM_IMMUTABLE_WRITE","Cannot reassign an immutable global",i,ctx);globals.set(id,clone(v));initializedGlobals.add(id);}else{if(!vars.has(id))fail("QX_VM_UNKNOWN_LOCAL","Unknown local: "+id,i,ctx);if(mutableVars.get(id)===false&&!declaredImmutableVars.has(id))fail("QX_VM_IMMUTABLE_DECLARE","Immutable local must be declared before initialization",i,ctx);if(mutableVars.get(id)===false&&initializedVars.has(id))fail("QX_VM_IMMUTABLE_WRITE","Cannot reassign an immutable local",i,ctx);vars.set(id,clone(v));initializedVars.add(id);}};
@@ -281,6 +283,10 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
             if(o.operation==="RECEIVE")fail("QX_WEB_RECEIVE_UNSUPPORTED","RECEIVE requires a trusted host runtime",i,ctx);
             fail("QX_VM_IO_OPERATION","Unsupported I/O operation",i,ctx);break;
           }
+          case "DIAGNOSTIC": {if(o.kind!=="DEBUG"||window.__QX_DEBUG_ENABLED__===true)diagnostics.push({kind:o.kind,message:o.message,...(o.kind==="LOG"?{fields:clone(o.fields||{})}:{}),location:i.source||null,function:fn.id,handled:false});break;}
+          case "TRY_PUSH": handlers.push({target:o.target,errorVariable:o.error_variable});break;
+          case "TRY_POP": if(!handlers.length)fail("QX_VM_HANDLER_STACK","Exception handler stack underflow",i,ctx);handlers.pop();break;
+          case "RAISE": {const handler=handlers.pop();if(!handler)fail("QX_LANGUAGE_ERROR",o.message,i,ctx);vars.set(handler.errorVariable,{kind:"ERROR",code:o.code,message:o.message,location:i.source||null,function:fn.id,handled:true});initializedVars.add(handler.errorVariable);mutableVars.set(handler.errorVariable,false);blockId=handler.target;transferred=true;break;}
           case "BRANCH": {const v=read(o.condition,i);if(typeof v!=="boolean")fail("QX_VM_BRANCH_TYPE","BRANCH requires BOOL",i,ctx);blockId=v?o.true_target:o.false_target;transferred=true;break;}
           case "JUMP": blockId=o.target;transferred=true;break;
           case "RETURN": return Object.hasOwn(o,"value")?clone(read(o.value,i)):null;
@@ -296,7 +302,7 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
   function snapshot() {
     const result={};
     for(const item of module.globals){const v=globals.get(item.id);if(v!==UNINITIALIZED)result[item.name]=clone(v);}
-    return {globals:result,outputs:outputs.map(item=>({...item})),instructionCount};
+    return {globals:result,outputs:outputs.map(item=>({...item})),diagnostics:diagnostics.map(item=>({...item})),instructionCount};
   }
   function dispatchEvent(eventName,payload) {
     if(typeof eventName!=="string"||!eventName)throw Object.assign(new Error("eventName must be a non-empty string"),{code:"QX_VM_UNKNOWN_EVENT"});
