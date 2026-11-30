@@ -234,7 +234,7 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
             if(!action||!action.enabled||action.execution!=="SYNC")fail("QX_VM_ACTION_NOT_ALLOWED","Action is not registered and enabled",i,ctx);
             if(!isPermissionGranted(action,grantedActionPermissions))fail("QX_VM_ACTION_PERMISSION_DENIED","Host did not grant the required action permission",i,ctx);
             const args=o.arguments||[];
-            if(action.handler==="UI.SHOW"&&args.length===1&&["1.9","2.0","2.4"].includes(module.version)){outputs.push({component:"SHOW",value:clone(read(args[0],i)),source:i.source});break;}
+            if(action.handler==="UI.SHOW"&&args.length===1&&["1.9","2.0","2.4", "2.5"].includes(module.version)){outputs.push({component:"SHOW",value:clone(read(args[0],i)),source:i.source});break;}
             fail("QX_VM_ACTION_NOT_SUPPORTED","Registered action handler is unavailable",i,ctx);break;
           }
           case "COMMAND_CALL": {
@@ -242,13 +242,13 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
             if(o.command==="DATA.COUNT"&&args.length===1){const list=read(args[0],i);if(!Array.isArray(list))fail("QX_VM_COMMAND_ARGUMENT","DATA.COUNT requires LIST",i,ctx);if(i.result)values.set(i.result,list.length);break;}
             if(o.command==="DATA.ADD"&&args.length===2){const list=read(args[0],i),value=read(args[1],i);if(!Array.isArray(list))fail("QX_VM_COMMAND_ARGUMENT","DATA.ADD requires LIST",i,ctx);if(list.length>=LIMITS.maxListLength)fail("QX_VM_LIST_LIMIT","Maximum list length exceeded",i,ctx);values.set(i.result,[...list.map(clone),clone(value)]);break;}
             if(o.command==="DATA.REMOVE"&&args.length===2){const list=read(args[0],i),index=read(args[1],i);if(!Array.isArray(list))fail("QX_VM_COMMAND_ARGUMENT","DATA.REMOVE requires LIST",i,ctx);if(!Number.isSafeInteger(index)||index<0||index>=list.length)fail("QX_VM_LIST_INDEX","DATA.REMOVE index must be a valid zero-based integer within the list",i,ctx);values.set(i.result,list.filter((_,n)=>n!==index).map(clone));break;}
-            if(o.command==="UI.TREE"&&args.length===1&&["1.4","1.5","1.6","1.7","1.8","1.9","2.0","2.1","2.2","2.3","2.4"].includes(module.version)){
+            if(o.command==="UI.TREE"&&args.length===1&&["1.4","1.5","1.6","1.7","1.8","1.9","2.0","2.1","2.2","2.3","2.4", "2.5"].includes(module.version)){
               const json=read(args[0],i);
               if(typeof json!=="string"||json.length>LIMITS.maxStringLength)fail("QX_VM_INVALID_TEXT","UI.TREE requires bounded TXT JSON",i,ctx);
               outputs.push({component:"TREE",tree:validateUITree(json,i,ctx),source:i.source});break;
             }
-            if(o.command==="UI.SHOW"&&args.length===1&&["1.2","1.3","1.4","1.5","1.6","1.7","1.8","1.9","2.0","2.1","2.2","2.3","2.4"].includes(module.version)){outputs.push({component:"SHOW",value:clone(read(args[0],i)),source:i.source});break;}
-            if(o.command==="UI.TEXT"&&args.length===1&&["1.2","1.3","1.4","1.5","1.6","1.7","1.8","1.9","2.0","2.1","2.2","2.3","2.4"].includes(module.version)){const value=read(args[0],i);if(typeof value!=="string"||value.length>LIMITS.maxStringLength)fail("QX_VM_INVALID_TEXT","UI.TEXT requires bounded TXT",i,ctx);outputs.push({component:"TEXT",value,source:i.source});break;}
+            if(o.command==="UI.SHOW"&&args.length===1&&["1.2","1.3","1.4","1.5","1.6","1.7","1.8","1.9","2.0","2.1","2.2","2.3","2.4", "2.5"].includes(module.version)){outputs.push({component:"SHOW",value:clone(read(args[0],i)),source:i.source});break;}
+            if(o.command==="UI.TEXT"&&args.length===1&&["1.2","1.3","1.4","1.5","1.6","1.7","1.8","1.9","2.0","2.1","2.2","2.3","2.4", "2.5"].includes(module.version)){const value=read(args[0],i);if(typeof value!=="string"||value.length>LIMITS.maxStringLength)fail("QX_VM_INVALID_TEXT","UI.TEXT requires bounded TXT",i,ctx);outputs.push({component:"TEXT",value,source:i.source});break;}
             fail("QX_VM_COMMAND_NOT_ALLOWED","Command is not available in this QIR version",i,ctx);break;
           }
           case "IO_CALL": {
