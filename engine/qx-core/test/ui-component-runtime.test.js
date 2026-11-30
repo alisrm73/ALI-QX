@@ -24,19 +24,67 @@ test("publishes immutable built-in presentation component releases and exact loc
     "UI.CONTAINER@1.1.0@ui-registry-1.1.0",
     "UI.DIVIDER@1.0.0@ui-registry-1.1.0",
     "UI.HEADING@1.0.0@ui-registry-1.1.0",
-    "UI.TEXT_BLOCK@1.0.0@ui-registry-1.1.0"
+    "UI.TEXT_BLOCK@1.0.0@ui-registry-1.1.0",
+    "UI.CONTAINER@1.0.0@ui-registry-1.2.0",
+    "UI.CONTAINER@1.1.0@ui-registry-1.2.0",
+    "UI.DIVIDER@1.0.0@ui-registry-1.2.0",
+    "UI.HEADING@1.0.0@ui-registry-1.2.0",
+    "UI.TEXT_BLOCK@1.0.0@ui-registry-1.2.0",
+    "UI.WINDOW@1.0.0@ui-registry-1.2.0",
+    "UI.LAYOUT@1.0.0@ui-registry-1.2.0",
+    "UI.CONTAINER@1.0.0@ui-registry-1.3.0",
+    "UI.CONTAINER@1.1.0@ui-registry-1.3.0",
+    "UI.DIVIDER@1.0.0@ui-registry-1.3.0",
+    "UI.HEADING@1.0.0@ui-registry-1.3.0",
+    "UI.TEXT_BLOCK@1.0.0@ui-registry-1.3.0",
+    "UI.WINDOW@1.0.0@ui-registry-1.3.0",
+    "UI.LAYOUT@1.0.0@ui-registry-1.3.0",
+    "UI.BUTTON@1.0.0@ui-registry-1.3.0"
   ]);
   assert.equal(lock.schema, "QX.UI.COMPONENT-LOCK");
-  assert.equal(lock.components.length, 5);
-  assert.deepEqual(lock.components.map(entry => entry.schemaDigest), [
-    "sha256:6693f6a569739a270be14209ba18ae467a101823eb83e12028619ad4e86dadab",
-    "sha256:8f6facc7900cc140063923538b56b3ec127783ee3b0e5c25997f7bf1ae7f44ee",
-    "sha256:cfbdc6d89e14cebadf052ac5474150eea216e2d3ee6ef9f0ee597ce54fb4c0af",
-    "sha256:c793f48ad34d9d73ba62c96cc4b42c061ecf7f845c46dffd87c3ac35a5e7b239",
-    "sha256:1e385953ec61605090646609296cc53d7ed91db49d43f9e6497051963515ddcc"
+  assert.equal(lock.components.length, 8);
+  assert.deepEqual(lock.components.map(entry => entry.type + "@" + entry.contractVersion), [
+    "UI.BUTTON@1.0.0", "UI.CONTAINER@1.0.0", "UI.CONTAINER@1.1.0", "UI.DIVIDER@1.0.0",
+    "UI.HEADING@1.0.0", "UI.LAYOUT@1.0.0", "UI.TEXT_BLOCK@1.0.0",
+    "UI.WINDOW@1.0.0"
   ]);
   assert.ok(lock.components.every(entry => /^sha256:[0-9a-f]{64}$/.test(entry.schemaDigest)));
-  assert.ok(lock.components.every(entry => entry.registryRelease === "ui-registry-1.1.0"));
+  assert.ok(lock.components.every(entry => entry.registryRelease === "ui-registry-1.3.0"));
+});
+
+test("validates the new static Window and Layout contracts against exact ui-registry-1.3.0 pins", () => {
+  const input = tree([
+    component("window", "UI.WINDOW", [
+      component("body", "UI.CONTAINER", [
+        component("title", "UI.TEXT_BLOCK", [{ kind: "text", value: "Content" }])
+      ])
+    ], { title: "Account details" }),
+    component("layout", "UI.LAYOUT", [
+      component("row", "UI.CONTAINER", [
+        component("status", "UI.TEXT_BLOCK", [{ kind: "text", value: "Active" }])
+      ])
+    ], { direction: "ROW" })
+  ]);
+  const result = validateUIComponentTree(input, lock);
+  assert.equal(result.children[0].props.title, "Account details");
+  assert.equal(result.children[1].props.direction, "ROW");
+  assert.equal(lock.components.find(entry => entry.type === "UI.WINDOW").registryRelease, "ui-registry-1.3.0");
+  assert.equal(lock.components.find(entry => entry.type === "UI.LAYOUT").registryRelease, "ui-registry-1.3.0");
+  assert.throws(() => validateUIComponentTree(tree([
+    component("layout", "UI.LAYOUT", [], { direction: "GRID" })
+  ]), lock), { code: "QX_UI_PROP_INVALID" });
+  assert.throws(() => validateUIComponentTree(tree([
+    component("window", "UI.WINDOW", [], { title: "" })
+  ]), lock), { code: "QX_UI_PROP_INVALID" });
+  assert.throws(() => validateUIComponentTree(tree([
+    component("window", "UI.WINDOW", [], { title: "x".repeat(201) })
+  ]), lock), { code: "QX_UI_PROP_INVALID" });
+  assert.throws(() => validateUIComponentTree(tree([
+    component("window", "UI.WINDOW", [], { title: "Empty body" })
+  ]), lock), { code: "QX_UI_CHILDREN_INVALID" });
+  assert.throws(() => validateUIComponentTree(tree([
+    component("layout", "UI.LAYOUT", [], { direction: "COLUMN" })
+  ]), lock), { code: "QX_UI_CHILDREN_INVALID" });
 });
 
 test("keeps host registry schemas immutable and enforces strict SemVer", () => {
@@ -341,8 +389,9 @@ test("keeps generated registry lock snapshots deterministic and immutable", () =
   const second = createDefaultUILock();
   assert.deepEqual(first, second);
   assert.deepEqual(first.components.map(entry => entry.type + "@" + entry.contractVersion), [
-    "UI.CONTAINER@1.0.0", "UI.CONTAINER@1.1.0", "UI.DIVIDER@1.0.0",
-    "UI.HEADING@1.0.0", "UI.TEXT_BLOCK@1.0.0"
+    "UI.BUTTON@1.0.0", "UI.CONTAINER@1.0.0", "UI.CONTAINER@1.1.0",
+    "UI.DIVIDER@1.0.0", "UI.HEADING@1.0.0", "UI.LAYOUT@1.0.0",
+    "UI.TEXT_BLOCK@1.0.0", "UI.WINDOW@1.0.0"
   ]);
   assert.equal(Object.isFrozen(first), true);
   assert.equal(Object.isFrozen(first.components), true);

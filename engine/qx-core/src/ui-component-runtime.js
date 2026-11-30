@@ -11,11 +11,13 @@ export const UI_TREE_LIMITS = Object.freeze({
 });
 
 const LEGACY_REGISTRY_RELEASE = "ui-registry-1.0.0";
-const REGISTRY_RELEASE = "ui-registry-1.1.0";
+const PREVIOUS_REGISTRY_RELEASE = "ui-registry-1.1.0";
+const WINDOW_LAYOUT_REGISTRY_RELEASE = "ui-registry-1.2.0";
+const REGISTRY_RELEASE = "ui-registry-1.3.0";
 const TREE_SCHEMA = "QX.UI.TREE";
 const LOCK_SCHEMA = "QX.UI.COMPONENT-LOCK";
 
-const definitions = [
+const previousDefinitions = [
   {
     type: "UI.CONTAINER",
     contractVersion: "1.0.0",
@@ -53,6 +55,38 @@ const definitions = [
   }
 ];
 
+const windowLayoutDefinitions = [
+  ...previousDefinitions,
+  {
+    type: "UI.WINDOW",
+    contractVersion: "1.0.0",
+    renderer: "window",
+    props: { title: { type: "string", required: true, minLength: 1, maxLength: 200 } },
+    children: { text: false, components: ["UI.CONTAINER", "UI.TEXT_BLOCK"], minComponents: 1 }
+  },
+  {
+    type: "UI.LAYOUT",
+    contractVersion: "1.0.0",
+    renderer: "layout",
+    props: { direction: { type: "string", required: true, enum: ["ROW", "COLUMN"] } },
+    children: { text: false, components: ["UI.CONTAINER", "UI.TEXT_BLOCK"], minComponents: 1 }
+  }
+];
+
+const definitions = [
+  ...windowLayoutDefinitions,
+  {
+    type: "UI.BUTTON",
+    contractVersion: "1.0.0",
+    renderer: "button",
+    props: {
+      label: { type: "string", required: true, minLength: 1, maxLength: 120 },
+      eventName: { type: "string", required: true, minLength: 1, maxLength: 64 }
+    },
+    children: { text: false, components: [] }
+  }
+];
+
 const legacyDefinitions = [
   {
     type: "UI.CONTAINER",
@@ -80,6 +114,8 @@ const legacyDefinitions = [
 const registry = createUIComponentRegistry({
   snapshots: [
     { registryRelease: LEGACY_REGISTRY_RELEASE, components: legacyDefinitions },
+    { registryRelease: PREVIOUS_REGISTRY_RELEASE, components: previousDefinitions },
+    { registryRelease: WINDOW_LAYOUT_REGISTRY_RELEASE, components: windowLayoutDefinitions },
     { registryRelease: REGISTRY_RELEASE, components: definitions }
   ]
 });
@@ -107,10 +143,27 @@ function isSemver(value) {
   return !(match[4] && match[4].split(".").some(part => /^\d+$/.test(part) && part.length > 1 && part.startsWith("0")));
 }
 
+export function resolveUIComponent(type, contractVersion, registryRelease) {
+  const record = registry.resolve(type, contractVersion, registryRelease);
+  return Object.freeze({
+    type: record.type,
+    contractVersion: record.contractVersion,
+    registryRelease: record.registryRelease,
+    schemaDigest: record.schemaDigest,
+    renderer: record.renderer,
+    props: record.props,
+    children: record.children
+  });
+}
+
 export function getUIComponentRegistry() {
   const records = [
     ...legacyDefinitions.map(definition =>
       registry.resolve(definition.type, definition.contractVersion, LEGACY_REGISTRY_RELEASE)),
+    ...previousDefinitions.map(definition =>
+      registry.resolve(definition.type, definition.contractVersion, PREVIOUS_REGISTRY_RELEASE)),
+    ...windowLayoutDefinitions.map(definition =>
+      registry.resolve(definition.type, definition.contractVersion, WINDOW_LAYOUT_REGISTRY_RELEASE)),
     ...definitions.map(definition =>
       registry.resolve(definition.type, definition.contractVersion, REGISTRY_RELEASE))
   ];
@@ -259,12 +312,16 @@ export function validateUIComponentTreeWithRegistry(input, lockInput, registryIn
       const value = node.props[name];
       if (rule.required && value === undefined) fail("QX_UI_PROP_REQUIRED", "Missing required property: " + name, node.id);
       if (value !== undefined && (typeof value !== rule.type || (rule.integer && !Number.isSafeInteger(value)) ||
-          (rule.minimum !== undefined && value < rule.minimum) || (rule.maximum !== undefined && value > rule.maximum)))
+          (rule.minimum !== undefined && value < rule.minimum) || (rule.maximum !== undefined && value > rule.maximum) ||
+          (rule.enum !== undefined && !rule.enum.includes(value)) ||
+          (rule.minLength !== undefined && value.length < rule.minLength) ||
+          (rule.maxLength !== undefined && value.length > rule.maxLength)))
         fail("QX_UI_PROP_INVALID", "Invalid component property: " + name, node.id);
     }
     if (Buffer.byteLength(JSON.stringify(node.props), "utf8") > activeLimits.maxPropertyBytes)
       fail("QX_UI_PROP_LIMIT", "Component properties exceed the byte limit", node.id);
     if (!Array.isArray(node.children)) fail("QX_UI_CHILDREN_INVALID", "Component children must be an array", node.id);
+    if (node.children.length < (definition.children.minComponents ?? 0)) fail("QX_UI_CHILDREN_INVALID", "Component requires more child nodes", node.id);
     const children = node.children.map(child => visit(child, depth + 1, definition.children));
     return { kind: "component", id: node.id, type: node.type, version: node.version, props: { ...node.props }, children };
   }

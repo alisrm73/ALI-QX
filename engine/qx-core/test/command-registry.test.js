@@ -139,3 +139,18 @@ test("exposes only the four library domains plus the separate QX system domain",
   assert.equal(COMMAND_DOMAINS.filter(domain => domain.kind !== "system").length, 4);
   assert.equal(COMMAND_DOMAINS.find(domain => domain.id === "QX").kind, "system");
 });
+
+
+test("marks only approved synchronous statement commands as EXECUTE-compatible", () => {
+  const expected = new Set([
+    "DATA.CREATE", "DATA.SET", "DATA.SET_GLOBAL", "DATA.COUNT",
+    "PROCESS.ADD", "PROCESS.CALCULATE", "PROCESS.COMPARE",
+    "UI.SHOW", "UI.TEXT", "UI.TREE"
+  ]);
+  for (const command of COMMAND_REGISTRY) {
+    assert.equal(command.statementExecutable, expected.has(command.id), command.id);
+  }
+  assert.equal(resolveCommand("INTEGRATION", "REQUEST").statementExecutable, false);
+  assert.equal(resolveCommand("DATA", "ADD").statementExecutable, false);
+  assert.equal(resolveCommand("QX", "RUN").statementExecutable, false);
+});

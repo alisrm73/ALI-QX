@@ -1,8 +1,10 @@
 import { validateQIR } from "./qir.js";
+import { resolveAction, isPermissionGranted } from "./action-registry.js";
 import { normalizeNFC } from "./unicode.js";
 import { validateUIComponentTree } from "./ui-component-runtime.js";
 
 const UNINITIALIZED = Symbol("QX_UNINITIALIZED");
+const PROGRAM_HALTED = Symbol("QX_PROGRAM_HALTED");
 const DEFAULT_LIMITS = Object.freeze({
   maxInstructions: 100_000,
   maxCallDepth: 128,
@@ -42,7 +44,10 @@ function compareCodePoints(left, right) {
 }
 
 function cloneValue(value) {
-  return Array.isArray(value) ? value.map(cloneValue) : value;
+  if (Array.isArray(value)) return value.map(cloneValue);
+  if (value && typeof value === "object" && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null))
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, cloneValue(item)]));
+  return value;
 }
 
 function createQIRExecution(module, options = {}) {
@@ -56,11 +61,24 @@ function createQIRExecution(module, options = {}) {
 
   const limits = checkedLimits(options.limits);
   const functions = new Map([module.initializer, ...module.functions].map(fn => [fn.id, fn]));
+  const eventsById = new Map((module.event_metadata_v1 ?? []).map(event => [event.id, event]));
+  const triggersByEventId = new Map((module.trigger_metadata_v1 ?? []).map(trigger => [trigger.event_id, trigger]));
+  const activeEvents = new Set();
+  let dispatchDepth = 0;
+  let initialized = false;
   const globalsById = new Map(module.globals.map(item => [item.id, item]));
   const globals = new Map(module.globals.map(item => [item.id, UNINITIALIZED]));
+  const globalMutability = new Map(module.globals.map(item => [item.id, item.mutable !== false]));
+  const initializedGlobals = new Set();
+  const declaredImmutableGlobals = new Set();
   const state = { instructions: 0 };
   const outputs = [];
+  const grantedPermissions = Array.isArray(options.grantedPermissions) ? options.grantedPermissions : [];
   const integrationBroker = options.integrationBroker;
+  const ioHost = options.ioHost;
+  const variableNames = new Map(module.globals.map(item => [item.id, item.name]));
+  for (const fn of [module.initializer, ...module.functions]) for (const block of fn.blocks) for (const inst of block.instructions)
+    if (inst.opcode === "DECLARE" && inst.operands?.variable && inst.operands?.name) variableNames.set(inst.operands.variable, inst.operands.name);
   const usesIntegration = [module.initializer, ...module.functions].some(fn =>
     fn.blocks.some(block => block.instructions.some(inst => inst.opcode === "COMMAND_CALL" && inst.operands?.command === "INTEGRATION.REQUEST")));
 
@@ -84,11 +102,21 @@ function createQIRExecution(module, options = {}) {
     if (global) {
       if (!globalsById.has(id))
         throw runtimeError("QX_VM_UNKNOWN_GLOBAL", "Unknown global variable: " + id, instruction, frame.context);
+      if (globalMutability.get(id) === false && !declaredImmutableGlobals.has(id))
+        throw runtimeError("QX_VM_IMMUTABLE_DECLARE", "Immutable global must be declared before initialization", instruction, frame.context);
+      if (globalMutability.get(id) === false && initializedGlobals.has(id))
+        throw runtimeError("QX_VM_IMMUTABLE_WRITE", "Cannot reassign an immutable global", instruction, frame.context);
       globals.set(id, value);
+      initializedGlobals.add(id);
     } else {
       if (!frame.variables.has(id))
         throw runtimeError("QX_VM_UNKNOWN_LOCAL", "Unknown local variable: " + id, instruction, frame.context);
+      if (frame.mutableVariables.get(id) === false && !frame.declaredImmutableVariables.has(id))
+        throw runtimeError("QX_VM_IMMUTABLE_DECLARE", "Immutable local must be declared before initialization", instruction, frame.context);
+      if (frame.mutableVariables.get(id) === false && frame.initializedVariables.has(id))
+        throw runtimeError("QX_VM_IMMUTABLE_WRITE", "Cannot reassign an immutable local", instruction, frame.context);
       frame.variables.set(id, value);
+      frame.initializedVariables.add(id);
     }
   }
 
@@ -177,8 +205,11 @@ function createQIRExecution(module, options = {}) {
     if (parameterDeclarations.length !== fn.parameters.length || args.length !== fn.parameters.length)
       throw new QXVMError("QX_VM_PARAMETER_MISMATCH", "Function parameter layout does not match its arguments", null, context);
 
+    const mutableVariables = new Map(parameterDeclarations.map(instruction => [instruction.operands.variable, instruction.operands.mutable !== false]));
+    const initializedVariables = new Set(parameterDeclarations.map(instruction => instruction.operands.variable));
+    const declaredImmutableVariables = new Set();
     parameterDeclarations.forEach((instruction, index) => variables.set(instruction.operands.variable, args[index]));
-    const frame = { variables, values, context };
+    const frame = { variables, values, context, mutableVariables, initializedVariables, declaredImmutableVariables };
 
     let blockId = fn.entry_block;
     while (true) {
@@ -202,9 +233,26 @@ function createQIRExecution(module, options = {}) {
             if (op.storage === "global") {
               if (!globalsById.has(op.variable))
                 throw runtimeError("QX_VM_UNKNOWN_GLOBAL", "Unknown global declaration: " + op.variable, instruction, context);
+              if (globalMutability.get(op.variable) === false) {
+                if (declaredImmutableGlobals.has(op.variable))
+                  throw runtimeError("QX_VM_IMMUTABLE_REDECLARE", "Cannot redeclare an immutable global", instruction, context);
+                if (initializedGlobals.has(op.variable))
+                  throw runtimeError("QX_VM_IMMUTABLE_WRITE", "Cannot redeclare an initialized immutable global", instruction, context);
+                declaredImmutableGlobals.add(op.variable);
+              }
               globals.set(op.variable, UNINITIALIZED);
+              if (globalMutability.get(op.variable) !== false) initializedGlobals.delete(op.variable);
             } else if (op.parameter !== true) {
+              if (op.mutable === false) {
+                if (frame.declaredImmutableVariables.has(op.variable))
+                  throw runtimeError("QX_VM_IMMUTABLE_REDECLARE", "Cannot redeclare an immutable local", instruction, context);
+                if (frame.initializedVariables.has(op.variable))
+                  throw runtimeError("QX_VM_IMMUTABLE_WRITE", "Cannot redeclare an initialized immutable local", instruction, context);
+                frame.declaredImmutableVariables.add(op.variable);
+              }
               variables.set(op.variable, UNINITIALIZED);
+              frame.mutableVariables.set(op.variable, op.mutable !== false);
+              if (op.mutable !== false) frame.initializedVariables.delete(op.variable);
             }
             break;
           case "LOAD": values.set(instruction.result, readVariable(frame, op.variable, instruction)); break;
@@ -223,10 +271,53 @@ function createQIRExecution(module, options = {}) {
           case "BINARY":
             values.set(instruction.result, executeBinary(op.operator, readValue(frame, op.left, instruction), readValue(frame, op.right, instruction), instruction, frame));
             break;
+          case "REPEAT_INIT": {
+            const count = readValue(frame, op.count, instruction);
+            if (!Number.isSafeInteger(count) || count < 0)
+              throw runtimeError("QX_VM_REPEAT_COUNT", "REPEAT count must be a non-negative safe integer", instruction, context);
+            values.set(instruction.result, count);
+            break;
+          }
+          case "CAST": {
+            const value = readValue(frame, op.value, instruction);
+            let result;
+            if (op.target_type === "TXT" && typeof value === "number" && Number.isFinite(value)) result = String(value);
+            else if (op.target_type === "TXT" && typeof value === "boolean") result = value ? "TRUE" : "FALSE";
+            else if (op.target_type === "NUM" && typeof value === "string" && /^-?[0-9]+(?:\.[0-9]+)?$/.test(value) && Number.isFinite(Number(value))) result = Number(value);
+            else if (op.target_type === "BOOL" && value === "TRUE") result = true;
+            else if (op.target_type === "BOOL" && value === "FALSE") result = false;
+            else throw runtimeError("QX_VM_TRANSFORM_INVALID", "TRANSFORM source value cannot be converted to " + op.target_type, instruction, frame.context);
+            values.set(instruction.result, result);
+            break;
+          }
           case "MAKE_LIST": {
             if (op.elements.length > limits.maxListLength)
               throw runtimeError("QX_VM_LIST_LIMIT", "Maximum list length exceeded", instruction, context);
             values.set(instruction.result, op.elements.map(id => cloneValue(readValue(frame, id, instruction))));
+            break;
+          }
+          case "MAKE_RECORD": {
+            if (op.fields.length > limits.maxListLength)
+              throw runtimeError("QX_VM_RECORD_FIELD_LIMIT", "Maximum record field count exceeded", instruction, context);
+            values.set(instruction.result, Object.fromEntries(op.fields.map(field => [field.name, cloneValue(readValue(frame, field.value, instruction))])));
+            break;
+          }
+          case "MAKE_UI_TREE": {
+            let nodeCount = 0, totalText = 0;
+            const materialize = (node, depth) => {
+              if (++nodeCount > 1000 || depth > 32) throw runtimeError("QX_VM_UI_TREE_LIMIT", "UI tree resource limit exceeded", instruction, context);
+              if (node.kind === "text") {
+                const value = ensureString(readValue(frame, node.valueRef, instruction), instruction, frame);
+                if (value.length > 10000 || (totalText += value.length) > 50000) throw runtimeError("QX_VM_UI_TREE_TEXT_LIMIT", "UI tree text limit exceeded", instruction, context);
+                return { kind: "text", value };
+              }
+              const props = node.type === "UI.WINDOW" ? { title: ensureString(readValue(frame, node.props.titleRef, instruction), instruction, frame) } : node.type === "UI.BUTTON" ? { label: ensureString(readValue(frame, node.props.labelRef, instruction), instruction, frame), eventName: node.props.eventName } : node.props;
+              return { kind: "component", id: node.id, type: node.type, version: node.version, props, children: node.children.map(child => materialize(child, depth + 1)) };
+            };
+            const tree = { schema: op.tree.schema, version: op.tree.version, children: op.tree.children.map(child => materialize(child, 1)) };
+            const json = JSON.stringify(tree);
+            if (json.length > limits.maxStringLength) throw runtimeError("QX_VM_INVALID_TEXT", "UI tree JSON exceeds the text limit", instruction, context);
+            values.set(instruction.result, json);
             break;
           }
           case "CALL": {
@@ -234,8 +325,22 @@ function createQIRExecution(module, options = {}) {
             if (!target) throw runtimeError("QX_VM_UNKNOWN_FUNCTION", "Unknown function: " + op.function, instruction, context);
             const callArgs = op.arguments.map(id => cloneValue(readValue(frame, id, instruction)));
             const result = yield* executeFunction(target, callArgs, depth + 1);
+            if (result === PROGRAM_HALTED) return PROGRAM_HALTED;
             if (instruction.result) values.set(instruction.result, result);
             break;
+          }
+          case "ACTION_CALL": {
+            const action = resolveAction(op.action);
+            if (!action || !action.enabled || action.execution !== "SYNC")
+              throw runtimeError("QX_VM_ACTION_NOT_ALLOWED", "Action is not registered and enabled", instruction, context);
+            if (!isPermissionGranted(action, grantedPermissions))
+              throw runtimeError("QX_VM_ACTION_PERMISSION_DENIED", "Host did not grant the required action permission", instruction, context);
+            const args = op.arguments ?? [];
+            if (action.handler === "UI.SHOW" && args.length === 1 && ["1.9", "2.0", "2.4"].includes(module.version)) {
+              outputs.push(Object.freeze({ component: "SHOW", value: cloneValue(readValue(frame, args[0], instruction)), source: instruction.source }));
+              break;
+            }
+            throw runtimeError("QX_VM_ACTION_NOT_SUPPORTED", "Registered action handler is unavailable", instruction, context);
           }
           case "COMMAND_CALL": {
             const args = op.arguments ?? [];
@@ -260,7 +365,7 @@ function createQIRExecution(module, options = {}) {
               values.set(instruction.result, list.filter((_, itemIndex) => itemIndex !== index).map(cloneValue));
               break;
             }
-            if (op.command === "INTEGRATION.REQUEST" && args.length === 3 && module.version === "1.3") {
+            if (op.command === "INTEGRATION.REQUEST" && args.length === 3 && ["1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3", "2.4"].includes(module.version)) {
               if (typeof integrationBroker?.request !== "function")
                 throw runtimeError("QX_VM_INTEGRATION_UNAVAILABLE", "No trusted integration broker was supplied", instruction, context);
               const connector = ensureString(readValue(frame, args[0], instruction), instruction, frame);
@@ -282,7 +387,7 @@ function createQIRExecution(module, options = {}) {
               values.set(instruction.result, response);
               break;
             }
-            if (op.command === "UI.TREE" && args.length === 1 && module.version === "1.4") {
+            if (op.command === "UI.TREE" && args.length === 1 && ["1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3", "2.4"].includes(module.version)) {
               if (!options.uiLock)
                 throw runtimeError("QX_VM_UI_LOCK_REQUIRED", "UI.TREE requires the project's qx.ui-lock.json manifest", instruction, context);
               const treeJson = ensureString(readValue(frame, args[0], instruction), instruction, frame);
@@ -294,11 +399,11 @@ function createQIRExecution(module, options = {}) {
               outputs.push(Object.freeze({ component: "TREE", tree, source: instruction.source }));
               break;
             }
-            if (op.command === "UI.SHOW" && args.length === 1 && ["1.2", "1.3", "1.4"].includes(module.version)) {
+            if (op.command === "UI.SHOW" && args.length === 1 && ["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3", "2.4"].includes(module.version)) {
               outputs.push(Object.freeze({ component: "SHOW", value: cloneValue(readValue(frame, args[0], instruction)), source: instruction.source }));
               break;
             }
-            if (op.command === "UI.TEXT" && args.length === 1 && ["1.2", "1.3", "1.4"].includes(module.version)) {
+            if (op.command === "UI.TEXT" && args.length === 1 && ["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3", "2.4"].includes(module.version)) {
               const value = readValue(frame, args[0], instruction);
               if (typeof value !== "string") throw runtimeError("QX_VM_INVALID_TEXT", "UI.TEXT requires TXT", instruction, context);
               ensureString(value, instruction, frame);
@@ -306,6 +411,52 @@ function createQIRExecution(module, options = {}) {
               break;
             }
             throw runtimeError("QX_VM_COMMAND_NOT_ALLOWED", "Command is not available in this QIR version", instruction, context);
+          }
+          case "IO_CALL": {
+            const operation = op.operation;
+            const args = op.arguments ?? [];
+            const hostCall = (method, ...values) => {
+              if (typeof ioHost?.[method] !== "function")
+                throw runtimeError("QX_VM_IO_HOST_UNAVAILABLE", "The trusted I/O host does not provide " + method, instruction, context);
+              return ioHost[method](...values);
+            };
+            const valueType = value => value === null ? "NULL" :
+              typeof value === "string" ? "TXT" :
+              typeof value === "number" && Number.isFinite(value) ? "NUM" :
+              typeof value === "boolean" ? "BOOL" :
+              Array.isArray(value) ? "LIST" :
+              value && typeof value === "object" && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null) ? "RECORD" : "INVALID";
+            const assignHostValue = (value, method) => {
+              if (valueType(value) !== op.target_type)
+                throw runtimeError("QX_VM_IO_VALUE_TYPE", method + " returned a value that does not match the target type", instruction, context);
+              if (typeof value === "string") ensureString(value, instruction, frame);
+              if (typeof value === "number") ensureNumber(value, instruction, frame);
+              writeVariable(frame, op.target, cloneValue(value), instruction, globalsById.has(op.target));
+            };
+            if (operation === "OUTPUT" || operation === "DISPLAY") {
+              outputs.push(Object.freeze({ component: operation, value: cloneValue(readValue(frame, args[0], instruction)), source: instruction.source }));
+              break;
+            }
+            if (operation === "INPUT") {
+              const name = variableNames.get(op.target);
+              if (!name) throw runtimeError("QX_VM_IO_TARGET", "Unknown input target", instruction, context);
+              const value = yield hostCall("input", name, op.target_type);
+              assignHostValue(value, "input");
+              break;
+            }
+            if (operation === "READ" || operation === "RECEIVE") {
+              const source = ensureString(readValue(frame, args[0], instruction), instruction, frame);
+              const value = yield hostCall(operation === "READ" ? "read" : "receive", source);
+              assignHostValue(value, operation.toLowerCase());
+              break;
+            }
+            if (operation === "WRITE") {
+              const target = ensureString(readValue(frame, args[0], instruction), instruction, frame);
+              const value = cloneValue(readValue(frame, args[1], instruction));
+              yield hostCall("write", target, value);
+              break;
+            }
+            throw runtimeError("QX_VM_IO_OPERATION", "Unsupported I/O operation: " + operation, instruction, context);
           }
           case "BRANCH": {
             const condition = readValue(frame, op.condition, instruction);
@@ -318,6 +469,8 @@ function createQIRExecution(module, options = {}) {
           case "JUMP": blockId = op.target; transferred = true; break;
           case "RETURN":
             return Object.hasOwn(op, "value") ? cloneValue(readValue(frame, op.value, instruction)) : null;
+          case "HALT":
+            return PROGRAM_HALTED;
           default:
             throw runtimeError("QX_VM_UNKNOWN_OPCODE", "Unsupported QIR opcode: " + instruction.opcode, instruction, context);
         }
@@ -342,6 +495,7 @@ function createQIRExecution(module, options = {}) {
   }
 
   function runSync() {
+    if (initialized) return resultSnapshot();
     if (usesIntegration)
       throw new QXVMError("QX_VM_ASYNC_REQUIRED", "QIR module uses INTEGRATION.REQUEST; call runQIRAsync", null, { function: module.initializer.id });
     const generator = executeFunction(module.initializer, [], 1);
@@ -351,10 +505,12 @@ function createQIRExecution(module, options = {}) {
         throw new QXVMError("QX_VM_ASYNC_REQUIRED", "QIR module requires asynchronous execution", null, { function: module.initializer.id });
       step = generator.next(step.value);
     }
+    initialized = true;
     return resultSnapshot();
   }
 
   async function runAsync() {
+    if (initialized) return resultSnapshot();
     if (usesIntegration && typeof integrationBroker?.request !== "function")
       throw new QXVMError("QX_VM_INTEGRATION_UNAVAILABLE", "No trusted integration broker was supplied", null, { function: module.initializer.id });
     const generator = executeFunction(module.initializer, [], 1);
@@ -363,10 +519,121 @@ function createQIRExecution(module, options = {}) {
       try { step = generator.next(await step.value); }
       catch (error) { step = generator.throw(error); }
     }
+    initialized = true;
     return resultSnapshot();
   }
 
-  return Object.freeze({ runSync, runAsync });
+  function dispatchEvent(eventName, payload) {
+    if (typeof eventName !== "string" || !eventName)
+      throw new TypeError("eventName must be a non-empty string");
+    const event = [...eventsById.values()].find(item => item.name === eventName);
+    if (!event)
+      throw new QXVMError("QX_VM_UNKNOWN_EVENT", "Unknown EVENT: " + eventName);
+    const trigger = triggersByEventId.get(event.id);
+    if (!trigger)
+      throw new QXVMError("QX_VM_EVENT_UNBOUND", "EVENT has no TRIGGER binding: " + eventName);
+    if (activeEvents.has(event.id))
+      throw new QXVMError("QX_VM_EVENT_REENTRANT", "Re-entrant dispatch of the same EVENT is not allowed");
+    if (dispatchDepth >= limits.maxCallDepth)
+      throw new QXVMError("QX_VM_CALL_DEPTH_LIMIT", "Maximum event dispatch depth exceeded");
+    const prototype = payload && typeof payload === "object" ? Object.getPrototypeOf(payload) : null;
+    if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
+        (prototype !== Object.prototype && prototype !== null))
+      throw new QXVMError("QX_VM_EVENT_PAYLOAD", "EVENT payload must be a plain RECORD");
+    const descriptors = Object.getOwnPropertyDescriptors(payload);
+    const suppliedKeys = Reflect.ownKeys(payload);
+    const expectedKeys = event.payload.map(field => field.name);
+    if (suppliedKeys.length !== expectedKeys.length ||
+        suppliedKeys.some(key => typeof key !== "string" || !expectedKeys.includes(key)))
+      throw new QXVMError("QX_VM_EVENT_PAYLOAD", "EVENT payload must contain exactly the declared fields");
+    const typeOfValue = value => value === null ? "NULL" :
+      typeof value === "string" ? "TXT" :
+      typeof value === "number" && Number.isFinite(value) ? "NUM" :
+      typeof value === "boolean" ? "BOOL" :
+      Array.isArray(value) ? "LIST" :
+      value && typeof value === "object" &&
+        (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null) ? "RECORD" : "INVALID";
+    const copyEventValue = (value, depth = 0, active = new WeakSet()) => {
+      const invalid = message => { throw new QXVMError("QX_VM_EVENT_PAYLOAD", message); };
+      if (depth > 32) invalid("EVENT payload nesting exceeds the runtime limit");
+      if (value === null || typeof value === "boolean") return value;
+      if (typeof value === "string") {
+        if (value.length > limits.maxStringLength) invalid("EVENT payload text exceeds the runtime limit");
+        return value;
+      }
+      if (typeof value === "number") {
+        if (!Number.isFinite(value)) invalid("EVENT payload contains a non-finite NUM");
+        return value;
+      }
+      if (!value || typeof value !== "object") invalid("EVENT payload contains an unsupported value");
+      if (active.has(value)) invalid("EVENT payload cannot contain circular values");
+      active.add(value);
+      try {
+        const descriptors = Object.getOwnPropertyDescriptors(value);
+        if (Array.isArray(value)) {
+          if (value.length > limits.maxListLength) invalid("EVENT payload LIST exceeds the runtime limit");
+          const keys = Reflect.ownKeys(value);
+          if (keys.some(key => key !== "length" &&
+              (typeof key !== "string" || !/^(0|[1-9][0-9]*)$/.test(key) || Number(key) >= value.length)))
+            invalid("EVENT payload LIST has unsupported properties");
+          const items = [];
+          for (let index = 0; index < value.length; index++) {
+            const descriptor = descriptors[String(index)];
+            if (!descriptor || !Object.hasOwn(descriptor, "value") || !descriptor.enumerable)
+              invalid("EVENT payload LIST must contain only enumerable data items");
+            items.push(copyEventValue(descriptor.value, depth + 1, active));
+          }
+          return items;
+        }
+        const prototype = Object.getPrototypeOf(value);
+        if (prototype !== Object.prototype && prototype !== null)
+          invalid("EVENT payload RECORD must be a plain object");
+        const keys = Reflect.ownKeys(value);
+        if (keys.length > limits.maxListLength || keys.some(key => typeof key !== "string"))
+          invalid("EVENT payload RECORD exceeds the runtime limit or contains symbol keys");
+        const entries = [];
+        for (const key of keys) {
+          const descriptor = descriptors[key];
+          if (!descriptor || !Object.hasOwn(descriptor, "value") || !descriptor.enumerable)
+            invalid("EVENT payload RECORD must contain only enumerable data fields");
+          entries.push([key, copyEventValue(descriptor.value, depth + 1, active)]);
+        }
+        return Object.fromEntries(entries);
+      } finally {
+        active.delete(value);
+      }
+    };
+    for (const field of event.payload) {
+      const descriptor = descriptors[field.name];
+      if (!descriptor || !Object.hasOwn(descriptor, "value") || !descriptor.enumerable ||
+          typeOfValue(descriptor.value) !== field.type)
+        throw new QXVMError("QX_VM_EVENT_PAYLOAD", "EVENT payload field has an invalid value or type: " + field.name);
+    }
+    const handler = functions.get(trigger.handler_function_id);
+    if (!handler)
+      throw new QXVMError("QX_VM_EVENT_HANDLER", "TRIGGER handler function is unavailable");
+    const args = handler.parameters.map(parameter => copyEventValue(descriptors[parameter.name].value));
+    if (!initialized) runSync();
+    activeEvents.add(event.id);
+    dispatchDepth++;
+    try {
+      const generator = executeFunction(handler, args, dispatchDepth);
+      let step = generator.next();
+      while (!step.done) {
+        throw new QXVMError("QX_VM_TRIGGER_ASYNC_UNSUPPORTED", "TRIGGER handlers must complete synchronously");
+      }
+      return resultSnapshot();
+    } finally {
+      dispatchDepth--;
+      activeEvents.delete(event.id);
+    }
+  }
+
+  return Object.freeze({ runSync, runAsync, dispatchEvent });
+}
+
+export function createQIRRuntime(module, options = {}) {
+  return createQIRExecution(module, options);
 }
 
 export function runQIR(module, options = {}) {

@@ -44,3 +44,38 @@ test("rejects oversized titles",()=>{
   assert.throws(()=>buildWebProject("DATA.CREATE(value, 1)",{title:"x".repeat(121)}),
     e=>e instanceof QXWebBuildError&&e.code==="QX_WEB_INVALID_TITLE");
 });
+
+
+test("builds validated web assets from Group 2 geometric bindings", () => {
+  const project = buildWebProject([
+    "◉(total, 1)",
+    "◍(total, ◌(total) + 1)",
+    "⊛(items)",
+    "◍(items, [1, 2])",
+    "◉(count, DATA.COUNT(◌(items)))"
+  ].join("\n"));
+  assert.equal(project.metadata.networkAccess, false);
+  assert.match(project.files["app.js"], /"opcode":"LOAD"/);
+  assert.match(project.files["app.js"], /"opcode":"STORE_GLOBAL"/);
+  assert.match(project.files["app.js"], /"opcode":"MAKE_LIST"/);
+  assert.match(project.files["index.html"], /Content-Security-Policy/);
+});
+
+test("builds web assets for QIR 1.5 immutable VALUE bindings", () => {
+  const project = buildWebProject("⊙(fixed, 7)");
+  assert.match(project.files["app.js"], /"version":"1.5"/);
+  assert.match(project.files["app.js"], /"mutable":false/);
+  assert.match(project.files["app.js"], /QX_VM_IMMUTABLE_DECLARE/);
+  assert.match(project.files["app.js"], /QX_VM_IMMUTABLE_REDECLARE/);
+});
+
+test("rejects QIR 1.5 immutable global initialization without DECLARE", () => {
+  const ast = parse("⊙(fixed, 7)");
+  const qir = lowerToQIR(ast, analyze(ast));
+  const instructions = qir.initializer.blocks[0].instructions;
+  const declarationIndex = instructions.findIndex(item => item.opcode === "DECLARE" && item.operands.mutable === false);
+  instructions.splice(declarationIndex, 1);
+  assert.throws(() => generateWebAssets(qir), error =>
+    error instanceof QXWebBuildError && error.code === "QX_WEB_INVALID_QIR" &&
+    error.diagnostics.some(item => item.code === "QIR_E_IMMUTABLE_DECLARE"));
+});

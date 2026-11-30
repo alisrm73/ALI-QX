@@ -1,6 +1,6 @@
 # UI Registry Multi-Version Lifecycle — Technical Design
 
-**Status:** Implemented for host validation and static Web Backend builds; see the phase 6 acceptance record in ROADMAP-EXECUTION-DECISION.md.  
+**Status:** Implemented for host validation and static Web Backend builds; see the phase 6 acceptance record in ALI-QX-MASTER-INTEGRATED-PLAN.md.  
 **Scope:** Registry architecture, lifecycle policy, diagnostics, explicit upgrade and rollback contracts  
 **Implementation baseline:** Phase 6 implementation branch based on main commit f824dd6873436649b0e5ba50e3475ce28ff9ce1b.  
 **Runtime status:** The host registry supports multiple immutable releases. Web Backend resolves each exact project pin by (type, contractVersion, registryRelease) and embeds only the validated host-owned records needed by the project.

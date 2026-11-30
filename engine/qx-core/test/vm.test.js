@@ -276,3 +276,235 @@ test("rejects non-JSON integration broker responses", async () => {
   await assert.rejects(runQIRAsync(module, { integrationBroker }),
     error => error instanceof QXVMError && error.code === "QX_VM_INTEGRATION_RESPONSE");
 });
+
+
+test("executes Group 2 DATA, STORE, FETCH, and COLLECTION bindings", () => {
+  const result = runQIR(compile([
+    "◉(total, 1)",
+    "◍(total, ◌(total) + 4)",
+    "⊛(items)",
+    "◍(items, [1, \"two\", TRUE])",
+    "◉(count, DATA.COUNT(◌(items)))",
+    "◉(copy, ◌(total))"
+  ].join("\n"))).globals;
+  assert.equal(result.total, 5);
+  assert.deepEqual(result.items, [1, "two", true]);
+  assert.equal(result.count, 3);
+  assert.equal(result.copy, 5);
+});
+
+test("executes Group 2 local bindings and FETCH inside functions", () => {
+  const result = runQIR(compile([
+    "FUNCTION calculate(seed)",
+    "◉(localValue, seed)",
+    "◍(localValue, ◌(localValue) * 2)",
+    "RETURN ◌(localValue)",
+    "END",
+    "◉(result, calculate(6))"
+  ].join("\n"))).globals;
+  assert.equal(result.result, 12);
+});
+
+test("executes VALUE declarations while preserving immutable metadata", () => {
+  const module = compile("⊙(fixed, 7)");
+  assert.equal(module.version, "1.5");
+  assert.equal(module.globals[0].mutable, false);
+  assert.equal(runQIR(module).globals.fixed, 7);
+});
+
+test("executes local VALUE bindings in QIR 1.5 functions", () => {
+  const module = compile([
+    "FUNCTION readFixed()",
+    "⊙(localFixed, 11)",
+    "RETURN localFixed",
+    "END",
+    "DATA.CREATE(result, readFixed())"
+  ].join("\n"));
+  assert.equal(runQIR(module).globals.result, 11);
+});
+
+test("rejects QIR 1.5 immutable global initialization without DECLARE", () => {
+  const module = compile("⊙(fixed, 7)");
+  const instructions = module.initializer.blocks[0].instructions;
+  const declarationIndex = instructions.findIndex(item => item.opcode === "DECLARE" && item.operands.mutable === false);
+  instructions.splice(declarationIndex, 1);
+  assert.throws(() => runQIR(module), error =>
+    error.name === "QIRValidationError" &&
+    error.diagnostics.some(item => item.code === "QIR_E_IMMUTABLE_DECLARE"));
+});
+
+test("executes inherited QIR 1.1 and 1.2 commands in a QIR 1.5 module", () => {
+  const module = compile([
+    "⊙(fixed, 7)",
+    "DATA.CREATE(items, [1])",
+    "DATA.CREATE(added, DATA.ADD(items, 2))",
+    'UI.TEXT("ready")'
+  ].join("\n"));
+  assert.equal(module.version, "1.5");
+  const result = runQIR(module);
+  assert.equal(result.globals.fixed, 7);
+  assert.deepEqual(result.globals.added, [1, 2]);
+  assert.deepEqual(result.outputs.map(item => [item.component, item.value]), [["TEXT", "ready"]]);
+});
+
+test("VM rejects repeated execution of an immutable DECLARE before initialization", () => {
+  const module = compile("⊙(fixed, 7)");
+  const instructions = module.initializer.blocks[0].instructions;
+  const declaration = instructions.find(item => item.opcode === "DECLARE" && item.operands.mutable === false);
+  const constant = instructions.find(item => item.opcode.startsWith("CONST_") && item.opcode !== "CONST_BOOL");
+  const store = instructions.find(item => item.opcode === "STORE_GLOBAL");
+  const ret = instructions.find(item => item.opcode === "RETURN");
+  assert.ok(declaration && constant && store && ret, "expected VALUE lowering instructions");
+  module.initializer.entry_block = "bb_0";
+  module.initializer.blocks = [
+    {
+      id: "bb_0",
+      instructions: [
+        declaration,
+        { id: "inst_loop_condition", opcode: "CONST_BOOL", type: "BOOL", result: "v_loop", operands: { value: true }, source: declaration.source },
+        { id: "inst_loop_branch", opcode: "BRANCH", operands: { condition: "v_loop", true_target: "bb_0", false_target: "bb_1" }, source: declaration.source }
+      ]
+    },
+    { id: "bb_1", instructions: [constant, store, ret] }
+  ];
+  assert.throws(() => runQIR(module), error =>
+    error instanceof QXVMError && error.code === "QX_VM_IMMUTABLE_REDECLARE");
+});
+
+test("executes immutable RECORD values and FETCH through QIR 1.6", () => {
+  const result = runQIR(compile([
+    '⊚(profile, { name: "Ali", age: 53, active: TRUE, nested: { city: "Tartous" } })',
+    "DATA.CREATE(items, [1])",
+    "DATA.CREATE(added, DATA.ADD(items, 2))",
+    "FUNCTION echo(value)",
+    "RETURN value",
+    "END",
+    "echo(◌(profile))"
+  ].join("\n")));
+  assert.deepEqual(result.globals.profile, {
+    name: "Ali", age: 53, active: true, nested: { city: "Tartous" }
+  });
+  assert.deepEqual(result.globals.added, [1, 2]);
+});
+
+test("executes dynamic static UI trees through QIR 1.7 and the host UI lock", () => {
+  const module = compile([
+    '◉(title, "Hello from QX")',
+    "△() {",
+    "  ▱(main) {",
+    "    ▰(heading, ◌(title))",
+    "  }",
+    "}"
+  ].join("\n"));
+  assert.equal(module.version, "1.7");
+  const result = runQIR(module, { uiLock: createDefaultUILock() });
+  assert.equal(result.outputs.length, 1);
+  assert.equal(result.outputs[0].component, "TREE");
+  assert.equal(result.outputs[0].tree.children[0].id, "main");
+  assert.equal(result.outputs[0].tree.children[0].children[0].children[0].value, "Hello from QX");
+});
+
+test("executes COMPUTE as a pure numeric expression", () => {
+  const module = compile("DATA.CREATE(total, ⧬(4 + 5))");
+  assert.equal(runQIR(module).globals.total, 9);
+});
+
+test("executes supported TRANSFORM conversions and rejects invalid text values", () => {
+  const result = runQIR(compile([
+    'DATA.CREATE(text, ⧭(42, "TXT"))',
+    'DATA.CREATE(flagText, ⧭(FALSE, "TXT"))',
+    'DATA.CREATE(number, ⧭("12.5", "NUM"))',
+    'DATA.CREATE(flag, ⧭("TRUE", "BOOL"))'
+  ].join("\n")));
+  assert.equal(result.globals.text, "42");
+  assert.equal(result.globals.flagText, "FALSE");
+  assert.equal(result.globals.number, 12.5);
+  assert.equal(result.globals.flag, true);
+  assert.throws(() => runQIR(compile('DATA.CREATE(number, ⧭("12x", "NUM"))')),
+    error => error instanceof QXVMError && error.code === "QX_VM_TRANSFORM_INVALID");
+});
+
+
+test("executes EXECUTE commands through existing VM operations", () => {
+  const module = compile([
+    '⟁("DATA.CREATE", total, 2)',
+    '⟁("PROCESS.ADD", total, 3)',
+    '⟁("UI.SHOW", total)'
+  ].join("\n"));
+  const result = runQIR(module);
+  assert.equal(result.globals.total, 5);
+  assert.equal(result.outputs.length, 1);
+  assert.equal(result.outputs[0].component, "SHOW");
+  assert.equal(result.outputs[0].value, 5);
+});
+
+
+test("executes PROCESS sequentially and preserves declarations in the surrounding scope", () => {
+  const result = runQIR(compile([
+    "⧫() {",
+    "  DATA.CREATE(total, 2)",
+    "  PROCESS.ADD(total, 3)",
+    "}",
+    "PROCESS.CALCULATE(total, total * 2)"
+  ].join("\n")));
+  assert.equal(result.globals.total, 10);
+});
+
+
+test("enforces host-granted permissions before executing ACTION", () => {
+  const module = compile('⧮("UI.DISPLAY", "ready")');
+  assert.throws(() => runQIR(module),
+    error => error instanceof QXVMError && error.code === "QX_VM_ACTION_PERMISSION_DENIED");
+  const result = runQIR(module, { grantedPermissions: ["ui.display"] });
+  assert.equal(result.outputs.length, 1);
+  assert.equal(result.outputs[0].component, "SHOW");
+  assert.equal(result.outputs[0].value, "ready");
+});
+
+
+test("FINISH exits only the nearest PROCESS and resumes its parent PROCESS", () => {
+  const result = runQIR(compile([
+    "⧫() {", '  UI.SHOW("outer-before")', "  ⧫() {", '    UI.SHOW("inner-before")',
+    "    ⧯()", '    UI.SHOW("inner-after")', "  }", '  UI.SHOW("outer-after-inner")',
+    "  ⧯()", '  UI.SHOW("outer-after-finish")', "}", 'UI.SHOW("outside")'
+  ].join("\n")));
+  assert.deepEqual(result.outputs.map(item => item.value), ["outer-before", "inner-before", "outer-after-inner", "outside"]);
+});
+
+
+test("FINISH does not revive a PROCESS after an earlier RETURN", () => {
+  const result = runQIR(compile([
+    "FUNCTION stopNow()",
+    "  ⧫() {",
+    "    RETURN 7",
+    "    ⧯()",
+    "  }",
+    "END",
+    "DATA.CREATE(result, stopNow())"
+  ].join("\n")));
+  assert.equal(result.globals.result, 7);
+});
+
+test("executes geometric IF, ELSE_IF, ELSE and EQUAL/GREATER/LESS comparisons", () => {
+  const module = compile([
+    "DATA.CREATE(score, 7)",
+    'DATA.CREATE(result, "unset")',
+    "⟡(⟤(score, 3)) {",
+    '  DATA.SET(result, "equal")',
+    "}",
+    "⟣(⟥(score, 3)) {",
+    '  DATA.SET(result, "greater")',
+    "}",
+    "⟢() {",
+    '  DATA.SET(result, "less")',
+    "}",
+    "DATA.CREATE(isLess, ⟦(score, 8))",
+    "DATA.CREATE(boolEqual, ⟤(TRUE, TRUE))",
+    'DATA.CREATE(textGreater, ⟥("b", "a"))'
+  ].join("\n"));
+  const result = runQIR(module).globals;
+  assert.equal(result.result, "greater");
+  assert.equal(result.isLess, true);
+  assert.equal(result.boolEqual, true);
+  assert.equal(result.textGreater, true);
+});

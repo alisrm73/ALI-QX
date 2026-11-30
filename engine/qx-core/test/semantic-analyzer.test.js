@@ -173,6 +173,21 @@ test("recognizes procedures without RETURN and prevents using them as values", (
   assert.ok(asValue.diagnostics.some(item => item.code === "QX3018"));
 });
 
+test("defers geometric DATA parameter types until function call-site constraints resolve", () => {
+  const result = check([
+    "FUNCTION calculate(seed)",
+    "◉(localValue, seed)",
+    "◍(localValue, ◌(localValue) * 2)",
+    "RETURN ◌(localValue)",
+    "END",
+    "◉(result, calculate(6))"
+  ].join("\n"));
+  assert.equal(result.valid, true, JSON.stringify(result.diagnostics));
+  assert.equal(result.functions[0].parameters[0].type, "NUM");
+  assert.equal(result.functions[0].returnType, "NUM");
+  assert.equal(result.symbols.find(item => item.name === "result").type, "NUM");
+});
+
 test("infers types through DATA.COUNT and PROCESS commands inside functions", () => {
   const result = check([
     "FUNCTION countItems(items)",
@@ -387,4 +402,272 @@ test("enforces DATA.SET_GLOBAL registry scope and target-storage constraints", (
     "END"
   ].join("\n"));
   assert.ok(localTarget.diagnostics.some(item => item.code === "QX3021"));
+});
+
+test("accepts VALUE as an immutable binding and rejects STORE reassignment", () => {
+  const valid = check("⊙(fixed, 7)");
+  assert.equal(valid.valid, true, JSON.stringify(valid.diagnostics));
+  const invalid = check("⊙(fixed, 7)\n◍(fixed, 8)");
+  assert.equal(invalid.valid, false);
+  assert.ok(invalid.diagnostics.some(item => item.code === "QX3028"));
+});
+
+test("rejects command-based mutation of immutable VALUE bindings", () => {
+  for (const source of [
+    "⊙(fixed, 7)\nDATA.SET(fixed, 8)",
+    "⊙(fixed, 7)\nPROCESS.CALCULATE(fixed, 8)",
+    "⊙(fixed, 7)\nPROCESS.ADD(fixed, 1)",
+    "⊙(flag, TRUE)\nPROCESS.COMPARE(flag, FALSE)"
+  ]) {
+    const result = check(source);
+    assert.equal(result.valid, false, source);
+    assert.ok(result.diagnostics.some(item => item.code === "QX3028"), source);
+  }
+});
+
+test("accepts immutable RECORD declarations with unique typed fields", () => {
+  const result = check([
+    '⊚(profile, { name: "Ali", age: 53, active: TRUE, tags: ["qx", "engine"], nested: { city: "Tartous" } })',
+    'FUNCTION echo(value)\nRETURN value\nEND',
+    'echo(◌(profile))'
+  ].join("\n"));
+  assert.equal(result.valid, true, JSON.stringify(result.diagnostics));
+  assert.deepEqual(result.symbols.map(item => [item.name, item.type, item.kind]), [
+    ["profile", "RECORD", "record"],
+  ]);
+});
+
+test("rejects duplicate RECORD fields and NULL field values", () => {
+  for (const source of [
+    '⊚(profile, { name: "Ali", name: "Other" })',
+    '⊚(profile, { name: NULL })'
+  ]) {
+    const result = check(source);
+    assert.equal(result.valid, false, source);
+    assert.ok(result.diagnostics.some(item => item.code === "QX3028"), source);
+    assert.equal(result.symbols.some(item => item.name === "profile"), false);
+  }
+});
+
+test("keeps RECORD declarations immutable and FETCH expression-only", () => {
+  const result = check([
+    '⊚(profile, { name: "Ali" })',
+    "FUNCTION echo(value)",
+    "RETURN value",
+    "END",
+    'echo(⧬(profile))',
+    '◍(profile, { name: "Other" })'
+  ].join("\n"));
+  assert.equal(result.valid, false);
+  assert.ok(result.diagnostics.some(item => item.code === "QX3028"));
+});
+
+test("keeps RECORD literals out of DATA VALUE and equality contracts", () => {
+  for (const source of [
+    'DATA.CREATE(profile, { name: "Ali" })',
+    '◉(profile, { name: "Ali" })',
+    '⊙(profile, { name: "Ali" })',
+    '⊚(profile, { name: "Ali" })\nDATA.CREATE(equal, profile == profile)'
+  ]) {
+    const result = check(source);
+    assert.equal(result.valid, false, source);
+  }
+});
+
+test("accepts the approved static SCREEN, PANEL, and BLOCK hierarchy", () => {
+  const result = check([
+    '◉(title, "Dynamic heading")',
+    "△() {",
+    "  ▱(main) {",
+    "    ▰(heading, ◌(title))",
+    "    ▱(details) {",
+    '      ▰(description, "Static text")',
+    "    }",
+    "  }",
+    "}"
+  ].join("\n"));
+  assert.equal(result.valid, true, JSON.stringify(result.diagnostics));
+});
+
+test("rejects duplicate UI ids, invalid nesting, and deferred Group 3 symbols", () => {
+  const cases = [
+    '△() { ▱(same) { ▰(same, "x") } }',
+    ["△() {", '  ▰(text, "x")', "  ▱(text) {}", "}"].join("\n"),
+    '△() { ◫(window) {} }',
+    '△() { ⌑(button) {} }',
+    '△() { ▤(layout) {} }',
+    "▱(outside) {}",
+    "△() { ▱(معرف) {} }",
+    ["IF(TRUE)", "△() { ▱(inside) {} }", "END"].join("\n")
+  ];
+  for (const source of cases) {
+    const result = check(source);
+    assert.equal(result.valid, false, source);
+    assert.ok(result.diagnostics.some(item => ["QX3070", "QX3071", "QX3073", "QX3074"].includes(item.code)), source);
+  }
+});
+
+test("accepts COMPUTE as a pure NUM expression and rejects invalid usage", () => {
+  const valid = check("DATA.CREATE(total, ⧬(4 + 5))");
+  assert.equal(valid.valid, true, JSON.stringify(valid.diagnostics));
+  const invalidSources = [
+    'DATA.CREATE(total, ⧬("nine"))',
+    "DATA.CREATE(total, ⧬())",
+    "DATA.CREATE(total, ⧬(1, 2))",
+    "⧬(1 + 2)"
+  ];
+  for (const source of invalidSources) {
+    const result = check(source);
+    assert.equal(result.valid, false, source);
+  }
+});
+
+test("accepts only explicit supported primitive TRANSFORM conversions", () => {
+  for (const source of [
+    'DATA.CREATE(text, ⧭(42, "TXT"))',
+    'DATA.CREATE(text, ⧭(TRUE, "TXT"))',
+    'DATA.CREATE(number, ⧭("42.5", "NUM"))',
+    'DATA.CREATE(flag, ⧭("FALSE", "BOOL"))',
+    'DATA.CREATE(text, ⧭("already text", "TXT"))'
+  ]) {
+    const result = check(source);
+    assert.equal(result.valid, true, source + ": " + JSON.stringify(result.diagnostics));
+  }
+  for (const source of [
+    'DATA.CREATE(value, ⧭(42, "BOOL"))',
+    'DATA.CREATE(value, ⧭(TRUE, "NUM"))',
+    'DATA.CREATE(value, ⧭([1, 2], "TXT"))',
+    'DATA.CREATE(value, ⧭({ name: "x" }, "TXT"))',
+    'DATA.CREATE(value, ⧭("x", "LIST"))',
+    'DATA.CREATE(value, ⧭(42))',
+    'DATA.CREATE(value, ⧭(42, "TXT", "NUM"))'
+  ]) {
+    const result = check(source);
+    assert.equal(result.valid, false, source);
+  }
+});
+
+
+test("accepts EXECUTE only for approved synchronous registered statement commands", () => {
+  const result = check([
+    '⟁("DATA.CREATE", total, 2)',
+    '⟁("PROCESS.ADD", total, 3)',
+    '⟁("UI.SHOW", total)'
+  ].join("\n"));
+  assert.equal(result.valid, true, JSON.stringify(result.diagnostics));
+  assert.deepEqual(result.symbols.map(item => item.name), ["total"]);
+});
+
+test("rejects malformed, noncanonical, disabled, asynchronous, and expression-only EXECUTE targets", () => {
+  for (const source of [
+    '⟁(command, 1)',
+    '⟁("data.create", total, 1)',
+    '⟁("QX.RUN", "program")',
+    '⟁("INTEGRATION.REQUEST", "demo", "lookup", "{}")',
+    '⟁("DATA.ADD", [1], 2)',
+    '⟁("UNKNOWN.COMMAND", 1)',
+    '⟁("البيانات.إنشاء", total, 1)',
+    '⟁("DATA.CREATE")',
+    '⟁("UI.TEXT", 42)',
+    'DATA.CREATE(value, ⟁("UI.SHOW", "text"))',
+    '⟁("UI.SHOW", "text") { UI.TEXT("body") }'
+  ]) {
+    const result = check(source);
+    assert.equal(result.valid, false, source);
+  }
+});
+
+
+test("PROCESS executes its body sequentially in the current semantic scope", () => {
+  const result = check([
+    "⧫() {",
+    "  DATA.CREATE(total, 2)",
+    "  PROCESS.ADD(total, 3)",
+    "}",
+    "PROCESS.CALCULATE(total, total * 2)"
+  ].join("\n"));
+  assert.equal(result.valid, true, JSON.stringify(result.diagnostics));
+  assert.deepEqual(result.symbols.map(item => item.name), ["total"]);
+  assert.equal(result.symbols[0].type, "NUM");
+});
+
+test("rejects PROCESS arguments and missing bodies", () => {
+  for (const source of ["⧫(1) { }", "⧫()"]) {
+    const result = check(source);
+    assert.equal(result.valid, false, source);
+    assert.ok(result.diagnostics.some(item => ["QX3083", "QX3084"].includes(item.code)), JSON.stringify(result.diagnostics));
+  }
+});
+
+
+test("rejects PROCESS when used as an expression", () => {
+  const result = check("DATA.CREATE(value, ⧫())");
+  assert.equal(result.valid, false);
+  assert.ok(result.diagnostics.some(item => item.code === "QX3028"));
+});
+
+
+test("accepts only registered synchronous ACTION calls with valid signatures", () => {
+  assert.equal(check('⧮("UI.DISPLAY", "hello")').valid, true);
+  for (const source of [
+    '⧮("UI.UNKNOWN", "hello")',
+    '⧮("UI.DISPLAY")',
+    '⧮("UI.DISPLAY", 1, 2)',
+    '⧮("UI.DISPLAY", {value: 1})'
+  ]) assert.equal(check(source).valid, false, source);
+});
+
+
+test("FINISH is statement-only, requires a PROCESS context, and accepts no arguments or body", () => {
+  const valid = check(["⧫() {", "  ⧯()", "}"].join("\n"));
+  assert.equal(valid.valid, true, JSON.stringify(valid.diagnostics));
+  for (const source of ["⧯()", "⧫() { ⧯(1) }", "⧫() { ⧯() { UI.SHOW(1) } }", "DATA.CREATE(value, ⧯())"]) {
+    const result = check(source);
+    assert.equal(result.valid, false, source);
+  }
+  assert.ok(check("⧯()").diagnostics.some(item => item.code === "QX3092"));
+  assert.ok(check("⧫() { ⧯(1) }").diagnostics.some(item => item.code === "QX3090"));
+});
+
+test("validates geometric IF, ELSE_IF, ELSE chains and comparison contracts", () => {
+  const valid = check([
+    "DATA.CREATE(status, 2)",
+    "DATA.CREATE(selected, FALSE)",
+    "⟡(⟤(status, 1)) {",
+    "  DATA.SET(selected, FALSE)",
+    "}",
+    "⟣(⟤(status, 2)) {",
+    "  DATA.SET(selected, TRUE)",
+    "}",
+    "⟢() {",
+    "  DATA.SET(selected, FALSE)",
+    "}"
+  ].join("\n"));
+  assert.equal(valid.valid, true, JSON.stringify(valid.diagnostics));
+
+  const badCondition = check("⟡(1) {\n  UI.SHOW(TRUE)\n}");
+  assert.ok(badCondition.diagnostics.some(item => item.code === "QX3026"));
+
+  const badListEquality = check("DATA.CREATE(flag, ⟤([1], [1]))");
+  assert.ok(badListEquality.diagnostics.some(item => item.code === "QX3009"));
+
+  const detachedElseIf = check("⟣(TRUE) {\n  UI.SHOW(TRUE)\n}");
+  assert.ok(detachedElseIf.diagnostics.some(item => item.code === "QX3102"));
+
+  const missingBody = check("⟡(TRUE)");
+  assert.ok(missingBody.diagnostics.some(item => item.code === "QX3101"));
+
+  const badElseArguments = check("⟡(TRUE) {\n  UI.SHOW(TRUE)\n}\n⟢(FALSE) {\n  UI.SHOW(FALSE)\n}");
+  assert.ok(badElseArguments.diagnostics.some(item => item.code === "QX3103"));
+});
+
+test("rejects detached ELSE, malformed comparison arity, and incompatible ordered operands", () => {
+  const detachedElse = check("⟢() {\n  UI.SHOW(TRUE)\n}");
+  assert.ok(detachedElse.diagnostics.some(item => item.code === "QX3106"));
+
+  const malformedEquality = check("DATA.CREATE(flag, ⟤(1))");
+  assert.ok(malformedEquality.diagnostics.some(item => item.code === "QX3105"));
+
+  const incompatibleOrder = check('DATA.CREATE(flag, ⟥(1, "2"))');
+  assert.ok(incompatibleOrder.diagnostics.some(item => item.code === "QX3010"));
 });

@@ -10,7 +10,7 @@ import { createUIComponentRegistry } from "../src/ui-component-registry.js";
 import { createUIComponentLifecycleRegistry } from "../src/ui-component-lifecycle.js";
 
 test("generated browser runtime executes QIR and renders global results", () => {
-  const project = buildWebProject('DATA.CREATE(total, 4 + 5)\nPROCESS.CALCULATE(total, total * 2)');
+  const project = buildWebProject('DATA.CREATE(total, ⧬(4 + 5))\nPROCESS.CALCULATE(total, total * 2)');
   const makeNode = () => ({ children: [], textContent: "", className: "", append(...items) { this.children.push(...items); } });
   const nodes = new Map([["qx-output", makeNode()], ["qx-status", makeNode()]]);
   const document = { getElementById: id => nodes.get(id), createElement: () => makeNode() };
@@ -475,4 +475,179 @@ test("browser build preserves deprecated-but-supported exact pins with a warning
   assert.equal(project.metadata.uiWarnings.length, 1);
   assert.equal(project.metadata.uiWarnings[0].code, "QX_UI_RELEASE_DEPRECATED");
   assert.equal(project.metadata.uiRegistryReleases[0].lifecycle, "deprecated");
+});
+
+test("browser runtime executes QIR 1.6 immutable RECORD values", () => {
+  const project = buildWebProject([
+    '⊚(profile, { name: "Ali", age: 53, active: TRUE, nested: { city: "Tartous" } })',
+    "DATA.CREATE(items, [1])",
+    "DATA.CREATE(added, DATA.ADD(items, 2))",
+    'UI.TEXT("ready")'
+  ].join("\n"));
+  assert.match(project.files["app.js"], /"version":"1.6"/);
+  assert.match(project.files["app.js"], /MAKE_RECORD/);
+  const makeNode = () => ({ children: [], textContent: "", className: "", append(...items) { this.children.push(...items); } });
+  const nodes = new Map([["qx-output", makeNode()], ["qx-status", makeNode()]]);
+  const document = { getElementById: id => nodes.get(id), createElement: () => makeNode() };
+  vm.runInNewContext(project.files["app.js"], { document });
+  assert.equal(nodes.get("qx-status").textContent, "Execution completed");
+  const section = nodes.get("qx-output").children.find(node => node.className === "qx-value");
+  assert.equal(section.children[0].textContent, "profile");
+  assert.match(section.children[1].textContent, /"name": "Ali"/);
+  assert.match(section.children[1].textContent, /"city": "Tartous"/);
+  assert.ok(nodes.get("qx-output").children.some(node => node.className === "qx-ui-text" && node.textContent === "ready"));
+});
+
+test("browser runtime renders dynamic Group 3 UI trees through QIR 1.7", () => {
+  const project = buildWebProject([
+    '◉(title, "Dynamic browser text")',
+    "△() {",
+    "  ▱(main) {",
+    "    ▰(heading, ◌(title))",
+    "  }",
+    "}"
+  ].join("\n"), { uiLock: createDefaultUILock() });
+  assert.equal(project.metadata.qirVersion, "1.7");
+  assert.match(project.files["app.js"], /MAKE_UI_TREE/);
+  const makeNode = (tag = "div") => ({
+    tag, children: [], textContent: "", className: "",
+    append(...items) { this.children.push(...items); }
+  });
+  const nodes = new Map([["qx-output", makeNode()], ["qx-status", makeNode()]]);
+  const document = {
+    getElementById: id => nodes.get(id),
+    createElement: tag => makeNode(tag),
+    createTextNode: value => ({ kind: "text", textContent: value })
+  };
+  vm.runInNewContext(project.files["app.js"], { document, TextEncoder });
+  assert.equal(nodes.get("qx-status").textContent, "Execution completed");
+  const container = nodes.get("qx-output").children.find(node => node.className === "qx-ui-container");
+  assert.ok(container);
+  const textBlock = container.children.find(node => node.className === "qx-ui-text-block");
+  assert.ok(textBlock);
+  assert.equal(textBlock.children[0].textContent, "Dynamic browser text");
+});
+
+test("browser runtime executes explicit TRANSFORM conversions through QIR 1.8", () => {
+  const project = buildWebProject([
+    'DATA.CREATE(text, ⧭(42, "TXT"))',
+    'DATA.CREATE(number, ⧭("12.5", "NUM"))',
+    'DATA.CREATE(flag, ⧭("TRUE", "BOOL"))'
+  ].join("\n"));
+  assert.equal(project.metadata.qirVersion, "1.8");
+  const makeNode = () => ({ children: [], textContent: "", className: "", append(...items) { this.children.push(...items); } });
+  const nodes = new Map([["qx-output", makeNode()], ["qx-status", makeNode()]]);
+  const document = { getElementById: id => nodes.get(id), createElement: () => makeNode() };
+  vm.runInNewContext(project.files["app.js"], { document });
+  assert.equal(nodes.get("qx-status").textContent, "Execution completed");
+  const values = new Map(nodes.get("qx-output").children.filter(node => node.className === "qx-value")
+    .map(section => [section.children[0].textContent, section.children[1].textContent]));
+  assert.equal(values.get("text"), '"42"');
+  assert.equal(values.get("number"), "12.5");
+  assert.equal(values.get("flag"), "true");
+});
+
+
+test("browser runtime executes EXECUTE through existing registered command operations", () => {
+  const project = buildWebProject([
+    '⟁("DATA.CREATE", total, 2)',
+    '⟁("PROCESS.ADD", total, 3)',
+    '⟁("UI.SHOW", total)'
+  ].join("\n"));
+  assert.equal(project.metadata.qirVersion, "1.2");
+  const makeNode = () => ({ children: [], textContent: "", className: "", append(...items) { this.children.push(...items); } });
+  const nodes = new Map([["qx-output", makeNode()], ["qx-status", makeNode()]]);
+  const document = { getElementById: id => nodes.get(id), createElement: () => makeNode() };
+  vm.runInNewContext(project.files["app.js"], { document });
+  assert.equal(nodes.get("qx-status").textContent, "Execution completed");
+  const output = nodes.get("qx-output").children.find(node => node.className === "qx-ui-show");
+  assert.ok(output);
+  assert.equal(output.children[0].textContent, "5");
+});
+
+
+test("browser runtime executes PROCESS sequentially in the surrounding scope", () => {
+  const project = buildWebProject([
+    "⧫() {",
+    "  DATA.CREATE(total, 2)",
+    "  PROCESS.ADD(total, 3)",
+    "}",
+    "PROCESS.CALCULATE(total, total * 2)"
+  ].join("\n"));
+  const makeNode = () => ({ children: [], textContent: "", className: "", append(...items) { this.children.push(...items); } });
+  const nodes = new Map([["qx-output", makeNode()], ["qx-status", makeNode()]]);
+  const document = { getElementById: id => nodes.get(id), createElement: () => makeNode() };
+  vm.runInNewContext(project.files["app.js"], { document });
+  assert.equal(nodes.get("qx-status").textContent, "Execution completed");
+  const values = new Map(nodes.get("qx-output").children.filter(node => node.className === "qx-value")
+    .map(section => [section.children[0].textContent, section.children[1].textContent]));
+  assert.equal(values.get("total"), "10");
+});
+
+
+test("browser runtime requires an explicit host grant for ACTION", () => {
+  const source = '⧮("UI.DISPLAY", "ready")';
+  const makeNode = () => ({ children: [], textContent: "", className: "", append(...items) { this.children.push(...items); } });
+  const execute = options => {
+    const project = buildWebProject(source, options);
+    const nodes = new Map([["qx-output", makeNode()], ["qx-status", makeNode()]]);
+    const document = { getElementById: id => nodes.get(id), createElement: () => makeNode() };
+    vm.runInNewContext(project.files["app.js"], { document });
+    return nodes;
+  };
+  const denied = execute();
+  assert.equal(denied.get("qx-status").textContent, "Execution failed");
+  assert.ok(denied.get("qx-output").children.some(node => node.className === "qx-error" && node.textContent.includes("QX_VM_ACTION_PERMISSION_DENIED")));
+  const granted = execute({ grantedPermissions: ["ui.display"] });
+  assert.equal(granted.get("qx-status").textContent, "Execution completed");
+  const output = granted.get("qx-output").children.find(node => node.className === "qx-ui-show");
+  assert.ok(output);
+  assert.equal(output.children[0].textContent, "ready");
+});
+
+
+test("browser runtime FINISH exits the nearest PROCESS and resumes the parent", () => {
+  const project = buildWebProject([
+    "⧫() {", '  UI.SHOW("outer-before")', "  ⧫() {", '    UI.SHOW("inner-before")',
+    "    ⧯()", '    UI.SHOW("inner-after")', "  }", '  UI.SHOW("outer-after-inner")',
+    "  ⧯()", '  UI.SHOW("outer-after-finish")', "}", 'UI.SHOW("outside")'
+  ].join("\n"));
+  const makeNode = () => ({ children: [], textContent: "", className: "", append(...items) { this.children.push(...items); } });
+  const nodes = new Map([["qx-output", makeNode()], ["qx-status", makeNode()]]);
+  const document = { getElementById: id => nodes.get(id), createElement: () => makeNode() };
+  vm.runInNewContext(project.files["app.js"], { document });
+  assert.equal(nodes.get("qx-status").textContent, "Execution completed");
+  const shown = nodes.get("qx-output").children.filter(node => node.className === "qx-ui-show").map(node => node.children[0].textContent);
+  assert.deepEqual(shown, ["outer-before", "inner-before", "outer-after-inner", "outside"]);
+});
+
+test("browser runtime executes geometric condition chains and FINISH inside IF", () => {
+  const project = buildWebProject([
+    "DATA.CREATE(score, 7)",
+    'DATA.CREATE(result, "unset")',
+    "⟡(⟤(score, 3)) {",
+    '  DATA.SET(result, "equal")',
+    "}",
+    "⟣(⟥(score, 3)) {",
+    '  DATA.SET(result, "greater")',
+    "}",
+    "⟢() {",
+    '  DATA.SET(result, "less")',
+    "}",
+    "⧫() {",
+    "  ⟡(TRUE) {",
+    "    ⧯()",
+    "  }",
+    '  DATA.SET(result, "inside-after-finish")',
+    "}",
+    'DATA.SET(result, "outside-process")'
+  ].join("\n"));
+  const makeNode = () => ({ children: [], textContent: "", className: "", append(...items) { this.children.push(...items); } });
+  const nodes = new Map([["qx-output", makeNode()], ["qx-status", makeNode()]]);
+  const document = { getElementById: id => nodes.get(id), createElement: () => makeNode() };
+  vm.runInNewContext(project.files["app.js"], { document });
+  assert.equal(nodes.get("qx-status").textContent, "Execution completed");
+  const values = new Map(nodes.get("qx-output").children.filter(node => node.className === "qx-value")
+    .map(node => [node.children[0].textContent, node.children[1].textContent]));
+  assert.equal(values.get("result"), '"outside-process"');
 });

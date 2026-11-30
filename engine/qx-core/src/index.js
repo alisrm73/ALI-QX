@@ -9,12 +9,15 @@ export {
 } from "./project-repair-authorization.js";
 export { executeProjectRepair } from "./project-repair-execution.js";
 export { executeProjectRepairAndVerify } from "./project-repair-verification.js";
+export { GEOMETRIC_SYMBOLS, GEOMETRIC_SYMBOL_BY_GLYPH } from "./geometric-symbols.js";
 export { Lexer, QXLexError, tokenize } from "./lexer.js";
 export { Parser, QXParseError, parse } from "./parser.js";
 export { COMMAND_DOMAINS, COMMAND_REGISTRY, isCommandEnabled, resolveCommand } from "./command-registry.js";
+export { ACTION_REGISTRY, isActionEnabled, isPermissionGranted, resolveAction } from "./action-registry.js";
 export { analyze } from "./semantic-analyzer.js";
+export { adaptGeometricAst } from "./geometric-ast-adapter.js";
 export { lowerToQIR, validateQIR, serializeQIR, parseQIR } from "./qir.js";
-export { runQIR, runQIRAsync, QXVMError } from "./vm.js";
+export { createQIRRuntime, runQIR, runQIRAsync, QXVMError } from "./vm.js";
 
 export { buildWebProject, generateWebAssets, QXWebBuildError } from "./web-backend.js";
 export { createIntegrationBroker, QXIntegrationError } from "./integration-broker.js";
@@ -24,6 +27,7 @@ export {
   UI_TREE_LIMITS,
   createDefaultUILock,
   getUIComponentRegistry,
+  resolveUIComponent,
   validateUIComponentTree,
   validateUIComponentTreeWithRegistry
 } from "./ui-component-runtime.js";

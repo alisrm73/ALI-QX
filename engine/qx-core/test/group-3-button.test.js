@@ -1,0 +1,126 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  analyze,
+  buildWebProject,
+  createDefaultUILock,
+  createQIRRuntime,
+  lowerToQIR,
+  parse,
+  validateQIR,
+  validateUIComponentTree
+} from "../src/index.js";
+
+const source = [
+  "⌯(SaveClicked, {})",
+  '⌮(handleSave, {}, "BOOL") {',
+  "  ⤷(TRUE)",
+  "}",
+  "⌰(SaveClicked, handleSave)",
+  "△() {",
+  '  ⌑(saveButton, "Save", SaveClicked)',
+  "}"
+].join("\n");
+
+function compile(input = source) {
+  const ast = parse(input);
+  const semantic = analyze(ast);
+  assert.equal(semantic.valid, true, JSON.stringify(semantic.diagnostics));
+  const qir = lowerToQIR(ast, semantic);
+  assert.deepEqual(validateQIR(qir), []);
+  return qir;
+}
+
+test("BUTTON preserves its geometric glyph and validates a same-module empty EVENT/TRIGGER", () => {
+  const ast = parse(source);
+  const button = ast.body.find(node => node.symbol === "SCREEN").body[0];
+  assert.equal(button.symbol, "BUTTON");
+  assert.equal(button.glyph, "⌑");
+  assert.equal(analyze(ast).valid, true);
+});
+
+test("BUTTON lowers to a pinned UI.BUTTON node and dispatches its QX trigger", () => {
+  const qir = compile();
+  assert.equal(qir.version, "2.4");
+  const runtime = createQIRRuntime(qir, { uiLock: createDefaultUILock() });
+  const before = runtime.runSync();
+  assert.equal(before.outputs[0].tree.children[0].type, "UI.BUTTON");
+  assert.deepEqual(before.outputs[0].tree.children[0].props, {
+    label: "Save",
+    eventName: "SaveClicked"
+  });
+  const after = runtime.dispatchEvent("SaveClicked", {});
+  assert.ok(after.instructionCount > before.instructionCount);
+});
+
+test("QIR rejects BUTTON references without a matching empty EVENT/TRIGGER pair", () => {
+  const qir = compile();
+  const malformed = structuredClone(qir);
+  malformed.trigger_metadata_v1 = [];
+  assert.ok(validateQIR(malformed).some(item => item.code === "QIR_E_UI_BUTTON_EVENT"));
+});
+
+test("UI lock 1.3.0 validates Button labels and exact event-name properties", () => {
+  const lock = createDefaultUILock();
+  const valid = validateUIComponentTree({
+    schema: "QX.UI.TREE",
+    version: "1.0",
+    children: [{
+      kind: "component",
+      id: "saveButton",
+      type: "UI.BUTTON",
+      version: "1.0.0",
+      props: { label: "Save", eventName: "SaveClicked" },
+      children: []
+    }]
+  }, lock);
+  assert.equal(valid.children[0].props.label, "Save");
+  assert.equal(lock.components.find(item => item.type === "UI.BUTTON").registryRelease, "ui-registry-1.3.0");
+  assert.throws(() => validateUIComponentTree({
+    schema: "QX.UI.TREE", version: "1.0",
+    children: [{
+      kind: "component", id: "badButton", type: "UI.BUTTON", version: "1.0.0",
+      props: { label: "", eventName: "SaveClicked" }, children: []
+    }]
+  }, lock), { code: "QX_UI_PROP_INVALID" });
+});
+
+test("Web renderer creates a native button and routes clicks through QX dispatchEvent", () => {
+  const project = buildWebProject(source, { uiLock: createDefaultUILock() });
+  const app = project.files["app.js"];
+  assert.match(app, /qx-ui-button/);
+  assert.match(app, /element\.type="button"/);
+  assert.match(app, /element\.textContent=node\.props\.label/);
+  assert.match(app, /dispatchEvent\(node\.props\.eventName,\{\}\)/);
+});
+
+test("BUTTON rejects missing, unbound, payload-bearing, and non-module events", () => {
+  const missingEvent = source.replace('⌑(saveButton, "Save", SaveClicked)', '⌑(saveButton, "Save", MissingEvent)');
+  assert.ok(analyze(parse(missingEvent)).diagnostics.some(item => item.code === "QX3075"));
+
+  const payloadEvent = source.replace("⌯(SaveClicked, {})", '⌯(SaveClicked, {id: "NUM"})')
+    .replace('⌮(handleSave, {}, "BOOL")', '⌮(handleSave, {id: "NUM"}, "BOOL")')
+    .replace("⌑(saveButton, \"Save\", SaveClicked)", '⌑(saveButton, "Save", SaveClicked)');
+  assert.ok(analyze(parse(payloadEvent)).diagnostics.some(item => item.code === "QX3075"));
+
+  const unbound = source.replace("⌰(SaveClicked, handleSave)\n", "");
+  assert.ok(analyze(parse(unbound)).diagnostics.some(item => item.code === "QX3075"));
+});
+
+test("BUTTON rejects invalid signatures, non-SCREEN placement, bodies, and duplicate IDs", () => {
+  const invalid = [
+    source.replace('⌑(saveButton, "Save", SaveClicked)', '⌑(saveButton, Save, SaveClicked)'),
+    source.replace('⌑(saveButton, "Save", SaveClicked)', '⌑(saveButton, "Save", SaveClicked) {}'),
+    source.replace('⌑(saveButton, "Save", SaveClicked)', '⌑(saveButton, "Save", SaveClicked, extra)'),
+    source.replace('⌑(saveButton, "Save", SaveClicked)', '⌑(same, "Save", SaveClicked)\n  ⌑(same, "Again", SaveClicked)')
+  ];
+  for (const input of invalid) assert.equal(analyze(parse(input)).valid, false, input);
+
+  const outside = [
+    "⌯(SaveClicked, {})",
+    '⌮(handleSave, {}, "BOOL") { ⤷(TRUE) }',
+    "⌰(SaveClicked, handleSave)",
+    '⌑(saveButton, "Save", SaveClicked)'
+  ].join("\n");
+  assert.equal(analyze(parse(outside)).valid, false);
+});

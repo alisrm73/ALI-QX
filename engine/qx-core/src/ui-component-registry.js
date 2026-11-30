@@ -162,7 +162,7 @@ function validateComponentDefinition(input) {
   for (const [name, rule] of Object.entries(definition.props)) {
     if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(name) ||
         !isPlainObject(rule) ||
-        Object.keys(rule).some(key => !["type", "required", "integer", "minimum", "maximum"].includes(key)) ||
+        Object.keys(rule).some(key => !["type", "required", "integer", "minimum", "maximum", "minLength", "maxLength", "enum"].includes(key)) ||
         !["string", "number", "boolean"].includes(rule.type)) {
       registryFail("Component property rule is invalid");
     }
@@ -180,12 +180,33 @@ function validateComponentDefinition(input) {
     if (rule.minimum !== undefined && rule.maximum !== undefined && rule.minimum > rule.maximum) {
       registryFail("Property minimum cannot exceed maximum");
     }
+    if ((rule.minLength !== undefined || rule.maxLength !== undefined) && rule.type !== "string") {
+      registryFail("String length bounds require a string property");
+    }
+    for (const key of ["minLength", "maxLength"]) {
+      if (rule[key] !== undefined && (!Number.isSafeInteger(rule[key]) || rule[key] < 0)) {
+        registryFail("String length bounds must be non-negative safe integers");
+      }
+    }
+    if (rule.minLength !== undefined && rule.maxLength !== undefined && rule.minLength > rule.maxLength) {
+      registryFail("String minimum length cannot exceed maximum length");
+    }
+    if (rule.enum !== undefined && (rule.type !== "string" || !Array.isArray(rule.enum) ||
+        rule.enum.length === 0 || !rule.enum.every(value => typeof value === "string") ||
+        new Set(rule.enum).size !== rule.enum.length)) {
+      registryFail("String property enum must contain unique string values");
+    }
   }
-  if (!exactKeys(definition.children, ["text", "components"]) ||
+  if (!isPlainObject(definition.children) ||
+      Object.keys(definition.children).some(key => !["text", "components", "minComponents"].includes(key)) ||
+      !Object.hasOwn(definition.children, "text") ||
+      !Object.hasOwn(definition.children, "components") ||
       typeof definition.children.text !== "boolean" ||
       !Array.isArray(definition.children.components) ||
       !definition.children.components.every(type => typeof type === "string" && COMPONENT_TYPE_PATTERN.test(type)) ||
-      new Set(definition.children.components).size !== definition.children.components.length) {
+      new Set(definition.children.components).size !== definition.children.components.length ||
+      (definition.children.minComponents !== undefined &&
+        (!Number.isSafeInteger(definition.children.minComponents) || definition.children.minComponents < 0))) {
     registryFail("Component children policy is invalid");
   }
   return definition;

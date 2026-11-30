@@ -1,6 +1,6 @@
 # QX Core — Lexer, Parser, Semantic Analysis, and QIR
 
-This directory contains the first executable QX V1 language-core slice, implemented as dependency-free JavaScript ES modules.
+This directory contains the current executable QX Core V1 language slice, implemented as dependency-free JavaScript ES modules. The legacy domain-command syntax remains supported. The geometric vocabulary now has a central 72-symbol registry plus initial Lexer tokenization and Grammar V1 parsing into `GeometricStatement` and `GeometricCallExpression`. These geometric AST nodes are not yet supported by the Semantic Analyzer or QIR lowering, so they do not yet execute through the VM or Web Backend. The canonical vocabulary is documented in the repository-root QX geometric specification; per-symbol contracts are tracked in `../../QX/spec/GEOMETRIC-SYMBOL-CONTRACTS-V1.json` and the compatibility boundary in `../../QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md`.
 
 ## Requirements
 

@@ -23,6 +23,29 @@ function heading(contractVersion, maximum = 6) {
   };
 }
 
+test("validates bounded string and enum property schemas", () => {
+  const component = {
+    type: "UI.LAYOUT",
+    contractVersion: "1.0.0",
+    renderer: "layout",
+    props: { direction: { type: "string", required: true, enum: ["ROW", "COLUMN"] } },
+    children: { text: false, components: [] }
+  };
+  assert.doesNotThrow(() => createUIComponentRegistry({
+    snapshots: [{ registryRelease: "ui-registry-1.0.0", components: [component] }]
+  }));
+  assert.throws(() => createUIComponentRegistry({
+    snapshots: [{ registryRelease: "ui-registry-1.0.0", components: [{
+      ...component, props: { direction: { type: "string", enum: ["ROW", "ROW"] } }
+    }] }]
+  }), { code: "QX_UI_REGISTRY_INVALID" });
+  assert.throws(() => createUIComponentRegistry({
+    snapshots: [{ registryRelease: "ui-registry-1.0.0", components: [{
+      ...component, props: { direction: { type: "number", minLength: 1 } }
+    }] }]
+  }), { code: "QX_UI_REGISTRY_INVALID" });
+});
+
 test("creates immutable snapshots with deterministic content digests", () => {
   const components = [heading("1.0.0"), heading("2.0.0", 4)];
   const registry = createUIComponentRegistry({
