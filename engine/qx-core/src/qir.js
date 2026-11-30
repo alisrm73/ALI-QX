@@ -839,15 +839,25 @@ class FunctionBuilder {
     if (!this.current) return;
     if (node?.syntaxType === "GeometricStatement" && node.group === "ERRORS_DIAGNOSTICS") {
       const args = node.args ?? [];
-      if (node.symbol === "WARNING" || node.symbol === "DEBUG") {
-        this.emit("DIAGNOSTIC", { kind: node.symbol, message: args[0].value }, null, null, node); return;
-      }
-      if (node.symbol === "LOG") {
-        const fields = args[1] ? Object.fromEntries((args[1].fields ?? []).map(field => [field.name, field.value.value])) : {};
-        this.emit("DIAGNOSTIC", { kind: "LOG", message: args[0].value, fields }, null, null, node); return;
+      if (node.symbol === "WARNING" || node.symbol === "DEBUG" || node.symbol === "LOG") {
+        const message = this.lowerExpression(args[0]);
+        if (message.type !== "TXT") fail("QIR_E_DIAGNOSTIC_TYPE", "Diagnostic message must be TXT", args[0]);
+        if (node.symbol === "LOG") {
+          const fields = (args[1]?.fields ?? []).map(field => {
+            const value = this.lowerExpression(field.value);
+            if (!["TXT", "NUM", "BOOL", "NULL"].includes(value.type))
+              fail("QIR_E_DIAGNOSTIC_FIELDS", "LOG fields must be scalar values", field.value);
+            return { name: field.name, value: value.value };
+          });
+          this.emit("DIAGNOSTIC", { kind: "LOG", message: message.value, fields }, null, null, node);
+        } else this.emit("DIAGNOSTIC", { kind: node.symbol, message: message.value }, null, null, node);
+        return;
       }
       if (node.symbol === "ERROR") {
-        this.terminate("RAISE", { code: args[0].value, message: args[1].value }, node); return;
+        const code = this.lowerExpression(args[0]), message = this.lowerExpression(args[1]);
+        if (code.type !== "TXT" || message.type !== "TXT")
+          fail("QIR_E_RAISE_TYPE", "ERROR code and message must be TXT", node);
+        this.terminate("RAISE", { code: code.value, message: message.value }, node); return;
       }
       if (node.symbol === "EXCEPTION") {
         const body = node.body ?? [];
@@ -1517,15 +1527,20 @@ export function validateQIR(module) {
           const op = inst.operands ?? {};
           const keys = Object.keys(op).sort().join(",");
           const expected = op.kind === "LOG" ? "fields,kind,message" : "kind,message";
-          const fieldsValid = op.kind !== "LOG" || op.fields && Object.getPrototypeOf(op.fields) === Object.prototype && Object.values(op.fields).every(value => value === null || ["string", "number", "boolean"].includes(typeof value) && (typeof value !== "number" || Number.isFinite(value)));
-          if (module.version !== "2.5" || !["WARNING", "DEBUG", "LOG"].includes(op.kind) || keys !== expected || typeof op.message !== "string" || !fieldsValid)
+          const fieldsValid = op.kind !== "LOG" || Array.isArray(op.fields) && op.fields.every((field, index) =>
+            field && Object.keys(field).sort().join(",") === "name,value" && typeof field.name === "string" &&
+            op.fields.findIndex(item => item?.name === field.name) === index &&
+            typeof field.value === "string" && valueTypes.has(field.value) &&
+            ["TXT", "NUM", "BOOL", "NULL"].includes(valueTypes.get(field.value)));
+          if (module.version !== "2.5" || !["WARNING", "DEBUG", "LOG"].includes(op.kind) || keys !== expected ||
+              typeof op.message !== "string" || valueTypes.get(op.message) !== "TXT" || !fieldsValid)
             report("QIR_E_DIAGNOSTIC_SCHEMA", "Invalid Group 11 diagnostic instruction", inst.source);
         }
         if (inst.opcode === "TRY_PUSH" && (module.version !== "2.5" || Object.keys(inst.operands ?? {}).sort().join(",") !== "error_variable,target" || !variableTypes.has(inst.operands?.error_variable) || variableTypes.get(inst.operands?.error_variable) !== "RECORD"))
           report("QIR_E_HANDLER_SCHEMA", "TRY_PUSH requires QIR 2.5, a handler target, and a RECORD error binding", inst.source);
         if (inst.opcode === "TRY_POP" && (module.version !== "2.5" || Object.keys(inst.operands ?? {}).length !== 0))
           report("QIR_E_HANDLER_SCHEMA", "TRY_POP requires QIR 2.5 and no operands", inst.source);
-        if (inst.opcode === "RAISE" && (module.version !== "2.5" || Object.keys(inst.operands ?? {}).sort().join(",") !== "code,message" || typeof inst.operands.code !== "string" || typeof inst.operands.message !== "string"))
+        if (inst.opcode === "RAISE" && (module.version !== "2.5" || Object.keys(inst.operands ?? {}).sort().join(",") !== "code,message" || valueTypes.get(inst.operands.code) !== "TXT" || valueTypes.get(inst.operands.message) !== "TXT"))
           report("QIR_E_RAISE_SCHEMA", "RAISE requires QIR 2.5 and TXT code/message operands", inst.source);
         if (!["CONST_NUM","CONST_TXT","CONST_BOOL","CONST_NULL","DECLARE","LOAD","STORE_LOCAL","STORE_GLOBAL","UNARY","BINARY","CAST","MAKE_LIST","MAKE_RECORD","MAKE_UI_TREE","CALL","COMMAND_CALL","ACTION_CALL","IO_CALL","REPEAT_INIT","BRANCH","JUMP","RETURN","HALT","DIAGNOSTIC","TRY_PUSH","TRY_POP","RAISE"].includes(inst.opcode))
           report("QIR_E_UNKNOWN_OPCODE", "Unknown opcode " + inst.opcode, inst.source);
@@ -1650,6 +1665,8 @@ export function validateQIR(module) {
         if (inst.opcode === "MAKE_UI_TREE") refs.push(...opTree(op.tree).valueRefs);
         if (inst.opcode === "CALL" || inst.opcode === "COMMAND_CALL" || inst.opcode === "ACTION_CALL") refs.push(...(op.arguments ?? []));
         if (inst.opcode === "IO_CALL") refs.push(...(op.arguments ?? []));
+        if (inst.opcode === "DIAGNOSTIC") { refs.push(op.message); if (op.kind === "LOG") refs.push(...(op.fields ?? []).map(field => field.value)); }
+        if (inst.opcode === "RAISE") refs.push(op.code, op.message);
         if (inst.opcode === "BRANCH") refs.push(op.condition);
         if (inst.opcode === "STORE_LOCAL" || inst.opcode === "STORE_GLOBAL") refs.push(op.value);
         if (inst.opcode === "RETURN" && Object.hasOwn(op, "value")) refs.push(op.value);
