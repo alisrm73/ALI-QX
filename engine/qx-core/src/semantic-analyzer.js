@@ -849,11 +849,9 @@ export function analyze(program) {
           const hasBody = Array.isArray(node.body);
           const hasAlternate = node.alternate !== null && node.alternate !== undefined;
           const textArgument = (arg, label) => {
-            if (arg?.type !== "StringLiteral") {
-              report("QX3220", node.symbol + " " + label + " must be a TXT literal", arg ?? node);
-              if (arg) expression(arg, scope);
-              return false;
-            }
+            if (!arg) return false;
+            constrain(expression(arg, scope), ["TXT"], arg, "QX3220",
+              node.symbol + " " + label + " must be TXT");
             return true;
           };
           if (hasAlternate) report("QX3221", node.symbol + " does not allow an alternate branch", node);
@@ -878,8 +876,10 @@ export function analyze(program) {
               for (const field of fields) {
                 if (names.has(field.name)) report("QX3227", "LOG field names must be unique", field);
                 names.add(field.name);
-                if (!["StringLiteral", "NumberLiteral", "BooleanLiteral", "NullLiteral"].includes(field.value?.type))
-                  report("QX3228", "LOG fields must contain bounded scalar literals only", field.value ?? field);
+                const value = expression(field.value, scope);
+                if (field.value?.type !== "NullLiteral")
+                  constrain(value, ["TXT", "NUM", "BOOL"], field.value, "QX3228",
+                    "LOG fields must contain scalar TXT, NUM, BOOL, or NULL values");
               }
             }
             for (const extra of args.slice(2)) expression(extra, scope);
