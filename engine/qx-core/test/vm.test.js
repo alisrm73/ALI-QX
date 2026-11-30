@@ -508,3 +508,40 @@ test("executes geometric IF, ELSE_IF, ELSE and EQUAL/GREATER/LESS comparisons", 
   assert.equal(result.boolEqual, true);
   assert.equal(result.textGreater, true);
 });
+
+
+test("executes Group 11 diagnostics and catches only language-originated errors", () => {
+  const module = compile([
+    'DATA.CREATE(message, "recoverable")',
+    '⚠(message)',
+    '⛒("hidden by default")',
+    '⛕("audit", {count: 3, active: TRUE})',
+    "⛓️‍💥() {",
+    '  ⛔("E_SAMPLE", message)',
+    "  ⛑(error) {",
+    '    UI.SHOW("recovered")',
+    "  }",
+    "}"
+  ].join("\n"));
+  const result = runQIR(module);
+  assert.deepEqual(result.diagnostics.map(item => item.kind), ["WARNING", "LOG"]);
+  assert.deepEqual(result.outputs.map(item => item.value), ["recovered"]);
+  assert.equal(runQIR(module, { debugEnabled: true }).diagnostics.some(item => item.kind === "DEBUG"), true);
+  assert.throws(() => runQIR(compile('⛔("E_UNHANDLED", "stop")')), error => error.code === "QX_LANGUAGE_ERROR");
+});
+
+test("propagates language errors from called functions to the nearest EXCEPTION handler", () => {
+  const module = compile([
+    "FUNCTION fail()",
+    '  ⛔("E_NESTED", "nested failure")',
+    "  RETURN 1",
+    "END",
+    "⛓️‍💥() {",
+    "  fail()",
+    "  ⛑(error) {",
+    '    UI.SHOW("caught nested")',
+    "  }",
+    "}"
+  ].join("\n"));
+  assert.deepEqual(runQIR(module).outputs.map(item => item.value), ["caught nested"]);
+});
