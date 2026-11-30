@@ -715,3 +715,20 @@ test("rejects malformed Group 11 arguments and detached RECOVER clauses", () => 
   ].join("\n"));
   assert.ok(misplaced.diagnostics.some(item => item.code === "QX3232"));
 });
+
+
+test("requires exactly one final RECOVER clause and protects its error binding", () => {
+  const missing = check('⛓️‍💥() {\n  UI.SHOW("protected")\n}');
+  assert.ok(missing.diagnostics.some(item => item.code === "QX3231"));
+  const duplicate = check([
+    "⛓️‍💥() {",
+    "  ⛑(first) {",
+    '    UI.SHOW("first")',
+    "  }",
+    "  ⛑(second) {",
+    '    UI.SHOW("second")',
+    "  }",
+    "}"
+  ].join("\n"));
+  assert.ok(duplicate.diagnostics.some(item => item.code === "QX3231"));
+});
