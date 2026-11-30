@@ -481,8 +481,10 @@ function createQIRExecution(module, options = {}) {
           }
           case "DIAGNOSTIC": {
             if (op.kind !== "DEBUG" || options.debugEnabled === true) {
-              diagnostics.push(Object.freeze({ kind: op.kind, message: ensureString(op.message, instruction, frame),
-                ...(op.kind === "LOG" ? { fields: Object.freeze(cloneValue(op.fields ?? {})) } : {}),
+              const fields = op.kind === "LOG" ? Object.fromEntries((op.fields ?? []).map(field =>
+                [field.name, cloneValue(readValue(frame, field.value, instruction))])) : undefined;
+              diagnostics.push(Object.freeze({ kind: op.kind, message: ensureString(readValue(frame, op.message, instruction), instruction, frame),
+                ...(op.kind === "LOG" ? { fields: Object.freeze(fields) } : {}),
                 location: instruction.source ?? null, function: fn.id, handled: false }));
             }
             break;
@@ -495,7 +497,7 @@ function createQIRExecution(module, options = {}) {
             frame.handlers.pop();
             break;
           case "RAISE": {
-            const languageError = Object.freeze({ kind: "ERROR", code: op.code, message: op.message,
+            const languageError = Object.freeze({ kind: "ERROR", code: ensureString(readValue(frame, op.code, instruction), instruction, frame), message: ensureString(readValue(frame, op.message, instruction), instruction, frame),
               location: instruction.source ?? null, function: fn.id, handled: frame.handlers.length > 0 });
             const handler = frame.handlers.pop();
             if (!handler) throw new QXLanguageError(languageError, instruction, context);
