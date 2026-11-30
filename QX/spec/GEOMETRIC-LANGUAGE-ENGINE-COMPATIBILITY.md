@@ -116,3 +116,13 @@ Grammar V1 معتمدة وموجودة في Parser، وتنتج العقد ال�
 - **Runtime boundary:** Group 1 is compile-time only. VM and Web Backend runtime execution are intentionally not designed or claimed.
 - **Commits:** focused test expansion `78ef77289b01871890e2d320ef8a14616ab757e9`; contract reconciliation `27a12bd97d815ea6281b52be177282f97f5cbacf`; coverage matrix reconciliation `b48404d662d56fc36f81c0c26b8f9b26931acc58`.
 - **Verification:** the newly added `creation-definitions.test.js` cases have not yet been executed. GitHub combined status for the test commit returned no checks; no pass count is claimed. Group 1 remains pending execution-based verification and must not be marked closed until the focused and integration tests pass on a recorded commit.
+
+## Group 7–8 Contract Reconciliation — 2026-11-30
+
+- Reconciled all 12 Group 7 and Group 8 symbol contract records with the existing semantic analyzers and QIR metadata validators.
+- Group 7 remains workspace-local declarative metadata; no network access, external I/O, or automatic import resolution.
+- Group 8 remains declarative security metadata; no authentication, encryption, or access enforcement.
+- Both groups emit QIR 2.2 metadata and do not generate runtime instructions beyond the initializer RETURN.
+- VM and backend runtime execution remain outside the approved scope.
+- Focused tests: node --test test/group-7-integration-definitions.test.js test/group-8-security-definitions.test.js
+- Result: PASS. See the test output produced during this commit session.
