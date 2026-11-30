@@ -82,7 +82,10 @@
         "qir": "METADATA_ONLY",
         "vm": "NOT_DESIGNED",
         "backend": "NOT_DESIGNED",
-        "tests": "PARTIAL_PENDING_EXECUTION"
+        "tests": "PASS_8_OF_8_FOCUSED_CREATION_DEFINITIONS; PASS_5_OF_5_QIR_METADATA_INTEGRATION; HISTORICAL_FULL_QX_CORE_SUITE_PASS_633_OF_633_ON_SOURCE_HEAD_73E3FEE7B21D7727385F83B3FC34E23326E3DA30",
+        "testedCommit": "5d773ebe768803ebf7dc0e3cdb1a975c70f6dd9f",
+        "nodeVersion": "v24.22.3",
+        "environment": "Termux on Android"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -158,7 +161,10 @@
         "qir": "METADATA_ONLY",
         "vm": "NOT_DESIGNED",
         "backend": "NOT_DESIGNED",
-        "tests": "PARTIAL_PENDING_EXECUTION"
+        "tests": "PASS_8_OF_8_FOCUSED_CREATION_DEFINITIONS; PASS_5_OF_5_QIR_METADATA_INTEGRATION; HISTORICAL_FULL_QX_CORE_SUITE_PASS_633_OF_633_ON_SOURCE_HEAD_73E3FEE7B21D7727385F83B3FC34E23326E3DA30",
+        "testedCommit": "5d773ebe768803ebf7dc0e3cdb1a975c70f6dd9f",
+        "nodeVersion": "v24.22.3",
+        "environment": "Termux on Android"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -234,7 +240,10 @@
         "qir": "METADATA_ONLY",
         "vm": "NOT_DESIGNED",
         "backend": "NOT_DESIGNED",
-        "tests": "PARTIAL_PENDING_EXECUTION"
+        "tests": "PASS_8_OF_8_FOCUSED_CREATION_DEFINITIONS; PASS_5_OF_5_QIR_METADATA_INTEGRATION; HISTORICAL_FULL_QX_CORE_SUITE_PASS_633_OF_633_ON_SOURCE_HEAD_73E3FEE7B21D7727385F83B3FC34E23326E3DA30",
+        "testedCommit": "5d773ebe768803ebf7dc0e3cdb1a975c70f6dd9f",
+        "nodeVersion": "v24.22.3",
+        "environment": "Termux on Android"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -310,7 +319,10 @@
         "qir": "METADATA_ONLY",
         "vm": "NOT_DESIGNED",
         "backend": "NOT_DESIGNED",
-        "tests": "PARTIAL_PENDING_EXECUTION"
+        "tests": "PASS_8_OF_8_FOCUSED_CREATION_DEFINITIONS; PASS_5_OF_5_QIR_METADATA_INTEGRATION; HISTORICAL_FULL_QX_CORE_SUITE_PASS_633_OF_633_ON_SOURCE_HEAD_73E3FEE7B21D7727385F83B3FC34E23326E3DA30",
+        "testedCommit": "5d773ebe768803ebf7dc0e3cdb1a975c70f6dd9f",
+        "nodeVersion": "v24.22.3",
+        "environment": "Termux on Android"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -386,7 +398,10 @@
         "qir": "METADATA_ONLY",
         "vm": "NOT_DESIGNED",
         "backend": "NOT_DESIGNED",
-        "tests": "PARTIAL_PENDING_EXECUTION"
+        "tests": "PASS_8_OF_8_FOCUSED_CREATION_DEFINITIONS; PASS_5_OF_5_QIR_METADATA_INTEGRATION; HISTORICAL_FULL_QX_CORE_SUITE_PASS_633_OF_633_ON_SOURCE_HEAD_73E3FEE7B21D7727385F83B3FC34E23326E3DA30",
+        "testedCommit": "5d773ebe768803ebf7dc0e3cdb1a975c70f6dd9f",
+        "nodeVersion": "v24.22.3",
+        "environment": "Termux on Android"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -462,7 +477,10 @@
         "qir": "METADATA_ONLY",
         "vm": "NOT_DESIGNED",
         "backend": "NOT_DESIGNED",
-        "tests": "PARTIAL_PENDING_EXECUTION"
+        "tests": "PASS_8_OF_8_FOCUSED_CREATION_DEFINITIONS; PASS_5_OF_5_QIR_METADATA_INTEGRATION; HISTORICAL_FULL_QX_CORE_SUITE_PASS_633_OF_633_ON_SOURCE_HEAD_73E3FEE7B21D7727385F83B3FC34E23326E3DA30",
+        "testedCommit": "5d773ebe768803ebf7dc0e3cdb1a975c70f6dd9f",
+        "nodeVersion": "v24.22.3",
+        "environment": "Termux on Android"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
