@@ -221,3 +221,38 @@ Validation status:
 - No GitHub Actions run result has been obtained for these commits.
 
 This is an implementation candidate on the work branch, not a validated or releasable feature. Do not merge to `main`, deploy, publish, or claim release readiness until focused and full regression tests pass. No merge or deployment was performed.
+
+## Group 10 — full implementation regression verification
+
+**Verification date:** 2026-11-30
+**Branch:** `audit/geometric-language-alignment`
+**Validated source HEAD:** `73e3fee7b21d7727385f83b3fc34e23326e3da30`
+**Environment:** Termux on Android
+**Node.js:** `v24.22.3`
+**Command:** `cd engine/qx-core && npm test`
+
+The owner supplied the successful full QX Core test summary:
+
+- Tests: 633
+- Passed: 633
+- Failed: 0
+- Cancelled: 0
+- Skipped: 0
+- Todo: 0
+- Duration: 10951.135146 ms
+
+The test discovery scope contains the five Group 10 test files:
+
+- `group-10-functions-calls.test.js`
+- `group-10-module.test.js`
+- `group-10-components.test.js`
+- `group-10-events.test.js`
+- `group-10-triggers.test.js`
+
+The 633-test full-suite result is the verification evidence for the integrated Group 10 source state, including the discovered Group 10 tests. A separate focused-only execution summary was not supplied and is not claimed.
+
+This full-suite result supersedes earlier pending full-regression statements in this document, including the pending TRIGGER full-suite status. It records test success at the exact source HEAD stated above; it does not claim a GitHub Actions result.
+
+**Group 10 validation outcome:** the integrated QX Core implementation passed the supplied full regression suite with zero failures. This evidence does not authorize merging, deployment, publication, or release.
+
+No merge to `main`, deployment, or publication was performed.
