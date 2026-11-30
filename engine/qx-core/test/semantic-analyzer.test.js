@@ -707,7 +707,9 @@ test("rejects malformed Group 11 arguments and detached RECOVER clauses", () => 
   assert.ok(detached.diagnostics.some(item => item.code === "QX3236"));
   const misplaced = check([
     "⛓️‍💥() {",
-    "  ⛑(error) { UI.SHOW(TRUE) }",
+    "  ⛑(error) {",
+    "    UI.SHOW(TRUE)",
+    "  }",
     "  UI.SHOW(FALSE)",
     "}"
   ].join("\n"));
