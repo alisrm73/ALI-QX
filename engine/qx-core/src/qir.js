@@ -1539,6 +1539,13 @@ export function validateQIR(module) {
           if (fn.return_type !== "NULL" && !hasValue) report("QIR_E_RETURN_TYPE", "Function must return a value", inst.source);
           if (hasValue && valueTypes.has(inst.operands.value) && valueTypes.get(inst.operands.value) !== fn.return_type) report("QIR_E_RETURN_TYPE", "RETURN value type differs from function return type", inst.source);
         }
+        if (inst.opcode === "RECORD_GET") {
+          const op = inst.operands ?? {};
+          const fieldTypes = { code: "TXT", message: "TXT", function: "TXT", location: "RECORD", handled: "BOOL", line: "NUM", column: "NUM", offset: "NUM" };
+          if (module.version !== "2.5" || Object.keys(op).sort().join(",") !== "field,record" ||
+              !Object.hasOwn(fieldTypes, op.field) || valueTypes.get(op.record) !== "RECORD" || inst.type !== fieldTypes[op.field])
+            report("QIR_E_RECORD_GET_SCHEMA", "RECORD_GET requires a valid QIR 2.5 RECOVER error field access", inst.source);
+        }
         if (inst.opcode === "DIAGNOSTIC") {
           const op = inst.operands ?? {};
           const keys = Object.keys(op).sort().join(",");
@@ -1558,7 +1565,7 @@ export function validateQIR(module) {
           report("QIR_E_HANDLER_SCHEMA", "TRY_POP requires QIR 2.5 and no operands", inst.source);
         if (inst.opcode === "RAISE" && (module.version !== "2.5" || Object.keys(inst.operands ?? {}).sort().join(",") !== "code,message" || valueTypes.get(inst.operands.code) !== "TXT" || valueTypes.get(inst.operands.message) !== "TXT"))
           report("QIR_E_RAISE_SCHEMA", "RAISE requires QIR 2.5 and TXT code/message operands", inst.source);
-        if (!["CONST_NUM","CONST_TXT","CONST_BOOL","CONST_NULL","DECLARE","LOAD","STORE_LOCAL","STORE_GLOBAL","UNARY","BINARY","CAST","MAKE_LIST","MAKE_RECORD","MAKE_UI_TREE","CALL","COMMAND_CALL","ACTION_CALL","IO_CALL","REPEAT_INIT","BRANCH","JUMP","RETURN","HALT","DIAGNOSTIC","TRY_PUSH","TRY_POP","RAISE"].includes(inst.opcode))
+        if (!["CONST_NUM","CONST_TXT","CONST_BOOL","CONST_NULL","DECLARE","LOAD","STORE_LOCAL","STORE_GLOBAL","UNARY","BINARY","CAST","MAKE_LIST","MAKE_RECORD","RECORD_GET","MAKE_UI_TREE","CALL","COMMAND_CALL","ACTION_CALL","IO_CALL","REPEAT_INIT","BRANCH","JUMP","RETURN","HALT","DIAGNOSTIC","TRY_PUSH","TRY_POP","RAISE"].includes(inst.opcode))
           report("QIR_E_UNKNOWN_OPCODE", "Unknown opcode " + inst.opcode, inst.source);
       }
     }
@@ -1684,6 +1691,7 @@ export function validateQIR(module) {
         if (inst.opcode === "MAKE_UI_TREE") refs.push(...opTree(op.tree).valueRefs);
         if (inst.opcode === "CALL" || inst.opcode === "COMMAND_CALL" || inst.opcode === "ACTION_CALL") refs.push(...(op.arguments ?? []));
         if (inst.opcode === "IO_CALL") refs.push(...(op.arguments ?? []));
+        if (inst.opcode === "RECORD_GET") refs.push(op.record);
         if (inst.opcode === "DIAGNOSTIC") { refs.push(op.message); if (op.kind === "LOG") refs.push(...(op.fields ?? []).map(field => field.value)); }
         if (inst.opcode === "RAISE") refs.push(op.code, op.message);
         if (inst.opcode === "BRANCH") refs.push(op.condition);
