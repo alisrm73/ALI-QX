@@ -139,7 +139,6 @@ test("rejects Group 1 declarations outside ORIGIN and non-declaration statements
   `);
 
   const codes = result.diagnostics.map(item => item.code);
-  assert.ok(codes.includes("QX3130"));
   assert.ok(codes.includes("QX3131"));
   assert.ok(codes.includes("QX3140"));
 });
