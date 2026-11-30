@@ -339,7 +339,7 @@ function createQIRExecution(module, options = {}) {
             } catch (error) {
               if (!(error instanceof QXLanguageError) || !frame.handlers.length) throw error;
               const handler = frame.handlers.pop();
-              frame.variables.set(handler.errorVariable, error.envelope);
+              frame.variables.set(handler.errorVariable, Object.freeze({ ...error.envelope, handled: true }));
               frame.initializedVariables.add(handler.errorVariable);
               frame.mutableVariables.set(handler.errorVariable, false);
               blockId = handler.target;
