@@ -519,13 +519,16 @@ test("executes Group 11 diagnostics and catches only language-originated errors"
     "⛓️‍💥() {",
     '  ⛔("E_SAMPLE", message)',
     "  ⛑(error) {",
-    '    UI.SHOW("recovered")',
+    '    UI.SHOW(error.code)',
+    '    UI.SHOW(error.message)',
+    '    UI.SHOW(error.handled)',
+    '    UI.SHOW(error.location.line)',
     "  }",
     "}"
   ].join("\n"));
   const result = runQIR(module);
   assert.deepEqual(result.diagnostics.map(item => item.kind), ["WARNING", "LOG"]);
-  assert.deepEqual(result.outputs.map(item => item.value), ["recovered"]);
+  assert.deepEqual(result.outputs.map(item => item.value), ["E_SAMPLE", "recoverable", true, 7]);
   assert.equal(runQIR(module, { debugEnabled: true }).diagnostics.some(item => item.kind === "DEBUG"), true);
   assert.throws(() => runQIR(compile('⛔("E_UNHANDLED", "stop")')), error => error.code === "QX_LANGUAGE_ERROR");
 });
