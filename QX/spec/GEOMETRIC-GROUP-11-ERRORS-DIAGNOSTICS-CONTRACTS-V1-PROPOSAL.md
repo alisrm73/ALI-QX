@@ -1,6 +1,6 @@
 # Group 11 — Errors & Diagnostics: Executable Contracts V1 Proposal
 
-**Status:** OWNER-APPROVED — IMPLEMENTATION AUTHORIZED
+**Status:** IMPLEMENTED — VERIFIED (2026-11-30)
 **Approval:** Owner approval received 2026-11-30; the six signatures and EXCEPTION/RECOVER structure are approved as written.  
 **Repository:** `alisrm73/ALI-QX`  
 **Target branch:** `audit/group-11-errors-diagnostics`  
@@ -133,3 +133,30 @@ The recommended model above deliberately separates:
 - No replacement of `QXLexError`, `QXParseError`, `QXVMError`, `QXWebBuildError`, or Project Diagnostics.
 - No automatic repair, file mutation, deployment, external logging, or network calls.
 - No merge to `main`, release, or publication.
+
+
+## 9. Implementation and verification record
+
+**Implementation branch:** `audit/group-11-errors-diagnostics`  
+**Verified source commit:** `327950fb5fecb3f0e194a3fe0b011b75e28185cd`  
+**Implementation commits:** `3b0deab4226d8c1b10717dd6aae06d0a9ea2fe95`, `515f60813fc14a58fe29a2aa6accf03180cb79a5`, `6625b4782de0d4d262bf645ae97e397f7970b253`, `327950fb5fecb3f0e194a3fe0b011b75e28185cd`.
+
+### 9.1 Verified test evidence
+
+- Environment: Termux; command: `node --test` from `engine/qx-core`.
+- Result on the verified source commit: **642 tests passed, 0 failed, 0 cancelled, 0 skipped, 0 todo**.
+- Duration: **10626.156262 ms**.
+- Syntax checks on the same source commit completed without errors:
+  - `node --check src/parser.js`
+  - `node --check src/qir.js`
+- The full suite includes Group 11 VM diagnostics and language exception recovery, propagation to the nearest EXCEPTION handler, generated browser runtime, and QIR 2.5 Web asset generation.
+- The full suite also exercised existing QX Core regression tests. This is local Termux evidence; no GitHub Actions/CI success is claimed.
+
+### 9.2 Implementation boundary and release state
+
+- Group 11 implements WARNING, ERROR, EXCEPTION, RECOVER, DEBUG, and LOG across parsing/AST adaptation, semantic validation, QIR 2.5, VM, and browser runtime.
+- The parser preserves the qualified-command call requirement while supporting RECOVER record field access.
+- QIR version selection preserves the Group 9 IO_CALL version path and assigns QIR 2.5 to Group 11.
+- No changes were made to the 72 constitutional glyph identities, names, Unicode sequences, or Grammar V1 baseline.
+- **Group 11 status: IMPLEMENTED — VERIFIED.**
+- PR #87 remains Draft. No merge to `main`, release, or publication was performed or authorized.
