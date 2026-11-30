@@ -24,6 +24,14 @@ export class QXVMError extends Error {
   }
 }
 
+class QXLanguageError extends QXVMError {
+  constructor(envelope, instruction, context) {
+    super("QX_LANGUAGE_ERROR", envelope.message, instruction, context);
+    this.name = "QXLanguageError";
+    this.envelope = envelope;
+  }
+}
+
 function checkedLimits(overrides = {}) {
   const limits = { ...DEFAULT_LIMITS, ...overrides };
   for (const [name, value] of Object.entries(limits)) {
@@ -325,7 +333,19 @@ function createQIRExecution(module, options = {}) {
             const target = functions.get(op.function);
             if (!target) throw runtimeError("QX_VM_UNKNOWN_FUNCTION", "Unknown function: " + op.function, instruction, context);
             const callArgs = op.arguments.map(id => cloneValue(readValue(frame, id, instruction)));
-            const result = yield* executeFunction(target, callArgs, depth + 1);
+            let result;
+            try {
+              result = yield* executeFunction(target, callArgs, depth + 1);
+            } catch (error) {
+              if (!(error instanceof QXLanguageError) || !frame.handlers.length) throw error;
+              const handler = frame.handlers.pop();
+              frame.variables.set(handler.errorVariable, error.envelope);
+              frame.initializedVariables.add(handler.errorVariable);
+              frame.mutableVariables.set(handler.errorVariable, false);
+              blockId = handler.target;
+              transferred = true;
+              break;
+            }
             if (result === PROGRAM_HALTED) return PROGRAM_HALTED;
             if (instruction.result) values.set(instruction.result, result);
             break;
@@ -478,7 +498,7 @@ function createQIRExecution(module, options = {}) {
             const languageError = Object.freeze({ kind: "ERROR", code: op.code, message: op.message,
               location: instruction.source ?? null, function: fn.id, handled: frame.handlers.length > 0 });
             const handler = frame.handlers.pop();
-            if (!handler) throw runtimeError("QX_LANGUAGE_ERROR", op.message, instruction, context);
+            if (!handler) throw new QXLanguageError(languageError, instruction, context);
             frame.variables.set(handler.errorVariable, languageError);
             frame.initializedVariables.add(handler.errorVariable);
             frame.mutableVariables.set(handler.errorVariable, false);
