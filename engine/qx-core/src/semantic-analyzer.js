@@ -312,7 +312,7 @@ export function analyze(program) {
             ["line", "column", "offset"].includes(property)) {
           out = concrete("NUM");
         } else {
-          const fields = { code: "TXT", message: "TXT", function: "TXT", location: "RECORD", handled: "BOOL" };
+          const fields = { code: "TXT", message: "TXT", location: "RECORD" };
           if (!Object.hasOwn(fields, property)) {
             report("QX3238", "Unknown RECOVER error field: " + property, node.property ?? node);
             out = concrete("ERROR");
