@@ -519,6 +519,16 @@ class FunctionBuilder {
         if (!variable) fail("QIR_E_UNKNOWN_VARIABLE", "Unknown variable " + node.name, node);
         const result = this.value(); this.emit("LOAD", { variable: variable.id }, variable.type, result, node); return { value: result, type: variable.type };
       }
+      case "MemberExpression": {
+        const record = this.lowerExpression(node.object);
+        const field = node.property?.name;
+        const fieldTypes = { code: "TXT", message: "TXT", function: "TXT", location: "RECORD", handled: "BOOL", line: "NUM", column: "NUM", offset: "NUM" };
+        if (record.type !== "RECORD" || !Object.hasOwn(fieldTypes, field))
+          fail("QIR_E_RECORD_FIELD", "Unsupported or invalid RECOVER error field access", node);
+        const result = this.value();
+        this.emit("RECORD_GET", { record: record.value, field }, fieldTypes[field], result, node);
+        return { value: result, type: fieldTypes[field] };
+      }
       case "GroupExpression": return this.lowerExpression(node.expression);
       case "ListLiteral": {
         const elements = node.elements.map(item => this.lowerExpression(item).value);
