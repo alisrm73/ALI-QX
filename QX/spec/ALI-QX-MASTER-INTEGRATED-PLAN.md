@@ -587,7 +587,7 @@ User / QX Studio (واجهة مستقلة)
 
 | الترتيب | المجموعة | نقطة البدء الفعلية | ما يُنفذ | شرط الإغلاق |
 |---:|---|---|---|---|
-| 1 | Group 1 — Creation & Definition | مطابقة التنفيذ الحالي مع العقد | تدقيق ORIGIN/FORM/CORE/SEED/ROOT/IDENTITY، تثبيت metadata V2، اختبارات الحدود وQIR validator، وعدم إضافة Runtime instructions. | عقد V2 والسجل والاختبارات متطابقة، ولا توجد حالة تنفيذ قديمة. |
+| 1 | Group 1 — Creation & Definition | تثبيت تنفيذ V2 وتحقق الاختبارات | مطابقة ORIGIN/FORM/CORE/SEED/ROOT/IDENTITY، مزامنة العقود والسجلات، تشغيل اختبارات Semantic/QIR والحدود، وعدم إضافة Runtime instructions. | عقد V2 والسجل والاختبارات متطابقة، ونتائج التنفيذ مثبتة على Commit محدد. |
 | 2 | Group 2 — Data & Storage | FETCH وقيود الأنواع | اختبار DATA/STORE/FETCH/VALUE/RECORD/COLLECTION، وحسم constraint resolution للمعاملات المحلية، وتوثيق الحالات غير المحسومة. | جميع الحالات المسموح بها والمرفوضة موثقة ومختبرة؛ لا DATA.GET أو رمز جديد دون قرار. |
 | 3 | Group 3 — Interface & Design | تحديث العقود إلى تنفيذ UI الفعلي | مطابقة SCREEN/PANEL/BLOCK/WINDOW/BUTTON/LAYOUT مع UI Registry وQIR وشجرة المكونات وWeb renderer. | سجل المجموعة يعكس الرموز الستة، مع إثبات عدم كسر UI Registry/Events. |
 | 4 | Group 4 — Execution & Processing | تثبيت دليل TRANSFORM وبقية حدود التنفيذ | مطابقة EXECUTE/PROCESS/COMPUTE/TRANSFORM/ACTION/FINISH مع Semantic/QIR/VM/Web؛ إصلاح الخلل الفعلي فقط. | اختبارات الانحدار والحدود تمر، ولا يُعاد بناء التنفيذ القائم. |
@@ -622,3 +622,46 @@ User / QX Studio (واجهة مستقلة)
 6. تنفيذ Release Gate (Product item 16) بدورة E2E للويب وAPK.
 
 **قرار البدء التالي:** ابدأ ببوابة 14.1 ثم Group 1؛ لأن أول عائق مثبت حالياً هو انحراف سجل العقود عن التنفيذ، وليس غياب كل محرك اللغة. بعد تثبيت Group 1 نتابع Groups 2–12 بالترتيب أعلاه.
+
+
+---
+
+## 15. سجل تنفيذ Group 1 — Creation & Definition (2026-11-30)
+
+**النطاق:** الرموز الدستورية الستة فقط: ⬡ ORIGIN، ⬢ FORM، ◈ CORE، ⬣ SEED، ⬠ ROOT، ⟐ IDENTITY. لم يتغير أي glyph أو اسم أو وظيفة دستورية أو Grammar، ولم تُضف أي تعليمات Runtime.
+
+### 15.1 نتائج مطابقة المصدر
+
+- `engine/qx-core/src/creation-definitions.js` ينفذ تحليل تصريحات المجموعة الأولى والتحقق من:
+  - وجود ORIGIN واحد على مستوى الوحدة، واسم Identifier.
+  - اقتصار ORIGIN على تصريحات Group 1 المباشرة.
+  - FORM غير فارغ، وأسماء حقول فريدة، وأنواع TXT/NUM/BOOL فقط.
+  - namespace مشترك وفريد لأسماء FORM/CORE/SEED.
+  - CORE يشير إلى FORM، وSEED يشير إلى CORE، مع حسم المراجع بعد جمع التصريحات.
+  - وجود ROOT واحد يشير إلى SEED.
+  - IDENTITY تستهدف CORE أو SEED، وتقبل TXT غير فارغاً بعد NFC أو NUM صحيحاً آمناً، مع منع تكرار الهدف والقيمة.
+- `semantic-analyzer.js` يربط التحليل الدلالي للمجموعة ويستهلك تصريحاتها كتعريفات compile-time.
+- `qir.js` يولد/يتحقق من `creation_definitions_v2` schema `2.2` على إصدارات QIR `2.2`–`2.4`.
+- QIR metadata لا تتحول إلى تعليمات VM ولا إلى آثار Web Runtime؛ هذا حد تصميمي للمجموعة وليس فجوة تنفيذ.
+
+### 15.2 التغييرات المثبتة
+
+| المرحلة | Commit | النتيجة |
+|---|---|---|
+| توسيع الاختبارات | `78ef77289b01871890e2d320ef8a14616ab757e9` | إضافة خمس حالات focused إلى `creation-definitions.test.js` لتغطية metadata V2 الحتمية، الرموز الستة، NFC، مواضع التصريحات، قيود FORM، المراجع، وتفرّد الهوية. |
+| مزامنة العقود | `27a12bd97d815ea6281b52be177282f97f5cbacf` | تحديث حالات الرموز الستة وبصمة الدستور في سجل العقود؛ Semantic = IMPLEMENTED، QIR = METADATA_ONLY، VM/Backend = NOT_DESIGNED، والاختبارات = PARTIAL_PENDING_EXECUTION. |
+| مصفوفة التغطية | `b48404d662d56fc36f81c0c26b8f9b26931acc58` | إزالة وصف Group 1 القديم كـBLOCKED/UNSUPPORTED وتوثيق حدود compile-time وحالة الاختبارات المعلقة. |
+| توافق المحرك | `4434a271ef0240993a586938ad4581eeeffa396e` | تحديث وصف AST/Semantic/QIR وVM/Web والاختبارات بما يطابق التنفيذ الحالي. |
+
+### 15.3 حالة الاختبارات والبوابة
+
+- أضيفت الاختبارات، لكن **لم تُشغّل بعد** على Commit الإضافة؛ لذلك لا توجد نتيجة PASS أو عدد اختبارات ناجحة جديد يمكن تسجيله.
+- GitHub Combined Status على Commit الاختبارات لم يعرض Checks، واستعلام Workflow Runs المرتبط بالـCommit لم يعرض تشغيلات. لا يُسجل ذلك كنجاح أو فشل للاختبارات.
+- أمر الاختبار المركز المطلوب في بيئة Node المعتمدة:
+  `node --test test/creation-definitions.test.js`
+- يجب أيضاً تشغيل مجموعة تكامل Semantic/QIR ذات الصلة بعد نجاح الاختبار المركز، وتسجيل Node version وHEAD والعدد والمدة وحالة working tree.
+- **حالة Group 1: IMPLEMENTED — VERIFICATION PENDING. ليست مغلقة بعد.** لا ننتقل إلى Group 2 قبل استكمال دليل الاختبارات أو توثيق العائق وفق قاعدة الانتقال في القسم 14.3.
+
+### 15.4 النطاق المحمي
+
+كل التغييرات أعلاه على فرع `audit/geometric-language-alignment` داخل `alisrm73/ALI-QX). لا تعديل لـ`Mathematics/` أو مستودع آخر، ولا merge إلى `main` أو نشر أو إصدار.
