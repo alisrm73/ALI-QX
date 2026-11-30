@@ -305,6 +305,15 @@ function createQIRExecution(module, options = {}) {
             values.set(instruction.result, op.elements.map(id => cloneValue(readValue(frame, id, instruction))));
             break;
           }
+          case "RECORD_GET": {
+            const record = readValue(frame, op.record, instruction);
+            if (!record || typeof record !== "object" || Array.isArray(record) ||
+                (Object.getPrototypeOf(record) !== Object.prototype && Object.getPrototypeOf(record) !== null) ||
+                !Object.hasOwn(record, op.field))
+              throw runtimeError("QX_VM_RECORD_FIELD", "RECOVER error record field is unavailable", instruction, context);
+            values.set(instruction.result, cloneValue(record[op.field]));
+            break;
+          }
           case "MAKE_RECORD": {
             if (op.fields.length > limits.maxListLength)
               throw runtimeError("QX_VM_RECORD_FIELD_LIMIT", "Maximum record field count exceeded", instruction, context);
