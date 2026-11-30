@@ -469,6 +469,46 @@ if(runButton){
   run();
 }
 }
+export function compileQXSource(source) {
+  if (typeof source !== "string") {
+    throw new TypeError("QX source must be a string");
+  }
+
+  let ast;
+  try {
+    ast = parse(source);
+  } catch (error) {
+    throw new QXWebBuildError(
+      error.code || "QX_WEB_PARSE_ERROR",
+      error.message,
+      error.location
+        ? [{ code: error.code, message: error.message, location: error.location }]
+        : []
+    );
+  }
+
+  const semantic = analyze(ast);
+  if (!semantic.valid) {
+    throw new QXWebBuildError(
+      "QX_WEB_SEMANTIC_ERROR",
+      "QX source contains semantic errors",
+      semantic.diagnostics
+    );
+  }
+
+  const qir = lowerToQIR(ast, semantic);
+  const diagnostics = validateQIR(qir);
+  if (diagnostics.length) {
+    throw new QXWebBuildError(
+      "QX_WEB_INVALID_QIR",
+      "Generated QIR failed validation",
+      diagnostics
+    );
+  }
+
+  return qir;
+}
+
 export function generateWebAssets(qir, options = {}) {
   const diagnostics=validateQIR(qir);
   if(diagnostics.length)throw new QXWebBuildError("QX_WEB_INVALID_QIR","Cannot build invalid QIR",diagnostics);
@@ -544,13 +584,5 @@ export function generateWebAssets(qir, options = {}) {
     metadata:Object.freeze({qirVersion:qir.version,unicodeVersion:UNICODE_VERSION,runtime:"browser-qir-compatible",networkAccess:false,...(hasUITree?{uiRegistryReleases:Object.freeze(uiLock.components.map(pin=>{const item=uiRegistry.find(record=>record.type===pin.type&&record.contractVersion===pin.contractVersion&&record.registryRelease===pin.registryRelease);return {type:item.type,contractVersion:item.contractVersion,registryRelease:item.registryRelease,lifecycle:item.lifecycle,supported:item.supported};})),uiWarnings:Object.freeze(uiWarnings)}:{})})});
 }
 export function buildWebProject(source, options = {}) {
-  if(typeof source!=="string")throw new TypeError("QX source must be a string");
-  let ast;
-  try{ast=parse(source);}catch(error){throw new QXWebBuildError(error.code||"QX_WEB_PARSE_ERROR",error.message,error.location?[{code:error.code,message:error.message,location:error.location}]:[]);}
-  const semantic=analyze(ast);
-  if(!semantic.valid)throw new QXWebBuildError("QX_WEB_SEMANTIC_ERROR","QX source contains semantic errors",semantic.diagnostics);
-  const qir=lowerToQIR(ast,semantic);
-  const diagnostics=validateQIR(qir);
-  if(diagnostics.length)throw new QXWebBuildError("QX_WEB_INVALID_QIR","Generated QIR failed validation",diagnostics);
-  return generateWebAssets(qir,options);
+  return generateWebAssets(compileQXSource(source), options);
 }
