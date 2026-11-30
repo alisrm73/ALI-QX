@@ -1,4 +1,5 @@
 import { tokenize } from "./lexer.js";
+import { resolveCommand } from "./command-registry.js";
 
 export class QXParseError extends Error {
   constructor(code, message, token) { super(message); this.name = "QXParseError"; this.code = code; this.location = { line: token.line, column: token.column, offset: token.offset }; this.token = token; }
@@ -142,6 +143,8 @@ export class Parser {
     while (true) {
       if (this.match("DOT")) {
         const property = this.consume("IDENTIFIER", "Expected record field name after '.'");
+        if (left.type === "Identifier" && resolveCommand(left.name, property.value))
+          this.fail("QX2013", "A qualified command expression must include arguments");
         left = { type: "MemberExpression", object: left, property: { type: "Identifier", name: property.value, location: this.loc(property) }, location: this.loc(left) };
         continue;
       }
