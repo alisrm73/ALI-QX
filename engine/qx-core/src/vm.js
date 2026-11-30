@@ -348,7 +348,7 @@ function createQIRExecution(module, options = {}) {
             } catch (error) {
               if (!(error instanceof QXLanguageError) || !frame.handlers.length) throw error;
               const handler = frame.handlers.pop();
-              frame.variables.set(handler.errorVariable, Object.freeze({ ...error.envelope, handled: true }));
+              frame.variables.set(handler.errorVariable, Object.freeze({ code: error.envelope.code, message: error.envelope.message, location: error.envelope.location }));
               frame.initializedVariables.add(handler.errorVariable);
               frame.mutableVariables.set(handler.errorVariable, false);
               blockId = handler.target;
@@ -506,11 +506,14 @@ function createQIRExecution(module, options = {}) {
             frame.handlers.pop();
             break;
           case "RAISE": {
-            const languageError = Object.freeze({ kind: "ERROR", code: ensureString(readValue(frame, op.code, instruction), instruction, frame), message: ensureString(readValue(frame, op.message, instruction), instruction, frame),
+            const errorCode = ensureString(readValue(frame, op.code, instruction), instruction, frame);
+            const errorMessage = ensureString(readValue(frame, op.message, instruction), instruction, frame);
+            if (!errorCode.length || !errorMessage.length) throw runtimeError("QX_VM_ERROR_TEXT", "ERROR code and message must be non-empty TXT", instruction, context);
+            const languageError = Object.freeze({ kind: "ERROR", code: errorCode, message: errorMessage,
               location: instruction.source ?? null, function: fn.id, handled: frame.handlers.length > 0 });
             const handler = frame.handlers.pop();
             if (!handler) throw new QXLanguageError(languageError, instruction, context);
-            frame.variables.set(handler.errorVariable, languageError);
+            frame.variables.set(handler.errorVariable, Object.freeze({ code: languageError.code, message: languageError.message, location: languageError.location }));
             frame.initializedVariables.add(handler.errorVariable);
             frame.mutableVariables.set(handler.errorVariable, false);
             blockId = handler.target;
