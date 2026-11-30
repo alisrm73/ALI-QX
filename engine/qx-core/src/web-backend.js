@@ -228,7 +228,7 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
             if(json.length>LIMITS.maxStringLength)fail("QX_VM_INVALID_TEXT","UI tree JSON exceeds the text limit",i,ctx);
             values.set(i.result,json);break;
           }
-          case "CALL": {const target=functions.get(o.function);if(!target)fail("QX_VM_UNKNOWN_FUNCTION","Unknown function",i,ctx);const r=execute(target,o.arguments.map(id=>clone(read(id,i))),depth+1);if(r===PROGRAM_HALTED)return PROGRAM_HALTED;if(i.result)values.set(i.result,r);break;}
+          case "CALL": {const target=functions.get(o.function);if(!target)fail("QX_VM_UNKNOWN_FUNCTION","Unknown function",i,ctx);let r;try{r=execute(target,o.arguments.map(id=>clone(read(id,i))),depth+1);}catch(error){if(error?.qxLanguageError!==true||!handlers.length)throw error;const handler=handlers.pop();vars.set(handler.errorVariable,error.envelope);initializedVars.add(handler.errorVariable);mutableVars.set(handler.errorVariable,false);blockId=handler.target;transferred=true;break;}if(r===PROGRAM_HALTED)return PROGRAM_HALTED;if(i.result)values.set(i.result,r);break;}
           case "ACTION_CALL": {
             const action=resolveAction(o.action);
             if(!action||!action.enabled||action.execution!=="SYNC")fail("QX_VM_ACTION_NOT_ALLOWED","Action is not registered and enabled",i,ctx);
@@ -286,7 +286,7 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
           case "DIAGNOSTIC": {if(o.kind!=="DEBUG"||window.__QX_DEBUG_ENABLED__===true)diagnostics.push({kind:o.kind,message:o.message,...(o.kind==="LOG"?{fields:clone(o.fields||{})}:{}),location:i.source||null,function:fn.id,handled:false});break;}
           case "TRY_PUSH": handlers.push({target:o.target,errorVariable:o.error_variable});break;
           case "TRY_POP": if(!handlers.length)fail("QX_VM_HANDLER_STACK","Exception handler stack underflow",i,ctx);handlers.pop();break;
-          case "RAISE": {const handler=handlers.pop();if(!handler)fail("QX_LANGUAGE_ERROR",o.message,i,ctx);vars.set(handler.errorVariable,{kind:"ERROR",code:o.code,message:o.message,location:i.source||null,function:fn.id,handled:true});initializedVars.add(handler.errorVariable);mutableVars.set(handler.errorVariable,false);blockId=handler.target;transferred=true;break;}
+          case "RAISE": {const envelope={kind:"ERROR",code:o.code,message:o.message,location:i.source||null,function:fn.id,handled:handlers.length>0};const handler=handlers.pop();if(!handler){const error=Object.assign(new Error(o.message),{code:"QX_LANGUAGE_ERROR",qxLanguageError:true,envelope});throw error;}vars.set(handler.errorVariable,envelope);initializedVars.add(handler.errorVariable);mutableVars.set(handler.errorVariable,false);blockId=handler.target;transferred=true;break;}
           case "BRANCH": {const v=read(o.condition,i);if(typeof v!=="boolean")fail("QX_VM_BRANCH_TYPE","BRANCH requires BOOL",i,ctx);blockId=v?o.true_target:o.false_target;transferred=true;break;}
           case "JUMP": blockId=o.target;transferred=true;break;
           case "RETURN": return Object.hasOwn(o,"value")?clone(read(o.value,i)):null;
