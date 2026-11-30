@@ -188,6 +188,17 @@ test("defers geometric DATA parameter types until function call-site constraints
   assert.equal(result.symbols.find(item => item.name === "result").type, "NUM");
 });
 
+test("rejects unresolved FETCH-derived local parameter types without a call site", () => {
+  const result = check([
+    "FUNCTION readValue(value)",
+    " ◉(localValue, value)",
+    " RETURN ◌(localValue)",
+    "END"
+  ].join("\n"));
+  assert.equal(result.valid, false);
+  assert.ok(result.diagnostics.some(item => item.code === "QX3036"));
+});
+
 test("infers types through DATA.COUNT and PROCESS commands inside functions", () => {
   const result = check([
     "FUNCTION countItems(items)",

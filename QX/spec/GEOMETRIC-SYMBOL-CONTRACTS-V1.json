@@ -673,7 +673,7 @@
       "allowsBody": "FORBIDDEN",
       "allowedContexts": "ANY_EXPRESSION_CONTEXT_WHERE_THE_RESULT_TYPE_IS_VALID",
       "preconditions": "The referenced name must resolve lexically to an existing initialized supported binding.",
-      "validationRules": "Reject undeclared or unsupported binding kinds. Return the referenced binding's existing type without coercion or mutation.",
+      "validationRules": "Reject undeclared or unsupported binding kinds. Return the referenced binding's existing type without coercion or mutation. Function-local DATA initialized from an unknown parameter shares the parameter TypeCell; FETCH preserves that shared cell, and call-site constraints are resolved after all function bodies and calls have contributed evidence. A parameter that remains unresolved when its public function contract must be inferred is rejected; internal local cells may remain unknown when they do not escape into a required public contract.",
       "relations": "Reads initialized DATA, VALUE, COLLECTION, and RECORD bindings and returns the binding's value type without mutation. RECORD is returned as a whole value; field selection is not defined.",
       "astEffect": "Produce an expression value reference to the resolved binding.",
       "qirLowering": "LOWERED_TO_EXISTING_QIR_V1_OPCODES; FOCUSED_QIR_VM_AND_WEB_BACKEND_TESTS_PASSED_60_OF_60",
@@ -695,11 +695,11 @@
         "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
         "rawAst": "PRESENT",
         "specializedAst": "UNSPECIFIED",
-        "semanticAnalyzer": "IMPLEMENTED_TYPED_EXPRESSION; UNKNOWN_LOCAL_PARAMETER_TYPES_DEFERRED_UNTIL_CONSTRAINT_RESOLUTION",
+        "semanticAnalyzer": "IMPLEMENTED_TYPED_EXPRESSION; SHARED_TYPECELL_CONSTRAINT_RESOLUTION_AFTER_COMPLETE_CALL_GRAPH; RESOLVED_CALLSITE_INFERENCE_VERIFIED; UNRESOLVED_PUBLIC_PARAMETER_REJECTED_WITH_QX3036",
         "qir": "IMPLEMENTED_EXISTING_QIR_V1_OPCODES; TERMUX_FOCUSED_TESTS_PASSED",
         "vm": "EXECUTION_VERIFIED_BY_TERMUX_FOCUSED_TESTS",
         "backend": "WEB_ASSET_BUILD_VERIFIED_BY_TERMUX_FOCUSED_TESTS",
-        "tests": "TERMUX_GROUP2_SEMANTIC_ANALYZER_TESTS_PASSED_17_OF_17; TERMUX_QIR_VM_WEB_BACKEND_TESTS_PASSED_60_OF_60; THREE_FOCUSED_TEST_FILES; NODE_VERSION_NOT_CAPTURED; HEAD_NOT_CAPTURED_IN_USER_OUTPUT"
+        "tests": "HISTORICAL_GROUP2_SEMANTIC_AND_RUNTIME_EVIDENCE_RETAINED; RESOLVED_GEOMETRIC_DATA_FETCH_PARAMETER_INFERENCE_TEST_PRESENT; UNRESOLVED_FETCH_DERIVED_PARAMETER_REGRESSION_PASS_1_OF_1_ON_D0421D6; FULL_QX_CORE_SUITE_PASS_633_OF_633_ON_8E6FB15_BEFORE_REGRESSION_TEST_ADDITION"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -5788,6 +5788,52 @@
         "No GitHub Actions or external CI success is claimed.",
         "No VM or Web Runtime execution is claimed for Group 1 declarations; their QIR representation is compile-time metadata.",
         "No merge to main, deployment, or release was performed."
+      ]
+    },
+    {
+      "date": "2026-11-30",
+      "scope": "Complete qx-core Node test suite before adding the targeted unresolved FETCH parameter regression test.",
+      "branch": "audit/geometric-language-alignment",
+      "testedCommit": "8e6fb159541b5bdc94f5eb14ec2c86b4f2899f90",
+      "environment": "Termux on Android",
+      "nodeVersion": "v24.22.3",
+      "workingDirectory": "~/ALI-QX-geometric-worktree/engine/qx-core",
+      "testCommand": "npm test",
+      "tests": 633,
+      "pass": 633,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "durationMs": 10183.024762,
+      "result": "PASS",
+      "limitations": [
+        "This full-suite run predates the addition of the targeted unresolved FETCH regression test in commit 0c06ac4.",
+        "It is not represented as a full-suite run on d0421d6.",
+        "No GitHub Actions or external CI result is claimed."
+      ]
+    },
+    {
+      "date": "2026-11-30",
+      "scope": "Targeted Group 2 FETCH regression: reject unresolved FETCH-derived local parameter type when no call site resolves the public function parameter.",
+      "branch": "audit/geometric-language-alignment",
+      "testedCommit": "d0421d67ea804f98f20d31563866300792b24e03",
+      "environment": "Termux on Android",
+      "nodeVersion": "v24.22.3",
+      "workingDirectory": "~/ALI-QX-geometric-worktree/engine/qx-core",
+      "testCommand": "node --test --test-name-pattern=\"unresolved FETCH-derived local parameter types\" test/semantic-analyzer.test.js",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "durationMs": 574.543768,
+      "result": "PASS",
+      "includedCoverage": "Complements the existing positive call-site constraint test: resolved FETCH-derived parameter inference remains accepted, while unresolved public parameter inference is rejected with QX3036.",
+      "limitations": [
+        "This is a targeted regression test, not a full qx-core suite run.",
+        "The 633/633 full-suite evidence is separately recorded at ancestor commit 8e6fb15."
       ]
     }
   ]
