@@ -73,6 +73,7 @@ function createQIRExecution(module, options = {}) {
   const declaredImmutableGlobals = new Set();
   const state = { instructions: 0 };
   const outputs = [];
+  const diagnostics = [];
   const grantedPermissions = Array.isArray(options.grantedPermissions) ? options.grantedPermissions : [];
   const integrationBroker = options.integrationBroker;
   const ioHost = options.ioHost;
@@ -209,7 +210,7 @@ function createQIRExecution(module, options = {}) {
     const initializedVariables = new Set(parameterDeclarations.map(instruction => instruction.operands.variable));
     const declaredImmutableVariables = new Set();
     parameterDeclarations.forEach((instruction, index) => variables.set(instruction.operands.variable, args[index]));
-    const frame = { variables, values, context, mutableVariables, initializedVariables, declaredImmutableVariables };
+    const frame = { variables, values, context, mutableVariables, initializedVariables, declaredImmutableVariables, handlers: [] };
 
     let blockId = fn.entry_block;
     while (true) {
@@ -458,6 +459,33 @@ function createQIRExecution(module, options = {}) {
             }
             throw runtimeError("QX_VM_IO_OPERATION", "Unsupported I/O operation: " + operation, instruction, context);
           }
+          case "DIAGNOSTIC": {
+            if (op.kind !== "DEBUG" || options.debugEnabled === true) {
+              diagnostics.push(Object.freeze({ kind: op.kind, message: ensureString(op.message, instruction, frame),
+                ...(op.kind === "LOG" ? { fields: Object.freeze(cloneValue(op.fields ?? {})) } : {}),
+                location: instruction.source ?? null, function: fn.id, handled: false }));
+            }
+            break;
+          }
+          case "TRY_PUSH":
+            frame.handlers.push({ target: op.target, errorVariable: op.error_variable });
+            break;
+          case "TRY_POP":
+            if (!frame.handlers.length) throw runtimeError("QX_VM_HANDLER_STACK", "Exception handler stack underflow", instruction, context);
+            frame.handlers.pop();
+            break;
+          case "RAISE": {
+            const languageError = Object.freeze({ kind: "ERROR", code: op.code, message: op.message,
+              location: instruction.source ?? null, function: fn.id, handled: frame.handlers.length > 0 });
+            const handler = frame.handlers.pop();
+            if (!handler) throw runtimeError("QX_LANGUAGE_ERROR", op.message, instruction, context);
+            frame.variables.set(handler.errorVariable, languageError);
+            frame.initializedVariables.add(handler.errorVariable);
+            frame.mutableVariables.set(handler.errorVariable, false);
+            blockId = handler.target;
+            transferred = true;
+            break;
+          }
           case "BRANCH": {
             const condition = readValue(frame, op.condition, instruction);
             if (typeof condition !== "boolean")
@@ -490,6 +518,7 @@ function createQIRExecution(module, options = {}) {
     return Object.freeze({
       globals: Object.freeze(resultGlobals),
       outputs: Object.freeze(outputs.map(item => Object.freeze({ ...item }))),
+      diagnostics: Object.freeze(diagnostics.map(item => Object.freeze({ ...item }))),
       instructionCount: state.instructions
     });
   }
