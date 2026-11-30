@@ -1,7 +1,7 @@
 # مصفوفة التوافق والتكامل للغة QX
 # QX Geometric Language Compatibility & Integration Matrix
 
-**الحالة | Status:** تكامل جزئي موثق — لا يثبت اكتمال تنفيذ الأبجدية الهندسية.
+**الحالة | Status:** تكامل جزئي موثق؛ Group 1 منفذة كتصريحات compile-time وQIR metadata فقط، ولا يثبت اكتمال تنفيذ الأبجدية الهندسية.
 **الفرع | Branch:** `audit/geometric-language-alignment`
 **المرجع الأعلى للأبجدية | Canonical vocabulary:** `الدستور الهندسي للغة QX — QX Geometric Language Specification.md`
 
@@ -14,9 +14,9 @@
 يوجد في المستودع مساران يجب عدم دمجهما اصطلاحياً:
 
 1. **الأبجدية الهندسية المعتمدة:** 12 مجموعة و72 رمزاً؛ الأشكال والأسماء والوظائف الواردة في الدستور معتمدة.
-2. **شريحة المحرك القابلة للتنفيذ حالياً:** Lexer/Parser وقواعد أوامر نطاقية مثل `DATA.CREATE` و`UI.SHOW`، ثم Semantic Analyzer وQIR وVM وWeb Backend. هذه الشريحة لها اختبارات وعقودها، لكنها لا تثبت أن الرموز الهندسية أصبحت صياغة قابلة للتنفيذ.
+2. **شريحة المحرك القابلة للتنفيذ حالياً:** تشمل الصياغة التنفيذية الحالية مثل `DATA.CREATE` و`UI.SHOW`، إضافة إلى دعم دلالي compile-time لمجموعة Creation & Definition (الرموز الستة) وإنتاج QIR 2.2 metadata. بقية الرموز الهندسية لها حالات متفاوتة حسب سجل العقود؛ لا يجوز تعميم دعم Group 1 على بقية الأبجدية أو وصف metadata بأنه Runtime.
 
-Grammar V1 معتمدة وموجودة في Parser، وتنتج العقد النحوية العامة `GeometricStatement` و`GeometricCallExpression`. أُضيف جسر AST غير مدمّر يحوّل فقط تعليمة الرموز الستة للمجموعة الأولى إلى الأنواع المتخصصة المعتمدة تحت `DefinitionDeclaration`. يتعرف Semantic Analyzer على هذه الأنواع لكنه يرفضها بتشخيص `QX3028` لأن العقود الدلالية ما زالت `UNSPECIFIED`. بقية الرموز وتعبيرات الاستدعاء الهندسي لا تزال دون mapping دلالي، ولا توجد قواعد lowering إلى QIR أو تنفيذ VM/Web. لذلك لا يجوز الإعلان عن اكتمال دعم الأبجدية الهندسية.
+Grammar V1 معتمدة وموجودة في Parser، وتنتج العقد النحوية العامة `GeometricStatement` و`GeometricCallExpression`. جسر AST غير مدمّر يحوّل رموز Group 1 الستة إلى أنواعها المتخصصة تحت `DefinitionDeclaration`. يطبق Semantic Analyzer عقود ORIGIN/FORM/CORE/SEED/ROOT/IDENTITY، ويولد QIR Lowering metadata حتمية وفق schema 2.2؛ ويتحقق QIR validator من البنية والروابط. هذه التصريحات compile-time فقط ولا تنتج تعليمات VM أو آثار Web Runtime. بقية الرموز لا تزال ذات حالات متفاوتة، ويجب الرجوع إلى سجل العقود لكل رمز قبل وصف دعمه.
 
 ## 3. مصفوفة الطبقات
 
@@ -27,13 +27,13 @@ Grammar V1 معتمدة وموجودة في Parser، وتنتج العقد ال�
 | Unicode | جداول Unicode 18.0.0 وتطبيع NFC ومعالجة معرفات | لا يثبت التقاط الرموز الهندسية المركبة | توثيق نقاط الترميز واختبارات كل رمز |
 | Lexer | يقرأ الصياغة التنفيذية الحالية، ويسجل الرموز الـ72 في `geometric-symbols.js` ويلتقطها كـ`GEOMETRIC_SYMBOL` مع glyph/name/group والموقع؛ يطابق الأطول أولاً للرموز المركبة | دعم الالتقاط الأولي موجود على فرع المراجعة؛ لم تُشغّل الاختبارات بعد | تشغيل اختبارات الرموز على Node.js والتحقق من حدود Unicode على المنصات |
 | Parser | يحلل الصياغة التنفيذية الحالية، واستدعاءات الرموز الهندسية `GLYPH(args)` والكتل `{...}` والاستدعاءات المتداخلة؛ يربط ELSE_IF/ELSE بعقدة IF | توجد Grammar V1 baseline وعقد AST عامة؛ لا توجد بعد قيود دلالية خاصة بكل رمز | اختبارات القواعد، ثم إضافة قيود التركيبات الصحيحة والخاطئة لكل مجموعة |
-| AST | يحتفظ بالعقد النحوية العامة؛ ويضيف `geometric-ast-adapter.js` تحويلًا غير مدمّر لتعليمة الرموز الستة الأولى إلى أنواعها المتخصصة تحت `DefinitionDeclaration` | mapping المجموعة الأولى موجود في المصدر؛ تعبيرات الرموز وبقية المجموعات تبقى نحوية عامة، ولا يوجد lowering إلى QIR | استكمال العقود والمصفوفة الدلالية لبقية الرموز دون افتراض حقول غير معتمدة |
-| Semantic Analyzer | يتحقق من عقود الشريحة التقليدية، ويحوّل AST للمجموعة الأولى إلى الأنواع المعتمدة | يتعرف على الأنواع الستة لكنه يحجبها بتشخيص `QX3028` لغياب العقود الدلالية؛ بقية الرموز غير مدعومة دلالياً | تنفيذ التحقق لكل عقد معتمد فقط، مع رفض أي حقل `UNSPECIFIED` |
-| QIR | تمثيل وسيط منفذ ومتحقق للصياغة الحالية | لا توجد lowering rules للأبجدية الهندسية | الحفاظ على QIR الحالي وإضافة lowering متوافق بإصدار موثق |
-| VM | تنفذ QIR الحالي | لا تثبت تنفيذ رموز الدستور مباشرة | ربط التنفيذ بتعليمات QIR بعد اعتماد الدلالات |
-| Web Backend | يولد مخرجات ويب من QIR الحالي | لا توجد سلسلة مثبتة من الرمز الهندسي إلى مخرج ويب | اختبارات طرف-إلى-طرف بعد اكتمال المراحل السابقة |
+| AST | يحتفظ بالعقد النحوية العامة؛ ويضيف `geometric-ast-adapter.js` mapping غير مدمّر للرموز الستة الأولى إلى أنواعها المتخصصة | Group 1 AST mapping منفذ؛ Semantic يستهلك التصريحات بعد التحقق ويولّد metadata V2 عبر QIR؛ لا Runtime lowering | استكمال mapping والعقود للمجموعات الأخرى دون افتراض دلالات غير معتمدة |
+| Semantic Analyzer | يتحقق من عقود الشريحة التقليدية، ويحلل Group 1 عبر `analyzeCreationDefinitions` | ORIGIN/FORM/CORE/SEED/ROOT/IDENTITY منفذة دلالياً كتصريحات compile-time؛ العقود غير المحسومة لبقية الرموز تبقى محجوبة | الحفاظ على رفض العقود `UNSPECIFIED`، واستكمال كل مجموعة حسب ترتيب المرجع الرئيسي |
+| QIR | تمثيل وسيط منفذ ومتحقق؛ يدعم `creation_definitions_v2` schema 2.2 في إصدارات QIR 2.2–2.4 | Group 1 يولّد metadata compile-time حتمية ويتحقق منها validator؛ لا تُنشأ تعليمات Runtime لهذه التصريحات | الحفاظ على schema 2.2 والتحقق من توافقه الخلفي، وعدم إدخال runtime opcodes للمجموعة |
+| VM | تنفذ تعليمات QIR التشغيلية الحالية | Group 1 لا يتطلب ولا يولد تنفيذ VM؛ هذا حد تصميمي وليس نقصاً في التنفيذ | لا تضف Runtime سلوكاً لتصريحات Group 1؛ اربط المجموعات الأخرى فقط بعقود Runtime معتمدة |
+| Web Backend | يولد مخرجات ويب من QIR الحالي | Group 1 metadata لا تنتج Web Runtime side effects أو واجهة تشغيلية | لا تعرض metadata كدعم Web Runtime؛ اربط الواجهة بالمجموعات ذات العقود التنفيذية المعتمدة فقط |
 | INTEGRATION | يوجد Integration Broker وعقد طلبات في الشريحة الحالية | لا يعني أن كل CONNECT/API/AUTH وغيرها مدعوم | ربط كل رمز بقدرة فعلية فقط بعد تعريف العقد والصلاحيات |
-| الاختبارات | توجد اختبارات Lexer/Parser واختبارات جديدة لجسر AST للمجموعة الأولى؛ اجتاز المصدر فحص smoke محدوداً في V8 | لم تُشغّل اختبارات Node الرسمية؛ ولا توجد اختبارات QIR/runtime هندسية مثبتة | تشغيل `npm test` ثم استكمال اختبارات semantic/QIR/runtime لكل عقد معتمد |
+| الاختبارات | توجد اختبارات Semantic وQIR للمجموعة الأولى؛ أضيفت خمس حالات focused جديدة إلى `creation-definitions.test.js` في Commit `78ef77289b01871890e2d320ef8a14616ab757e9` | الاختبارات الجديدة لم تُشغّل بعد على هذا Commit؛ QIR tests الحالية تغطي metadata V2 والتحقق والتسلسل وغياب تعليمات Runtime | تشغيل focused Group 1 ثم integration regression على commit موثق؛ لا ترفع الحالة إلى VERIFIED قبل ذلك |
 
 ## 4. فحص هوية Unicode للرموز المركبة
 
@@ -83,9 +83,9 @@ Grammar V1 معتمدة وموجودة في Parser، وتنتج العقد ال�
 1. اكتمل الجرد الآلي الأولي للرموز والهوية النصية في بيئة الفحص؛ تبقى اختبارات العرض والتقاط الرموز على Android وWindows والمتصفحات وNode.js.
 2. استكمال سجل الرموز التنفيذي بهوية داخلية ثابتة والاسم الدستوري وتسلسل Unicode، مع مطابقة آلية للدستور.
 3. Grammar V1 معتمدة؛ لا تُعاد مراجعتها ولا تُغيّر دون موافقة صريحة. تقتصر القرارات الجديدة على الدلالات الخاصة بالرموز أو أي تعديل نحوي مقترح.
-4. نُفذ جسر AST للرموز الستة الأولى فقط؛ استكمال mapping لبقية الرموز ينتظر عقودها المعتمدة، مع إبقاء AST النحوي قابلاً للفحص.
-5. يتعرف Semantic Analyzer على الأنواع الستة الأولى ويحجبها حالياً بسبب `UNSPECIFIED`؛ تُستكمل قواعده بعد حسم العقود، ولا يُسمح بتمرير عقد غير مكتمل إلى QIR.
-6. ربط QIR وVM والخلفيات المناسبة بعقود متوافقة، مع الحفاظ على QX Core V1 الحالي.
+4. نُفذ جسر AST للمجموعة الأولى، كما نُفذت عقودها الدلالية compile-time وQIR metadata V2؛ تبقى المجموعات الأخرى حسب حالات عقودها.
+5. يحلل Semantic Analyzer تصريحات Group 1 ويمنع أي رمز آخر غير محسوم من المرور إلى QIR.
+6. يحافظ QIR على metadata schema 2.2 للمجموعة الأولى دون تعليمات VM/Web Runtime؛ وتُربط المجموعات الأخرى فقط بعقود متوافقة مثبتة.
 7. تشغيل اختبارات الوحدة والتكامل والمتصفح وتوثيق النتائج على commit واحد.
 
 
@@ -106,3 +106,13 @@ Grammar V1 معتمدة وموجودة في Parser، وتنتج العقد ال�
 - لم يُشغّل `npm test` محلياً؛ تعذر استنساخ المستودع في بيئة التنفيذ بسبب فشل DNS للوصول إلى `github.com`. لا توجد نتيجة اختبار جديدة يمكن نسبتها إلى HEAD الحالي.
 - أُجري فحص smoke محدود باستخدام المصدر الفعلي الذي جُلب من Commit `f66ccda029338eff586542da35a0ab28bebabc85` داخل بيئة JavaScript V8: نجحت تحويلات الأنواع الستة، والحفاظ على AST الأصلي، ورفض Semantic Analyzer للعقود غير المحسومة. كما اجتاز ملف الاختبار فحص parsing syntax. هذا لا يشغّل ملف الاختبارات ولا يحل محل `npm test`.
 - لم يُشغّل `npm test`؛ تعذر استنساخ المستودع محلياً بسبب فشل DNS إلى `github.com`، ولم تتوفر أداة dispatch للـworkflow في موصل GitHub. لم تظهر Workflow Runs جديدة ولا checks على Commit. لذلك لا توجد نتيجة لمجموعة Node الرسمية، ويلزم تشغيلها في بيئة متصلة قبل رفع حالات التنفيذ إلى `VERIFIED`.
+
+
+## 11. Group 1 reconciliation — 2026-11-30
+
+- **Symbols:** ⬡ ORIGIN, ⬢ FORM, ◈ CORE, ⬣ SEED, ⬠ ROOT, ⟐ IDENTITY. Constitutional glyphs and Unicode sequences remain unchanged.
+- **Semantic source:** `engine/qx-core/src/creation-definitions.js` validates the module declaration, direct-child placement, shared declaration namespace, FORM field schema, CORE→FORM and SEED→CORE references, exactly one ROOT→SEED, and immutable unique IDENTITY assignments. `semantic-analyzer.js` consumes these declarations as compile-time definitions.
+- **QIR:** `creation_definitions_v2` schema `2.2` is emitted deterministically and validated for QIR versions `2.2`–`2.4`. Existing QIR tests cover metadata lowering, deterministic ordering, serialization, invalid metadata rejection, and absence of Group 1 runtime instructions.
+- **Runtime boundary:** Group 1 is compile-time only. VM and Web Backend runtime execution are intentionally not designed or claimed.
+- **Commits:** focused test expansion `78ef77289b01871890e2d320ef8a14616ab757e9`; contract reconciliation `27a12bd97d815ea6281b52be177282f97f5cbacf`; coverage matrix reconciliation `b48404d662d56fc36f81c0c26b8f9b26931acc58`.
+- **Verification:** the newly added `creation-definitions.test.js` cases have not yet been executed. GitHub combined status for the test commit returned no checks; no pass count is claimed. Group 1 remains pending execution-based verification and must not be marked closed until the focused and integration tests pass on a recorded commit.
