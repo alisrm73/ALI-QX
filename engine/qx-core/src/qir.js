@@ -522,7 +522,7 @@ class FunctionBuilder {
       case "MemberExpression": {
         const record = this.lowerExpression(node.object);
         const field = node.property?.name;
-        const fieldTypes = { code: "TXT", message: "TXT", function: "TXT", location: "RECORD", handled: "BOOL", line: "NUM", column: "NUM", offset: "NUM" };
+        const fieldTypes = { code: "TXT", message: "TXT", location: "RECORD", line: "NUM", column: "NUM", offset: "NUM" };
         if (record.type !== "RECORD" || !Object.hasOwn(fieldTypes, field))
           fail("QIR_E_RECORD_FIELD", "Unsupported or invalid RECOVER error field access", node);
         const result = this.value();
