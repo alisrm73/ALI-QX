@@ -655,8 +655,8 @@ User / QX Studio (واجهة مستقلة)
 
 ### 15.3 حالة الاختبارات والبوابة
 
-- أضيفت الاختبارات، لكن **لم تُشغّل بعد** على Commit الإضافة؛ لذلك لا توجد نتيجة PASS أو عدد اختبارات ناجحة جديد يمكن تسجيله.
-- GitHub Combined Status على Commit الاختبارات لم يعرض Checks، واستعلام Workflow Runs المرتبط بالـCommit لم يعرض تشغيلات. لا يُسجل ذلك كنجاح أو فشل للاختبارات.
+- أضيفت الاختبارات، ولم تُشغّل بعد عبر `node --test` على Commit الإضافة؛ لذلك لا توجد نتيجة PASS لاختبار Node الرسمي يمكن تسجيلها. كتحقق تكميلي منفصل، شُغّل المصدر الفعلي `creation-definitions.js` داخل V8 مع AST fixtures مصطنعة: نجح اختبار إيجابي كامل وثلاثة اختبارات سلبية (FORM غير صالح، مراجع غير محلولة، وقيود IDENTITY)، كما اجتاز ملف الاختبارات parsing syntax في V8 بعدد 8 حالات. هذه النتائج لا تختبر Lexer/Parser أو QIR validator ولا تحل محل Termux Node.
+- GitHub Combined Status على Commit الاختبارات لم يعرض Checks، واستعلام Workflow Runs المرتبط بالـCommit لم يعرض تشغيلات. لا يُسجل ذلك كنجاح أو فشل للاختبارات. سجل V8 التكميلي محفوظ في `verificationEvidenceHistory` بسجل العقود، مع توضيح حدوده.
 - أمر الاختبار المركز المطلوب في بيئة Node المعتمدة:
   `node --test test/creation-definitions.test.js`
 - يجب أيضاً تشغيل مجموعة تكامل Semantic/QIR ذات الصلة بعد نجاح الاختبار المركز، وتسجيل Node version وHEAD والعدد والمدة وحالة working tree.
@@ -665,3 +665,6 @@ User / QX Studio (واجهة مستقلة)
 ### 15.4 النطاق المحمي
 
 كل التغييرات أعلاه على فرع `audit/geometric-language-alignment` داخل `alisrm73/ALI-QX). لا تعديل لـ`Mathematics/` أو مستودع آخر، ولا merge إلى `main` أو نشر أو إصدار.
+
+
+**إضافة دليل تكميلي:** Commit `3a3271c1def1e07c4fd105b45149780c4a2989bb` يسجل نتائج فحوص V8 المباشرة للمحلل. تبقى حالة المجموعة `IMPLEMENTED — VERIFICATION PENDING` إلى حين تشغيل اختبارات Node الرسمية على الفرع وCommit محدد.
