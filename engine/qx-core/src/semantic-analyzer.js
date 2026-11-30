@@ -11,7 +11,7 @@ const VALUE_TYPES = [...TYPES];
 const GEOMETRIC_EXPRESSION_TYPES = new Set([
   "NumberLiteral", "StringLiteral", "BooleanLiteral", "NullLiteral", "Identifier",
   "GroupExpression", "ListLiteral", "RecordLiteral", "UnaryExpression", "BinaryExpression",
-  "CommandCallExpression", "GeometricCallExpression", "CallExpression"
+  "CommandCallExpression", "GeometricCallExpression", "CallExpression", "MemberExpression"
 ]);
 const GEOMETRIC_ARGUMENT_SCHEMAS = Object.freeze({
   DATA: ["Identifier", "Expression"],
@@ -298,6 +298,29 @@ export function analyze(program) {
         const found = scope.lookup(node.name);
         if (!found) { report("QX3003", "Undeclared identifier: " + node.name, node); out = concrete("ERROR"); }
         else out = found.symbol.cell;
+        break;
+      }
+      case "MemberExpression": {
+        const property = node.property?.name;
+        const rootObject = node.object?.type === "MemberExpression" ? node.object.object : node.object;
+        const rootBinding = rootObject?.type === "Identifier" ? scope.lookup(rootObject.name) : null;
+        if (!rootBinding || rootBinding.symbol.kind !== "recover_error") {
+          report("QX3237", "Only the read-only RECOVER error record exposes member fields", node);
+          expression(node.object, scope);
+          out = concrete("ERROR");
+        } else if (node.object?.type === "MemberExpression" && node.object.property?.name === "location" &&
+            ["line", "column", "offset"].includes(property)) {
+          out = concrete("NUM");
+        } else {
+          const fields = { code: "TXT", message: "TXT", function: "TXT", location: "RECORD", handled: "BOOL" };
+          if (!Object.hasOwn(fields, property)) {
+            report("QX3238", "Unknown RECOVER error field: " + property, node.property ?? node);
+            out = concrete("ERROR");
+          } else if (node.object?.type === "MemberExpression") {
+            report("QX3239", "Only location.line, location.column, and location.offset are nested RECOVER fields", node);
+            out = concrete("ERROR");
+          } else out = concrete(fields[property]);
+        }
         break;
       }
       case "GroupExpression": out = expression(node.expression, scope, requireValue); break;
@@ -904,7 +927,7 @@ export function analyze(program) {
               if (recovery.alternate) report("QX3235", "RECOVER does not allow an alternate branch", recovery);
               const handlerScope = new Scope(scope, "recover");
               if (recoverArgs[0]?.type === "Identifier")
-                declare(handlerScope, recoverArgs[0].name, concrete("RECORD"), recoverArgs[0], "value");
+                declare(handlerScope, recoverArgs[0].name, concrete("RECORD"), recoverArgs[0], "recover_error");
               block(recovery.body ?? [], handlerScope, fn, null, false, processDepth, loopDepth);
             }
           } else if (node.symbol === "RECOVER") {
