@@ -894,7 +894,7 @@ export function analyze(program) {
             if (recoveries.length === 1 && body.at(-1) !== recoveries[0])
               report("QX3232", "RECOVER must be the final direct clause inside EXCEPTION", recoveries[0]);
             const recovery = recoveries[0] ?? null;
-            const protectedBody = recovery ? body.slice(0, -1) : body;
+            const protectedBody = recovery ? body.filter(item => item !== recovery) : body;
             block(protectedBody, new Scope(scope, "exception"), fn, null, false, processDepth, loopDepth);
             if (recovery) {
               const recoverArgs = recovery.args ?? [];
