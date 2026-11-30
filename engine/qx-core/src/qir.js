@@ -1593,6 +1593,9 @@ export function validateQIR(module) {
           else state.delete(op.variable);
         } else if ((inst.opcode === "STORE_LOCAL" || inst.opcode === "STORE_GLOBAL") && trackedVariables.has(op.variable)) {
           state.add(op.variable);
+        } else if (inst.opcode === "TRY_PUSH" && trackedVariables.has(op.error_variable)) {
+          // The exceptional successor receives an initialized immutable error envelope.
+          state.add(op.error_variable);
         }
       }
       return state;
