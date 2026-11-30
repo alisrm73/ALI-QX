@@ -211,6 +211,7 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
           }
           case "CAST": {const v=read(o.value,i);let r;if(o.target_type==="TXT"&&typeof v==="number"&&Number.isFinite(v))r=String(v);else if(o.target_type==="TXT"&&typeof v==="boolean")r=v?"TRUE":"FALSE";else if(o.target_type==="NUM"&&typeof v==="string"&&/^-?[0-9]+(?:\.[0-9]+)?$/.test(v)&&Number.isFinite(Number(v)))r=Number(v);else if(o.target_type==="BOOL"&&v==="TRUE")r=true;else if(o.target_type==="BOOL"&&v==="FALSE")r=false;else fail("QX_VM_TRANSFORM_INVALID","TRANSFORM source value cannot be converted to "+o.target_type,i,ctx);values.set(i.result,r);break;}
           case "MAKE_LIST": if(o.elements.length>LIMITS.maxListLength)fail("QX_VM_LIST_LIMIT","List limit exceeded",i,ctx);values.set(i.result,o.elements.map(id=>clone(read(id,i))));break;
+          case "RECORD_GET": {const record=read(o.record,i);if(!record||typeof record!=="object"||Array.isArray(record)||(Object.getPrototypeOf(record)!==Object.prototype&&Object.getPrototypeOf(record)!==null)||!Object.hasOwn(record,o.field))fail("QX_VM_RECORD_FIELD","RECOVER error record field is unavailable",i,ctx);values.set(i.result,clone(record[o.field]));break;}
           case "MAKE_RECORD": if(o.fields.length>LIMITS.maxListLength)fail("QX_VM_RECORD_FIELD_LIMIT","Record field limit exceeded",i,ctx);values.set(i.result,Object.fromEntries(o.fields.map(field=>[field.name,clone(read(field.value,i))])));break;
           case "MAKE_UI_TREE": {
             let nodeCount=0,totalText=0;
