@@ -3,7 +3,7 @@
   "version": "1.0-draft",
   "status": "DRAFT",
   "generatedFrom": {
-    "constitutionBlobSha": "65422713de06b36f0c292e4fc847b02c35eb5b6a",
+    "constitutionBlobSha": "430816e0efffdac383d4436eaf7e2853d972b1a4",
     "registryBlobSha": "52ab0f9341e5cb2105c528c157b4b7faa5c32e86",
     "branch": "audit/geometric-language-alignment"
   },
@@ -16,7 +16,12 @@
     "IMPLEMENTED",
     "VERIFIED",
     "BLOCKED",
-    "UNSPECIFIED"
+    "UNSPECIFIED",
+    "PARTIAL",
+    "METADATA_ONLY",
+    "RUNTIME_SUPPORTED",
+    "UNSUPPORTED",
+    "NOT_DESIGNED"
   ],
   "contractFieldCount": 24,
   "symbols": [
@@ -69,15 +74,15 @@
         "cross-group integration and regression"
       ],
       "implementationStatus": {
-        "lexer": "PRESENT_NOT_RUNTIME_VERIFIED",
-        "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
-        "rawAst": "PRESENT",
+        "lexer": "IMPLEMENTED",
+        "parser": "IMPLEMENTED",
+        "rawAst": "IMPLEMENTED",
         "specializedAst": "IMPLEMENTED",
-        "semanticAnalyzer": "BLOCKED_PENDING_GROUP_1_V1_IMPLEMENTATION",
-        "qir": "UNSUPPORTED_PENDING_DECLARATION_METADATA_SCHEMA_AND_VALIDATOR",
-        "vm": "NO_RUNTIME_EXECUTION_BY_DESIGN",
-        "backend": "NO_RUNTIME_EXECUTION_BY_DESIGN",
-        "tests": "NODE_CHECK_PASSED; NODE_TEST_FILE_PASSED_7_OF_7; TERMUX_NODE_V24.22.3; COMMIT_663cfc76efa216cbdd4c30c0a4ac4cddd2e2c3db; LEXER_AND_PARSER_TESTS_NOT_RUN; SYMBOL_SPECIFIC_QIR_RUNTIME_TESTS_ABSENT; LATEST_TERMUX_NODE_TEST_FILE_PASSED_8_OF_8; COMMIT_NOT_CAPTURED_IN_USER_OUTPUT; GROUP1_V1_DESIGN_APPROVED_COMMIT_02b65118a62e583431c71539b4b9ddbb49f66973; POSITIVE_SEMANTIC_AND_QIR_TESTS_NOT_YET_RUN"
+        "semanticAnalyzer": "IMPLEMENTED",
+        "qir": "METADATA_ONLY",
+        "vm": "NOT_DESIGNED",
+        "backend": "NOT_DESIGNED",
+        "tests": "PARTIAL_PENDING_EXECUTION"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -145,15 +150,15 @@
         "cross-group integration and regression"
       ],
       "implementationStatus": {
-        "lexer": "PRESENT_NOT_RUNTIME_VERIFIED",
-        "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
-        "rawAst": "PRESENT",
+        "lexer": "IMPLEMENTED",
+        "parser": "IMPLEMENTED",
+        "rawAst": "IMPLEMENTED",
         "specializedAst": "IMPLEMENTED",
-        "semanticAnalyzer": "BLOCKED_PENDING_GROUP_1_V1_IMPLEMENTATION",
-        "qir": "UNSUPPORTED_PENDING_DECLARATION_METADATA_SCHEMA_AND_VALIDATOR",
-        "vm": "NO_RUNTIME_EXECUTION_BY_DESIGN",
-        "backend": "NO_RUNTIME_EXECUTION_BY_DESIGN",
-        "tests": "NODE_CHECK_PASSED; NODE_TEST_FILE_PASSED_7_OF_7; TERMUX_NODE_V24.22.3; COMMIT_663cfc76efa216cbdd4c30c0a4ac4cddd2e2c3db; LEXER_AND_PARSER_TESTS_NOT_RUN; SYMBOL_SPECIFIC_QIR_RUNTIME_TESTS_ABSENT; LATEST_TERMUX_NODE_TEST_FILE_PASSED_8_OF_8; COMMIT_NOT_CAPTURED_IN_USER_OUTPUT; GROUP1_V1_DESIGN_APPROVED_COMMIT_02b65118a62e583431c71539b4b9ddbb49f66973; POSITIVE_SEMANTIC_AND_QIR_TESTS_NOT_YET_RUN"
+        "semanticAnalyzer": "IMPLEMENTED",
+        "qir": "METADATA_ONLY",
+        "vm": "NOT_DESIGNED",
+        "backend": "NOT_DESIGNED",
+        "tests": "PARTIAL_PENDING_EXECUTION"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -221,15 +226,15 @@
         "cross-group integration and regression"
       ],
       "implementationStatus": {
-        "lexer": "PRESENT_NOT_RUNTIME_VERIFIED",
-        "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
-        "rawAst": "PRESENT",
+        "lexer": "IMPLEMENTED",
+        "parser": "IMPLEMENTED",
+        "rawAst": "IMPLEMENTED",
         "specializedAst": "IMPLEMENTED",
-        "semanticAnalyzer": "BLOCKED_PENDING_GROUP_1_V1_IMPLEMENTATION",
-        "qir": "UNSUPPORTED_PENDING_DECLARATION_METADATA_SCHEMA_AND_VALIDATOR",
-        "vm": "NO_RUNTIME_EXECUTION_BY_DESIGN",
-        "backend": "NO_RUNTIME_EXECUTION_BY_DESIGN",
-        "tests": "NODE_CHECK_PASSED; NODE_TEST_FILE_PASSED_7_OF_7; TERMUX_NODE_V24.22.3; COMMIT_663cfc76efa216cbdd4c30c0a4ac4cddd2e2c3db; LEXER_AND_PARSER_TESTS_NOT_RUN; SYMBOL_SPECIFIC_QIR_RUNTIME_TESTS_ABSENT; LATEST_TERMUX_NODE_TEST_FILE_PASSED_8_OF_8; COMMIT_NOT_CAPTURED_IN_USER_OUTPUT; GROUP1_V1_DESIGN_APPROVED_COMMIT_02b65118a62e583431c71539b4b9ddbb49f66973; POSITIVE_SEMANTIC_AND_QIR_TESTS_NOT_YET_RUN"
+        "semanticAnalyzer": "IMPLEMENTED",
+        "qir": "METADATA_ONLY",
+        "vm": "NOT_DESIGNED",
+        "backend": "NOT_DESIGNED",
+        "tests": "PARTIAL_PENDING_EXECUTION"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -297,15 +302,15 @@
         "cross-group integration and regression"
       ],
       "implementationStatus": {
-        "lexer": "PRESENT_NOT_RUNTIME_VERIFIED",
-        "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
-        "rawAst": "PRESENT",
+        "lexer": "IMPLEMENTED",
+        "parser": "IMPLEMENTED",
+        "rawAst": "IMPLEMENTED",
         "specializedAst": "IMPLEMENTED",
-        "semanticAnalyzer": "BLOCKED_PENDING_GROUP_1_V1_IMPLEMENTATION",
-        "qir": "UNSUPPORTED_PENDING_DECLARATION_METADATA_SCHEMA_AND_VALIDATOR",
-        "vm": "NO_RUNTIME_EXECUTION_BY_DESIGN",
-        "backend": "NO_RUNTIME_EXECUTION_BY_DESIGN",
-        "tests": "NODE_CHECK_PASSED; NODE_TEST_FILE_PASSED_7_OF_7; TERMUX_NODE_V24.22.3; COMMIT_663cfc76efa216cbdd4c30c0a4ac4cddd2e2c3db; LEXER_AND_PARSER_TESTS_NOT_RUN; SYMBOL_SPECIFIC_QIR_RUNTIME_TESTS_ABSENT; LATEST_TERMUX_NODE_TEST_FILE_PASSED_8_OF_8; COMMIT_NOT_CAPTURED_IN_USER_OUTPUT; GROUP1_V1_DESIGN_APPROVED_COMMIT_02b65118a62e583431c71539b4b9ddbb49f66973; POSITIVE_SEMANTIC_AND_QIR_TESTS_NOT_YET_RUN"
+        "semanticAnalyzer": "IMPLEMENTED",
+        "qir": "METADATA_ONLY",
+        "vm": "NOT_DESIGNED",
+        "backend": "NOT_DESIGNED",
+        "tests": "PARTIAL_PENDING_EXECUTION"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -373,15 +378,15 @@
         "cross-group integration and regression"
       ],
       "implementationStatus": {
-        "lexer": "PRESENT_NOT_RUNTIME_VERIFIED",
-        "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
-        "rawAst": "PRESENT",
+        "lexer": "IMPLEMENTED",
+        "parser": "IMPLEMENTED",
+        "rawAst": "IMPLEMENTED",
         "specializedAst": "IMPLEMENTED",
-        "semanticAnalyzer": "BLOCKED_PENDING_GROUP_1_V1_IMPLEMENTATION",
-        "qir": "UNSUPPORTED_PENDING_DECLARATION_METADATA_SCHEMA_AND_VALIDATOR",
-        "vm": "NO_RUNTIME_EXECUTION_BY_DESIGN",
-        "backend": "NO_RUNTIME_EXECUTION_BY_DESIGN",
-        "tests": "NODE_CHECK_PASSED; NODE_TEST_FILE_PASSED_7_OF_7; TERMUX_NODE_V24.22.3; COMMIT_663cfc76efa216cbdd4c30c0a4ac4cddd2e2c3db; LEXER_AND_PARSER_TESTS_NOT_RUN; SYMBOL_SPECIFIC_QIR_RUNTIME_TESTS_ABSENT; LATEST_TERMUX_NODE_TEST_FILE_PASSED_8_OF_8; COMMIT_NOT_CAPTURED_IN_USER_OUTPUT; GROUP1_V1_DESIGN_APPROVED_COMMIT_02b65118a62e583431c71539b4b9ddbb49f66973; POSITIVE_SEMANTIC_AND_QIR_TESTS_NOT_YET_RUN"
+        "semanticAnalyzer": "IMPLEMENTED",
+        "qir": "METADATA_ONLY",
+        "vm": "NOT_DESIGNED",
+        "backend": "NOT_DESIGNED",
+        "tests": "PARTIAL_PENDING_EXECUTION"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -449,15 +454,15 @@
         "cross-group integration and regression"
       ],
       "implementationStatus": {
-        "lexer": "PRESENT_NOT_RUNTIME_VERIFIED",
-        "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
-        "rawAst": "PRESENT",
+        "lexer": "IMPLEMENTED",
+        "parser": "IMPLEMENTED",
+        "rawAst": "IMPLEMENTED",
         "specializedAst": "IMPLEMENTED",
-        "semanticAnalyzer": "BLOCKED_PENDING_GROUP_1_V1_IMPLEMENTATION",
-        "qir": "UNSUPPORTED_PENDING_DECLARATION_METADATA_SCHEMA_AND_VALIDATOR",
-        "vm": "NO_RUNTIME_EXECUTION_BY_DESIGN",
-        "backend": "NO_RUNTIME_EXECUTION_BY_DESIGN",
-        "tests": "NODE_CHECK_PASSED; NODE_TEST_FILE_PASSED_7_OF_7; TERMUX_NODE_V24.22.3; COMMIT_663cfc76efa216cbdd4c30c0a4ac4cddd2e2c3db; LEXER_AND_PARSER_TESTS_NOT_RUN; SYMBOL_SPECIFIC_QIR_RUNTIME_TESTS_ABSENT; LATEST_TERMUX_NODE_TEST_FILE_PASSED_8_OF_8; COMMIT_NOT_CAPTURED_IN_USER_OUTPUT; GROUP1_V1_DESIGN_APPROVED_COMMIT_02b65118a62e583431c71539b4b9ddbb49f66973; POSITIVE_SEMANTIC_AND_QIR_TESTS_NOT_YET_RUN"
+        "semanticAnalyzer": "IMPLEMENTED",
+        "qir": "METADATA_ONLY",
+        "vm": "NOT_DESIGNED",
+        "backend": "NOT_DESIGNED",
+        "tests": "PARTIAL_PENDING_EXECUTION"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -5011,7 +5016,7 @@
     }
   ],
   "contractFieldCountDefinition": "Counts the 24 semantic/execution contract fields; excludes symbolId, internalName, and referenceDocuments.",
-  "implementationNotes": "The six approved Group 1 statement forms are mapped by geometric-ast-adapter.js to their approved specialized AST node types under DefinitionDeclaration. The adapter preserves the original parser AST and all source/syntax fields.,Semantic Analyzer applies a uniform QX3028 guard to specialized geometric statements through their GeometricStatement syntaxType, and to GeometricCallExpression values. This blocks unresolved symbols while their semantic contracts remain UNSPECIFIED; it does not implement their semantic behavior.,The focused Node test file test/geometric-ast-adapter.test.js passed 7/7 on Termux with Node.js v24.22.3 at commit 663cfc76efa216cbdd4c30c0a4ac4cddd2e2c3db. This evidence does not establish a full-suite pass, lexer/parser suite pass, successful QIR lowering, or VM/backend execution.,Owner-approved usage-position decision (2026-11-28): ORIGIN, FORM, CORE, SEED, ROOT, and IDENTITY are valid only in statement position and invalid as expressions. This decision does not specify argument count or types, output, body policy, declaration ordering or relations, or execution semantics. Their semantic contracts remain otherwise UNSPECIFIED and QIR lowering remains blocked.,Follow-up Termux verification reported by the owner on 2026-11-28: node --test test/geometric-ast-adapter.test.js passed 8/8 (0 failed; 620.443307 ms), including the new statement-only Group 1 expression rejection test. The terminal excerpt did not include Node.js version or git HEAD, so neither is asserted here. This remains a focused test-file result, not a full-suite or QIR/VM/backend success.,Follow-up Termux verification reported by the owner on 2026-11-28 for Group 2 usage-position enforcement: node --test test/geometric-ast-adapter.test.js passed 9/9 (0 failed; 759.40573 ms). The two preceding node --check commands for semantic-analyzer.js and geometric-ast-adapter.test.js were chained with && and therefore completed successfully before the test command ran. The supplied terminal excerpt did not include Node.js version or git HEAD, so neither is asserted. This is a focused test-file result, not a full-suite or successful QIR/VM/backend result.,Owner-approved argument-shape decision for Group 2 (2026-11-28): DATA(name: Identifier, initialValue: Expression); STORE(target: Identifier, value: Expression); FETCH(reference: Identifier); VALUE(name: Identifier, value: Expression); RECORD(name: Identifier, fields: Expression); COLLECTION(name: Identifier). All arguments are required and arity is exact. RECORD.fields remains a generic Expression because QX V1 has no approved record-field/map literal shape. This decision does not determine value types, name resolution/existence, mutability, storage scope, persistence, collection element schema, record field semantics, output types, body policy, or QIR lowering; those remain UNSPECIFIED.,Group 2 argument-shape enforcement implementation added on 2026-11-28: semantic-analyzer.js checks exact arity and AST node kinds for DATA, STORE, FETCH, VALUE, RECORD, and COLLECTION. Identifier designator positions are syntax-only and are not name-resolved by this guard; Expression positions are traversed by the existing expression analyzer. This was an intermediate state; see the subsequent semantic implementation note and verification evidence.\n2026-11-28: The assistant selected and recorded a conservative Group 2 semantic design at the user's explicit delegation. DATA is mutable; VALUE is immutable; STORE updates only existing mutable DATA/COLLECTION bindings; FETCH reads initialized supported bindings; COLLECTION creates an empty mutable LIST. RECORD remains explicitly deferred because QX V1 has no record literal or RECORD type; it must not be coerced to LIST. These are contract decisions, not implementation claims. Group 2 remains blocked from QIR until symbol-specific analyzer implementation, QIR lowering, runtime support, and tests are completed.,Group 2 semantic analyzer implementation added on 2026-11-28: DATA declares mutable initialized NUM/TXT/BOOL/LIST bindings; STORE updates only existing mutable DATA/COLLECTION bindings with exact type and prohibits implicit module-binding mutation from functions; FETCH resolves supported bindings as typed expressions; COLLECTION declares an initialized mutable LIST. VALUE remains blocked pending immutable QIR/runtime enforcement; RECORD remains deferred. All Group 2 geometric statements reject bodies/alternate branches. This implementation is analyzer-only: no geometric Group 2 QIR lowering, VM execution, or Web Backend support is claimed.\n\nOwner approval and implementation in progress (2026-11-28): RECORD now uses a named-field RecordLiteral `{ field: Expression, ... }`, with unique Identifier keys and non-NULL supported values. RECORD bindings are immutable; FETCH reads the complete record; field selection and field mutation remain unspecified. QIR 1.6 adds RECORD and MAKE_RECORD; VM and Web Runtime implementations and focused regression tests have been added. All new RECORD tests remain pending Termux execution; no test success is claimed here. Earlier statements that RECORD is deferred are historical and superseded by this decision.\n\nGroup 3 first-release contracts for SCREEN/PANEL/BLOCK have been approved. Their QIR 1.7 MAKE_UI_TREE, VM, and Web Runtime implementation is present in source but focused Termux tests have not yet been run; status fields intentionally remain pending verification. WINDOW, BUTTON, and LAYOUT remain deferred.\n\nGroup 3 Termux verification (2026-11-28): On branch `audit/geometric-language-alignment`, commit `ea557ed8639507a2e753be3bfe94ea847c0cbc21`, Node.js `v24.22.3`, the focused nine-file test command passed 184/184 (0 failed; 2006.133229 ms). The eight listed `node --check` commands also completed successfully before the test command. This verifies SCREEN/PANEL/BLOCK implementation through QIR 1.7, VM, Web asset generation, and browser runtime test-harness coverage. It is not a full-suite result or production deployment verification. WINDOW, BUTTON, and LAYOUT remain deferred and unsupported.\n\nOwner-approved Group 4 V1 closure (2026-11-29): The six Group 4 symbols EXECUTE, PROCESS, COMPUTE, TRANSFORM, ACTION, and FINISH have approved V1 contracts and implemented execution paths recorded in this specification. Focused Termux evidence is recorded per symbol: EXECUTE 206/206; PROCESS 214/214; COMPUTE 187/187; ACTION 221/221; FINISH 224/224. TRANSFORM's earlier focused run was 190/191; the failing Browser Runtime fixture was corrected and the targeted regression passed 1/1 on commit 88951687436208ebb37f859535e0a5698a490fa7, but the complete 191-test focused suite was not rerun. Therefore Group 4 V1 is closed by owner approval with that explicit TRANSFORM verification limitation; this does not assert a full-project test pass, completion of all 72 symbols, external production browser testing, merge to main, or deployment.\n\nOwner-approved Group 5 V1 contracts (2026-11-29): IF/ELSE_IF/ELSE form an attached conditional chain with BOOL conditions and required bodies; EQUAL accepts matching NUM/TXT/BOOL only (LIST excluded because QIR V1 VM does not define LIST equality); GREATER/LESS accept matching NUM or TXT operands. Implementation reuses existing BinaryExpression, BINARY, BRANCH, and JUMP paths without a QIR version or opcode change. Source and focused regression tests were added on audit/geometric-language-alignment; tests have not yet been executed, so no verification evidence is recorded.\n\nOwner-approved Group 5 V1 closure (2026-11-29): The six Group 5 symbols IF, ELSE_IF, ELSE, EQUAL, GREATER, and LESS have approved V1 contracts and implementation paths. The owner approved formal closure after the focused ten-file Termux regression run passed 238/238 on Node.js v24.22.3 at commit 03dbabcd05d6d95ebbda0ae67aea4407774fce91. The run covers geometric AST adaptation, semantic validation, QIR lowering, VM and Browser Runtime test-harness behavior, plus shared lexer/parser and prior-group regressions. EQUAL LIST remains unsupported; lexer/parser entries remain PRESENT_NOT_RUNTIME_VERIFIED because this run does not establish independent runtime verification of all geometric symbols; the test run is focused, not the full project suite; no production browser deployment, merge to main, or deployment is claimed.\n\nOwner-approved Group 6 V1 semantic contracts (2026-11-29): LOOP is a condition-controlled BOOL statement; REPEAT evaluates one NUM count once and requires a finite non-negative safe integer at runtime; BREAK and CONTINUE target the nearest LOOP/REPEAT only; geometric RETURN accepts zero arguments only for NULL-returning functions or one compatible value; EXIT terminates the whole program including from nested functions. Existing WHILE and traditional RETURN remain supported. LOOP/REPEAT/BREAK/CONTINUE lower through existing BRANCH/JUMP; RETURN reuses RETURN; EXIT requires QIR 2.0 HALT. Approval of contracts and design does not claim source implementation or test success.\n\nGroup 6 implementation inspection checkpoint (2026-11-29): The source branch already contains specialized AST adaptation, semantic validation, QIR lowering/validation, VM execution, and browser-runtime execution paths for LOOP, REPEAT, BREAK, CONTINUE, RETURN, and EXIT. Inspected source blob SHAs: geometric-ast-adapter.js 6ff8834ba57ccde52575727837fc76fed4bb0eb6; semantic-analyzer.js 1f31087bf4822b7e9d9d7685f9dcb8fd792c5ad3; qir.js 37faaf932df35b2c76fb49410850c00ad37eb66f; vm.js e3aa008b9332fb740ad36aa72021853101748fae; web-backend.js 49e70af9ff1c0c4418d17f0b164c4c3d679e1124. Added focused cross-layer regression file engine/qx-core/test/group-6-loops-flow.test.js; final fixture correction is on commit 97007a9da5bfdda534ab57331c8b6bba3b3f68fa. The test file has not yet been executed. Group 6 implementation statuses therefore mean present in source but pending execution-based verification; no pass count or testedCommit is asserted.\n\nGroup 6 regression extension (2026-11-29): commit 346d18e1c0ac85a0012947c9b601e92376a61c06 adds three focused tests for FINISH inside a LOOP nested in PROCESS, EXIT preservation of prior globals/outputs with suppression of later instructions, and QIR 2.0 enforcement for REPEAT_INIT/HALT. GitHub Actions query returned zero workflow runs and zero check-runs for the commit; project tests have not been executed. Keep Group 6 statuses IMPLEMENTED_PENDING_VERIFICATION / ADDED_NOT_EXECUTED until actual test output is recorded.\n\nGroup 6 fixture correction (2026-11-29): owner-provided Termux output exposed two invalid test fixtures in commit 346d18e1c0ac85a0012947c9b601e92376a61c06. Commit 836164edf0af851fc6c28c609df725ffca86114f corrects them: EXIT test no longer declares a global after EXIT; REPEAT_INIT version test uses a declared NUM counter; HALT version test uses a declared global before EXIT. Tests have not yet been rerun; Group 6 remains pending verification.\n\nGroup 6 follow-up fixes (2026-11-29): owner-provided Termux traces exposed (1) a browser EXIT assertion that incorrectly expected qx-output to contain no nodes, although the runtime adds qx-meta execution metadata; commit 1634cc09123008c6491f086daf40124d8bae032c now asserts no qx-value output. (2) QIR 2.0 globals/DECLARE omitted required mutable fields unless usesImmutable was otherwise enabled; commit 893f80ef8a58eddbb64814979d1b2d3e29582ffd includes REPEAT/EXIT in that schema feature detection. Neither fix has been rerun yet; Group 6 remains pending verification.\nGroup 6 follow-up (2026-11-29): Termux reported 14/15 focused tests passing; the remaining Browser LOOP/REPEAT/BREAK/CONTINUE test triggered QIR_E_UNINITIALIZED_LOAD. The unconditional BREAK in REPEAT leaves its generated advance block unreachable, but that block still contains a counter LOAD. The validator incorrectly treated blocks absent from flow.inStates as having an empty initialization state. Commit bc19716d4accc2654e4eccf62648ef968b2af622 limits uninitialized-load diagnostics to reachable blocks (those with a flow.inStates entry); other QIR checks remain active. Not rerun yet; Group 6 remains PENDING_VERIFICATION.",
+  "implementationNotes": "The six approved Group 1 statement forms are mapped by geometric-ast-adapter.js to their approved specialized AST node types under DefinitionDeclaration. The adapter preserves the original parser AST and all source/syntax fields.,Semantic Analyzer applies a uniform QX3028 guard to specialized geometric statements through their GeometricStatement syntaxType, and to GeometricCallExpression values. This blocks unresolved symbols while their semantic contracts remain UNSPECIFIED; it does not implement their semantic behavior.,The focused Node test file test/geometric-ast-adapter.test.js passed 7/7 on Termux with Node.js v24.22.3 at commit 663cfc76efa216cbdd4c30c0a4ac4cddd2e2c3db. This evidence does not establish a full-suite pass, lexer/parser suite pass, successful QIR lowering, or VM/backend execution.,Owner-approved usage-position decision (2026-11-28): ORIGIN, FORM, CORE, SEED, ROOT, and IDENTITY are valid only in statement position and invalid as expressions. This decision does not specify argument count or types, output, body policy, declaration ordering or relations, or execution semantics. Their semantic contracts remain otherwise UNSPECIFIED and QIR lowering remains blocked.,Follow-up Termux verification reported by the owner on 2026-11-28: node --test test/geometric-ast-adapter.test.js passed 8/8 (0 failed; 620.443307 ms), including the new statement-only Group 1 expression rejection test. The terminal excerpt did not include Node.js version or git HEAD, so neither is asserted here. This remains a focused test-file result, not a full-suite or QIR/VM/backend success.,Follow-up Termux verification reported by the owner on 2026-11-28 for Group 2 usage-position enforcement: node --test test/geometric-ast-adapter.test.js passed 9/9 (0 failed; 759.40573 ms). The two preceding node --check commands for semantic-analyzer.js and geometric-ast-adapter.test.js were chained with && and therefore completed successfully before the test command ran. The supplied terminal excerpt did not include Node.js version or git HEAD, so neither is asserted. This is a focused test-file result, not a full-suite or successful QIR/VM/backend result.,Owner-approved argument-shape decision for Group 2 (2026-11-28): DATA(name: Identifier, initialValue: Expression); STORE(target: Identifier, value: Expression); FETCH(reference: Identifier); VALUE(name: Identifier, value: Expression); RECORD(name: Identifier, fields: Expression); COLLECTION(name: Identifier). All arguments are required and arity is exact. RECORD.fields remains a generic Expression because QX V1 has no approved record-field/map literal shape. This decision does not determine value types, name resolution/existence, mutability, storage scope, persistence, collection element schema, record field semantics, output types, body policy, or QIR lowering; those remain UNSPECIFIED.,Group 2 argument-shape enforcement implementation added on 2026-11-28: semantic-analyzer.js checks exact arity and AST node kinds for DATA, STORE, FETCH, VALUE, RECORD, and COLLECTION. Identifier designator positions are syntax-only and are not name-resolved by this guard; Expression positions are traversed by the existing expression analyzer. This was an intermediate state; see the subsequent semantic implementation note and verification evidence.\n2026-11-28: The assistant selected and recorded a conservative Group 2 semantic design at the user's explicit delegation. DATA is mutable; VALUE is immutable; STORE updates only existing mutable DATA/COLLECTION bindings; FETCH reads initialized supported bindings; COLLECTION creates an empty mutable LIST. RECORD remains explicitly deferred because QX V1 has no record literal or RECORD type; it must not be coerced to LIST. These are contract decisions, not implementation claims. Group 2 remains blocked from QIR until symbol-specific analyzer implementation, QIR lowering, runtime support, and tests are completed.,Group 2 semantic analyzer implementation added on 2026-11-28: DATA declares mutable initialized NUM/TXT/BOOL/LIST bindings; STORE updates only existing mutable DATA/COLLECTION bindings with exact type and prohibits implicit module-binding mutation from functions; FETCH resolves supported bindings as typed expressions; COLLECTION declares an initialized mutable LIST. VALUE remains blocked pending immutable QIR/runtime enforcement; RECORD remains deferred. All Group 2 geometric statements reject bodies/alternate branches. This implementation is analyzer-only: no geometric Group 2 QIR lowering, VM execution, or Web Backend support is claimed.\n\nOwner approval and implementation in progress (2026-11-28): RECORD now uses a named-field RecordLiteral `{ field: Expression, ... }`, with unique Identifier keys and non-NULL supported values. RECORD bindings are immutable; FETCH reads the complete record; field selection and field mutation remain unspecified. QIR 1.6 adds RECORD and MAKE_RECORD; VM and Web Runtime implementations and focused regression tests have been added. All new RECORD tests remain pending Termux execution; no test success is claimed here. Earlier statements that RECORD is deferred are historical and superseded by this decision.\n\nGroup 3 first-release contracts for SCREEN/PANEL/BLOCK have been approved. Their QIR 1.7 MAKE_UI_TREE, VM, and Web Runtime implementation is present in source but focused Termux tests have not yet been run; status fields intentionally remain pending verification. WINDOW, BUTTON, and LAYOUT remain deferred.\n\nGroup 3 Termux verification (2026-11-28): On branch `audit/geometric-language-alignment`, commit `ea557ed8639507a2e753be3bfe94ea847c0cbc21`, Node.js `v24.22.3`, the focused nine-file test command passed 184/184 (0 failed; 2006.133229 ms). The eight listed `node --check` commands also completed successfully before the test command. This verifies SCREEN/PANEL/BLOCK implementation through QIR 1.7, VM, Web asset generation, and browser runtime test-harness coverage. It is not a full-suite result or production deployment verification. WINDOW, BUTTON, and LAYOUT remain deferred and unsupported.\n\nOwner-approved Group 4 V1 closure (2026-11-29): The six Group 4 symbols EXECUTE, PROCESS, COMPUTE, TRANSFORM, ACTION, and FINISH have approved V1 contracts and implemented execution paths recorded in this specification. Focused Termux evidence is recorded per symbol: EXECUTE 206/206; PROCESS 214/214; COMPUTE 187/187; ACTION 221/221; FINISH 224/224. TRANSFORM's earlier focused run was 190/191; the failing Browser Runtime fixture was corrected and the targeted regression passed 1/1 on commit 88951687436208ebb37f859535e0a5698a490fa7, but the complete 191-test focused suite was not rerun. Therefore Group 4 V1 is closed by owner approval with that explicit TRANSFORM verification limitation; this does not assert a full-project test pass, completion of all 72 symbols, external production browser testing, merge to main, or deployment.\n\nOwner-approved Group 5 V1 contracts (2026-11-29): IF/ELSE_IF/ELSE form an attached conditional chain with BOOL conditions and required bodies; EQUAL accepts matching NUM/TXT/BOOL only (LIST excluded because QIR V1 VM does not define LIST equality); GREATER/LESS accept matching NUM or TXT operands. Implementation reuses existing BinaryExpression, BINARY, BRANCH, and JUMP paths without a QIR version or opcode change. Source and focused regression tests were added on audit/geometric-language-alignment; tests have not yet been executed, so no verification evidence is recorded.\n\nOwner-approved Group 5 V1 closure (2026-11-29): The six Group 5 symbols IF, ELSE_IF, ELSE, EQUAL, GREATER, and LESS have approved V1 contracts and implementation paths. The owner approved formal closure after the focused ten-file Termux regression run passed 238/238 on Node.js v24.22.3 at commit 03dbabcd05d6d95ebbda0ae67aea4407774fce91. The run covers geometric AST adaptation, semantic validation, QIR lowering, VM and Browser Runtime test-harness behavior, plus shared lexer/parser and prior-group regressions. EQUAL LIST remains unsupported; lexer/parser entries remain PRESENT_NOT_RUNTIME_VERIFIED because this run does not establish independent runtime verification of all geometric symbols; the test run is focused, not the full project suite; no production browser deployment, merge to main, or deployment is claimed.\n\nOwner-approved Group 6 V1 semantic contracts (2026-11-29): LOOP is a condition-controlled BOOL statement; REPEAT evaluates one NUM count once and requires a finite non-negative safe integer at runtime; BREAK and CONTINUE target the nearest LOOP/REPEAT only; geometric RETURN accepts zero arguments only for NULL-returning functions or one compatible value; EXIT terminates the whole program including from nested functions. Existing WHILE and traditional RETURN remain supported. LOOP/REPEAT/BREAK/CONTINUE lower through existing BRANCH/JUMP; RETURN reuses RETURN; EXIT requires QIR 2.0 HALT. Approval of contracts and design does not claim source implementation or test success.\n\nGroup 6 implementation inspection checkpoint (2026-11-29): The source branch already contains specialized AST adaptation, semantic validation, QIR lowering/validation, VM execution, and browser-runtime execution paths for LOOP, REPEAT, BREAK, CONTINUE, RETURN, and EXIT. Inspected source blob SHAs: geometric-ast-adapter.js 6ff8834ba57ccde52575727837fc76fed4bb0eb6; semantic-analyzer.js 1f31087bf4822b7e9d9d7685f9dcb8fd792c5ad3; qir.js 37faaf932df35b2c76fb49410850c00ad37eb66f; vm.js e3aa008b9332fb740ad36aa72021853101748fae; web-backend.js 49e70af9ff1c0c4418d17f0b164c4c3d679e1124. Added focused cross-layer regression file engine/qx-core/test/group-6-loops-flow.test.js; final fixture correction is on commit 97007a9da5bfdda534ab57331c8b6bba3b3f68fa. The test file has not yet been executed. Group 6 implementation statuses therefore mean present in source but pending execution-based verification; no pass count or testedCommit is asserted.\n\nGroup 6 regression extension (2026-11-29): commit 346d18e1c0ac85a0012947c9b601e92376a61c06 adds three focused tests for FINISH inside a LOOP nested in PROCESS, EXIT preservation of prior globals/outputs with suppression of later instructions, and QIR 2.0 enforcement for REPEAT_INIT/HALT. GitHub Actions query returned zero workflow runs and zero check-runs for the commit; project tests have not been executed. Keep Group 6 statuses IMPLEMENTED_PENDING_VERIFICATION / ADDED_NOT_EXECUTED until actual test output is recorded.\n\nGroup 6 fixture correction (2026-11-29): owner-provided Termux output exposed two invalid test fixtures in commit 346d18e1c0ac85a0012947c9b601e92376a61c06. Commit 836164edf0af851fc6c28c609df725ffca86114f corrects them: EXIT test no longer declares a global after EXIT; REPEAT_INIT version test uses a declared NUM counter; HALT version test uses a declared global before EXIT. Tests have not yet been rerun; Group 6 remains pending verification.\n\nGroup 6 follow-up fixes (2026-11-29): owner-provided Termux traces exposed (1) a browser EXIT assertion that incorrectly expected qx-output to contain no nodes, although the runtime adds qx-meta execution metadata; commit 1634cc09123008c6491f086daf40124d8bae032c now asserts no qx-value output. (2) QIR 2.0 globals/DECLARE omitted required mutable fields unless usesImmutable was otherwise enabled; commit 893f80ef8a58eddbb64814979d1b2d3e29582ffd includes REPEAT/EXIT in that schema feature detection. Neither fix has been rerun yet; Group 6 remains pending verification.\nGroup 6 follow-up (2026-11-29): Termux reported 14/15 focused tests passing; the remaining Browser LOOP/REPEAT/BREAK/CONTINUE test triggered QIR_E_UNINITIALIZED_LOAD. The unconditional BREAK in REPEAT leaves its generated advance block unreachable, but that block still contains a counter LOAD. The validator incorrectly treated blocks absent from flow.inStates as having an empty initialization state. Commit bc19716d4accc2654e4eccf62648ef968b2af622 limits uninitialized-load diagnostics to reachable blocks (those with a flow.inStates entry); other QIR checks remain active. Not rerun yet; Group 6 remains PENDING_VERIFICATION.\n\nGroup 1 — Creation & Definition source reconciliation (2026-11-30): All six contracts ⬡ ORIGIN, ⬢ FORM, ◈ CORE, ⬣ SEED, ⬠ ROOT, and ⟐ IDENTITY are implemented in Lexer/Parser/AST/Semantic paths. `creation-definitions.js` emits deterministic `creation_definitions_v2` schema 2.2 metadata; QIR validator accepts this metadata on QIR 2.2–2.4 and rejects malformed metadata. These declarations are compile-time only: no VM or Web runtime execution is designed or claimed. Focused `creation-definitions.test.js` coverage was expanded in commit `78ef77289b01871890e2d320ef8a14616ab757e9`; this new test file version has not yet been executed. Existing QIR V2 tests are present in `qir.test.js`, but no new execution result is inferred. Group 1 remains PARTIAL_PENDING_EXECUTION until the focused and integration regression commands pass on a recorded commit.",
   "verificationEvidence": {
     "scope": "Focused Group 3 SCREEN/PANEL/BLOCK implementation verification across Semantic Analyzer, QIR 1.7, VM, Web asset generation, and browser runtime test harness",
     "branch": "audit/geometric-language-alignment",
@@ -5659,6 +5664,22 @@
         "The test command runs one focused Group 6 file, not the complete qx-core suite.",
         "The subsequent npm test result is separately recorded below and ran on HEAD a59b2a12064b00cf0e3b129ab155753f3aa11b39 with the corrected geometric-ast-adapter.test.js staged in the working tree; it was not run after the test-only commit.",
         "No external production browser/deployment test, merge to main, or deployment is claimed."
+      ]
+    },
+    {
+      "date": "2026-11-30",
+      "scope": "Group 1 Creation & Definition semantic boundary coverage; focused tests added but not executed",
+      "branch": "audit/geometric-language-alignment",
+      "testedCommit": "78ef77289b01871890e2d320ef8a14616ab757e9",
+      "environment": "Execution evidence pending",
+      "testCommand": "node --test test/creation-definitions.test.js",
+      "result": "NOT_RUN",
+      "testsAdded": 5,
+      "tests": "Added assertions for deterministic V2 metadata, all six declarations, NFC identity normalization, declaration placement, FORM schema constraints, unresolved references, and identity uniqueness/target rules.",
+      "limitations": [
+        "This commit adds tests only; no test execution is claimed.",
+        "Existing QIR 2.2 metadata, serialization, validation, and no-runtime-instruction tests remain in qir.test.js.",
+        "Group 1 is not closed until the focused tests and required integration regression pass."
       ]
     }
   ]
