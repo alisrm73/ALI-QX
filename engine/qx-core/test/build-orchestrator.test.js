@@ -108,6 +108,7 @@ test("validates an approved project and its real build plan", async () => {
   const result = await run(orchestrator);
 
   assert.equal(result.status, "completed");
+  assert.equal(result.target, "web");
   assert.deepEqual(result.completedPhases, DEFAULT_BUILD_LIFECYCLE_PHASES);
   assert.deepEqual(calls, DEFAULT_BUILD_LIFECYCLE_PHASES);
 });
@@ -178,6 +179,14 @@ test("rejects a build plan belonging to another project", async () => {
   );
 
   assert.equal(adapterCalled, false);
+});
+
+test("rejects a separately supplied target even when it matches the approved project", async () => {
+  const orchestrator = createBuildOrchestrator({ adapters: { web: allPhases() } });
+  const { project, buildPlan } = fixture();
+  await assert.rejects(orchestrator.run({
+    project, buildPlan, target: "web", phases: ["compile"]
+  }), { code: "QX_BUILD_TARGET_SOURCE_INVALID" });
 });
 
 test("rejects deployment without a host authorization capability", async () => {
