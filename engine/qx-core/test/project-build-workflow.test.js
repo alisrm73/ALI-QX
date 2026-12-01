@@ -92,6 +92,22 @@ test("runs approved manifest through generation, web build, protected writes, te
   ]);
 });
 
+test("rejects Android projects from the Web-only workflow before workspace access", async () => {
+  const draft = createProjectDraft({
+    projectId: "android-workflow-target",
+    target: "android",
+    title: "Android workflow target",
+    description: "A project assigned to Android",
+    requirements: ["Build the Android project"],
+    pages: [{ id: "home", title: "Home" }]
+  });
+  const reviewed = submitProjectForReview(draft).project;
+  const project = approveProjectDraft(reviewed, { approvedDigest: reviewed.digest });
+  await assert.rejects(runProjectBuildWorkflow({ project, expectedProjectDigest: project.digest }), {
+    code: "QX_PROJECT_WORKFLOW_TARGET_UNSUPPORTED"
+  });
+});
+
 test("rejects incomplete or extra write permissions before modifying the workspace", async t => {
   const { project, buildPlan, workspace, writePermissions, testCases } = await fixture(t);
   await assert.rejects(runProjectBuildWorkflow({
