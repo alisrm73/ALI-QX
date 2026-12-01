@@ -72,12 +72,13 @@ test("optional provider can list and explicitly select an approved project", asy
 
 test("repair proposal is review-only and is bound to the selected project digest", async () => {
   const project = approvedProject("mcp-proposal-project");
+  let openCount = 0;
   const provider = {
     id: "test-provider",
     name: "Test provider",
     capabilities: ["project.open"],
     async listProjects() { return [{ projectId: project.projectId }]; },
-    async openProject() { return { project }; }
+    async openProject() { openCount += 1; return { project }; }
   };
   const server = createQXMCPServer({ providers: [provider] });
   await server.callTool("qx_project_select", {
@@ -106,6 +107,7 @@ test("repair proposal is review-only and is bound to the selected project digest
   assert.equal(proposal.structuredContent.projectDigest, project.digest);
   assert.equal(proposal.structuredContent.application, "not_applied");
   assert.equal(proposal.structuredContent.status, "proposed");
+  assert.equal(openCount, 2, "each project request must resolve its own context");
 });
 
 test("repair preview validates exact proposed changes without writing", async () => {
