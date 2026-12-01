@@ -151,7 +151,7 @@ Proposed semantic AST node: `FunctionCallExpression`, preserving the original `G
 
 ### 6.3 AST and lowering
 
-Proposed semantic AST node: `ModuleDeclaration`. Lower to deterministic compile-time metadata only; no VM instruction, runtime loader, filesystem access, or network access.
+The adapter produces `ModuleDeclaration`; `moduleMetadata` is retained in semantic analysis only and does not alter QIR or runtime behavior. No QIR field/instruction, module loader, filesystem access, or network access is added.
 
 ## 7. COMPONENT — `⌭` (QX.G10.S03)
 
@@ -185,7 +185,7 @@ Proposed semantic AST node: `ModuleDeclaration`. Lower to deterministic compile-
 
 The host registry exposes exact read-only resolution by `(type, contractVersion, registryRelease)`. COMPONENT uses that existing resolver and records only the resolved immutable identity and schema digest as compile-time metadata. It does not mutate registry snapshots, locks, lifecycle records, host policy, upgrade state, or rollback state.
 
-Proposed semantic AST node: `ComponentDeclaration`; compile-time metadata only.
+The adapter produces `GeometricComponentDeclaration`; the resolved immutable registry identity and schema digest are retained as semantic-analysis metadata only, with no QIR lowering or runtime instantiation.
 
 ## 8. EVENT — `⌯` (QX.G10.S05)
 
