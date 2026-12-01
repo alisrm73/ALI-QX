@@ -12,6 +12,7 @@ import {
 
 const SERVER_NAME = "ali-qx-mcp-bridge";
 const SERVER_VERSION = "0.1.0";
+const MCP_PROTOCOL_VERSION = "2026-07-28";
 const MAX_TOOL_INPUT_BYTES = 2 * 1024 * 1024;
 const MAX_PROVIDERS = 32;
 const MAX_PROJECTS = 200;
@@ -73,6 +74,8 @@ const TOOL_DEFINITIONS = Object.freeze([
     inputSchema: {
       type: "object",
       properties: {
+        providerId: { type: "string", minLength: 1, maxLength: 80 },
+        projectId: { type: "string", minLength: 1, maxLength: 128 },
         diagnostic: { type: "object" },
         basis: { type: "string", minLength: 1, maxLength: 1500 },
         risk: { type: "string", enum: ["low","medium","high"] },
@@ -111,7 +114,7 @@ const TOOL_DEFINITIONS = Object.freeze([
           }
         }
       },
-      required: ["diagnostic","basis","changes","tests"],
+      required: ["providerId","projectId","diagnostic","basis","changes","tests"],
       additionalProperties: false
     }
   },
@@ -121,6 +124,8 @@ const TOOL_DEFINITIONS = Object.freeze([
     inputSchema: {
       type: "object",
       properties: {
+        providerId: { type: "string", minLength: 1, maxLength: 80 },
+        projectId: { type: "string", minLength: 1, maxLength: 128 },
         proposal: { type: "object" },
         changes: {
           type: "array", minItems: 1, maxItems: 20,
@@ -132,7 +137,7 @@ const TOOL_DEFINITIONS = Object.freeze([
               content: { type: "string" },
               expectedContentDigest: { type: ["string","null"] }
             },
-            required: ["relativePath","mode","content","expectedContentDigest"],
+            required: ["providerId","projectId","relativePath","mode","content","expectedContentDigest"],
             additionalProperties: false
           }
         }
@@ -147,6 +152,8 @@ const TOOL_DEFINITIONS = Object.freeze([
     inputSchema: {
       type: "object",
       properties: {
+        providerId: { type: "string", minLength: 1, maxLength: 80 },
+        projectId: { type: "string", minLength: 1, maxLength: 128 },
         scope: { type: "string", enum: ["all","affected"] },
         fileDigests: { type: "object", additionalProperties: { type: "string" } },
         timeoutMs: { type: "integer", minimum: 1, maximum: 300000 }
@@ -160,6 +167,8 @@ const TOOL_DEFINITIONS = Object.freeze([
     inputSchema: {
       type: "object",
       properties: {
+        providerId: { type: "string", minLength: 1, maxLength: 80 },
+        projectId: { type: "string", minLength: 1, maxLength: 128 },
         proposal: { type: "object" },
         changes: {
           type: "array", minItems: 1, maxItems: 20,
@@ -171,7 +180,7 @@ const TOOL_DEFINITIONS = Object.freeze([
               content: { type: "string" },
               expectedContentDigest: { type: ["string","null"] }
             },
-            required: ["relativePath","mode","content","expectedContentDigest"],
+            required: ["providerId","projectId","relativePath","mode","content","expectedContentDigest"],
             additionalProperties: false
           }
         }
@@ -266,7 +275,23 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
   }
 
   const providerMap = new Map(normalized.map(provider => [provider.id, provider]));
-  let selected = null;
+
+  async function resolveProjectContext(providerIdValue, projectIdValue) {
+    const providerId = boundedText(providerIdValue, "providerId", 80);
+    const projectId = boundedText(projectIdValue, "projectId", 128);
+    const provider = providerMap.get(providerId);
+    if (!provider) fail("QX_MCP_PROVIDER_NOT_FOUND", "The requested environment provider is not registered");
+    requireCapability(provider, "project.open");
+    const context = await provider.openProject(projectId);
+    if (!isPlainObject(context) || !context.project) {
+      fail("QX_MCP_PROVIDER_RESULT_INVALID", "Environment provider did not return a QX project context");
+    }
+    assertProjectApproved(context.project, { expectedDigest: context.project.digest });
+    if (context.project.projectId !== projectId) {
+      fail("QX_MCP_PROJECT_MISMATCH", "Environment provider opened a different project than requested");
+    }
+    return Object.freeze({ provider, context });
+  }
 
   async function callTool(name, args = {}) {
     if (!isPlainObject(args)) fail("QX_MCP_INPUT_INVALID", "Tool arguments must be a JSON object");
@@ -296,27 +321,15 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
     }
 
     if (name === "qx_project_select") {
-      const providerId = boundedText(args.providerId, "providerId", 80);
-      const projectId = boundedText(args.projectId, "projectId", 128);
-      const provider = providerMap.get(providerId);
-      if (!provider) fail("QX_MCP_PROVIDER_NOT_FOUND", "The requested environment provider is not registered");
-      requireCapability(provider, "project.open");
-      const context = await provider.openProject(projectId);
-      if (!isPlainObject(context) || !context.project) {
-        fail("QX_MCP_PROVIDER_RESULT_INVALID", "Environment provider did not return a QX project context");
-      }
-      assertProjectApproved(context.project, { expectedDigest: context.project.digest });
-      if (context.project.projectId !== projectId) {
-        fail("QX_MCP_PROJECT_MISMATCH", "Environment provider opened a different project than requested");
-      }
-      selected = Object.freeze({ provider, context });
+      const { provider, context } = await resolveProjectContext(args.providerId, args.projectId);
       return result({
-        providerId,
-        projectId,
+        providerId: provider.id,
+        projectId: context.project.projectId,
         projectDigest: context.project.digest,
         revision: context.project.revision,
         target: context.project.target,
-        capabilities: provider.capabilities
+        capabilities: provider.capabilities,
+        contextPersistence: "stateless; include providerId and projectId in each subsequent tool call"
       });
     }
 
@@ -339,10 +352,10 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
     }
 
     if (name === "qx_repair_propose") {
-      if (!selected) fail("QX_MCP_PROJECT_NOT_SELECTED", "Select an approved project before creating a repair proposal");
+      const { context } = await resolveProjectContext(args.providerId, args.projectId);
       const proposal = createProjectRepairProposal({
         diagnostic: args.diagnostic,
-        projectDigest: selected.context.project.digest,
+        projectDigest: context.project.digest,
         basis: args.basis,
         risk: args.risk ?? "medium",
         changes: args.changes,
@@ -352,12 +365,12 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
     }
 
     if (name === "qx_repair_preview") {
-      if (!selected) fail("QX_MCP_PROJECT_NOT_SELECTED", "Select an approved project before previewing a repair");
+      const { context } = await resolveProjectContext(args.providerId, args.projectId);
       if (!isPlainObject(args.proposal) || !Array.isArray(args.changes) ||
           args.changes.length < 1 || args.changes.length > MAX_CHANGES) {
         fail("QX_MCP_INPUT_INVALID", "A repair proposal and 1–20 exact changes are required");
       }
-      if (args.proposal.projectDigest !== selected.context.project.digest ||
+      if (args.proposal.projectDigest !== context.project.digest ||
           args.proposal.status !== "proposed" ||
           args.proposal.application !== "not_applied" ||
           typeof args.proposal.id !== "string" ||
@@ -371,8 +384,8 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
       }
       const changesDigest = createProjectRepairChangeSetDigest(args.changes);
       return result({
-        projectId: selected.context.project.projectId,
-        projectDigest: selected.context.project.digest,
+        projectId: context.project.projectId,
+        projectDigest: context.project.digest,
         proposalId: args.proposal.id,
         changesDigest,
         changes: args.changes.map(change => ({
@@ -387,9 +400,8 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
     }
 
     if (name === "qx_smart_test") {
-      if (!selected) fail("QX_MCP_PROJECT_NOT_SELECTED", "Select an approved project before running tests");
-      const context = selected.context;
-      requireCapability(selected.provider, "test.run");
+      const { provider, context } = await resolveProjectContext(args.providerId, args.projectId);
+      requireCapability(provider, "test.run");
       if (!context.buildPlan || !Array.isArray(context.testCases) ||
           !Array.isArray(context.testCapabilities) || !isPlainObject(context.testExecutors)) {
         fail("QX_MCP_TEST_CONTEXT_UNAVAILABLE",
@@ -408,13 +420,12 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
     }
 
     if (name === "qx_repair_execute") {
-      if (!selected) fail("QX_MCP_PROJECT_NOT_SELECTED", "Select an approved project before requesting a repair");
+      const { provider, context } = await resolveProjectContext(args.providerId, args.projectId);
       if (typeof approvalHost !== "function") {
         fail("QX_MCP_TRUSTED_APPROVAL_HOST_REQUIRED",
           "Repair execution is disabled because no trusted human-approval host is connected");
       }
-      const context = selected.context;
-      requireCapability(selected.provider, "workspace.write");
+      requireCapability(provider, "workspace.write");
       if (!context.workspace) {
         fail("QX_MCP_WORKSPACE_UNAVAILABLE", "The selected provider does not expose a QX Workspace for authorized repair");
       }
@@ -441,7 +452,7 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
       });
       const serializedChallenge = serializeProjectRepairApprovalChallenge(challenge);
       const approvalResult = await approvalHost(Object.freeze({
-        providerId: selected.provider.id,
+        providerId: provider.id,
         project: Object.freeze({
           projectId: context.project.projectId,
           title: context.project.title,
