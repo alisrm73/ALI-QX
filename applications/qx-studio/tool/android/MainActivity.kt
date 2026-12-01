@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
-import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import io.flutter.embedding.android.FlutterActivity
@@ -107,6 +106,7 @@ class MainActivity : FlutterActivity() {
         }
 
         val requestId = requestIds.incrementAndGet()
+        val uniqueResultAction = "$resultAction.$requestId"
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 val bundle = intent?.getBundleExtra("result")
@@ -133,9 +133,9 @@ class MainActivity : FlutterActivity() {
         }
 
         try {
-            val filter = IntentFilter(resultAction)
+            val filter = IntentFilter(uniqueResultAction)
             if (Build.VERSION.SDK_INT >= 33) {
-                registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
             } else {
                 @Suppress("DEPRECATION")
                 registerReceiver(receiver, filter)
@@ -143,7 +143,7 @@ class MainActivity : FlutterActivity() {
             resultReceiver = receiver
             pendingResult = result
 
-            val callbackIntent = Intent(resultAction).setPackage(packageName)
+            val callbackIntent = Intent(uniqueResultAction).setPackage(packageName)
             val flags = PendingIntentFlags.mutableOneShot()
             val callback = android.app.PendingIntent.getBroadcast(
                 this, requestId, callbackIntent, flags
