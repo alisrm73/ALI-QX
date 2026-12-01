@@ -913,7 +913,7 @@ test("Group 12 lifecycle plan lowers into validated QIR 2.6 metadata", () => {
     "⬣⃝()",
     "⬦()",
     "⬥()"
-  ].join("\\n"));
+  ].join("\n"));
 
   assert.equal(qir.version, "2.6");
   assert.deepEqual(qir.project_lifecycle_v1.phases, [
@@ -929,7 +929,7 @@ test("Group 12 lifecycle plan lowers into validated QIR 2.6 metadata", () => {
 });
 
 test("QIR 2.6 rejects malformed project lifecycle metadata", () => {
-  const qir = compile(["⬢⃝()", "⬟()", "⬤()"].join("\\n"));
+  const qir = compile(["⬢⃝()", "⬟()", "⬤()"].join("\n"));
   const invalid = structuredClone(qir);
   invalid.project_lifecycle_v1.phases = ["build", "compile"];
   assert.ok(validateQIR(invalid).some(item =>
@@ -938,7 +938,7 @@ test("QIR 2.6 rejects malformed project lifecycle metadata", () => {
 });
 
 test("QIR lowering does not turn Group 12 lifecycle declarations into VM instructions", () => {
-  const qir = compile(["⬢⃝()", "⬟()", "⬤()"].join("\\n"));
+  const qir = compile(["⬢⃝()", "⬟()", "⬤()"].join("\n"));
   const instructions = qir.initializer.blocks.flatMap(block => block.instructions);
   assert.deepEqual(instructions.map(item => item.opcode), ["RETURN"]);
 });
