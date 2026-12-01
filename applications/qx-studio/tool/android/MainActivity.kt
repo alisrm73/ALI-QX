@@ -1,6 +1,5 @@
 package com.qxstudio.qx_studio
 
-import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -11,7 +10,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -60,9 +58,7 @@ class MainActivity : FlutterActivity() {
             false
         }
 
-        val granted = ContextCompat.checkSelfPermission(
-            this, "com.termux.permission.RUN_COMMAND"
-        ) == PackageManager.PERMISSION_GRANTED
+        val granted = checkSelfPermission("com.termux.permission.RUN_COMMAND") == PackageManager.PERMISSION_GRANTED
 
         val message = when {
             !installed -> "Termux غير مثبت"
@@ -157,7 +153,7 @@ class MainActivity : FlutterActivity() {
             val command = Intent().apply {
                 setClassName(termuxPackage, "com.termux.app.RunCommandService")
                 action = runCommandAction
-                putExtra("com.termux.RUN_COMMAND_PATH", "$PREFIX/bin/node")
+                putExtra("com.termux.RUN_COMMAND_PATH", "\$PREFIX/bin/node")
                 putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf(serverScriptPath))
                 putExtra("com.termux.RUN_COMMAND_WORKDIR", workingDirectory)
                 putExtra("com.termux.RUN_COMMAND_STDIN", requestJson + "\n")
