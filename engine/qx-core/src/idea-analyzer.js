@@ -68,6 +68,7 @@ function validateAnalysis(value) {
  */
 export async function analyzeProjectIdea({
   projectId,
+  target,
   idea,
   analyze,
   timeoutMs = DEFAULT_TIMEOUT_MS
@@ -117,6 +118,7 @@ export async function analyzeProjectIdea({
     const result = validateAnalysis(raw);
     const project = createProjectDraft({
       projectId: projectId.trim(),
+      ...(target === undefined ? {} : { target }),
       title: result.title,
       description: result.description,
       requirements: result.requirements,
