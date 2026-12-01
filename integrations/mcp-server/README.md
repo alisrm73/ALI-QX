@@ -1,0 +1,174 @@
+# جسر MCP لبيئات QX الاختيارية | QX Optional-Environment MCP Bridge
+
+## الحالة
+
+تنفيذ أولي لخادم MCP عبر STDIO، مع سجل موفّرات بيئة اختياري وأدوات QX التي تستدعي واجهات QX Core القائمة. يحتوي هذا الإصدار على موفّر Termux محلي اختياري لسجل المشاريع المعتمدة، ولا يحتوي على موفّر Workspace مدمج. لا يفتح وصولاً عاماً إلى نظام الملفات أو الصدفة.
+
+**آخر تحقق محلي مكتمل قبل حماية التسجيل المتزامن:** commit `249aabcd98f73d1e18c1ca0a6ec28adbda8c716c`؛ شغّل المالك `npm test` على Termux وكانت النتيجة **19/19 ناجحة و0 إخفاقات**. أضيف بعد ذلك قفل تسجيل حصري واختبار تسجيل متزامن عند حد 200 مشروع؛ لم تُشغّل الاختبارات على هذا التعديل بعد. لا تعتبر نتيجة 19/19 دليلاً على اجتياز التعديل الجديد، ولا دليلاً على اتصال ChatGPT.
+
+## المتطلبات
+
+- Node.js 22 أو أحدث.
+- تشغيل الحزمة من مسار المستودع كما هو، حتى يتمكن الاستيراد النسبي من الوصول إلى `engine/qx-core`.
+
+## تشغيل STDIO
+
+```bash
+cd integrations/mcp-server
+npm start
+```
+
+يبدأ وضع التشغيل المستقل دون موفّرات بيئة ما لم يحدد المستخدم متغير البيئة `ALI_QX_MCP_REGISTRY_DIR` بمسار مطلق لسجل Termux المحلي. عند تحديده يسجل موفّر Termux بقدرتي `project.list` و`project.open` فقط. يدعم بروتوكول MCP `2026-07-28` عبر `server/discover` وبيانات `_meta` المطلوبة لكل طلب، دون مصافحة `initialize`. لذلك يعرض أدوات MCP. من دون مسار سجل صريح لا يوجد موفّر مسجل. موفّر Termux لا يمنح صلاحية shell أو كتابة أو تشغيل اختبارات، ولا يفعّل الإصلاح؛ يظل ذلك معطلاً حتى يضيف مضيف موثوق القدرات اللازمة صراحةً.
+
+## تشغيل موفّر Termux المحلي
+
+أنشئ مجلداً مخصصاً للسجل داخل مساحة Termux الخاصة، ثم شغّل الخادم مع تحديد المسار المطلق عبر `ALI_QX_MCP_REGISTRY_DIR`. لا يقرأ الموفّر مجلد Download أو المنزل تلقائياً، ولا ينقل ملفات المشاريع.
+
+```bash
+mkdir -p "$HOME/.local/share/ali-qx/approved-projects"
+export ALI_QX_MCP_REGISTRY_DIR="$HOME/.local/share/ali-qx/approved-projects"
+cd integrations/mcp-server
+npm start
+```
+
+المسار الموصى به لربط التسجيل بدورة اعتماد QX هو `approveAndRegisterTermuxProject({ registryRoot, project, approvedDigest, approvalHost })` من `src/termux-provider.js`. يستقبل كائن المشروع بحالة `ready_for_review` وبصمته الدقيقة، ويتحقق أولاً من صلاحية انتقال QX عبر `approveProjectDraft` دون حفظ. بعد ذلك يمرر تفاصيل المشروع والبصمة إلى `approvalHost` الموثوق؛ يجب على المضيف عرض تفاصيل المشروع وانتظار موافقة بشرية صريحة، ثم إعادة `{ approved: true }` فقط عند الموافقة. عند الرفض لا يُكتب أي سجل. بعد الموافقة ينفذ المسار انتقال QX الفعلي إلى `approved` ثم يسجل النسخة المعتمدة.
+
+```js
+import { approveAndRegisterTermuxProject } from "./src/termux-provider.js";
+
+const registration = await approveAndRegisterTermuxProject({
+  registryRoot,
+  project: review.project,
+  approvedDigest: review.project.digest,
+  approvalHost: async request => {
+    // يجب أن يعرض المضيف تفاصيل request.project للمستخدم،
+    // وألا يعيد approved: true إلا بعد فعل موافقة صريح.
+    return await hostRequestExplicitApproval(request);
+  }
+});
+```
+
+`hostRequestExplicitApproval` مثال لواجهة المضيف التي يجب تنفيذها؛ ليست مضمّنة في الحزمة. تبقى `registerApprovedTermuxProject({ registryRoot, project })` دالة تسجيل منخفضة المستوى للمضيف الموثوق الذي أكمل اعتماد QX مسبقاً. تُخزن نسخة JSON محدودة من كائن QX المعتمد فقط، بملف صلاحياته `0600` وبصمة QX الأصلية. لا تُنسخ ملفات المشروع نفسها. يفرض السجل حدّ 200 مشروع عند التسجيل. لمنع تجاوز الحد عند تسجيل مشاريع بالتزامن، يستخدم التسجيل مجلداً حصرياً باسم `.registration.lock`؛ عملية واحدة فقط تفحص العدد وتكتب في كل مرة، وأي تسجيل متزامن آخر يفشل بالرمز `QX_TERMUX_REGISTRATION_BUSY` ويمكن إعادة المحاولة بعد انتهاء العملية الأولى. يتجاهل `listProjects` مجلد القفل المؤقت بعد التحقق من أنه مجلد حقيقي وليس رابطاً رمزياً. إذا توقفت العملية فجأة وبقي مجلد `.registration.lock`، يتوقف التسجيل اللاحق بأمان؛ افحص السجل وتأكد من عدم وجود عملية تسجيل نشطة قبل إزالة مجلد القفل يدوياً. لا يحذف الموفّر القفل المتروك تلقائياً حتى لا يزيل قفلاً تملكه عملية حية. داخل القفل، يرفض التسجيل استبدال سجل مشروع موجود باستخدام إنشاء حصري (`open` بوضع `wx`) بدلاً من hard links غير المتوافقة مع بعض بيئات Android/Termux. تُكتب البيانات وتُزامن قبل إغلاق الملف. إذا انقطعت العملية أثناء الكتابة فقد يبقى سجل غير مكتمل؛ يرفضه التحقق اللاحق ولا يستبدله تلقائياً، ويحتاج إلى إزالة يدوية بعد فحصه. كما تُنظّف ملفات الكتابة المؤقتة القديمة المتبقية من الإصدارات السابقة بعد مرور ساعة. إعادة التحقق تستخدم `assertProjectApproved` الموجود في QX Core. قرار الموافقة يأتي من callback المضيف الموثوق؛ هذا المسار لا يضيف توقيعاً تشفيرياً لهوية الشخص الذي وافق ولا يحتفظ بإثبات مستقل لهويته.
+
+## دمج الجسر داخل مضيف موثوق
+
+يستورد المضيف `createQXMCPServer` و`createQXStdioTransport` من `src/index.js`، ثم يمرر موفّرات البيئة التي أنشأها المضيف نفسه. خادم MCP يتبع إصدار 2026-07-28 عديم الحالة: لا يعتمد على اختيار مشروع سابق؛ يجب تمرير `providerId` و`projectId` في كل أداة تعمل على مشروع.
+
+```js
+import {
+  createQXMCPServer,
+  createQXStdioTransport
+} from "./src/index.js";
+
+const server = createQXMCPServer({
+  providers: [
+    {
+      id: "provider-id",
+      name: "Provider display name",
+      capabilities: ["project.list", "project.open"],
+      async listProjects() {
+        return [{ projectId: "approved-project", title: "Project title" }];
+      },
+      async openProject(projectId) {
+        // Return a QX-approved project context loaded and validated by the host.
+        // Include workspace/buildPlan/testCases/testCapabilities/testExecutors
+        // only when the provider can safely supply them.
+        return await hostOpenApprovedProject(projectId);
+      }
+    }
+  ],
+  approvalHost: async approvalRequest => {
+    // Show exact project, proposal, paths, modes, and file contents to the user.
+    // Return a signature only after an explicit human approval event.
+    // Keep the Ed25519 private key inside this trusted host.
+    return await trustedHumanApproval(approvalRequest);
+  }
+});
+
+createQXStdioTransport(server);
+```
+
+المثال يوضح عقد الدمج فقط؛ `hostOpenApprovedProject` و`trustedHumanApproval` يجب أن يوفّرهما التطبيق المضيف، وليستا جزءاً من الحزمة.
+
+## عقد موفّر البيئة
+
+كل موفّر يجب أن يكون كائناً عادياً يضم:
+
+- `id`: معرّفاً فريداً يطابق `^[a-z][a-z0-9._-]{0,79}$`.
+- `name`: اسماً وصفياً.
+- `capabilities`: قائمة القدرات التي ينفذها فعلياً.
+- `listProjects()`: يعيد بيانات وصفية محدودة للمشاريع.
+- `openProject(projectId)`: يفتح المشروع المحدد صراحةً ويعيد سياقاً يتضمن مشروع QX معتمداً. موفّر Termux المحلي يعيد المشروع المعتمد من السجل فقط.
+
+قد يحتوي سياق المشروع على:
+
+- `project`: كائن مشروع QX معتمد، ويعاد التحقق من اعتماده وبصمته عند الاختيار.
+- `workspace`: مقبض Workspace أنشأه QX Core؛ مطلوب للإصلاح المصرّح.
+- `buildPlan`, `testCases`, `testCapabilities`, `testExecutors`: مطلوبة فقط عند إتاحة تشغيل الاختبارات الذكية.
+
+لا يشترط وجود Workspace أو Termux. يستطيع المضيف تسجيل أي عدد من الموفّرات المتوافقة. لا يمنح سجل الموفّرات صلاحية shell عامة؛ أي قدرة إضافية يجب أن تكون عملية محددة يعلنها الموفّر ويطبقها المضيف.
+
+## أدوات MCP
+
+كل استدعاء يتعامل مع مشروع يرسل `providerId` و`projectId` صراحةً؛ `qx_project_select` لا ينشئ جلسة أو اختياراً محفوظاً.
+
+- `qx_environment_list`: عرض الموفّرات والقدرات.
+- `qx_project_list`: عرض مشاريع موفّر محدد.
+- `qx_project_select`: التحقق من مشروع معتمد صراحةً؛ لا ينشئ جلسة أو اختياراً مستمراً، ويجب تمرير `providerId` و`projectId` مجدداً في كل أداة لاحقة.
+- `qx_project_diagnose`: تحويل خطأ قائم إلى سجل تشخيص QX؛ لا يفحص الملفات تلقائياً.
+- `qx_repair_propose`: إنشاء اقتراح إصلاح للقراءة فقط.
+- `qx_repair_preview`: التحقق من مجموعة التغييرات الدقيقة وعرضها وبصمتها؛ لا يكتب ولا يطلب موافقة.
+- `qx_smart_test`: تشغيل مشغّل اختبارات QX عبر executors موثوقة يمررها الموفّر.
+- `qx_repair_execute`: يعرض التغييرات الدقيقة على مضيف الموافقة الموثوق، ويطلب توقيع Ed25519، ثم ينفذ التفويض أحادي الاستخدام عبر QX Core.
+
+## حالة البروتوكول
+
+- الإصدار المدعوم: `2026-07-28` فقط.
+- `server/discover` إلزامي ومدعوم.
+- كل طلب يتطلب `io.modelcontextprotocol/protocolVersion` و`io.modelcontextprotocol/clientCapabilities` داخل `params._meta`.
+- لا توجد جلسات MCP ولا حالة مشروع مخفية بين الطلبات.
+
+## حدود الأمان
+
+- لا موفّر افتراضي ولا وصول افتراضي إلى الملفات أو shell.
+- لا قبول لمشروع غير معتمد أو بصمة مشروع غير مطابقة.
+- لا تنفيذ للإصلاح إذا لم يُحقن `approvalHost` موثوق.
+- المضيف وحده يحتفظ بالمفتاح الخاص ويوقّع بعد موافقة بشرية صريحة؛ MCP لا ينشئ موافقة بشرية ولا يتجاوزها.
+- التغييرات يجب أن تطابق مسارات الاقتراح وترتيبها ومحتواها تماماً.
+- التفويض قصير العمر وأحادي الاستخدام داخل QX Core.
+- لا إعادة تلقائية لعملية كتابة فاشلة أو جزئية.
+- لا أوامر shell اعتباطية ولا وصول إلى ملفات خارج المشروع.
+- لا توجد أدوات MCP للتسليم أو التصدير أو الرفع أو النشر؛ البند 14 مستثنى.
+- نقل STDIO محلي فقط في هذا الإصدار؛ لا HTTP أو SSE.
+
+## اتصال ChatGPT: المتطلبات والحدود
+
+هذا الخادم المحلي عبر STDIO ليس متصلاً تلقائياً بـChatGPT. اتصال MCP مخصص داخل ChatGPT يتطلب مساحة عمل مدعومة على الويب وصلاحية إضافة خادم MCP. تطبيق ChatGPT على الهاتف لا يدعم إضافة خوادم MCP مخصصة حالياً.
+
+يمكن تقنياً إبقاء الخادم محلياً واستخدام Secure MCP Tunnel بدلاً من فتح منفذ عام، لكن النفق يحتاج إعداداً في OpenAI Platform ومفتاح تشغيل للنفق؛ لذلك لا يحقق شرط الاستقلال المجاني ومفتوح المصدر بالكامل. لا تشغّل نفقاً ولا تنشر endpoint عاماً دون قرار صريح من المالك.
+
+**قرار المالك الحالي:** المجانية فقط. يُستبعد Secure MCP Tunnel وأي خدمة أو اشتراك مدفوع أو مغلق إلزامي. لا endpoint عام ولا نفق مدفوع. يظل ربط ChatGPT الرسمي مؤجلاً إلى أن يتوفر مسار مجاني فعلي ومتوافق مع متطلبات الأمان؛ لا يُعد هذا تأجيلاً لبقية تنفيذ MCP المحلي المفتوح المصدر.
+
+حتى اعتماد مسار متوافق مع قيود المشروع، حالة الاتصال هي **غير منفذ**. لا تعتبر اختبارات STDIO أو Termux دليلاً على اتصال ChatGPT. معيار الإغلاق هو ظهور أدوات ALI-QX في عميل ChatGPT مدعوم ثم نجاح استدعاء فعلي موثق.
+
+### فصل موافقتين مختلفتين
+
+- `approveAndRegisterTermuxProject`: callback المضيف يعيد `{ approved: true }` بعد موافقة بشرية صريحة لتسجيل مشروع QX؛ هذا المسار لا ينتج توقيعاً تشفيرياً لهوية الموافق.
+- `qx_repair_execute`: مضيف إصلاح موثوق منفصل يعرض التغييرات الدقيقة ويعيد توقيع Ed25519 للتحدي؛ المفتاح الخاص يبقى لدى المضيف. لا تخلط بين callback التسجيل ومضيف توقيع الإصلاح.
+
+## الاختبارات
+
+```bash
+npm test
+```
+
+الاختبارات تغطي سجل الموفّرات الاختياري، ومسار اعتماد QX وتسجيل Termux (الموافقة والرفض والبصمة الدقيقة)، وقراءة السجل والتحقق من الاعتماد ورفض الروابط الرمزية، وتشخيص QX، واقتراح الإصلاح ومعاينته للقراءة فقط، ورفض التنفيذ عند غياب مضيف الموافقة الموثوق، واكتشاف MCP الحديث والتحقق من بيانات كل طلب.
+
+## ما لم يُنفذ بعد
+
+- موفّر Workspace فعلي.
+- موفّرات أخرى.
+- تكامل المضيف الموثوق لعرض الموافقة وتوقيع challenge.
+- اختبار تكامل فعلي بين ChatGPT ومضيف بيئة Android/Termux.
+
+هذه حدود تنفيذية صريحة، ولا تعتبر وظائف مكتملة بمجرد وجود عقد الموفّر.
