@@ -81,11 +81,14 @@ export function generateQXSourceFromProject(project, options = {}) {
   const expectedKeys = [
     "approval", "dataRequirements", "description", "digest", "integrationRequirements",
     "openQuestions", "pages", "projectId", "requirements", "revision", "schemaVersion",
-    "status", "title"
+    "status", "target", "title"
   ];
   assertExactKeys(project, expectedKeys, "Approved project manifest");
 
   assertProjectApproved(project, { expectedDigest: options.expectedProjectDigest });
+  if (project.target !== "web") {
+    fail("QX_PROJECT_GENERATION_TARGET_UNSUPPORTED", "The current source generator supports approved Web projects only");
+  }
 
   if (!Array.isArray(project.pages) || project.pages.length === 0 ||
       typeof project.title !== "string" || project.title.trim().length === 0 ||
