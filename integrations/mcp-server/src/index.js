@@ -357,6 +357,13 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
           args.changes.length < 1 || args.changes.length > MAX_CHANGES) {
         fail("QX_MCP_INPUT_INVALID", "A repair proposal and 1–20 exact changes are required");
       }
+      if (args.proposal.projectDigest !== selected.context.project.digest ||
+          args.proposal.status !== "proposed" ||
+          args.proposal.application !== "not_applied" ||
+          typeof args.proposal.id !== "string" ||
+          !/^qxrepair:[a-f0-9]{64}$/.test(args.proposal.id)) {
+        fail("QX_MCP_REPAIR_PROPOSAL_MISMATCH", "Repair proposal is stale or does not belong to the selected project");
+      }
       const paths = args.proposal.changes?.map(change => change.filePath);
       if (!Array.isArray(paths) || paths.length !== args.changes.length ||
           args.changes.some((change, index) => change.relativePath !== paths[index])) {
