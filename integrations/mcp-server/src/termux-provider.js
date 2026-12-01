@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
-import { lstat, link, open, readdir, realpath, unlink } from "node:fs/promises";
+import { lstat, open, readdir, realpath, unlink } from "node:fs/promises";
 import path from "node:path";
 import { approveProjectDraft, assertProjectApproved } from "../../../engine/qx-core/src/index.js";
 
@@ -137,16 +137,19 @@ export async function registerApprovedTermuxProject({ registryRoot, project } = 
     fail("QX_TERMUX_RECORD_TOO_LARGE", "Approved project record exceeds the 256 KiB limit");
   }
 
-  const temporary = path.join(root, "." + fileName + "." + randomUUID() + ".tmp");
+  // Create the destination with O_EXCL ("wx") so an existing record can
+  // never be replaced. Android/Termux storage may reject hard links, so the
+  // record is written through this exclusively-created file handle instead.
+  // Keep the handle open until the complete record is synced.
   let handle;
+  let createdInfo;
   try {
-    handle = await open(temporary, "wx", 0o600);
+    handle = await open(target, "wx", 0o600);
+    createdInfo = await handle.stat();
     await handle.writeFile(bytes);
     await handle.sync();
     await handle.close();
     handle = null;
-    await link(temporary, target);
-    await unlink(temporary).catch(() => {});
     return Object.freeze({
       projectId: project.projectId,
       projectDigest: project.digest,
@@ -154,7 +157,20 @@ export async function registerApprovedTermuxProject({ registryRoot, project } = 
     });
   } catch (error) {
     await handle?.close().catch(() => {});
-    await unlink(temporary).catch(() => {});
+    // Remove only the exact file this invocation created. If the process is
+    // interrupted before cleanup, the incomplete record remains fail-closed
+    // and cannot be overwritten by a later registration attempt.
+    if (createdInfo) {
+      try {
+        const current = await lstat(target);
+        if (current.isFile() && current.dev === createdInfo.dev &&
+            current.ino === createdInfo.ino) {
+          await unlink(target);
+        }
+      } catch (cleanupError) {
+        if (cleanupError.code !== "ENOENT") throw cleanupError;
+      }
+    }
     throw error;
   }
 }
