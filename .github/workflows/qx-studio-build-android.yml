@@ -1,4 +1,4 @@
-name: QX Studio - Build Android APK (manual)
+name: QX Studio - Build Android APK and Termux MCP Bridge
 
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: applications/qx-studio
