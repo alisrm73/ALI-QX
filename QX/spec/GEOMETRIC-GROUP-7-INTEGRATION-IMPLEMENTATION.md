@@ -57,9 +57,11 @@ These require explicit contract definitions before implementation.
 
 ## Verification evidence
 
-- Parser and Group 7 focused tests previously passed: 15/15.
-- Group 7 integration tests after adding independent LINK/BIND cases: 11/11.
-- Full suite must be run after these final changes; its result is recorded in the commit-time execution report.
+- Parser and Group 7 focused tests: **15/15 PASS**.
+- Group 7 integration tests after adding independent LINK/BIND cases: **11/11 PASS**.
+- Historical full qx-core suite: **569/569 PASS**, including `group-7-integration-definitions.test.js`; duration `9035.86884 ms`.
+- The full-suite output did not capture the tested commit SHA or Node.js version. Neither is inferred.
+- These are owner-supplied historical results. No test was rerun for this documentation reconciliation.
 
 ## Completion boundary
 

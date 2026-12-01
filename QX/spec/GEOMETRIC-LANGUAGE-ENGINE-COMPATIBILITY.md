@@ -124,5 +124,6 @@ Grammar V1 معتمدة وموجودة في Parser، وتنتج العقد ال�
 - Group 8 remains declarative security metadata; no authentication, encryption, or access enforcement.
 - Both groups emit QIR 2.2 metadata and do not generate runtime instructions beyond the initializer RETURN.
 - VM and backend runtime execution remain outside the approved scope.
-- Focused tests: node --test test/group-7-integration-definitions.test.js test/group-8-security-definitions.test.js
-- Result: PASS. See the test output produced during this commit session.
+- Group 7 focused evidence: parser/Group 7 tests 15/15; `node --test test/group-7-integration-definitions.test.js` 11/11; historical full qx-core suite 569/569 (duration 9035.86884 ms). The full-suite output omitted tested SHA and Node.js version.
+- Group 8 focused evidence remains recorded separately in the Group 8 implementation record and contract matrix.
+- Result: PASS within the metadata-only boundaries; no runtime behavior is inferred. No new test run is claimed by this documentation update.

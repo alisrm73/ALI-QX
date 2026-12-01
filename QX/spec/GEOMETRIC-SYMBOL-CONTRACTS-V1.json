@@ -2820,7 +2820,7 @@
         "qir": "METADATA_ONLY",
         "vm": "NOT_DESIGNED",
         "backend": "NOT_DESIGNED",
-        "tests": "FOCUSED_GROUP_TESTS_PASS"
+        "tests": "PASS_PARSER_GROUP7_TESTS_15_OF_15; PASS_GROUP7_INTEGRATION_TESTS_11_OF_11; HISTORICAL_FULL_QX_CORE_SUITE_PASS_569_OF_569_TESTED_COMMIT_AND_NODE_VERSION_NOT_CAPTURED"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -2886,7 +2886,7 @@
         "qir": "METADATA_ONLY",
         "vm": "NOT_DESIGNED",
         "backend": "NOT_DESIGNED",
-        "tests": "FOCUSED_GROUP_TESTS_PASS"
+        "tests": "PASS_PARSER_GROUP7_TESTS_15_OF_15; PASS_GROUP7_INTEGRATION_TESTS_11_OF_11; HISTORICAL_FULL_QX_CORE_SUITE_PASS_569_OF_569_TESTED_COMMIT_AND_NODE_VERSION_NOT_CAPTURED"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -2952,7 +2952,7 @@
         "qir": "METADATA_ONLY",
         "vm": "NOT_DESIGNED",
         "backend": "NOT_DESIGNED",
-        "tests": "FOCUSED_GROUP_TESTS_PASS"
+        "tests": "PASS_PARSER_GROUP7_TESTS_15_OF_15; PASS_GROUP7_INTEGRATION_TESTS_11_OF_11; HISTORICAL_FULL_QX_CORE_SUITE_PASS_569_OF_569_TESTED_COMMIT_AND_NODE_VERSION_NOT_CAPTURED"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -3018,7 +3018,7 @@
         "qir": "METADATA_ONLY",
         "vm": "NOT_DESIGNED",
         "backend": "NOT_DESIGNED",
-        "tests": "FOCUSED_GROUP_TESTS_PASS"
+        "tests": "PASS_PARSER_GROUP7_TESTS_15_OF_15; PASS_GROUP7_INTEGRATION_TESTS_11_OF_11; HISTORICAL_FULL_QX_CORE_SUITE_PASS_569_OF_569_TESTED_COMMIT_AND_NODE_VERSION_NOT_CAPTURED"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -3084,7 +3084,7 @@
         "qir": "METADATA_ONLY",
         "vm": "NOT_DESIGNED",
         "backend": "NOT_DESIGNED",
-        "tests": "FOCUSED_GROUP_TESTS_PASS"
+        "tests": "PASS_PARSER_GROUP7_TESTS_15_OF_15; PASS_GROUP7_INTEGRATION_TESTS_11_OF_11; HISTORICAL_FULL_QX_CORE_SUITE_PASS_569_OF_569_TESTED_COMMIT_AND_NODE_VERSION_NOT_CAPTURED"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -3150,7 +3150,7 @@
         "qir": "METADATA_ONLY",
         "vm": "NOT_DESIGNED",
         "backend": "NOT_DESIGNED",
-        "tests": "FOCUSED_GROUP_TESTS_PASS"
+        "tests": "PASS_PARSER_GROUP7_TESTS_15_OF_15; PASS_GROUP7_INTEGRATION_TESTS_11_OF_11; HISTORICAL_FULL_QX_CORE_SUITE_PASS_569_OF_569_TESTED_COMMIT_AND_NODE_VERSION_NOT_CAPTURED"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
