@@ -12,6 +12,9 @@ import {
 import { createBuildPlan } from "../src/build-plan.js";
 import { createBuildOrchestrator } from "../src/build-orchestrator.js";
 import { createAndroidBuildAdapter } from "../src/android-build-adapter.js";
+import { createProjectLifecycleHost } from "../src/project-lifecycle-host.js";
+import { compileQXSource } from "../src/web-backend.js";
+import { runQIRAsync } from "../src/vm.js";
 
 async function fixture(t, suffix) {
   const temp = await fs.mkdtemp(
@@ -268,4 +271,85 @@ test("Android APK build failure prevents version creation", async t => {
 
   assert.equal(typeof normalAdapter.compile, "function");
   assert.equal(typeof failingAdapter.build, "function");
+});
+
+
+test("Android VM lifecycle delegates all five phases through the approved host", async t => {
+  const state = await fixture(t, "vm-lifecycle-success");
+  const orchestrator = createBuildOrchestrator({
+    adapters: { android: state.adapter }
+  });
+  const projectLifecycleHost = createProjectLifecycleHost({
+    orchestrator,
+    project: state.project,
+    buildPlan: state.buildPlan
+  });
+  const qir = compileQXSource([
+    "⬢⃝()",
+    "⬟()",
+    "⬤()",
+    "⬣⃝()",
+    "⬦()"
+  ].join("\n"));
+
+  const vmResult = await runQIRAsync(qir, { projectLifecycleHost });
+
+  assert.deepEqual(vmResult.projectLifecycle.completedPhases, [
+    "compile",
+    "build",
+    "run",
+    "package",
+    "version"
+  ]);
+  assert.equal(
+    vmResult.projectLifecycle.projectDigest,
+    state.project.digest
+  );
+  assert.equal(
+    vmResult.projectLifecycle.buildPlanDigest,
+    state.buildPlan.digest
+  );
+  assert.equal(vmResult.projectLifecycle.sourceLocations.length, 5);
+  assert.equal(vmResult.projectLifecycle.target, "android");
+  assert.equal(vmResult.projectLifecycle.results.build.format,
+    "QX_ANDROID_PROJECT_V1");
+  assert.equal(vmResult.projectLifecycle.results.package.status, "ready");
+  assert.match(
+    vmResult.projectLifecycle.results.version.versionId,
+    /^qxv1-android-/
+  );
+  assert.equal(state.calls.writes, 1);
+  assert.equal(state.calls.builds, 1);
+  assert.equal(
+    vmResult.projectLifecycle.completedPhases.includes("deploy"),
+    false
+  );
+});
+
+test("Android VM lifecycle rejects DEPLOY without host authorization before side effects", async t => {
+  const state = await fixture(t, "vm-lifecycle-deploy-denied");
+  const orchestrator = createBuildOrchestrator({
+    adapters: { android: state.adapter }
+  });
+  const projectLifecycleHost = createProjectLifecycleHost({
+    orchestrator,
+    project: state.project,
+    buildPlan: state.buildPlan
+  });
+  const qir = compileQXSource([
+    "⬢⃝()",
+    "⬟()",
+    "⬤()",
+    "⬣⃝()",
+    "⬦()",
+    "⬥()"
+  ].join("\n"));
+
+  await assert.rejects(
+    runQIRAsync(qir, { projectLifecycleHost }),
+    error => error.code === "QX_BUILD_DEPLOY_NOT_AUTHORIZED"
+  );
+
+  assert.equal(state.calls.writes, 0);
+  assert.equal(state.calls.builds, 0);
 });
