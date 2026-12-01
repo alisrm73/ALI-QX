@@ -86,8 +86,8 @@ export function generateQXSourceFromProject(project, options = {}) {
   assertExactKeys(project, expectedKeys, "Approved project manifest");
 
   assertProjectApproved(project, { expectedDigest: options.expectedProjectDigest });
-  if (project.target !== "web") {
-    fail("QX_PROJECT_GENERATION_TARGET_UNSUPPORTED", "The current source generator supports approved Web projects only");
+  if (project.target !== "web" && project.target !== "android") {
+    fail("QX_PROJECT_GENERATION_TARGET_UNSUPPORTED", "Source generation requires an approved Web or Android project");
   }
 
   if (!Array.isArray(project.pages) || project.pages.length === 0 ||
