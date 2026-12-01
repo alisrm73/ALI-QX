@@ -19,6 +19,7 @@ async function fixture(t) {
   await fs.mkdir(path.join(root, "dist"));
   const draft = createProjectDraft({
     projectId: "coverage-demo",
+    target: "web",
     title: "Coverage Demo",
     description: "A generated static website",
     requirements: ["Display the project overview"],
