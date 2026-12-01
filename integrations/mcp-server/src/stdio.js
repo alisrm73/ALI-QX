@@ -1,9 +1,13 @@
 import { createQXMCPServer } from "./index.js";
+import { createTermuxProjectProvider } from "./termux-provider.js";
 import { createQXStdioTransport } from "./stdio-transport.js";
 
-// Standalone mode intentionally starts without environment providers or a
-// trusted approval host. A desktop/mobile host must inject those explicitly
-// when embedding createQXMCPServer(); no filesystem or shell access is granted
-// merely by starting this process.
-const server = createQXMCPServer();
+// Termux is opt-in. The registry directory is an explicit user-selected path;
+// no default home, Downloads, or whole-device directory is scanned.
+const registryRoot = process.env.ALI_QX_MCP_REGISTRY_DIR;
+const providers = registryRoot
+  ? [createTermuxProjectProvider({ registryRoot })]
+  : [];
+
+const server = createQXMCPServer({ providers });
 createQXStdioTransport(server);
