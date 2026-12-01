@@ -1,10 +1,12 @@
-# Group 11 — Errors & Diagnostics: Executable Contracts V1 Proposal
+# Group 11 — Errors & Diagnostics: Approved Executable Contracts V1
 
-**Status:** IMPLEMENTED — VERIFIED (2026-11-30)
+**Status:** IMPLEMENTED — VERIFIED — MERGED TO MAIN (2026-12-01)  
 **Approval:** Owner approval received 2026-11-30; the six signatures and EXCEPTION/RECOVER structure are approved as written.  
 **Repository:** `alisrm73/ALI-QX`  
-**Target branch:** `audit/group-11-errors-diagnostics`  
+**Implementation branch:** `audit/group-11-errors-diagnostics`  
 **Baseline:** `main` at `8e62e228b8b8a6059201560bc53d03480e1741b5`  
+**Verified source commit:** `327950fb5fecb3f0e194a3fe0b011b75e28185cd`  
+**Merged PR:** [#87](https://github.com/alisrm73/ALI-QX/pull/87) — merge commit `0506f32a198c63e569a2c4e3bd6baf0c0358a946`  
 **Scope:** Group 11 only — WARNING, ERROR, RECOVER, DEBUG, EXCEPTION, LOG.  
 **Protected invariants:** The 72 glyphs, constitutional names, Unicode sequences, and Grammar V1 baseline are unchanged. Existing Project Diagnostics/Repair APIs remain separate and are reused only at the integration boundary.
 
@@ -20,13 +22,13 @@ The current engine already provides:
 
 These are existing capabilities, not Group 11 language-symbol implementations. The new group must not duplicate or replace them.
 
-## 2. Proposed language-level model
+## 2. Approved language-level model
 
 Group 11 is a language-level diagnostic and exception-control layer over the existing compiler/runtime error model.
 
 ### 2.1 WARNING — `⚠`
 
-**Proposed signature:** `⚠(message: TXT)`  
+**Signature:** `⚠(message: TXT)`  
 **Position:** statement; module, function, or permitted control-flow block.  
 **Body:** forbidden.  
 **Effect:** append a non-fatal warning diagnostic with the current source location and continue execution.  
@@ -34,7 +36,7 @@ Group 11 is a language-level diagnostic and exception-control layer over the exi
 
 ### 2.2 ERROR — `⛔`
 
-**Proposed signature:** `⛔(code: TXT, message: TXT)`  
+**Signature:** `⛔(code: TXT, message: TXT)`  
 **Position:** statement; module or function execution body.  
 **Body:** forbidden.  
 **Effect:** raise a language-originated, recoverable QX exception carrying the explicit code, message, and source location. The nearest enclosing EXCEPTION boundary may handle it through RECOVER. If no matching boundary exists, it propagates to the host as a QX runtime failure and halts the current execution.  
@@ -42,7 +44,7 @@ Group 11 is a language-level diagnostic and exception-control layer over the exi
 
 ### 2.3 EXCEPTION — `⛓️‍💥`
 
-**Proposed signature:** `⛓️‍💥() { protected statements; ⛑(error) { recovery statements } }`  
+**Signature:** `⛓️‍💥() { protected statements; ⛑(error) { recovery statements } }`  
 **Position:** statement; module or function execution body.  
 **Arguments:** none.  
 **Body:** required. It contains protected statements followed by exactly one final RECOVER clause.  
@@ -62,47 +64,47 @@ Group 11 is a language-level diagnostic and exception-control layer over the exi
 **Proposed signature:** `⛒(message: TXT)`  
 **Position:** statement; module or function execution body.  
 **Body:** forbidden.  
-**Effect:** emit a debug diagnostic only when the host explicitly enables debug mode. With debug mode disabled, it is a no-op and must not evaluate or serialize additional diagnostic payloads beyond what is necessary to preserve language evaluation rules.  
-**Boundary:** no console access, filesystem access, network access, or implicit host introspection.
+**Effect:** emit a debug diagnostic only when debug mode is explicitly enabled. With debug mode disabled, no diagnostic event is appended; the message expression is still evaluated according to normal language evaluation rules before the diagnostic instruction.  
+**Boundary:** the VM uses its explicit `debugEnabled` option; the generated browser runtime checks `window.__QX_DEBUG_ENABLED__ === true`. No console access, filesystem access, network access, or implicit host introspection.
 
 ### 2.6 LOG — `⛕`
 
 **Proposed signature:** `⛕(message: TXT, fields: RECORD?)`  
 **Position:** statement; module or function execution body.  
 **Body:** forbidden.  
-**Effect:** emit a structured informational log event through the runtime diagnostic channel. The optional RECORD is limited to bounded scalar values (TXT, NUM, BOOL, NULL); nested objects and executable values are rejected.  
-**Security:** no automatic serialization of arbitrary objects; no host paths, credentials, tokens, secrets, or environment data. No console, filesystem, or network sink is enabled implicitly.
+**Effect:** emit a structured informational log event through the runtime diagnostic channel. The optional RECORD is limited to scalar values (TXT, NUM, BOOL, NULL); nested objects and executable values are rejected.  
+**Security boundary:** no automatic serialization of arbitrary objects and no implicit console, filesystem, network, or external logging sink. The engine does not inspect string contents or guarantee content-based redaction of paths, credentials, tokens, or secrets; programs must not pass sensitive values to LOG.
 
 ## 3. Shared diagnostic envelope
 
-All Group 11 runtime events use a common immutable record:
+All Group 11 runtime events use the same bounded diagnostic record shape (the VM freezes its diagnostic records; the browser result channel does not promise object immutability):
 - `kind`: WARNING | DEBUG | LOG | ERROR
 - `code`: explicit code for ERROR; null otherwise
 - `message`: bounded TXT
 - `location`: source line/column/offset when present; never invented
 - `function`: QX function name when available
-- `handled`: true only when an ERROR was caught by RECOVER
+- `handled`: runtime handler-state metadata set when RAISE executes; it indicates an active handler in the current execution frame and is not a guarantee that recovery completed successfully
 
-The envelope must be bounded, deterministic where practical, and must not include stack traces or arbitrary host objects. Product-level project diagnostics may normalize these events through the existing API; Group 11 does not call project repair or mutate project files.
+The record must be bounded and must not include stack traces or arbitrary host objects. RECOVER exposes only `code`, `message`, and `location`; nested location access is restricted to `line`, `column`, and `offset`. Product-level project diagnostics may normalize these events through the existing API; Group 11 does not call project repair or mutate project files.
 
 ## 4. AST and source-location contract
 
 - Preserve the original `GeometricStatement` and exact glyph metadata.
-- Add dedicated semantic AST forms for WARNING, ERROR, EXCEPTION, RECOVER, DEBUG, and LOG only after approval.
+- The non-mutating AST adapter maps the six symbols to `WarningStatement`, `ErrorStatement`, `ExceptionStatement`, `RecoverClause`, `DebugStatement`, and `LogStatement`, preserving the original glyph and source metadata.
 - Preserve source locations for each symbol and each nested statement.
 - EXCEPTION owns a protected body and one final RECOVER handler; RECOVER is not lowered as an ordinary executable child of the protected body.
 - No parser grammar rewrite is proposed. The generic invocation and nested-block syntax in Grammar V1 is sufficient for the proposed structure; any need to change Grammar V1 must be raised separately before implementation.
 
-## 5. QIR / VM / Web proposal
+## 5. Implemented QIR / VM / Web contract
 
-- Introduce a versioned QIR 2.5 extension only if required by the approved lowering design; existing QIR 1.x–2.4 modules must remain byte-for-byte compatible in their declared version and behavior.
-- Candidate QIR capabilities: bounded diagnostic emission, language exception raise, and lexical handler push/pop with explicit handler targets. Exact opcode names and operands are intentionally deferred until the executable contract is approved.
+- Group 11 selects QIR 2.5; existing QIR 1.x–2.4 modules retain their declared version and behavior.
+- Implemented opcodes: `DIAGNOSTIC` for WARNING/DEBUG/LOG, `RAISE` for ERROR, and `TRY_PUSH` / `TRY_POP` for EXCEPTION/RECOVER lexical handler control flow. QIR validation checks version, operand schemas, RECORD error binding, handler targets, and recovery field access.
 - VM execution must expose diagnostics through an explicit result/host channel, not global console output.
 - VM exception handling catches only the language exception type created by ERROR. It must not convert internal VM/host errors into recoverable language exceptions.
-- Browser execution uses a bounded in-page diagnostic channel and safe text rendering. No console, network, filesystem, or host introspection is added.
+- Browser execution uses a bounded in-page diagnostic channel and safe text rendering with `textContent`. DEBUG emission requires `window.__QX_DEBUG_ENABLED__ === true`. No console, network, filesystem, or host introspection is added.
 - No changes to Group 9 IO host permissions or Group 10 event dispatch semantics.
 
-## 6. Required verification
+## 6. Verification coverage and result
 
 1. Exact lexer identity for all six glyphs, including the multi-code-point EXCEPTION sequence.
 2. AST preservation and source locations for valid and malformed Group 11 statements.
@@ -115,9 +117,9 @@ The envelope must be bounded, deterministic where practical, and must not includ
 9. Web output uses safe text rendering and does not expose host internals.
 10. Cross-group regressions for Groups 1–10 remain unchanged.
 
-## 7. Decisions requiring owner approval
+## 7. Approved decisions
 
-The recommended model above deliberately separates:
+The approved V1 model deliberately separates:
 - WARNING: non-fatal diagnostic.
 - ERROR: explicit language-level exception raise.
 - EXCEPTION: lexical protected boundary.
@@ -132,7 +134,7 @@ The recommended model above deliberately separates:
 - No changes to the constitutional glyphs, names, or Unicode sequences.
 - No replacement of `QXLexError`, `QXParseError`, `QXVMError`, `QXWebBuildError`, or Project Diagnostics.
 - No automatic repair, file mutation, deployment, external logging, or network calls.
-- No merge to `main`, release, or publication.
+- No automatic content-based secret redaction is claimed; LOG callers remain responsible for excluding sensitive values.
 
 
 ## 9. Implementation and verification record
@@ -140,17 +142,18 @@ The recommended model above deliberately separates:
 **Implementation branch:** `audit/group-11-errors-diagnostics`  
 **Verified source commit:** `327950fb5fecb3f0e194a3fe0b011b75e28185cd`  
 **Implementation commits:** `3b0deab4226d8c1b10717dd6aae06d0a9ea2fe95`, `515f60813fc14a58fe29a2aa6accf03180cb79a5`, `6625b4782de0d4d262bf645ae97e397f7970b253`, `327950fb5fecb3f0e194a3fe0b011b75e28185cd`.
+**Merge record:** PR #87 merged into `main` using Merge; merge commit `0506f32a198c63e569a2c4e3bd6baf0c0358a946`. The verified source commit is an ancestor of that merge commit.
 
 ### 9.1 Verified test evidence
 
-- Environment: Termux; command: `node --test` from `engine/qx-core`.
-- Result on the verified source commit: **642 tests passed, 0 failed, 0 cancelled, 0 skipped, 0 todo**.
+- Environment: Termux on Android; Node.js `v24.22.3`; command: `node --test` from `engine/qx-core`.
+- Result on verified source commit `327950fb5fecb3f0e194a3fe0b011b75e28185cd`: **642 tests passed, 0 failed, 0 cancelled, 0 skipped, 0 todo**.
 - Duration: **10626.156262 ms**.
 - Syntax checks on the same source commit completed without errors:
   - `node --check src/parser.js`
   - `node --check src/qir.js`
-- The full suite includes Group 11 VM diagnostics and language exception recovery, propagation to the nearest EXCEPTION handler, generated browser runtime, and QIR 2.5 Web asset generation.
-- The full suite also exercised existing QX Core regression tests. This is local Termux evidence; no GitHub Actions/CI success is claimed.
+- The full suite includes Group 11 VM diagnostics and language exception recovery, nearest EXCEPTION-handler propagation, generated browser runtime, and QIR 2.5 Web asset generation through the existing AST, Semantic Analyzer, QIR, VM, and Web Backend test files.
+- No separate focused-only Group 11 pass count is claimed. This is local Termux evidence; PR #87 has no GitHub Actions check runs, so no CI success is claimed.
 
 ### 9.2 Implementation boundary and release state
 
@@ -158,5 +161,5 @@ The recommended model above deliberately separates:
 - The parser preserves the qualified-command call requirement while supporting RECOVER record field access.
 - QIR version selection preserves the Group 9 IO_CALL version path and assigns QIR 2.5 to Group 11.
 - No changes were made to the 72 constitutional glyph identities, names, Unicode sequences, or Grammar V1 baseline.
-- **Group 11 status: IMPLEMENTED — VERIFIED.**
-- PR #87 remains Draft. No merge to `main`, release, or publication was performed or authorized.
+- **Group 11 status: IMPLEMENTED — VERIFIED — MERGED.**
+- PR #87 is closed and merged into `main`; merge commit `0506f32a198c63e569a2c4e3bd6baf0c0358a946`.
