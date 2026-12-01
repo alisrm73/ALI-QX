@@ -66,9 +66,9 @@ export async function runProjectBuildWorkflow({
   changedArtifactIds = [],
   requirementCoverage,
   lifecycleArtifacts
-  requirementCoverage
 } = {}) {
   assertProjectApproved(project, { expectedDigest: expectedProjectDigest });
+  assertBuildPlanForProject(project, buildPlan);
   if (!workspace || typeof workspace !== "object") {
     fail("QX_WORKSPACE_CONFIG_INVALID", "An opened project workspace is required");
   }
@@ -135,9 +135,9 @@ export async function runProjectBuildWorkflow({
       uiLock: generated.uiLock
     });
   }
-  const generated = generateQXSourceFromProject(project, {
-    expectedProjectDigest
-  });
+  const writes = [];
+  const fileDigests = {};
+  for (const output of OUTPUTS) {
     const content = webProject.files[output.file];
     if (typeof content !== "string") {
       fail("QX_PROJECT_WORKFLOW_BUILD_INVALID", "Web backend did not produce the expected " + output.file + " asset");
