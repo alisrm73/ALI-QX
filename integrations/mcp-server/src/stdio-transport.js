@@ -17,7 +17,7 @@ function rpcError(id, code, message, data) {
 
 function validRequestId(id) {
   return (typeof id === "string" && id.length > 0) ||
-    (Number.isSafeInteger(id) && id >= 0);
+    Number.isSafeInteger(id);
 }
 
 function isPlainObject(value) {
@@ -69,7 +69,7 @@ export function createQXStdioTransport(server, {
     const hasId = Object.hasOwn(message, "id");
     const id = hasId ? message.id : undefined;
     if (hasId && !validRequestId(id)) {
-      writeMessage(output, rpcError(id, -32600, "Request id must be a non-empty string or non-negative safe integer"));
+      writeMessage(output, rpcError(undefined, -32600, "Request id must be a non-empty string or integer"));
       return;
     }
 
