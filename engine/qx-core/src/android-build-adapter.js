@@ -108,6 +108,7 @@ export function createAndroidBuildAdapter({
     async run({ previousResults }) {
       const built = get(previousResults.build?.artifactRef, "build");
       const runtimeResult = runQIR(built.qir, {
+        skipProjectLifecycle: true,
         uiLock: built.generated.uiLock
       });
 
