@@ -1583,7 +1583,7 @@ export function validateQIR(module) {
           const fieldTypes = { code: "TXT", message: "TXT", function: "TXT", location: "RECORD", handled: "BOOL", line: "NUM", column: "NUM", offset: "NUM" };
           if (!["2.5", "2.6"].includes(module.version) || Object.keys(op).sort().join(",") !== "field,record" ||
               !Object.hasOwn(fieldTypes, op.field) || valueTypes.get(op.record) !== "RECORD" || inst.type !== fieldTypes[op.field])
-            report("QIR_E_RECORD_GET_SCHEMA", "RECORD_GET requires a valid QIR 2.5 RECOVER error field access", inst.source);
+            report("QIR_E_RECORD_GET_SCHEMA", "RECORD_GET requires a valid QIR 2.5+ RECOVER error field access", inst.source);
         }
         if (inst.opcode === "DIAGNOSTIC") {
           const op = inst.operands ?? {};
@@ -1599,11 +1599,11 @@ export function validateQIR(module) {
             report("QIR_E_DIAGNOSTIC_SCHEMA", "Invalid Group 11 diagnostic instruction", inst.source);
         }
         if (inst.opcode === "TRY_PUSH" && (!["2.5", "2.6"].includes(module.version) || Object.keys(inst.operands ?? {}).sort().join(",") !== "error_variable,target" || !variableTypes.has(inst.operands?.error_variable) || variableTypes.get(inst.operands?.error_variable) !== "RECORD"))
-          report("QIR_E_HANDLER_SCHEMA", "TRY_PUSH requires QIR 2.5, a handler target, and a RECORD error binding", inst.source);
+          report("QIR_E_HANDLER_SCHEMA", "TRY_PUSH requires QIR 2.5+, a handler target, and a RECORD error binding", inst.source);
         if (inst.opcode === "TRY_POP" && (!["2.5", "2.6"].includes(module.version) || Object.keys(inst.operands ?? {}).length !== 0))
-          report("QIR_E_HANDLER_SCHEMA", "TRY_POP requires QIR 2.5 and no operands", inst.source);
+          report("QIR_E_HANDLER_SCHEMA", "TRY_POP requires QIR 2.5+ and no operands", inst.source);
         if (inst.opcode === "RAISE" && (!["2.5", "2.6"].includes(module.version) || Object.keys(inst.operands ?? {}).sort().join(",") !== "code,message" || valueTypes.get(inst.operands.code) !== "TXT" || valueTypes.get(inst.operands.message) !== "TXT"))
-          report("QIR_E_RAISE_SCHEMA", "RAISE requires QIR 2.5 and TXT code/message operands", inst.source);
+          report("QIR_E_RAISE_SCHEMA", "RAISE requires QIR 2.5+ and TXT code/message operands", inst.source);
         if (!["CONST_NUM","CONST_TXT","CONST_BOOL","CONST_NULL","DECLARE","LOAD","STORE_LOCAL","STORE_GLOBAL","UNARY","BINARY","CAST","MAKE_LIST","MAKE_RECORD","RECORD_GET","MAKE_UI_TREE","CALL","COMMAND_CALL","ACTION_CALL","IO_CALL","REPEAT_INIT","BRANCH","JUMP","RETURN","HALT","DIAGNOSTIC","TRY_PUSH","TRY_POP","RAISE"].includes(inst.opcode))
           report("QIR_E_UNKNOWN_OPCODE", "Unknown opcode " + inst.opcode, inst.source);
       }
