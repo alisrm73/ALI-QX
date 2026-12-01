@@ -71,6 +71,7 @@ function callbacks(project = projectAnalysis(), details = detailsAnalysis()) {
 test("packages project draft and detailed report for the same idea", async () => {
   const result = await analyzeProjectIdeaReviewPackage({
     projectId: "community-site",
+    target: "web",
     idea,
     ...callbacks()
   });
