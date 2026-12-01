@@ -4505,7 +4505,7 @@
       },
       "constitutionalFunction": "استعادة بعد الخطأ — Recover after an error",
       "semanticRole": "Declare the sole recovery handler for an enclosing EXCEPTION and bind its language-error record to a handler-local immutable identifier.",
-      "usagePosition": "CLAUSE_ONLY; EXACTLY_ONE_FINAL_DIRECT_CHILD_OF_EX... (see the literal exact contract below)",
+      "usagePosition": "CLAUSE_ONLY; EXACTLY ONE FINAL DIRECT CHILD OF EXCEPTION",
       "acceptsArguments": "EXACTLY_ONE",
       "argumentSchema": "RECOVER(error: Identifier) { handler statements }",
       "inputTypes": "One Identifier naming a new handler-local binding; the bound record exposes code: TXT, message: TXT, and location: source-location-or-NULL.",
