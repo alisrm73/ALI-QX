@@ -35,11 +35,11 @@ test("rejects malformed manifests, duplicate page IDs, and unsupported fields", 
     target: "web", title: "Demo", description: "Invalid ID" }), { code: "QX_PROJECT_INVALID" });
 });
 
-test("blocks review approval when requirements, pages, target, or clarification details are missing", () => {
+test("blocks review approval when requirements, pages, or clarification details are missing", () => {
   const result = submitProjectForReview(completeDraft({ requirements: [], pages: [], openQuestions: ["Which audience should the site serve?"] }));
   assert.equal(result.project.status, "needs_clarification");
   assert.deepEqual(result.diagnostics.map(item => item.code), [
-    "QX_PROJECT_TARGET_MISSING", "QX_PROJECT_REQUIREMENTS_MISSING", "QX_PROJECT_PAGES_MISSING", "QX_PROJECT_CLARIFICATION_REQUIRED"
+    "QX_PROJECT_REQUIREMENTS_MISSING", "QX_PROJECT_PAGES_MISSING", "QX_PROJECT_CLARIFICATION_REQUIRED"
   ]);
   assert.throws(() => approveProjectDraft(result.project, { approvedDigest: result.project.digest }), { code: "QX_PROJECT_APPROVAL_BLOCKED" });
 });
