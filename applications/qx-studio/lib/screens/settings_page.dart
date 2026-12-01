@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/local_profile_store.dart';
 import '../services/telegram_notification_service.dart';
 import '../services/telegram_settings_store.dart';
+import '../services/termux_mcp_bridge.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key, this.store, this.telegramStore});
@@ -30,6 +31,11 @@ class _SettingsPageState extends State<SettingsPage> {
   String? _error;
   String? _telegramMessage;
   String? _savedBotToken;
+  final _mcpScriptPathController = TextEditingController();
+  final _mcpWorkingDirectoryController = TextEditingController();
+  bool _mcpBusy = false;
+  String? _mcpMessage;
+  String? _mcpOutput;
 
   @override
   void initState() {
@@ -198,11 +204,76 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
+
+  Future<TermuxMcpBridge> _createMcpBridge() async {
+    return TermuxMcpBridge(
+      serverScriptPath: _mcpScriptPathController.text.trim(),
+      workingDirectory: _mcpWorkingDirectoryController.text.trim(),
+    );
+  }
+
+  Future<void> _checkTermuxBridge() async {
+    setState(() {
+      _mcpBusy = true;
+      _mcpMessage = null;
+      _mcpOutput = null;
+    });
+    try {
+      final bridge = await _createMcpBridge();
+      final status = await bridge.checkStatus();
+      if (!mounted) return;
+      setState(() {
+        _mcpMessage = status.version == null
+            ? status.message
+            : '${status.message} (Termux ${status.version})';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _mcpMessage = 'تعذّر فحص Termux: $error');
+    } finally {
+      if (mounted) setState(() => _mcpBusy = false);
+    }
+  }
+
+  Future<void> _discoverMcpTools() async {
+    if (_mcpScriptPathController.text.trim().isEmpty ||
+        _mcpWorkingDirectoryController.text.trim().isEmpty) {
+      setState(() => _mcpMessage = 'أدخل مسار خادم MCP ومجلده أولاً');
+      return;
+    }
+    setState(() {
+      _mcpBusy = true;
+      _mcpMessage = null;
+      _mcpOutput = null;
+    });
+    try {
+      final bridge = await _createMcpBridge();
+      final result = await bridge.listTools();
+      if (!mounted) return;
+      setState(() {
+        _mcpMessage = result.succeeded
+            ? 'تم الاتصال بخادم MCP بنجاح'
+            : 'لم يكتمل طلب MCP (رمز الخروج: ${result.exitCode})';
+        _mcpOutput = result.stdout.isNotEmpty ? result.stdout : result.stderr;
+        if (result.errorMessage.isNotEmpty) {
+          _mcpOutput = '${_mcpOutput ?? ''}\n${result.errorMessage}';
+        }
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _mcpMessage = 'فشل الاتصال بخادم MCP: $error');
+    } finally {
+      if (mounted) setState(() => _mcpBusy = false);
+    }
+  }
+
   @override
   void dispose() {
     _nameController.dispose();
     _tokenController.dispose();
     _chatIdController.dispose();
+    _mcpScriptPathController.dispose();
+    _mcpWorkingDirectoryController.dispose();
     super.dispose();
   }
 
@@ -302,6 +373,63 @@ class _SettingsPageState extends State<SettingsPage> {
                     Text(
                       _telegramMessage!,
                       style: const TextStyle(color: Color(0xFFAA9FFF)),
+                    ),
+                  ],
+
+                  const SizedBox(height: 32),
+                  const Divider(color: Color(0xFF343849)),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'ربط Termux و MCP',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'أدخل المسار المحلي لخادم ALI-QX MCP داخل Termux. لا يتم تشغيل أوامر عامة؛ هذا الاتصال مخصص لملف خادم MCP المحدد.',
+                    style: TextStyle(color: Color(0xFF9DA2B4)),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _mcpScriptPathController,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    decoration: const InputDecoration(
+                      labelText: 'المسار الكامل لملف mobile-stdio.js',
+                      hintText: '/data/data/com.termux/files/home/.../integrations/mcp-server/src/mobile-stdio.js',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _mcpWorkingDirectoryController,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    decoration: const InputDecoration(
+                      labelText: 'مجلد integrations/mcp-server',
+                      hintText: '/data/data/com.termux/files/home/.../integrations/mcp-server',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  OutlinedButton.icon(
+                    onPressed: _mcpBusy ? null : _checkTermuxBridge,
+                    icon: const Icon(Icons.link_outlined),
+                    label: const Text('فحص تثبيت Termux والصلاحية'),
+                  ),
+                  FilledButton.icon(
+                    onPressed: _mcpBusy ? null : _discoverMcpTools,
+                    icon: const Icon(Icons.hub_outlined),
+                    label: Text(_mcpBusy ? 'جارٍ الاتصال...' : 'الاتصال بخادم MCP وعرض الأدوات'),
+                  ),
+                  if (_mcpMessage != null) ...[
+                    const SizedBox(height: 8),
+                    Text(_mcpMessage!, style: const TextStyle(color: Color(0xFFAA9FFF))),
+                  ],
+                  if (_mcpOutput != null) ...[
+                    const SizedBox(height: 8),
+                    SelectableText(
+                      _mcpOutput!,
+                      style: const TextStyle(color: Color(0xFFB4B7C7), fontSize: 12),
                     ),
                   ],
                 ],
