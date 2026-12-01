@@ -160,16 +160,19 @@ export async function approveAndRegisterTermuxProject({
 
   // QX Core validates the review state and exact digest before the host is
   // asked to approve anything. This operation is pure and does not persist.
-  const approved = approveProjectDraft(project, { approvedDigest });
+  // Preflight the QX transition without persisting or exposing an approved
+  // status to the host before the human decision has been made.
+  approveProjectDraft(project, { approvedDigest });
 
   const decision = await approvalHost(Object.freeze({
     action: "approve_qx_project",
-    project: approved,
-    projectId: approved.projectId,
-    projectTitle: approved.title,
-    projectDigest: approved.digest,
-    revision: approved.revision,
-    target: approved.target
+    project,
+    projectId: project.projectId,
+    projectTitle: project.title,
+    projectDigest: project.digest,
+    approvedDigest,
+    revision: project.revision,
+    target: project.target
   }));
 
   if (!decision || Object.getPrototypeOf(decision) !== Object.prototype ||
@@ -177,11 +180,12 @@ export async function approveAndRegisterTermuxProject({
     return Object.freeze({
       status: "approval_declined",
       registered: false,
-      projectId: approved.projectId,
-      projectDigest: approved.digest
+      projectId: project.projectId,
+      projectDigest: project.digest
     });
   }
 
+  const approved = approveProjectDraft(project, { approvedDigest });
   const registration = await registerApprovedTermuxProject({
     registryRoot: root,
     project: approved
