@@ -137,12 +137,12 @@ const TOOL_DEFINITIONS = Object.freeze([
               content: { type: "string" },
               expectedContentDigest: { type: ["string","null"] }
             },
-            required: ["providerId","projectId","relativePath","mode","content","expectedContentDigest"],
+            required: ["relativePath","mode","content","expectedContentDigest"],
             additionalProperties: false
           }
         }
       },
-      required: ["proposal","changes"],
+      required: ["providerId","projectId","proposal","changes"],
       additionalProperties: false
     }
   },
@@ -158,6 +158,7 @@ const TOOL_DEFINITIONS = Object.freeze([
         fileDigests: { type: "object", additionalProperties: { type: "string" } },
         timeoutMs: { type: "integer", minimum: 1, maximum: 300000 }
       },
+      required: ["providerId","projectId"],
       additionalProperties: false
     }
   },
@@ -185,7 +186,7 @@ const TOOL_DEFINITIONS = Object.freeze([
           }
         }
       },
-      required: ["proposal","changes"],
+      required: ["providerId","projectId","proposal","changes"],
       additionalProperties: false
     }
   }
