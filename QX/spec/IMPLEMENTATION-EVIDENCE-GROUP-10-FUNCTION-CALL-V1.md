@@ -29,10 +29,7 @@ Relevant implementation commit:
 
 ## Scope and remaining gates
 
-- This evidence records successful regression tests; it does not claim that the entire Group 10 is complete.
-- MODULE, COMPONENT, and EVENT remain pending implementation and their own validation/evidence commits.
-- TRIGGER semantic binding validation is implemented in a staged slice; lowering remains intentionally blocked before QIR until the versioned schema and VM/Web runtime boundary are complete.
-- No merge to `main`, deployment, or publication was performed.
+- Historical staged checkpoint: at this point only FUNCTION/CALL had its initial regression record; MODULE, COMPONENT, EVENT, and TRIGGER were not yet complete. These interim statuses were superseded by the integrated Group 10 verification in the final section (633/633 at source HEAD `73e3fee7b21d7727385f83b3fc34e23326e3da30`). The original no-merge/deployment statement describes that checkpoint only.
 
 ## MODULE declaration validation evidence
 
@@ -58,9 +55,9 @@ Relevant repair commits:
 - `79b20e42c81f11a228ef6bdc2eaa8024d3e1fde7` — initial nested MODULE diagnostic handling.
 - `12ee0da513fcd33ad2247dc509995f7e90ce93fd` — correct dispatch-order handling; focused test passed against this source HEAD.
 
-This evidence closes the MODULE semantic-validation slice only. It does not claim that COMPONENT or EVENT is implemented, that Group 10 is complete, or that the full QX Core regression suite has passed after these changes. TRIGGER remains intentionally deferred under the approved contract. No merge to `main`, deployment, or publication was performed.
+Historical MODULE-stage disposition only: this checkpoint closed the MODULE semantic slice before COMPONENT, EVENT, and TRIGGER were completed. The later integrated 633/633 verification in the final section supersedes this interim group-status statement. The no-merge/deployment statement records the state at that historical checkpoint.
 
-## COMPONENT registry precondition audit — implementation blocked pending contract clarification
+## COMPONENT registry precondition audit — historical blocker, resolved by the approved four-argument contract
 
 **Audited source HEAD:** `399c0afd214febd2f6b2d7006920a8edb4448d4b`  
 **Scope:** Read-only inspection of the in-scope QX Core registry implementation, public exports, registry tests, and approved Group 10 COMPONENT contract. No source files were changed.
@@ -72,15 +69,15 @@ Confirmed existing registry model:
 - `getUIComponentRegistry()` is publicly exported and returns the host's immutable records, including `type`, `contractVersion`, `registryRelease`, and `schemaDigest`. It returns a list, not a resolver.
 - The host currently has two registry releases. In particular, `UI.CONTAINER@1.0.0` exists in both `ui-registry-1.0.0` and `ui-registry-1.1.0`; therefore `(type, pinnedVersion)` alone is not a unique registry identity.
 
-**Blocking contract mismatch:** the approved Group 10 signature `⌭(componentName, registryKey, pinnedVersion)` defines the second argument only as a StringLiteral identifying an existing registry entry, but it does not define a canonical `registryKey` schema or how that key supplies the required `registryRelease`. The current registry has no `registryKey` field or two-argument exact resolver. Inferring a composite key or silently selecting a registry release would invent semantics and could resolve a different immutable release.
+**Historical blocking contract mismatch at this audit stage:** the then-current three-argument draft `⌭(componentName, registryKey, pinnedVersion)` did not define how to identify an exact `registryRelease`. This was resolved later when the owner approved the four-argument signature `⌭(alias, componentType, pinnedVersion, registryRelease)` and exact read-only registry lookup.
 
-**No COMPONENT source implementation was made.** This is the explicit stop condition in Section 7.3 of the approved contract, not an implementation failure.
+**No COMPONENT source implementation was made at that historical checkpoint.** The later approved four-argument mapping and implementation evidence are recorded below.
 
 Owner decision required before implementation. The contract must choose one exact mapping:
 1. Define `registryKey` as a canonical composite that unambiguously contains both component `type` and `registryRelease`, with a specified parser/format; keep the three-argument declaration and resolve the tuple `(type, pinnedVersion, registryRelease)`; or
 2. Amend the declaration to carry `type`, `pinnedVersion`, and `registryRelease` as distinct literal arguments (four arguments including the local alias).
 
-Do not implement COMPONENT until one mapping is explicitly approved. This audit does not alter the approved contract, registry, lifecycle, versioning, or rollback behavior.
+At that historical checkpoint, COMPONENT implementation was correctly paused until the registry mapping was approved. The subsequent four-argument mapping resolved the blocker; this note does not authorize registry or lifecycle changes.
 
 
 
@@ -127,7 +124,7 @@ After the successful focused rerun, the owner supplied the full `npm test` summa
 
 This records a successful full-suite run against the local source state pulled at `19a2291fefbd5124e82a1f37d8033d9b6d329cee`. The branch subsequently advanced independently; the test result is not attributed to later commits.
 
-This closes the COMPONENT implementation and validation slice at the recorded source HEAD. It does not claim that EVENT is implemented or that all of Group 10 is complete. TRIGGER candidate implementation is recorded below; focused and full test execution remains pending, so no release status is claimed. No merge to `main`, deployment, or publication was performed.
+Historical COMPONENT-stage disposition only: EVENT and TRIGGER were not yet complete at this checkpoint. The later EVENT/TRIGGER implementation and integrated 633/633 full-suite result in the final section supersede this interim group-status statement.
 
 ## EVENT declaration-only implementation — full regression evidence
 
@@ -150,11 +147,11 @@ This is full QX Core regression evidence. The supplied summary does not identify
 
 The full suite includes the Group 10 EVENT implementation and its nine added test cases. The implementation is declaration-only: it preserves geometric AST/source metadata, validates top-level event declarations and payload schemas against the existing shared type vocabulary, records compile-time event metadata, and does not add dispatch, subscriptions, listeners, or runtime execution.
 
-This evidence supersedes the earlier pending-EVENT statements above. FUNCTION/CALL, MODULE, COMPONENT, and EVENT implementation/validation slices are now recorded. TRIGGER candidate implementation is recorded below; focused and full test execution remains pending, so no release status is claimed. No merge to `main`, deployment, or publication was performed.
+Historical EVENT-stage disposition: FUNCTION/CALL, MODULE, COMPONENT, and EVENT implementation slices were recorded at this checkpoint; TRIGGER validation was still pending then. The later integrated 633/633 full-suite result in the final section supersedes that interim status.
 
 
 
-## TRIGGER semantic binding slice — implementation committed, tests pending
+## TRIGGER semantic binding slice — historical implementation checkpoint (tests pending at that stage)
 
 **Implementation branch:** `audit/geometric-language-alignment`  
 **Scope:** AST specialization, same-module EVENT/FUNCTION binding validation, QIR lowering gate, and focused regression tests.
@@ -173,7 +170,7 @@ Documentation:
 
 Test status:
 - Added `engine/qx-core/test/group-10-triggers.test.js`.
-- Tests have **not yet been executed**. No pass count, runtime, Node.js version, or Termux result is asserted.
+- At this historical stage the focused TRIGGER tests had not yet been executed. The later integrated full qx-core run recorded in the final section includes `group-10-triggers.test.js`; no separate focused-only pass count is asserted.
 - A GitHub Actions run was not available for the test commit.
 - Local network access to GitHub from the execution container was unavailable; this is not evidence of a source or test failure.
 
@@ -186,7 +183,7 @@ Remaining implementation gates:
 No merge to `main`, deployment, or publication was performed.
 
 
-## TRIGGER QIR 2.4, VM, and Web implementation — validation pending
+## TRIGGER QIR 2.4, VM, and Web implementation — initial validation checkpoint (superseded by final full-suite verification)
 
 **Implementation branch:** `audit/geometric-language-alignment`  
 **Scope:** Group 10 TRIGGER from geometric AST adaptation through semantic binding, versioned QIR metadata, VM dispatch session, and static Web host-dispatch boundary.  
@@ -209,18 +206,18 @@ Implementation properties:
 - QIR 2.4 stores `event_metadata_v1` and `trigger_metadata_v1`; canonical serialization remains through the existing QIR serializer.
 - QIR validation rejects unversioned metadata, duplicate event/field/parameter identifiers, unsupported payload types, malformed bindings, and handler call paths that can yield through asynchronous host operations.
 - VM `createQIRRuntime` exposes synchronous `dispatchEvent(eventName, payload)`; it validates exact plain-RECORD payloads, safely bounds and clones nested LIST/RECORD values, rejects cycles/accessors and same-event re-entrancy, and uses the existing call-depth and instruction budgets.
-- Static Web builds expose `window.qxRuntime.dispatchEvent` after the program's Run action, with matching payload bounds and validation. No autonomous EVENT source or TRIGGER listener is registered.
-- Focused test file: `engine/qx-core/test/group-10-triggers.test.js` — 17 test cases currently authored.
+- Static Web builds expose `host.qxRuntime.dispatchEvent` after the program's Run action, with matching payload bounds and validation. No autonomous EVENT source or TRIGGER listener is registered.
+- Focused test file: `engine/qx-core/test/group-10-triggers.test.js` — 19 test cases are present in the final integrated source.
 
 Validation status:
-- The focused TRIGGER tests have **not yet been executed**.
+- No separate focused-only TRIGGER run summary is recorded. The later full qx-core suite 633/633 includes this test file.
 - A V8 syntax-parse check was performed on the seven changed JavaScript source/test files after stripping module import/export declarations: all seven parsed successfully; no trailing-whitespace lines were found.
-- The full `npm test` suite has **not yet been executed** against this implementation.
+- At this historical checkpoint the full `npm test` suite had not yet been executed; the later full run 633/633 at source HEAD `73e3fee7b21d7727385f83b3fc34e23326e3da30` supersedes this statement.
 - No Node.js version, Termux output, test count passed, or test duration is asserted.
 - A local GitHub network check from the execution container failed at DNS resolution; no claim is made that this ran or failed the source tests.
 - No GitHub Actions run result has been obtained for these commits.
 
-This is an implementation candidate on the work branch, not a validated or releasable feature. Do not merge to `main`, deploy, publish, or claim release readiness until focused and full regression tests pass. No merge or deployment was performed.
+Historical validation disposition at this checkpoint only. It was superseded by the final integrated full qx-core regression result 633/633 recorded below. The final result is evidence of the tested source state, not a claim of deployment or production release.
 
 ## Group 10 — full implementation regression verification
 
