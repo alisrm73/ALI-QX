@@ -27,11 +27,7 @@ async function assertRegistryDirectory(registryRoot) {
   if (!info.isDirectory() || info.isSymbolicLink()) {
     fail("QX_TERMUX_REGISTRY_UNSAFE", "Registry root must be a real directory, not a symbolic link");
   }
-  const resolved = await realpath(registryRoot);
-  if (resolved !== registryRoot) {
-    fail("QX_TERMUX_REGISTRY_UNSAFE", "Registry root must not resolve through symbolic links");
-  }
-  return resolved;
+  return realpath(registryRoot);
 }
 
 function recordName(projectId) {
@@ -98,9 +94,9 @@ async function readRecord(registryRoot, fileName) {
  * approved the project. The caller must be a trusted local host.
  */
 export async function registerApprovedTermuxProject({ registryRoot, project } = {}) {
-  const root = resolveRegistryRoot(registryRoot);
+  const configuredRoot = resolveRegistryRoot(registryRoot);
   validateApprovedProject(project);
-  await assertRegistryDirectory(root);
+  const root = await assertRegistryDirectory(configuredRoot);
 
   const fileName = recordName(project.projectId);
   const target = path.join(root, fileName);
@@ -141,13 +137,13 @@ export async function registerApprovedTermuxProject({ registryRoot, project } = 
 }
 
 export function createTermuxProjectProvider({ registryRoot } = {}) {
-  const root = resolveRegistryRoot(registryRoot);
+  const configuredRoot = resolveRegistryRoot(registryRoot);
   return Object.freeze({
     id: "termux-local",
     name: "Termux local approved-project registry",
     capabilities: Object.freeze(["project.list", "project.open"]),
     async listProjects() {
-      await assertRegistryDirectory(root);
+      const root = await assertRegistryDirectory(configuredRoot);
       const entries = await readdir(root, { withFileTypes: true });
       const names = entries.map(entry => {
         if (entry.isSymbolicLink() || !entry.isFile() || !RECORD_PATTERN.test(entry.name)) {
@@ -169,7 +165,7 @@ export function createTermuxProjectProvider({ registryRoot } = {}) {
       if (typeof projectId !== "string" || projectId.length < 1 || projectId.length > 128) {
         fail("QX_TERMUX_PROJECT_ID_INVALID", "projectId is invalid");
       }
-      await assertRegistryDirectory(root);
+      const root = await assertRegistryDirectory(configuredRoot);
       const project = await readRecord(root, recordName(projectId));
       if (project.projectId !== projectId) {
         fail("QX_TERMUX_PROJECT_MISMATCH", "Requested project does not match the registry record");
