@@ -210,7 +210,7 @@ Proposed semantic AST node: `ComponentDeclaration`; compile-time metadata only.
 - Payload field names are unique and case-sensitive.
 - Declaring an event does not dispatch, subscribe, register a browser listener, or create a handler.
 - No event source, delivery guarantee, ordering, queue, cancellation, retry, or host integration is enabled.
-- EVENT declarations cannot be referenced by TRIGGER in the first slice because TRIGGER remains blocked.
+- EVENT declarations remain metadata-only by themselves; an approved TRIGGER may bind the event to a same-module geometric FUNCTION for explicit trusted-host dispatch.
 
 Proposed semantic AST node: `EventDeclaration`; metadata only. Runtime delivery is out of scope.
 
@@ -255,11 +255,11 @@ Proposed semantic AST node: `EventDeclaration`; metadata only. Runtime delivery 
 - QIR 2.4 implements the dedicated `event_metadata_v1` and `trigger_metadata_v1` fields. Deterministic serialization, metadata validation, VM dispatch, Web host-dispatch, and regression coverage are included in the integrated 633/633 full-suite evidence.
 - Older QIR versions and programs without EVENT/TRIGGER must retain their existing behavior.
 - Invalid EVENT/TRIGGER declarations, unresolved names, duplicate bindings, mismatched handler signatures, malformed payloads, and asynchronous handler paths must be rejected before handler execution.
-- The implementation may be exercised on the current work branch for validation, but no merge, deployment, publication, or release claim is permitted before the full gate passes.
+- This was the pre-verification implementation gate. The later integrated 633/633 full-suite evidence satisfies the recorded V1 verification gate; it does not by itself claim deployment or production release.
 
 ### 9.5 Current implementation boundary (2026-11-30)
 
-The working branch now contains the complete candidate implementation across AST, semantic analysis, QIR 2.4, VM, and Web:
+The integrated Group 10 implementation is present across AST, semantic analysis, QIR 2.4, VM, and Web:
 
 - AST preserves the original geometric statement and specializes `⌰` as `GeometricTriggerDeclaration`.
 - Semantic analysis resolves one same-module EVENT and one same-module geometric FUNCTION, validates exact parameter names and types independent of parameter order, and rejects duplicate bindings, malformed declarations, unresolved names, and nested TRIGGER declarations.
