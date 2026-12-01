@@ -151,6 +151,7 @@ function seal(project, status, approval = null) {
 
 function assertProject(project) {
   if (!isPlainObject(project) || project.schemaVersion !== "1.0.0" ||
+      !(project.target === null || project.target === "web" || project.target === "android") ||
       !Number.isSafeInteger(project.revision) || project.revision < 1 ||
       typeof project.digest !== "string" || project.digest !== digest(projectContent(project))) {
     fail("QX_PROJECT_INVALID", "Project manifest is malformed or its content digest does not match");
