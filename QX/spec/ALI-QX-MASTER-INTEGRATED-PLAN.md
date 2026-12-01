@@ -178,7 +178,7 @@ User / QX Studio (واجهة مستقلة)
 | 9 | Input & Output: `⊞ INPUT`, `⊟ OUTPUT`, `⊠ READ`, `⊡ WRITE`, `⊢ DISPLAY`, `⊣ RECEIVE` | مسار IO_CALL في QIR 2.3 وتنفيذ VM/Browser وقراءة/كتابة محلية موجود ضمن حدود host المصرح. RECEIVE غير المدعوم يُرفض في المسار الثابت. | الحفاظ على صلاحيات host والحدود؛ لا ادعاء بوجود وصول غير محدود للنظام أو الشبكة. |
 | 10 | Calls & Components: `⌘ CALL`, `⌬ MODULE`, `⌭ COMPONENT`, `⌮ FUNCTION`, `⌯ EVENT`, `⌰ TRIGGER` | **IMPLEMENTED — VERIFIED ضمن حدود كل رمز:** CALL/FUNCTION تنفيذ typed في QIR/VM/Web؛ MODULE/COMPONENT semantic metadata فقط دون QIR lowering؛ EVENT metadata في QIR 2.4؛ TRIGGER dispatch متزامن وصريح عبر host API. Full suite **633/633** على source HEAD `73e3fee7b21d7727385f83b3fc34e23326e3da30`، Termux Node `v24.22.3`. | تمت مزامنة العقود الستة مع التنفيذ والأدلة؛ الحفاظ على declaration-only للـMODULE/COMPONENT/EVENT وعلى trusted-host dispatch لـTRIGGER. لا cross-module loader أو autonomous event sources. |
 | 11 | Errors & Diagnostics: `⚠ WARNING`, `⛔ ERROR`, `⛑ RECOVER`, `⛒ DEBUG`, `⛓️‍💥 EXCEPTION`, `⛕ LOG` | **IMPLEMENTED — VERIFIED — MERGED** عبر Parser/AST/Semantic/QIR 2.5/VM/Web؛ source commit المختبر `327950fb5fecb3f0e194a3fe0b011b75e28185cd`، full suite 642/642 على Termux/Android وNode `v24.22.3`، مدة `10626.156262 ms`. PR #87 دُمج بCommit `0506f32a198c63e569a2c4e3bd6baf0c0358a946`. | الحفاظ على أقرب EXCEPTION handler، وفصل أخطاء اللغة عن أخطاء المضيف/VM؛ LOG لا يملك تنقيحاً تلقائياً لمحتوى الأسرار. لا إعادة فتح المجموعة دون خلل مثبت أو قرار مالك. |
-| 12 | Build & Runtime: `⬟ BUILD`, `⬢⃝ COMPILE`, `⬣⃝ PACKAGE`, `⬤ RUN`, `⬥ DEPLOY`, `⬦ VERSION` | دورة بناء المنتج على مستوى Web وAndroid موجودة؛ Android Backend وGradle project generator ودليل APK Debug موجودة ومثبتة باختبارات مستقلة. هذا لا يعني أن الرموز الهندسية الستة نفسها مدعومة دلالياً في Semantic/QIR؛ تبقى غير منفذة كلغة حتى تنفيذ عقودها وربطها. | الحفاظ على مسار Web/Android القائم، ثم تصميم وتنفيذ تكامل الرموز اللغوية الستة مع Target Build Planner والـbackends، مع صلاحيات تنفيذ وتوقيع ونشر محكومة. |
+| 12 | Build & Runtime: `⬟ BUILD`, `⬢⃝ COMPILE`, `⬣⃝ PACKAGE`, `⬤ RUN`, `⬥ DEPLOY`, `⬦ VERSION` | **IMPLEMENTED — MERGED ضمن الحدود:** الرموز الستة مدعومة في Semantic/QIR/VM عبر `project_lifecycle_v1` ومضيف دورة حياة موثوق. Backend للمراحل BUILD/COMPILE/PACKAGE/RUN/VERSION = `RUNTIME_SUPPORTED`؛ DEPLOY = `PARTIAL` للتفويض والرفض المغلق فقط. | الحفاظ على ترتيب `compile → build → run → package → version → deploy`، ومحوّلات Web/Android الحالية؛ لا نشر خارجي دون adapter وتفويض صريح. RUN تنفيذ QIR داخل QX وليس إطلاق تطبيق خارجي. |
 
 ### 4.1 قواعد إغلاق أي رمز
 
@@ -299,16 +299,18 @@ User / QX Studio (واجهة مستقلة)
 
 **بوابة الخروج:** **مُجتازة** — العقود والتنفيذ والاختبارات مثبتة؛ لا إعادة فتح دون خلل مثبت أو قرار مالك.
 
-### المرحلة 4 — تصميم وتنفيذ Group 12: Build & Runtime
+### المرحلة 4 — تنفيذ وربط Group 12: Build & Runtime
 
-- تعريف العقود النهائية لـBUILD وCOMPILE وPACKAGE وRUN وDEPLOY وVERSION.
-- فصل compile عن build وعن package وعن run وعن deploy.
-- إضافة Target Build Planner يختار WEB أو ANDROID بناءً على manifest معتمد.
-- منع أوامر shell الحرة؛ تنفيذ المهام عبر adapters مسجلة ومحدودة.
-- ربط الإصدارات والبصمات ومخرجات البناء بتقرير قابل للتحقق.
-- عدم تفعيل DEPLOY خارجي أو نشر تلقائي؛ أي هدف خارجي يحتاج adapter وتفويضاً منفصلين.
+**الحالة: مكتملة ومُدمجة ضمن الحدود المعتمدة.**
 
-**بوابة الخروج:** أوامر Group 12 تمر عبر Semantic/QIR إلى orchestrator/backends بعقود واختبارات واضحة، وتُرفض الأهداف أو الصلاحيات غير المعتمدة.
+- اكتملت عقود الرموز الستة وربطها الدلالي وتمثيلها في QIR `project_lifecycle_v1`.
+- تنفذ VM الخطة بصورة غير متزامنة عبر `projectLifecycleHost` الموثوق، الذي يثبت المشروع وخطة البناء ويفوض التنفيذ إلى `build-orchestrator` ومحوّل الهدف المعتمد.
+- ترتيب المراحل المعتمد: `compile → build → run → package → version → deploy`؛ لا معاملات ولا أجسام في V1، ويُرفض غير الصالح دلالياً.
+- PR #109 يثبت تكامل VM مع المنسّق ومحوّل Web؛ PR #110 يثبت تكامل Android VM lifecycle عبر fixture الاختبار. فحوص PR #110 الخمسة نجحت 5/5.
+- DEPLOY جزئي: يرفض المضيف غياب التفويض بـ`QX_BUILD_DEPLOY_NOT_AUTHORIZED` قبل الآثار الجانبية؛ لا يوجد نشر خارجي أو محوّل نشر مثبت.
+- لا إعادة بناء لـWeb أو Android، ولا تغيير للرموز أو Unicode أو Grammar أو ترتيب المراحل.
+
+**بوابة الخروج:** **مُجتازة** — PR #109 وPR #110 مدمجان في `main`؛ لا يُدّعى تشغيل خارجي أو نشر فعلي.
 
 ### المرحلة 5 — إكمال Web + Android Backends
 
@@ -497,7 +499,7 @@ User / QX Studio (واجهة مستقلة)
 
 1. الأبجدية الهندسية موجودة في الدستور والسجل التنفيذي: 12 مجموعة × 6 رموز = 72 رمزاً. لم يظهر نقص في عدد الرموز في الجرد الموثق.
 2. كان التعارض الأكبر في لقطة التدقيق هو **انحراف سجل العقود ومصفوفة التغطية عن حالة المصدر**. تمت تسوية حالة المجموعتين 1 و2 لاحقاً في سجل العقود ومصفوفة التغطية؛ وتبقى الحالات الأخرى مستقلة ويجب قراءتها حسب كل رمز وطبقته.
-3. Group 11 منفذة ومتحقق منها كعقود لغة عبر Parser/AST/Semantic/QIR 2.5/VM/Web؛ أما رموز Group 12 الستة فما زالت غير منفذة دلالياً. وجود Project Diagnostics أو Build Planner أو Android product backend لا يحل محل تنفيذ رموز اللغة.
+3. **ملاحظة تاريخية superseded:** في لقطة التدقيق هذه كانت رموز Group 12 الستة غير منفذة دلالياً. تجاوز هذه الحالة تنفيذ Semantic/QIR/VM وربط المنسّق في PR #109 وPR #110، ثم توحيد التوثيق في PR #111؛ الحالة الحالية مثبتة في قسم 16 وفي عقود Group 12.
 4. مجموعتا 7 و8 تعملان حالياً ضمن حدود metadata-only؛ لا يوجد اتصال خارجي فعلي ولا إنفاذ صلاحيات أو تشفير وقت التشغيل ضمن هذا التنفيذ.
 5. Group 9 لديها تنفيذ I/O حقيقي لكنه محصور بقدرات المضيف المعتمدة، وليس وصولاً حراً إلى نظام التشغيل أو الشبكة.
 6. في تاريخ لقطة التدقيق هذه لم يكن Android Backend أو Gradle Project Generator أو Android Manifest أو Gradle Wrapper أو APK مثبتاً في الشجرة؛ هذا الاستنتاج التاريخي تجاوزه دليل Android Lifecycle اللاحق.
@@ -518,6 +520,7 @@ User / QX Studio (واجهة مستقلة)
 | AUD-08 | توافق المحرك | المصدر الحالي يتضمن Group 1 QIR V2 وGroups 7–10. | **تمت المعالجة لاحقاً:** ملف التوافق الحالي يثبت Group 1 كتصريحات compile-time وQIR metadata، ويصرح أن VM/Web runtime غير مطلوبين حسب التصميم. | مغلق للمجموعة الأولى؛ الحفاظ على حدود التوافق المعلنة. |
 | AUD-09 | مصدر التوليد | بصمة الدستور الحالية في شجرة الفرع هي `430816e0efffdac383d4436eaf7e2853d972b1a4`. | JSON يسجل `generatedFrom.constitutionBlobSha` بقيمة أقدم `65422713de06b36f0c292e4fc847b02c35eb5b6a`. | إعادة توليد/تحديث بصمة المصدر عند مزامنة السجل، والتحقق آلياً من التطابق. |
 | AUD-10 | Group 11 — Errors & Diagnostics | الرموز الستة منفذة عبر Parser/AST/Semantic/QIR 2.5/VM/Web؛ full qx-core 642/642 على source commit `327950fb5fecb3f0e194a3fe0b011b75e28185cd`، Termux/Android، Node `v24.22.3`. PR #87 merged عبر `0506f32a198c63e569a2c4e3bd6baf0c0358a946`. | **تمت المعالجة:** كانت وثيقة العقود تحمل اسم Proposal رغم اعتمادها وتنفيذها ودمجها؛ كما لم يكن سجل الأدلة المستقل مرتبطاً بالخطة ومصفوفة التغطية. | مغلق توثيقياً: تثبيت حالة APPROVED/IMPLEMENTED/VERIFIED/MERGED، إضافة سجل الأدلة، وتوحيد حدود QIR 2.5 وRECOVER وLOG. لا ادعاء بـCI أو focused-only مستقل أو تشغيل جديد على HEAD الحالي. |
+| AUD-11 | Group 12 — Build & Runtime | الرموز الستة Semantic/QIR/VM منفذة عبر `project_lifecycle_v1`، وPR #109 يثبت ربط Web بالمنسّق وPR #110 يثبت Android VM lifecycle integration؛ فحوص PR #110 كانت 5/5 ناجحة. | كانت المصفوفة والتوافق والخطة ما زالت تصف الرموز الستة UNSUPPORTED/NOT_REACHED أو غير منفذة. | تمت المصالحة في وثائق العقود/التنفيذ PR #111، ويجري توحيد ملفات التوافق والمصفوفة والخطة هنا؛ DEPLOY يظل PARTIAL بلا نشر خارجي أو adapter مثبت. | |
 
 **قاعدة حاكمة:** لا يُحل أي تعارض بمجرد تغيير كلمة الحالة. يجب ربط كل رمز بالـglyph والاسم الدستوري وUnicode والعقد والطبقات المنفذة والاختبارات والقيود، ثم تحديث السجل من الأدلة.
 
@@ -536,7 +539,7 @@ User / QX Studio (واجهة مستقلة)
 | 9 — Input & Output | QIR 2.3 IO_CALL وVM host operations وWeb input/output وrun-scoped local store. | صلاحيات host محدودة؛ لا filesystem أو network عامين؛ RECEIVE يحتاج trusted host ولا يعمل في static browser build. |
 | 10 — Calls & Components | CALL/FUNCTION تنفيذ typed في QIR/VM/Web؛ MODULE وCOMPONENT semantic metadata فقط دون QIR lowering؛ EVENT إعلان QIR metadata؛ TRIGGER ربط EVENT/FUNCTION عبر dispatch متزامن وصريح من trusted host. | تمت مطابقة العقود الستة مع التنفيذ؛ full suite تاريخي 633/633 على `73e3fee7b21d7727385f83b3fc34e23326e3da30`، Termux Node v24.22.3. |
 | 11 — Errors & Diagnostics | العقود الستة منفذة عبر Parser/AST/Semantic/QIR 2.5/VM/Web؛ source commit المختبر `327950fb5fecb3f0e194a3fe0b011b75e28185cd`، full suite 642/642 PASS على Termux/Android وNode `v24.22.3`. PR #87 merged عبر `0506f32a198c63e569a2c4e3bd6baf0c0358a946`. | مغلقة؛ الحفاظ على source locations وnearest-handler propagation وفصل أخطاء اللغة عن أخطاء المضيف. لا ادعاء بـGitHub Actions أو focused-only مستقل. |
-| 12 — Build & Runtime | دورة منتج Web/Android موجودة ومثبتة بشكل منفصل؛ الرموز اللغوية الستة غير مدعومة دلالياً بعد. | تنفيذ عقود اللغة وربطها بالـorchestrator والـbackends القائمة؛ لا يُعاد بناء Android Gradle generator الموجود. |
+| 12 — Build & Runtime | الرموز الستة Semantic/QIR/VM = IMPLEMENTED؛ المراحل الخمس الأولى Backend = RUNTIME_SUPPORTED، وDEPLOY = PARTIAL. ربط VM بالمنسّق ومحوّلات Web/Android مثبت في PR #109 و#110 المدمجين. | لا فجوة تنفيذ للمراحل الخمس الأولى ضمن العقد؛ DEPLOY يحتاج adapter وتفويضاً لنشر خارجي. RUN لا يعني إطلاق التطبيق خارج محرك QX. |
 
 ### 13.4 فجوات البنية والاختبار والتكامل
 
@@ -615,16 +618,16 @@ User / QX Studio (واجهة مستقلة)
 
 ### 14.4 ما يأتي بعد إغلاق مجموعات اللغة
 
-بعد إغلاق المجموعات الاثنتي عشرة وعقودها، يُستكمل مسار المنتج وفق الاعتماديات:
+بعد إغلاق المجموعات الاثنتي عشرة وعقودها، يُستكمل مسار المنتج وفق الاعتماديات، مع الحفاظ على تكامل Group 12 المنفذ:
 
-1. ربط Group 12 مع Web Backend وAndroid Native Host + WebView + typed Bridge.
+1. الحفاظ على تكامل Group 12 القائم مع Web Backend وAndroid Native Host + WebView + typed Bridge؛ لا تُنشأ دورة موازية ولا يعاد بناء المحوّلات.
 2. الحفاظ على Android Project Generator وGradle Wrapper ومسار Debug APK المثبت؛ لا يُعاد بناؤها. يُستكمل Release APK فقط بعد توفير إعدادات التوقيع وتفويض المالك.
 3. إكمال التصدير المحلي والتحقق من المحتوى والبصمات (Product item 14).
 4. حسم نطاق التكاملات الخارجية (Product item 7) بقرار المالك.
 5. إكمال MCP (Product item 15) بعد استقرار الواجهات.
 6. تنفيذ Release Gate (Product item 16) بدورة E2E للويب وAPK.
 
-**قرار البدء التالي:** Groups 1–11 مغلقة وفق قرارات المالك؛ Group 11 مثبتة بنتيجة 642/642 على source commit `327950fb5fecb3f0e194a3fe0b011b75e28185cd` ومُدمجة عبر PR #87 في `main`. الانتقال التالي هو Group 12 — Build & Runtime وفق نطاقها وعقودها المعتمدة، دون إعادة فتح المجموعات المغلقة.
+**قرار الحالة الحالي:** Groups 1–12 أُغلقت وفق نطاقها الموثق؛ Group 12 مدمجة عبر PR #109 و#110، ثم وُحدت وثائقها في PR #111. المتبقي في مسار المنتج هو البنود اللاحقة أعلاه، مع إبقاء DEPLOY الخارجي مشروطاً بمحوّل وتفويض صريحين.
 
 
 ---
@@ -689,7 +692,7 @@ User / QX Studio (واجهة مستقلة)
 - **Group 9 — Input & Output:** تنفيذ QIR 2.3 وVM/Web ضمن host capabilities محدودة؛ RECEIVE يُرفض دون trusted host في static Web.
 - **Group 10 — Calls & Components:** **IMPLEMENTED — VERIFIED ضمن الحدود الفردية**؛ CALL/FUNCTION تنفيذ typed عبر QIR/VM/Web؛ MODULE/COMPONENT semantic compile-time metadata فقط دون QIR lowering؛ EVENT مخطط metadata في QIR 2.4 ولا ينشئ مصدراً تلقائياً؛ TRIGGER يربط EVENT/FUNCTION ويتيح dispatch متزامناً عبر `host.qxRuntime.dispatchEvent` فقط. الدليل: full qx-core suite 633/633 على source HEAD `73e3fee7b21d7727385f83b3fc34e23326e3da30`، Termux Node `v24.22.3`، مدة `10951.135146 ms`، وخمسة ملفات Group 10 ضمن الاختبار. لا GitHub CI claim.
 - **Group 11 — Errors & Diagnostics:** IMPLEMENTED — VERIFIED — MERGED؛ source commit `327950fb5fecb3f0e194a3fe0b011b75e28185cd`، Full qx-core suite 642/642 على Termux/Android وNode `v24.22.3`، duration `10626.156262 ms`؛ PR #87 merge commit `0506f32a198c63e569a2c4e3bd6baf0c0358a946`.
-- **Group 12 — Build & Runtime:** Web وAndroid product lifecycle موجودان؛ Android Backend وGradle generator ودليل APK Debug مثبتة في `QX/spec/GROUP-12-ANDROID-LIFECYCLE-EVIDENCE.md`. لكن الرموز اللغوية BUILD/COMPILE/PACKAGE/RUN/DEPLOY/VERSION تبقى غير منفذة دلالياً حتى تمر عبر Semantic/QIR وعقود اللغة. لا يُخلط وجود `project-build-workflow` أو Android product backend مع تنفيذ هذه الرموز.
+- **Group 12 — Build & Runtime:** الرموز الستة منفذة عبر Semantic/QIR/VM باستخدام `project_lifecycle_v1` ومتصلة بـ`build-orchestrator` ومحوّلات Web/Android الحالية. المراحل BUILD/COMPILE/PACKAGE/RUN/VERSION ذات Backend = `RUNTIME_SUPPORTED`؛ DEPLOY = `PARTIAL` للتفويض والرفض المغلق فقط، دون نشر خارجي أو محوّل نشر مثبت. PR #109 و#110 مدمجان؛ فحوص PR #110 كانت 5/5 ناجحة. RUN ينفذ QIR داخل QX ولا يطلق تطبيقاً فعلياً خارجياً.
 
 **قاعدة منع التعارض:** كلمة `DRAFT` في ملف العقود تصف حالة اعتماد/اكتمال حقول العقد، ولا تعني أن التنفيذ غير موجود. حالة التنفيذ تُقرأ من `implementationStatus` لكل رمز، مع الأدلة والقيود، ثم تُلخّص في هذه الخطة ومصفوفة التغطية. لا يجوز استخدام سجل تاريخي قديم أو حالة DRAFT وحدها لإعلان رمز منفذ بأنه غير منفذ.
 
@@ -701,3 +704,14 @@ User / QX Studio (واجهة مستقلة)
 - لم تتغير هوية الرموز أو Unicode أو Grammar أو source code أو سلوك المحرك.
 - الدليل الاختباري المسجل: full `qx-core` 568/568، مدة 10075.463185 ms؛ لا يتضمن الخرج SHA الاختبار أو Node.js version أو command line، لذلك لا يُنسب إلى HEAD الحالي ولا يُعرض كتشغيل جديد.
 - **الحالة:** IMPLEMENTED — VERIFIED ضمن حدود host capability الموثقة؛ لا وصول عام إلى نظام التشغيل أو الشبكة.
+
+
+## 17. Group 12 execution reconciliation — 2026-12-01
+
+- الرموز الستة ⬟ BUILD و⬢⃝ COMPILE و⬣⃝ PACKAGE و⬤ RUN و⬥ DEPLOY و⬦ VERSION لها عقود Semantic/QIR/VM منفذة ومُدمجة.
+- التمثيل الموحد في QIR هو `project_lifecycle_v1`، وتنفذ VM الخطة غير المتزامنة عبر `projectLifecycleHost` الموثوق ثم `build-orchestrator` ومحوّلات Web/Android القائمة.
+- ترتيب التنفيذ المعتمد `compile → build → run → package → version → deploy`، ولا معاملات أو أجسام في V1.
+- PR #109 (`04bf77393482701716424e5df2555d8fabe12110`) يثبت تكامل Web host/orchestrator؛ PR #110 (`ff63321f3818aa78a271943069799bca619dd586`) يثبت Android VM lifecycle integration. فحوص PR #110 كانت 5/5 ناجحة على PR head `996b182dfd3b3bc004f5945c6487fec7d3419d61`، ولا تُنسب إلى تشغيل جديد على HEAD الحالي من `main`.
+- المراحل BUILD/COMPILE/RUN/PACKAGE/VERSION ذات Backend = `RUNTIME_SUPPORTED`. DEPLOY = `PARTIAL`: غياب التفويض يسبب رفضاً مغلقاً بـ`QX_BUILD_DEPLOY_NOT_AUTHORIZED` قبل الآثار الجانبية؛ لا يوجد نشر خارجي أو محوّل نشر مثبت.
+- RUN يعني تنفيذ QIR داخل محرك QX، لا إطلاق التطبيق في متصفح أو جهاز Android فعلي. اختبار Android VM integration يستخدم fixture ولا يدعي تشغيل Gradle فعلياً.
+- PR #111 (`8a199c061a5ac21bc9a186b4b037f2a26bc25032`) وحد الحالة التوثيقية للرموز الستة في JSON ووثيقة تنفيذ VM وهذه الخطة.
