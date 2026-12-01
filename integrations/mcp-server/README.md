@@ -1,0 +1,119 @@
+# جسر MCP لبيئات QX الاختيارية | QX Optional-Environment MCP Bridge
+
+## الحالة
+
+تنفيذ أولي لخادم MCP عبر STDIO، مع سجل موفّرات بيئة اختياري وأدوات QX التي تستدعي واجهات QX Core القائمة. لا يحتوي هذا الإصدار على موفّر Workspace أو Termux مدمج، ولا يفتح وصولاً عاماً إلى نظام الملفات أو الصدفة.
+
+## المتطلبات
+
+- Node.js 22 أو أحدث.
+- تشغيل الحزمة من مسار المستودع كما هو، حتى يتمكن الاستيراد النسبي من الوصول إلى `engine/qx-core`.
+
+## تشغيل STDIO
+
+```bash
+cd integrations/mcp-server
+npm start
+```
+
+يبدأ وضع التشغيل المستقل دون موفّرات بيئة ودون مضيف موافقة موثوق. لذلك يعرض أدوات MCP، لكن أدوات اختيار المشاريع والإصلاح والتنفيذ لا تصبح متاحة وظيفياً حتى يحقن التطبيق المضيف موفّرات صريحة. هذا السلوك مقصود ومغلق افتراضياً.
+
+## دمج الجسر داخل مضيف موثوق
+
+يستورد المضيف `createQXMCPServer` و`createQXStdioTransport` من `src/index.js`، ثم يمرر موفّرات البيئة التي أنشأها المضيف نفسه:
+
+```js
+import {
+  createQXMCPServer,
+  createQXStdioTransport
+} from "./src/index.js";
+
+const server = createQXMCPServer({
+  providers: [
+    {
+      id: "provider-id",
+      name: "Provider display name",
+      capabilities: ["project.list", "project.open"],
+      async listProjects() {
+        return [{ projectId: "approved-project", title: "Project title" }];
+      },
+      async openProject(projectId) {
+        // Return a QX-approved project context loaded and validated by the host.
+        // Include workspace/buildPlan/testCases/testCapabilities/testExecutors
+        // only when the provider can safely supply them.
+        return await hostOpenApprovedProject(projectId);
+      }
+    }
+  ],
+  approvalHost: async approvalRequest => {
+    // Show exact project, proposal, paths, modes, and file contents to the user.
+    // Return a signature only after an explicit human approval event.
+    // Keep the Ed25519 private key inside this trusted host.
+    return await trustedHumanApproval(approvalRequest);
+  }
+});
+
+createQXStdioTransport(server);
+```
+
+المثال يوضح عقد الدمج فقط؛ `hostOpenApprovedProject` و`trustedHumanApproval` يجب أن يوفّرهما التطبيق المضيف، وليستا جزءاً من الحزمة.
+
+## عقد موفّر البيئة
+
+كل موفّر يجب أن يكون كائناً عادياً يضم:
+
+- `id`: معرّفاً فريداً يطابق `^[a-z][a-z0-9._-]{0,79}$`.
+- `name`: اسماً وصفياً.
+- `capabilities`: قائمة القدرات التي ينفذها فعلياً.
+- `listProjects()`: يعيد بيانات وصفية محدودة للمشاريع.
+- `openProject(projectId)`: يفتح المشروع المحدد صراحةً ويعيد سياقاً يتضمن مشروع QX معتمداً.
+
+قد يحتوي سياق المشروع على:
+
+- `project`: كائن مشروع QX معتمد، ويعاد التحقق من اعتماده وبصمته عند الاختيار.
+- `workspace`: مقبض Workspace أنشأه QX Core؛ مطلوب للإصلاح المصرّح.
+- `buildPlan`, `testCases`, `testCapabilities`, `testExecutors`: مطلوبة فقط عند إتاحة تشغيل الاختبارات الذكية.
+
+لا يشترط وجود Workspace أو Termux. يستطيع المضيف تسجيل أي عدد من الموفّرات المتوافقة. لا يمنح سجل الموفّرات صلاحية shell عامة؛ أي قدرة إضافية يجب أن تكون عملية محددة يعلنها الموفّر ويطبقها المضيف.
+
+## أدوات MCP
+
+- `qx_environment_list`: عرض الموفّرات والقدرات.
+- `qx_project_list`: عرض مشاريع موفّر محدد.
+- `qx_project_select`: اختيار مشروع معتمد صراحةً.
+- `qx_project_diagnose`: تحويل خطأ قائم إلى سجل تشخيص QX؛ لا يفحص الملفات تلقائياً.
+- `qx_repair_propose`: إنشاء اقتراح إصلاح للقراءة فقط.
+- `qx_repair_preview`: التحقق من مجموعة التغييرات الدقيقة وعرضها وبصمتها؛ لا يكتب ولا يطلب موافقة.
+- `qx_smart_test`: تشغيل مشغّل اختبارات QX عبر executors موثوقة يمررها الموفّر.
+- `qx_repair_execute`: يعرض التغييرات الدقيقة على مضيف الموافقة الموثوق، ويطلب توقيع Ed25519، ثم ينفذ التفويض أحادي الاستخدام عبر QX Core.
+
+## حدود الأمان
+
+- لا موفّر افتراضي ولا وصول افتراضي إلى الملفات أو shell.
+- لا قبول لمشروع غير معتمد أو بصمة مشروع غير مطابقة.
+- لا تنفيذ للإصلاح إذا لم يُحقن `approvalHost` موثوق.
+- المضيف وحده يحتفظ بالمفتاح الخاص ويوقّع بعد موافقة بشرية صريحة؛ MCP لا ينشئ موافقة بشرية ولا يتجاوزها.
+- التغييرات يجب أن تطابق مسارات الاقتراح وترتيبها ومحتواها تماماً.
+- التفويض قصير العمر وأحادي الاستخدام داخل QX Core.
+- لا إعادة تلقائية لعملية كتابة فاشلة أو جزئية.
+- لا أوامر shell اعتباطية ولا وصول إلى ملفات خارج المشروع.
+- لا توجد أدوات MCP للتسليم أو التصدير أو الرفع أو النشر؛ البند 14 مستثنى.
+- نقل STDIO محلي فقط في هذا الإصدار؛ لا HTTP أو SSE.
+
+## الاختبارات
+
+```bash
+npm test
+```
+
+الاختبارات تتحقق من سجل الموفّرات الاختياري، وتشخيص QX، واختيار مشروع معتمد، واقتراح إصلاح للقراءة فقط، ورفض التنفيذ عند غياب مضيف الموافقة الموثوق.
+
+## ما لم يُنفذ بعد
+
+- موفّر Workspace فعلي.
+- موفّر Termux فعلي.
+- موفّرات أخرى.
+- تكامل المضيف الموثوق لعرض الموافقة وتوقيع challenge.
+- اختبار تكامل فعلي بين ChatGPT ومضيف بيئة Android/Termux.
+
+هذه حدود تنفيذية صريحة، ولا تعتبر وظائف مكتملة بمجرد وجود عقد الموفّر.
