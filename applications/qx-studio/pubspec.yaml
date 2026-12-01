@@ -1,0 +1,24 @@
+name: qx_studio
+description: QX Studio Android application.
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  crypto: ^3.0.8
+  file_picker: ^12.0.0
+  flutter_secure_storage: ^10.3.4
+  path_provider: ^2.1.5
+  webview_flutter: ^4.12.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
