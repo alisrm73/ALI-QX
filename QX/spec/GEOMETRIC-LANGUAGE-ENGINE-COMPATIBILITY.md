@@ -125,5 +125,6 @@ Grammar V1 معتمدة وموجودة في Parser، وتنتج العقد ال�
 - Both groups emit QIR 2.2 metadata and do not generate runtime instructions beyond the initializer RETURN.
 - VM and backend runtime execution remain outside the approved scope.
 - Group 7 focused evidence: parser/Group 7 tests 15/15; `node --test test/group-7-integration-definitions.test.js` 11/11; historical full qx-core suite 569/569 (duration 9035.86884 ms). The full-suite output omitted tested SHA and Node.js version.
-- Group 8 focused evidence remains recorded separately in the Group 8 implementation record and contract matrix.
+- Group 8 focused evidence: `node --test test/group-8-security-definitions.test.js` 8/8; geometric AST adapter tests 18/18; historical full qx-core suite 569/569 (duration 9035.86884 ms). The full-suite output omitted tested SHA and Node.js version.
+- Group 8 remains closed for AST recognition, semantic validation, QIR 2.2 descriptive metadata, and malformed-metadata rejection only; no authentication, authorization enforcement, encryption, or runtime data validation.
 - Result: PASS within the metadata-only boundaries; no runtime behavior is inferred. No new test run is claimed by this documentation update.

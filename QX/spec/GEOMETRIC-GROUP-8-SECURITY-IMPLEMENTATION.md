@@ -26,11 +26,9 @@ These declarations are descriptive metadata only. They do not authenticate ident
 Automated verification results:
 - Group 8 focused tests: 8/8 passed.
 - Geometric AST adapter tests: 18/18 passed.
-- Full qx-core test suite: 557/557 passed.
+- Earlier full qx-core checkpoint: 557/557 passed (9279.901339 ms); this is a historical result superseded by the later 569/569 verification record below.
 - Failures, skipped, cancelled, and todo tests: 0.
 - `git diff --check`: passed.
-
-The full suite completed in 9279.901339 ms on the recorded run.
 
 
 ## Verification record — 2026-11-29
