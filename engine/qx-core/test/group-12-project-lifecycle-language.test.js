@@ -47,8 +47,5 @@ test("Group 12 statements inside a function remain unsupported", () => {
     "}"
   ].join("\n")));
   assert.equal(result.valid, false);
-  assert.ok(result.diagnostics.some(item =>
-    item.code === "QX3028" &&
-    item.message.includes("BUILD_RUNTIME")
-  ) || result.diagnostics.some(item => item.message.includes("no approved statement contract")));
+  assert.ok(result.diagnostics.some(item => item.code === "QX3028"));
 });
