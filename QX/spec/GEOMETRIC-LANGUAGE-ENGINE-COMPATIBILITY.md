@@ -1,7 +1,7 @@
 # مصفوفة التوافق والتكامل للغة QX
 # QX Geometric Language Compatibility & Integration Matrix
 
-**الحالة | Status:** Group 1 منفذة ومتحقق منها كتصريحات compile-time وQIR metadata فقط؛ لا يتضمن عقدها تنفيذ VM أو Web Runtime. هذا الملف يحدد حدود التوافق، وليس حكماً عاماً بأن بقية الأبجدية غير منفذة؛ تُقرأ حالة كل مجموعة ورمز من الخطة الرئيسية ومصفوفة التغطية.
+**الحالة | Status:** Groups 1 و9 و10 موثقة وفق حدودها المنفذة: Group 1 compile-time/QIR metadata؛ Group 9 I/O ضمن host capabilities محدودة؛ Group 10 CALL/FUNCTION تنفيذ وMODULE/COMPONENT/EVENT metadata وTRIGGER trusted-host dispatch. هذا الملف يحدد حدود التوافق، وتُقرأ حالة كل رمز من الخطة الرئيسية ومصفوفة التغطية.
 **الفرع | Branch:** `audit/geometric-language-alignment`
 **المرجع الأعلى للأبجدية | Canonical vocabulary:** `الدستور الهندسي للغة QX — QX Geometric Language Specification.md`
 
