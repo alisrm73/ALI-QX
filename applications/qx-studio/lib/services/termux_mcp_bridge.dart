@@ -3,9 +3,14 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 
 class TermuxMcpBridge {
-  TermuxMcpBridge({MethodChannel? channel})
-      : _channel = channel ?? const MethodChannel('com.qxstudio/termux_mcp');
+  TermuxMcpBridge({
+    required this.serverScriptPath,
+    required this.workingDirectory,
+    MethodChannel? channel,
+  }) : _channel = channel ?? const MethodChannel('com.qxstudio/termux_mcp');
 
+  final String serverScriptPath;
+  final String workingDirectory;
   final MethodChannel _channel;
 
   Future<TermuxBridgeStatus> checkStatus() async {
@@ -31,7 +36,11 @@ class TermuxMcpBridge {
   Future<TermuxMcpResult> sendRequest(String requestJson) async {
     final result = await _channel.invokeMapMethod<String, dynamic>(
       'sendMcpRequest',
-      <String, Object?>{'requestJson': requestJson},
+      <String, Object?>{
+        'requestJson': requestJson,
+        'serverScriptPath': serverScriptPath,
+        'workingDirectory': workingDirectory,
+      },
     );
     if (result == null) {
       throw const TermuxMcpException('لم تصل استجابة من Termux');
