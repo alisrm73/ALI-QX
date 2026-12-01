@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
 import { lstat, open, readdir, realpath, rename, unlink } from "node:fs/promises";
 import path from "node:path";
-import { assertProjectApproved } from "../../../engine/qx-core/src/index.js";
+import { approveProjectDraft, assertProjectApproved } from "../../../engine/qx-core/src/index.js";
 
 const RECORD_SCHEMA_VERSION = "1.0.0";
 const MAX_RECORD_BYTES = 256 * 1024;
@@ -134,6 +134,63 @@ export async function registerApprovedTermuxProject({ registryRoot, project } = 
     await unlink(temporary).catch(() => {});
     throw error;
   }
+}
+
+/**
+ * Runs the existing QX review-to-approval transition only after a trusted
+ * local host explicitly confirms the exact reviewed project digest, then
+ * registers that approved immutable project in the Termux registry.
+ *
+ * The host callback must present the supplied project details to the user
+ * and return { approved: true } only after an explicit human action.
+ */
+export async function approveAndRegisterTermuxProject({
+  registryRoot,
+  project,
+  approvedDigest,
+  approvalHost
+} = {}) {
+  if (typeof approvalHost !== "function") {
+    fail("QX_TERMUX_APPROVAL_HOST_REQUIRED",
+      "A trusted host callback is required to obtain explicit project approval");
+  }
+
+  const configuredRoot = resolveRegistryRoot(registryRoot);
+  const root = await assertRegistryDirectory(configuredRoot);
+
+  // QX Core validates the review state and exact digest before the host is
+  // asked to approve anything. This operation is pure and does not persist.
+  const approved = approveProjectDraft(project, { approvedDigest });
+
+  const decision = await approvalHost(Object.freeze({
+    action: "approve_qx_project",
+    project: approved,
+    projectId: approved.projectId,
+    projectTitle: approved.title,
+    projectDigest: approved.digest,
+    revision: approved.revision,
+    target: approved.target
+  }));
+
+  if (!decision || Object.getPrototypeOf(decision) !== Object.prototype ||
+      decision.approved !== true) {
+    return Object.freeze({
+      status: "approval_declined",
+      registered: false,
+      projectId: approved.projectId,
+      projectDigest: approved.digest
+    });
+  }
+
+  const registration = await registerApprovedTermuxProject({
+    registryRoot: root,
+    project: approved
+  });
+  return Object.freeze({
+    status: "registered",
+    registered: true,
+    ...registration
+  });
 }
 
 export function createTermuxProjectProvider({ registryRoot } = {}) {
