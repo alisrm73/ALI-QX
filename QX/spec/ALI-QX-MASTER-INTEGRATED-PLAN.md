@@ -167,8 +167,8 @@ User / QX Studio (واجهة مستقلة)
 
 | # | المجموعة والرموز الستة | الحالة الفعلية المعروفة | المطلوب قبل الإغلاق النهائي |
 |---:|---|---|---|
-| 1 | Creation & Definition: `⬡ ORIGIN`, `⬢ FORM`, `◈ CORE`, `⬣ SEED`, `⬠ ROOT`, `⟐ IDENTITY` | تنفيذ Semantic/QIR metadata موجود؛ تصريحات compile-time فقط ولا تنفذ في VM. سجل العقود الآلي ما زال يصفها BLOCKED، وهو قديم. | مطابقة سجل الرموز والعقود مع المصدر، وإثبات قواعد الإيجابي/السلبي والتوافق دون إعادة تنفيذ الموجود. |
-| 2 | Data & Storage: `◉ DATA`, `◍ STORE`, `◌ FETCH`, `⊙ VALUE`, `⊚ RECORD`, `⊛ COLLECTION` | التنفيذ الأساسي موجود في Semantic/QIR/VM/Web. FETCH يستخدم TypeCell وقيود مواضع الاستدعاء لحسم أنواع المعاملات؛ الاستدعاء المحسوم يستنتج النوع، والمعامل العام غير المحسوم يُرفض بـQX3036. الاختبار السلبي المستهدف نجح 1/1 على d0421d6. | عقد FETCH موثق ومختبر للحالتين الإيجابية والسلبية؛ لا فجوة تنفيذ مفتوحة في هذا النطاق. |
+| 1 | Creation & Definition: `⬡ ORIGIN`, `⬢ FORM`, `◈ CORE`, `⬣ SEED`, `⬠ ROOT`, `⟐ IDENTITY` | **IMPLEMENTED — VERIFIED** كتصريحات compile-time عبر AST/Semantic وإنتاج QIR 2.2 metadata. الاختبارات المركزة 8/8 و5/5 موثقة على `5d773ebe768803ebf7dc0e3cdb1a975c70f6dd9f`، والاختبار الكامل التاريخي 633/633 على source HEAD `73e3fee7b21d7727385f83b3fc34e23326e3da30`. | لا فجوة تنفيذ ضمن العقد الحالي؛ غياب VM/Web Runtime مقصود. `status: DRAFT` في JSON يصف اكتمال حقول العقود، وليس أن المجموعة غير منفذة. |
+| 2 | Data & Storage: `◉ DATA`, `◍ STORE`, `◌ FETCH`, `⊙ VALUE`, `⊚ RECORD`, `⊛ COLLECTION` | **IMPLEMENTED** عبر Semantic/QIR/VM/Web. DATA/STORE/COLLECTION: 17/17 Semantic و60/60 QIR/VM/Web؛ VALUE: 71/71؛ RECORD: 177/177 عبر ثلاث مجموعات مركزة؛ FETCH: اختبار رفض النوع غير المحسوم 1/1 على `d0421d6`، مع full qx-core 633/633 على `8e6fb15` قبل إضافة اختبار الانحدار. | الأدلة موزعة على تشغيلات تاريخية؛ بعض التشغيلات لا تسجل HEAD أو Node version. لا ننسبها إلى commit موحد أو إلى HEAD الحالي، ولا توجد فجوة تنفيذ معروفة ضمن العقد الموثق. |
 | 3 | Interface & Design: `△ SCREEN`, `▱ PANEL`, `▰ BLOCK`, `◫ WINDOW`, `⌑ BUTTON`, `▤ LAYOUT` | الرموز الستة لها تنفيذ في مسار UI الحالي، بما فيها WINDOW/LAYOUT/BUTTON؛ تم تصحيح JSON ومصفوفة التغطية لتطابق هذا التنفيذ. | الحفاظ على العقود والتنفيذ دون تغيير؛ دليل المجموعة الكاملة 628/628 على source commit `a97caee44d3cb7bf8e7a1178ce51dad6a72277b3`. |
 | 4 | Execution & Processing: `⟁ EXECUTE`, `⧫ PROCESS`, `⧬ COMPUTE`, `⧭ TRANSFORM`, `⧮ ACTION`, `⧯ FINISH` | التنفيذ موجود ومختبر على طبقات متعددة. إصلاح TRANSFORM لديه اختبار regression مستهدف 1/1، بينما تشغيل سابق للمجموعة المركزة كان 190/191 قبل الإصلاح. | تثبيت دليل TRANSFORM النهائي دون إعادة تشغيل اختبارات ناجحة ما لم يتغير المصدر/البيئة؛ توثيق الحد الدقيق للدليل. |
 | 5 | Conditions & Decisions: `⟡ IF`, `⟢ ELSE`, `⟣ ELSE_IF`, `⟤ EQUAL`, `⟥ GREATER`, `⟦ LESS` | مغلقة V1 بقرار المالك؛ الدليل التاريخي 238/238 focused. | الحفاظ على القيد المعلن: LIST equality غير مدعوم؛ لا توسيع غير مفوض. |
@@ -281,7 +281,7 @@ User / QX Studio (واجهة مستقلة)
 ### المرحلة 2 — إغلاق الفجوات المتبقية في Groups 1–10
 
 العمل بالترتيب التالي، دون إعادة فتح ما اجتاز بوابته:
-1. Group 2: استكمال توثيق أدلة FETCH inference بعد حسم الحالات المحسومة وغير المحسومة؛ لا إعادة تنفيذ.
+1. Group 2: لا فجوة تنفيذ معروفة؛ المتبقي توثيق حدود ربط بعض نتائج الاختبارات التاريخية بـHEAD محدد، دون اختراع SHA أو إعادة تنفيذ.
 2. Group 4: تثبيت دليل TRANSFORM النهائي ومعالجة أي فشل فعلي فقط.
 3. Groups 1 و3 و7 و8 و9 و10: مزامنة العقود والتوثيق مع التنفيذ المثبت، لا إعادة كتابة التنفيذ.
 4. Group 5 و6: إبقاء نطاق الإغلاق والقيود كما اعتمدت.
@@ -496,7 +496,7 @@ User / QX Studio (واجهة مستقلة)
 ### 13.1 ملخص النتائج التنفيذية
 
 1. الأبجدية الهندسية موجودة في الدستور والسجل التنفيذي: 12 مجموعة × 6 رموز = 72 رمزاً. لم يظهر نقص في عدد الرموز في الجرد الموثق.
-2. المشكلة الأكبر الحالية ليست غياب كل التنفيذ؛ بل **انحراف سجل العقود ومصفوفة التغطية عن حالة المصدر**. عدة مجموعات منفذة جزئياً أو كلياً ما زالت مسجلة آلياً على أنها UNSUPPORTED أو BLOCKED.
+2. كان التعارض الأكبر في لقطة التدقيق هو **انحراف سجل العقود ومصفوفة التغطية عن حالة المصدر**. تمت تسوية حالة المجموعتين 1 و2 لاحقاً في سجل العقود ومصفوفة التغطية؛ وتبقى الحالات الأخرى مستقلة ويجب قراءتها حسب كل رمز وطبقته.
 3. Group 11 منفذة ومتحقق منها كعقود لغة عبر Parser/AST/Semantic/QIR 2.5/VM/Web؛ أما رموز Group 12 الستة فما زالت غير منفذة دلالياً. وجود Project Diagnostics أو Build Planner أو Android product backend لا يحل محل تنفيذ رموز اللغة.
 4. مجموعتا 7 و8 تعملان حالياً ضمن حدود metadata-only؛ لا يوجد اتصال خارجي فعلي ولا إنفاذ صلاحيات أو تشفير وقت التشغيل ضمن هذا التنفيذ.
 5. Group 9 لديها تنفيذ I/O حقيقي لكنه محصور بقدرات المضيف المعتمدة، وليس وصولاً حراً إلى نظام التشغيل أو الشبكة.
@@ -508,14 +508,14 @@ User / QX Studio (واجهة مستقلة)
 
 | المعرّف | موضع التعارض | ما يثبته المصدر الحالي | حالة المرجع القديم | المعالجة المطلوبة |
 |---|---|---|---|---|
-| AUD-01 | Group 1 | `creation-definitions.js` ينفذ التحليل الدلالي ويولد `creation_definitions_v2`؛ وQIR يتحقق من metadata V2 على الإصدارات 2.2–2.4. | سجل JSON يصف Semantic بأنه BLOCKED وQIR بأنه UNSUPPORTED. | مزامنة العقود والاختبارات مع تنفيذ compile-time metadata، دون اختراع Runtime behavior. |
+| AUD-01 | Group 1 | `creation-definitions.js` ينفذ التحليل الدلالي ويولد `creation_definitions_v2`؛ وQIR يتحقق من metadata V2 على الإصدارات 2.2–2.4. | **تمت المعالجة لاحقاً:** سجل JSON الحالي يصف Semantic بأنه IMPLEMENTED وQIR بأنه METADATA_ONLY، مع VM/Backend = NOT_DESIGNED. | مغلق: الحفاظ على عقد compile-time metadata وعدم إضافة Runtime behavior غير معتمد. |
 | AUD-02 | Group 3 | Semantic Analyzer واختبارات WINDOW/LAYOUT/BUTTON موجودة، مع SCREEN/PANEL/BLOCK في مسار UI. | JSON ومصفوفة التغطية تصف WINDOW/BUTTON/LAYOUT بأنها UNSUPPORTED. | تحديث حالة الرموز الستة وعقود UI وفق المصدر والاختبارات. |
 | AUD-03 | Group 7 | `integration-definitions.js` يتحقق من التصريحات وينتج QIR 2.2 metadata. | JSON يسجل الرموز الستة UNSUPPORTED. | تسجيلها كتصريحات metadata-only، مع الإبقاء على غياب الشبكة وحل الوحدات والاعتمادات الخارجية. |
 | AUD-04 | Group 8 | `security-definitions.js` يتحقق من التصريحات وينتج QIR 2.2 metadata. | JSON يسجل الرموز الستة UNSUPPORTED. | تسجيلها كتصريحات وصفية فقط؛ لا تدّعِ AUTH أو ACCESS أو ENCRYPT كإنفاذ Runtime. |
 | AUD-05 | Group 9 | Semantic/QIR 2.3/VM/Web تنفذ IO_CALL ضمن حدود ioHost وWeb runtime المحدود. | JSON يسجل الرموز الستة UNSUPPORTED. | تحديث السجل إلى التنفيذ المثبت والقيود الدقيقة، بما فيها رفض RECEIVE في البناء الثابت بلا host موثوق. |
 | AUD-06 | Group 10 | مسارات CALL/FUNCTION/MODULE/COMPONENT/EVENT/TRIGGER موجودة في AST/Semantic/QIR 2.4/VM/Web والاختبارات. | JSON يسجل الرموز الستة UNSUPPORTED. | مطابقة كل رمز على حدة؛ لا تعميم دعم رمز على بقية المجموعة دون اختبار. |
-| AUD-07 | سجل التغطية | المصدر الحالي يتضمن تنفيذات أحدث من بعض تقارير المجموعات. | `2026-11-29-geometric-symbol-coverage-matrix-v1.md` يسجل حالات سابقة، ومنها Group 1 pending وGroups 7–10 unsupported، ويعلن JSON مصدراً للحالة رغم تقادمه. | تحديث المصفوفة بعد مطابقة كل رمز، أو إلغاء ادعاء أنها تعكس الحالة الحالية حتى اكتمال المطابقة. |
-| AUD-08 | توافق المحرك | المصدر الحالي يتضمن Group 1 QIR V2 وGroups 7–10. | `GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md` يحتوي أوصافاً تاريخية تقول إن Group 1 محجوبة وإن QIR غير مدعوم. | تحويله إلى سجل توافق تاريخي واضح أو تحديثه بالأدلة الجديدة. |
+| AUD-07 | سجل التغطية | المصدر الحالي يتضمن تنفيذات أحدث من بعض تقارير المجموعات. | **تمت المعالجة لاحقاً:** مصفوفة 2026-11-29 الحالية تسجل Group 1 كـcompile-time/QIR metadata، وGroup 2 كتنفيذ Semantic/QIR/VM/Web؛ ولا تعمم الدعم على بقية الرموز. | مغلق للمجموعتين 1 و2؛ تبقى حالات بقية المجموعات وفق سجلاتها الفردية. |
+| AUD-08 | توافق المحرك | المصدر الحالي يتضمن Group 1 QIR V2 وGroups 7–10. | **تمت المعالجة لاحقاً:** ملف التوافق الحالي يثبت Group 1 كتصريحات compile-time وQIR metadata، ويصرح أن VM/Web runtime غير مطلوبين حسب التصميم. | مغلق للمجموعة الأولى؛ الحفاظ على حدود التوافق المعلنة. |
 | AUD-09 | مصدر التوليد | بصمة الدستور الحالية في شجرة الفرع هي `430816e0efffdac383d4436eaf7e2853d972b1a4`. | JSON يسجل `generatedFrom.constitutionBlobSha` بقيمة أقدم `65422713de06b36f0c292e4fc847b02c35eb5b6a`. | إعادة توليد/تحديث بصمة المصدر عند مزامنة السجل، والتحقق آلياً من التطابق. |
 
 **قاعدة حاكمة:** لا يُحل أي تعارض بمجرد تغيير كلمة الحالة. يجب ربط كل رمز بالـglyph والاسم الدستوري وUnicode والعقد والطبقات المنفذة والاختبارات والقيود، ثم تحديث السجل من الأدلة.
@@ -524,7 +524,7 @@ User / QX Studio (واجهة مستقلة)
 
 | المجموعة | الحالة الفنية التي يدعمها المصدر/الدليل الحالي | الفجوة أو القيد المتبقي |
 |---:|---|---|
-| 1 — Creation & Definition | تحليل Semantic وإنتاج QIR 2.2 metadata V2؛ declarations compile-time فقط ولا تنتج تعليمات Runtime. | سجل العقود قديم؛ يلزم مطابقة كاملة للعقد والاختبارات السلبية والإيجابية مع V2. |
+| 1 — Creation & Definition | **IMPLEMENTED — VERIFIED**؛ تحليل Semantic وإنتاج QIR 2.2 metadata V2؛ declarations compile-time فقط ولا تنتج تعليمات Runtime. الأدلة: 8/8 و5/5 على `5d773ebe...`، و633/633 على source HEAD `73e3fee...`. | لا فجوة تنفيذ؛ VM/Web runtime خارج التصميم المعتمد. |
 | 2 — Data & Storage | DATA/STORE/FETCH/VALUE/RECORD/COLLECTION موجودة في Semantic/QIR/VM/Web. FETCH يحسم الأنواع عبر TypeCell وقيود مواضع الاستدعاء؛ الحالة غير المحسومة تُرفض بـQX3036. الاختبار السلبي المستهدف 1/1 على d0421d6؛ والاختبار الكامل 633/633 موثق تاريخياً على 8e6fb15. | لا فجوة تنفيذ مفتوحة ضمن عقد FETCH الحالي؛ لا يُنسب الاختبار الكامل إلى d0421d6 أو e3cde61. |
 | 3 — Interface & Design | الرموز الستة لها مسار UI؛ دليل Full qx-core 628/628 على المصدر `a97caee44d3cb7bf8e7a1178ce51dad6a72277b3`. | تم تحديث JSON ومصفوفة التغطية؛ النتيجة تاريخية مرتبطة بـSHA وليست اختباراً جديداً على HEAD الحالي. |
 | 4 — Execution & Processing | EXECUTE/PROCESS/COMPUTE/TRANSFORM/ACTION/FINISH لها مسارات Semantic/QIR/Runtime. | إصلاح TRANSFORM لديه دليل regression مستهدف سابق؛ يجب تثبيت دليله النهائي عند مرحلة التحقق دون إعادة بناء المجموعة. |
@@ -589,7 +589,7 @@ User / QX Studio (واجهة مستقلة)
 
 | الترتيب | المجموعة | نقطة البدء الفعلية | ما يُنفذ | شرط الإغلاق |
 |---:|---|---|---|---|
-| 1 | Group 1 — Creation & Definition | تثبيت تنفيذ V2 وتحقق الاختبارات | مطابقة ORIGIN/FORM/CORE/SEED/ROOT/IDENTITY، مزامنة العقود والسجلات، تشغيل اختبارات Semantic/QIR والحدود، وعدم إضافة Runtime instructions. | عقد V2 والسجل والاختبارات متطابقة، ونتائج التنفيذ مثبتة على Commit محدد. |
+| 1 | Group 1 — Creation & Definition | **مكتملة — IMPLEMENTED — VERIFIED** | الحفاظ على ORIGIN/FORM/CORE/SEED/ROOT/IDENTITY وعقد QIR 2.2 metadata؛ لا تضف Runtime instructions. | الأدلة التاريخية مثبتة: 8/8 و5/5 على `5d773ebe...`، و633/633 على `73e3fee...`. |
 | 2 | Group 2 — Data & Storage | FETCH inference محسوم | تثبيت توثيق الأدلة الإيجابية والسلبية الموجودة، مع حفظ حدود كل تشغيل وعدم إعادة الاختبارات الناجحة دون تغير مبرر. | الحالات المدعومة والمرفوضة موثقة ومختبرة؛ لا DATA.GET أو رمز جديد دون قرار. |
 | 3 | Group 3 — Interface & Design | الحفاظ على التنفيذ الحالي وتصحيح سجلات الحالة | إبقاء SCREEN/PANEL/BLOCK/WINDOW/BUTTON/LAYOUT كما هي؛ مزامنة حالة JSON والمصفوفة مع دليل 628/628 وUI Registry. | السجلات تعكس الرموز الستة دون إعادة بناء أو تغيير شكل الرموز أو العقود المعتمدة. |
 | 4 | Group 4 — Execution & Processing | تثبيت دليل TRANSFORM وبقية حدود التنفيذ | مطابقة EXECUTE/PROCESS/COMPUTE/TRANSFORM/ACTION/FINISH مع Semantic/QIR/VM/Web؛ إصلاح الخلل الفعلي فقط. | اختبارات الانحدار والحدود تمر، ولا يُعاد بناء التنفيذ القائم. |
