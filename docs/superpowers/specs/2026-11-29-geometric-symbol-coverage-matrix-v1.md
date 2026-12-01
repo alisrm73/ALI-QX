@@ -132,7 +132,7 @@ The following table mirrors each symbol's layer-specific `implementationStatus` 
 | 8 | Focused metadata-contract tests recorded; semantic/QIR metadata only. | No runtime authorization enforcement or encryption is claimed. |
 | 9 | Full qx-core suite 568/568; QIR 2.3, synchronous/asynchronous VM host, Web input/output, local read/write isolation, static RECEIVE rejection. | Evidence record lacks exact tested SHA, command, and Node version. |
 | 10 | Full qx-core suite 633/633 at source HEAD `73e3fee7b21d7727385f83b3fc34e23326e3da30`; Termux Node v24.22.3. Five Group 10 test files discovered. | FUNCTION/CALL and TRIGGER execution boundaries differ from declaration-only MODULE/COMPONENT/EVENT. No GitHub Actions claim. |
-| 11 | Full qx-core suite 642/642 at `327950fb5fecb3f0e194a3fe0b011b75e28185cd`; QIR 2.5; VM recovery and Web diagnostics. | Local Termux evidence; no CI claim. |
+| 11 | Full qx-core suite 642/642 at source commit `327950fb5fecb3f0e194a3fe0b011b75e28185cd`; Termux/Android, Node v24.22.3, duration 10626.156262 ms; QIR 2.5; merged PR #87 (`0506f32a198c63e569a2c4e3bd6baf0c0358a946`). See `QX/spec/IMPLEMENTATION-EVIDENCE-GROUP-11-ERRORS-DIAGNOSTICS-V1.md`. | Local Termux evidence tied to the source SHA; no focused-only Group 11 count, no CI claim, and no new test run on current HEAD. |
 | 12 Web | Full qx-core suite 652/652; real Web lifecycle integration 1/1; Node v24.22.3; pre-commit HEAD `ab7bce092708b0c11ae266bd91ec44210e934c47`. | Product lifecycle evidence, not proof that the six Group 12 language symbols are implemented. |
 | 12 Android | Full qx-core suite 660/660; focused backend 5/5; lifecycle integration 3/3; Gradle 9.9.2; AGP 9.5.1; BUILD SUCCESSFUL; APK archive and Debug signature verified. | No Release signing. Product lifecycle evidence, not proof of semantic support for BUILD/COMPILE/PACKAGE/RUN/DEPLOY/VERSION. |
 
@@ -157,8 +157,10 @@ The following table mirrors each symbol's layer-specific `implementationStatus` 
 - TRIGGER binds a same-module EVENT to a FUNCTION and uses explicit synchronous dispatch. No autonomous event source or automatic listener is registered.
 
 ### Group 11
-- WARNING, ERROR, RECOVER, DEBUG, EXCEPTION and LOG are implemented across semantic analysis, QIR 2.5, VM and browser runtime.
-- RECOVER catches only language-originated exceptions at the nearest EXCEPTION boundary; VM invariant errors and arbitrary host exceptions are not swallowed.
+- WARNING emits a non-fatal diagnostic; ERROR raises a language error and transfers to the nearest lexical EXCEPTION/RECOVER boundary or propagates as `QX_LANGUAGE_ERROR`.
+- EXCEPTION requires exactly one final direct RECOVER clause. RECOVER exposes only `code`, `message`, and `location`; nested location fields are restricted to `line`, `column`, and `offset`.
+- DEBUG emits only when the VM debug option or browser `window.__QX_DEBUG_ENABLED__ === true` is enabled. LOG accepts scalar values only and uses no implicit external sink; it does not automatically redact secrets or sensitive strings.
+- VM freezes its diagnostic records; the browser output channel does not guarantee object immutability. `handled` is runtime handler-state metadata, not proof that recovery completed.
 
 ### Group 12
 - Web and Android build lifecycles are implemented as product infrastructure.
@@ -181,7 +183,7 @@ Generic Lexer/Parser recognition, registry presence, and negative unsupported-sy
 
 ## 7. Scope and verification
 
-This matrix and the contract JSON cover exactly 72 symbols and 12 groups. The canonical glyph/name/group tuples were not changed. The contract JSON's top-level `DRAFT` status and any `UNSPECIFIED` constitutional contract fields are intentionally preserved; resolving those requires a separate contract-approval task.
+This matrix and the contract JSON cover exactly 72 symbols and 12 groups. The canonical glyph/name/group tuples were not changed. The contract JSON's top-level `DRAFT` status remains; Group 11's constitutional contract fields are completed, while any remaining `UNSPECIFIED` fields outside the reconciled groups are preserved pending their own contract-approval task. This status is not a blanket statement that implemented groups are unsupported.
 
 
 
