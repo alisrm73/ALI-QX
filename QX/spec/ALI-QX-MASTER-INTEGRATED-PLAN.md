@@ -233,7 +233,7 @@ User / QX Studio (واجهة مستقلة)
 
 - **بنود المنتج 9–14** تدير التخطيط والتوليد والبناء والاختبار والتسليم.
 - **مجموعة اللغة 12** هي الرموز الهندسية BUILD/COMPILE/PACKAGE/RUN/DEPLOY/VERSION.
-- وجود `project-build-workflow.js` أو Android product backend يثبت بنية دورة المنتج فقط؛ ولا يثبت تنفيذ الرموز الهندسية الستة دلالياً عبر Semantic/QIR. دورة Web/Android موثقة في PR #88، بينما تبقى عقود اللغة وربط الرموز بالـorchestrator غير منفذة.
+- وجود `project-build-workflow.js` أو Android product backend وحده لا يثبت تنفيذ الرموز الهندسية الستة دلالياً. هذا التنفيذ مثبت الآن بصورة مستقلة عبر Semantic/QIR/VM وربط `projectLifecycleHost` بالمنسّق `build-orchestrator` ومحوّلات Web/Android الحالية؛ المراحل الخمس الأولى `RUNTIME_SUPPORTED`، وDEPLOY `PARTIAL` مع رفض مغلق عند غياب التفويض ودون نشر خارجي أو محوّل نشر مثبت. الأدلة: PRs #109 و#110، وتوحيد الحالة في PR #112.
 
 ---
 
