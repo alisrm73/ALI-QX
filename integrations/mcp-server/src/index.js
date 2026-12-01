@@ -228,6 +228,13 @@ function normalizeProvider(provider) {
   });
 }
 
+function requireCapability(provider, capability) {
+  if (!provider.capabilities.includes(capability)) {
+    fail("QX_MCP_CAPABILITY_UNAVAILABLE",
+      "Environment provider " + provider.id + " does not declare capability " + capability);
+  }
+}
+
 function result(value) {
   return {
     content: [{ type: "text", text: JSON.stringify(value) }],
@@ -272,6 +279,7 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
     if (name === "qx_project_list") {
       const provider = providerMap.get(boundedText(args.providerId, "providerId", 80));
       if (!provider) fail("QX_MCP_PROVIDER_NOT_FOUND", "The requested environment provider is not registered");
+      requireCapability(provider, "project.list");
       const projects = await provider.listProjects();
       if (!Array.isArray(projects) || projects.length > MAX_PROJECTS) {
         fail("QX_MCP_PROVIDER_RESULT_INVALID", "Environment provider returned an invalid project list");
@@ -292,6 +300,7 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
       const projectId = boundedText(args.projectId, "projectId", 128);
       const provider = providerMap.get(providerId);
       if (!provider) fail("QX_MCP_PROVIDER_NOT_FOUND", "The requested environment provider is not registered");
+      requireCapability(provider, "project.open");
       const context = await provider.openProject(projectId);
       if (!isPlainObject(context) || !context.project) {
         fail("QX_MCP_PROVIDER_RESULT_INVALID", "Environment provider did not return a QX project context");
@@ -373,6 +382,7 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
     if (name === "qx_smart_test") {
       if (!selected) fail("QX_MCP_PROJECT_NOT_SELECTED", "Select an approved project before running tests");
       const context = selected.context;
+      requireCapability(selected.provider, "test.run");
       if (!context.buildPlan || !Array.isArray(context.testCases) ||
           !Array.isArray(context.testCapabilities) || !isPlainObject(context.testExecutors)) {
         fail("QX_MCP_TEST_CONTEXT_UNAVAILABLE",
@@ -397,6 +407,7 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
           "Repair execution is disabled because no trusted human-approval host is connected");
       }
       const context = selected.context;
+      requireCapability(selected.provider, "workspace.write");
       if (!context.workspace) {
         fail("QX_MCP_WORKSPACE_UNAVAILABLE", "The selected provider does not expose a QX Workspace for authorized repair");
       }
