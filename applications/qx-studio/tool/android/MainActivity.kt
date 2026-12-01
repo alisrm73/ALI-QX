@@ -9,7 +9,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -203,8 +202,8 @@ class MainActivity : FlutterActivity() {
     private object PendingIntentFlags {
         fun mutableOneShot(): Int =
             android.app.PendingIntent.FLAG_ONE_SHOT or
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     android.app.PendingIntent.FLAG_MUTABLE
-                } else 0
+                } else 0)
     }
 }
