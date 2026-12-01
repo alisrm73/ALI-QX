@@ -31,7 +31,7 @@
 | 3 | Interface & Design | IMPLEMENTED — all six symbols have UI implementation paths; full qx-core suite 628/628 on source commit `a97caee44d3cb7bf8e7a1178ce51dad6a72277b3`. |
 | 4 | Execution & Processing | Implemented with per-symbol focused evidence; TRANSFORM has targeted 1/1 regression after earlier 190/191. |
 | 5 | Conditions & Decisions | Implemented and focused-verified; 238/238 focused tests recorded. |
-| 6 | Loops & Flow | Implemented; focused group suite 15/15; tested SHA not captured; historical full suite 529/529 has stated fixture caveat. |
+| 6 | Loops & Flow | **CLOSED — PASS**; two separately recorded focused Group 6 reports each show 15/15 (776.501 ms on Termux Node v24.22.3; 689.946769 ms with Node version absent); tested SHA not captured in either report; historical full suite 529/529 retains its staged-fixture caveat. |
 | 7 | Linking & Communication | Metadata-only; no automatic network, import resolution, or runtime linking. |
 | 8 | Security & Permissions | Metadata-only; no runtime authorization, access enforcement, or encryption claim. |
 | 9 | Input & Output | Implemented through QIR 2.3, VM host capabilities and Web backend; RECEIVE is rejected in static Web without trusted host. Full suite 568/568; SHA/Node not captured. |
@@ -127,7 +127,7 @@ The following table mirrors each symbol's layer-specific `implementationStatus` 
 | 3 | Full qx-core validation passed 628/628 on source commit `a97caee44d3cb7bf8e7a1178ce51dad6a72277b3`; Group 3 validation records WINDOW/BUTTON/LAYOUT and UI Registry compatibility. | All six Group 3 symbols have implementation paths; this historical test result remains tied to its recorded source SHA and is not a new HEAD test claim. |
 | 4 | Per-symbol focused tests recorded in JSON; TRANSFORM targeted regression 1/1. | Prior TRANSFORM run 190/191 is not a full pass and remains disclosed. |
 | 5 | Focused Termux suite 238/238. | Historical focused evidence; not a new test run in this reconciliation. |
-| 6 | Group 6 focused file 15/15; historical qx-core 529/529. | Focused tested SHA absent; 529/529 record retains its staged fixture caveat. |
+| 6 | Two separately documented Group 6 focused reports: 15/15 at 776.501 ms (Termux, Node v24.22.3) and 15/15 at 689.946769 ms (Node version not present in that output); historical qx-core 529/529. | Neither focused report contains a tested SHA. The 529/529 record is tied to HEAD `a59b2a12064b00cf0e3b129ab155753f3aa11b39` with the stated staged fixture correction; it is not a new HEAD result. |
 | 7–8 | Focused metadata-contract tests recorded; semantic/QIR metadata only. | No runtime linking, network, authorization enforcement, or encryption is claimed. |
 | 9 | Full qx-core suite 568/568; QIR 2.3, synchronous/asynchronous VM host, Web input/output, local read/write isolation, static RECEIVE rejection. | Evidence record lacks exact tested SHA, command, and Node version. |
 | 10 | Full qx-core suite 633/633 at source HEAD `73e3fee7b21d7727385f83b3fc34e23326e3da30`; Termux Node v24.22.3. Five Group 10 test files discovered. | FUNCTION/CALL and TRIGGER execution boundaries differ from declaration-only MODULE/COMPONENT/EVENT. No GitHub Actions claim. |
@@ -175,7 +175,7 @@ Generic Lexer/Parser recognition, registry presence, and negative unsupported-sy
 3. Group 3 is reconciled as implemented for all six symbols, including WINDOW/BUTTON/LAYOUT, on the recorded 628/628 source evidence; this is a status correction, not a symbol or contract redesign.
 4. Groups 7–8 remain metadata-only; no runtime enforcement is inferred.
 5. Group 1 remains compile-time metadata-only by design.
-6. Group 6 retains its missing tested SHA and historical fixture caveat.
+6. Group 6 is CLOSED — PASS on the recorded focused 15/15 evidence. Two reported durations are preserved separately (776.501 ms and 689.946769 ms); neither output captured tested SHA. The historical 529/529 qx-core run retains its staged-fixture caveat.
 7. No tests were run as part of this documentation-only reconciliation. No source code or runtime behavior was changed.
 
 ## 7. Scope and verification
