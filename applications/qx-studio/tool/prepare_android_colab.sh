@@ -55,7 +55,23 @@ android_ns = "http://schemas.android.com/apk/res/android"
 ET.register_namespace("android", android_ns)
 
 tree = ET.parse(manifest_path)
-application = tree.getroot().find("application")
+manifest = tree.getroot()
+permission_name = "com.termux.permission.RUN_COMMAND"
+permission_tag = "uses-permission"
+if not any(
+    element.tag == permission_tag
+    and element.get(f"{{{android_ns}}}name") == permission_name
+    for element in manifest
+):
+    permission = ET.Element(permission_tag)
+    permission.set(f"{{{android_ns}}}name", permission_name)
+    application_index = next(
+        (index for index, element in enumerate(manifest) if element.tag == "application"),
+        len(manifest),
+    )
+    manifest.insert(application_index, permission)
+
+application = manifest.find("application")
 if application is None:
     raise SystemExit("ERROR: AndroidManifest.xml has no application element.")
 
@@ -74,10 +90,10 @@ if gradle_path is None:
 
 gradle_text = gradle_path.read_text(encoding="utf-8")
 min_sdk_pattern = re.compile(
-    r"^([ \t]*minSdk(?:Version)?[ \t]*(?:=[ \t]*)?)(?:flutter\.minSdkVersion|\d+)([ \t]*(?://.*)?)$",
+    r"^([ \\t]*minSdk(?:Version)?[ \\t]*(?:=[ \\t]*)?)(?:flutter\\.minSdkVersion|\\d+)([ \\t]*(?://.*)?)$",
     re.MULTILINE,
 )
-gradle_text, replacements = min_sdk_pattern.subn(r"\g<1>23\g<2>", gradle_text)
+gradle_text, replacements = min_sdk_pattern.subn(r"\\g<1>23\\g<2>", gradle_text)
 if replacements != 1:
     raise SystemExit(
         "ERROR: Expected exactly one generated minSdk setting; "
@@ -124,16 +140,22 @@ ET.parse(manifest_path)
 ET.parse(backup_rules)
 ET.parse(data_extraction_rules)
 
+if not any(
+    element.tag == permission_tag
+    and element.get(f"{{{android_ns}}}name") == permission_name
+    for element in ET.parse(manifest_path).getroot()
+):
+    raise SystemExit("ERROR: Termux RUN_COMMAND permission verification failed.")
 if application.get(f"{{{android_ns}}}allowBackup") != "true":
     raise SystemExit("ERROR: Android backup setting verification failed.")
 if "@xml/backup_rules" not in application.attrib.values():
     raise SystemExit("ERROR: Legacy backup rules were not linked in the manifest.")
 if "@xml/data_extraction_rules" not in application.attrib.values():
     raise SystemExit("ERROR: Android 12+ backup rules were not linked in the manifest.")
-if not re.search(r"^[ \t]*minSdk(?:Version)?[ \t]*(?:=[ \t]*)?23\b", gradle_text, re.MULTILINE):
+if not re.search(r"^[ \\t]*minSdk(?:Version)?[ \\t]*(?:=[ \\t]*)?23\\b", gradle_text, re.MULTILINE):
     raise SystemExit("ERROR: Android minSdk verification failed.")
 
-print("Android platform generated and secure-storage backup rules verified.")
+print("Android platform generated; Termux RUN_COMMAND permission and secure-storage backup rules verified.")
 print(f"  Manifest: {manifest_path}")
 print(f"  Gradle:   {gradle_path} (minSdk 23)")
 print(f"  Rules:    {backup_rules}")
