@@ -221,6 +221,9 @@ export function approveProjectDraft(project, { approvedDigest } = {}) {
   if (project.status !== "ready_for_review") {
     fail("QX_PROJECT_APPROVAL_BLOCKED", "Project must be ready for review before approval");
   }
+  if (project.target !== "web" && project.target !== "android") {
+    fail("QX_PROJECT_APPROVAL_BLOCKED", "A Web or Android target must be selected before project approval");
+  }
   if (typeof approvedDigest !== "string" || approvedDigest !== project.digest) {
     fail("QX_PROJECT_APPROVAL_STALE", "Approval must reference the exact reviewed project digest");
   }
