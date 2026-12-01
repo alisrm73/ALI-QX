@@ -73,7 +73,7 @@ Confirmed existing registry model:
 
 **No COMPONENT source implementation was made at that historical checkpoint.** The later approved four-argument mapping and implementation evidence are recorded below.
 
-Owner decision required before implementation. The contract must choose one exact mapping:
+At that historical audit stage, an owner decision was required before COMPONENT implementation. The contract had to choose one exact mapping:
 1. Define `registryKey` as a canonical composite that unambiguously contains both component `type` and `registryRelease`, with a specified parser/format; keep the three-argument declaration and resolve the tuple `(type, pinnedVersion, registryRelease)`; or
 2. Amend the declaration to carry `type`, `pinnedVersion`, and `registryRelease` as distinct literal arguments (four arguments including the local alias).
 
@@ -174,13 +174,13 @@ Test status:
 - A GitHub Actions run was not available for the test commit.
 - Local network access to GitHub from the execution container was unavailable; this is not evidence of a source or test failure.
 
-Remaining implementation gates:
+Remaining implementation gates at that historical checkpoint were:
 - Dedicated versioned QIR schema and deterministic serialization.
 - Explicit VM runtime session with synchronous `dispatchEvent`, exact payload validation, re-entrancy rejection, and existing execution limits.
 - Matching Web host-dispatch boundary or explicit rejection until parity is proven.
 - Focused and full QX Core test execution, followed by verified evidence and a separate completion commit.
 
-No merge to `main`, deployment, or publication was performed.
+These gates were subsequently covered by the final integrated 633/633 full-suite evidence below. No merge to `main`, deployment, or publication had occurred at that checkpoint.
 
 
 ## TRIGGER QIR 2.4, VM, and Web implementation — initial validation checkpoint (superseded by final full-suite verification)
@@ -213,9 +213,9 @@ Validation status:
 - No separate focused-only TRIGGER run summary is recorded. The later full qx-core suite 633/633 includes this test file.
 - A V8 syntax-parse check was performed on the seven changed JavaScript source/test files after stripping module import/export declarations: all seven parsed successfully; no trailing-whitespace lines were found.
 - At this historical checkpoint the full `npm test` suite had not yet been executed; the later full run 633/633 at source HEAD `73e3fee7b21d7727385f83b3fc34e23326e3da30` supersedes this statement.
-- No Node.js version, Termux output, test count passed, or test duration is asserted.
-- A local GitHub network check from the execution container failed at DNS resolution; no claim is made that this ran or failed the source tests.
-- No GitHub Actions run result has been obtained for these commits.
+- At that historical checkpoint no Node.js version, Termux output, test count passed, or test duration was asserted.
+- The local GitHub network check from the execution container failed at DNS resolution at that time; this was not evidence of a source-test failure.
+- No GitHub Actions result was obtained for those intermediate commits; the final 633/633 result below is Termux evidence, not CI.
 
 Historical validation disposition at this checkpoint only. It was superseded by the final integrated full qx-core regression result 633/633 recorded below. The final result is evidence of the tested source state, not a claim of deployment or production release.
 
