@@ -178,7 +178,7 @@ User / QX Studio (واجهة مستقلة)
 | 9 | Input & Output: `⊞ INPUT`, `⊟ OUTPUT`, `⊠ READ`, `⊡ WRITE`, `⊢ DISPLAY`, `⊣ RECEIVE` | مسار IO_CALL في QIR 2.3 وتنفيذ VM/Browser وقراءة/كتابة محلية موجود ضمن حدود host المصرح. RECEIVE غير المدعوم يُرفض في المسار الثابت. | الحفاظ على صلاحيات host والحدود؛ لا ادعاء بوجود وصول غير محدود للنظام أو الشبكة. |
 | 10 | Calls & Components: `⌘ CALL`, `⌬ MODULE`, `⌭ COMPONENT`, `⌮ FUNCTION`, `⌯ EVENT`, `⌰ TRIGGER` | تنفيذ V1 موجود في Semantic/QIR 2.4/VM/Web مع أدلة تاريخية؛ full suite 614/614 عند source commit `a663efd0473b9d91d79013edddfdcb422c8e87eb`. | مطابقة مسودات Group 10 القديمة مع التنفيذ؛ لا إعادة بناء الوظائف الموجودة. |
 | 11 | Errors & Diagnostics: `⚠ WARNING`, `⛔ ERROR`, `⛑ RECOVER`, `⛒ DEBUG`, `⛓️‍💥 EXCEPTION`, `⛕ LOG` | منفذة عبر Parser/AST/Semantic/QIR 2.5/VM/Web؛ Group 11 مغلقة ومتحقق منها على commit `327950fb5fecb3f0e194a3fe0b011b75e28185cd` مع full suite بنتيجة 642/642. | الحفاظ على حدود الاستثناءات والسجلات الآمنة وتوافق QIR؛ لا إعادة فتح المجموعة دون خلل مثبت أو قرار مالك. |
-| 12 | Build & Runtime: `⬟ BUILD`, `⬢⃝ COMPILE`, `⬣⃝ PACKAGE`, `⬤ RUN`, `⬥ DEPLOY`, `⬦ VERSION` | غير منفذة كرموز لغة متكاملة. وجود build planner أو project-build-workflow APIs لا يعني تنفيذ هذه الرموز. لا يوجد Android Backend/Gradle project generator في ALI-QX حالياً. | تصميم وتنفيذ العقود وTarget Build Planner وWeb/Android backends، مع صلاحيات تنفيذ وتوقيع ونشر محكومة. |
+| 12 | Build & Runtime: `⬟ BUILD`, `⬢⃝ COMPILE`, `⬣⃝ PACKAGE`, `⬤ RUN`, `⬥ DEPLOY`, `⬦ VERSION` | دورة بناء المنتج على مستوى Web وAndroid موجودة؛ Android Backend وGradle project generator ودليل APK Debug موجودة ومثبتة باختبارات مستقلة. هذا لا يعني أن الرموز الهندسية الستة نفسها مدعومة دلالياً في Semantic/QIR؛ تبقى غير منفذة كلغة حتى تنفيذ عقودها وربطها. | الحفاظ على مسار Web/Android القائم، ثم تصميم وتنفيذ تكامل الرموز اللغوية الستة مع Target Build Planner والـbackends، مع صلاحيات تنفيذ وتوقيع ونشر محكومة. |
 
 ### 4.1 قواعد إغلاق أي رمز
 
@@ -462,7 +462,7 @@ User / QX Studio (واجهة مستقلة)
 - Product item 11: إغلاق PRs #64 و#66 مع أدلة الاختبار وحدود TOCTOU.
 - Product item 12: PR #68؛ 14/14 focused و358/358 full على Node v22.23.4.
 - Product item 13: PRs #71–#76؛ 6/6 focused و400/400 full على Node v22.23.4 عند SHA المذكور أعلاه.
-- لا توجد في ALI-QX حالياً ملفات Gradle/Android Manifest أو Android Backend مثبتة؛ بناء APK الخاص بـQX Studio في QX-Project لا يغيّر هذه الحقيقة.
+- كانت ملفات Gradle/Android Manifest وAndroid Backend غير موجودة في لقطة التدقيق التاريخية؛ أُضيفت لاحقاً، ويُرجع إلى دليل `GROUP-12-ANDROID-LIFECYCLE-EVIDENCE.md` للحالة الحالية.
 
 هذه الأدلة متفاوتة التواريخ ورؤوس المصدر. لا تُجمع في ادعاء واحد بأن الاختبارات كلها نُفذت على HEAD الحالي. عند أي تغيير مصدر لاحق، تُشغّل الاختبارات المتأثرة وفق سياسة هذه الوثيقة.
 
@@ -533,7 +533,7 @@ User / QX Studio (واجهة مستقلة)
 | 9 — Input & Output | QIR 2.3 IO_CALL وVM host operations وWeb input/output وrun-scoped local store. | صلاحيات host محدودة؛ لا filesystem أو network عامين؛ RECEIVE يحتاج trusted host ولا يعمل في static browser build. |
 | 10 — Calls & Components | FUNCTION/CALL/MODULE/COMPONENT/EVENT/TRIGGER موزعة على AST/Semantic/QIR 2.4/VM/Web. | يلزم تحديث العقود القديمة لكل رمز؛ دليل full suite 614/614 تاريخي على المصدر `a663efd0473b9d91d79013edddfdcb422c8e87eb`. |
 | 11 — Errors & Diagnostics | العقود الستة منفذة عبر Parser/AST/Semantic/QIR 2.5/VM/Web؛ الحالة IMPLEMENTED — VERIFIED على `327950fb5fecb3f0e194a3fe0b011b75e28185cd`. full suite: 642/642 PASS. | مغلقة؛ الحفاظ على source locations، nearest-handler propagation، وفصل أخطاء اللغة عن أخطاء المضيف، مع عدم تغيير حدود الأمان. |
-| 12 — Build & Runtime | لا يوجد تنفيذ متكامل للرموز الستة كمسار لغة/Build Orchestrator. | تصميم العقود والفصل بين compile/build/package/run/deploy/version، ثم Web/Android target backends؛ Android Gradle generator غير موجود. |
+| 12 — Build & Runtime | دورة منتج Web/Android موجودة ومثبتة بشكل منفصل؛ الرموز اللغوية الستة غير مدعومة دلالياً بعد. | تنفيذ عقود اللغة وربطها بالـorchestrator والـbackends القائمة؛ لا يُعاد بناء Android Gradle generator الموجود. |
 
 ### 13.4 فجوات البنية والاختبار والتكامل
 
@@ -543,7 +543,7 @@ User / QX Studio (واجهة مستقلة)
 - **FND-04 — الاختبارات:** لا يوجد دليل CI حديث على HEAD الحالي. نتيجة Group 3 (628/628) وGroup 10 (614/614) وغيرها تاريخية ومقيدة بـSHA المصدر المذكور. لا يُعلن نجاح جديد قبل تشغيل فعلي.
 - **FND-05 — CI:** تسعة ملفات Workflow موجودة في الشجرة، لكن لم تظهر Runs للفرع عند الفحص؛ وCombined Status فارغ. يجب التأكد من trigger/path filters وتوحيد بيئة Node المعتمدة قبل الاعتماد على CI كدليل.
 - **FND-06 — نقطة الاختبار:** `engine/qx-core/package.json` هو manifest الذي يحدد `npm test = node --test` وNode `>=22`. لم يظهر root package manifest أو root build orchestrator مستقل.
-- **FND-07 — Android:** لا توجد ملفات Gradle أو Android Manifest أو APK أو Android Backend في ALI-QX. يجب تنفيذ ذلك داخل Group 12/Target Backend، لا الخلط مع APK تطبيق QX Studio الموجود في مستودع آخر.
+- **FND-07 — Android (ملاحظة تاريخية superseded):** كان هذا الاستنتاج صحيحاً في لقطة التدقيق السابقة فقط. تجاوزه لاحقاً `engine/qx-core/src/android-backend.js` وسجل `QX/spec/GROUP-12-ANDROID-LIFECYCLE-EVIDENCE.md` الذي يوثق Gradle 9.9.2 وAGP 9.5.1 ونجاح BUILD وAPK Debug verification. لا يُخلط هذا المسار مع دعم الرموز اللغوية الستة Group 12.
 - **FND-08 — مسافة الدمج:** الفرع متقدم عن main بـ642 Commit وbehind بـ0 عند الفحص. يبقى العمل على الفرع الحالي، ويُترك الدمج لقرار منفصل.
 - **FND-09 — حدود Group 7/8:** يجب أن تبقى الحالة metadata-only كما هي حالياً إلى أن يعتمد المالك عقود Runtime جديدة؛ لا تُخترع صلاحيات أو اتصالات من أسماء الرموز.
 - **FND-10 — ازدواج الصياغة:** المحرك يحافظ على شريحة الأوامر التقليدية `DOMAIN.COMMAND` بالتوازي مع الرموز الهندسية. يجب توثيق حدود التوافق والانتقال حتى لا تُعرض الصياغة القديمة على أنها بديل عن الأبجدية الهندسية.
@@ -589,7 +589,7 @@ User / QX Studio (واجهة مستقلة)
 |---:|---|---|---|---|
 | 1 | Group 1 — Creation & Definition | تثبيت تنفيذ V2 وتحقق الاختبارات | مطابقة ORIGIN/FORM/CORE/SEED/ROOT/IDENTITY، مزامنة العقود والسجلات، تشغيل اختبارات Semantic/QIR والحدود، وعدم إضافة Runtime instructions. | عقد V2 والسجل والاختبارات متطابقة، ونتائج التنفيذ مثبتة على Commit محدد. |
 | 2 | Group 2 — Data & Storage | FETCH inference محسوم | تثبيت توثيق الأدلة الإيجابية والسلبية الموجودة، مع حفظ حدود كل تشغيل وعدم إعادة الاختبارات الناجحة دون تغير مبرر. | الحالات المدعومة والمرفوضة موثقة ومختبرة؛ لا DATA.GET أو رمز جديد دون قرار. |
-| 3 | Group 3 — Interface & Design | تحديث العقود إلى تنفيذ UI الفعلي | مطابقة SCREEN/PANEL/BLOCK/WINDOW/BUTTON/LAYOUT مع UI Registry وQIR وشجرة المكونات وWeb renderer. | سجل المجموعة يعكس الرموز الستة، مع إثبات عدم كسر UI Registry/Events. |
+| 3 | Group 3 — Interface & Design | الحفاظ على التنفيذ الحالي وتصحيح سجلات الحالة | إبقاء SCREEN/PANEL/BLOCK/WINDOW/BUTTON/LAYOUT كما هي؛ مزامنة حالة JSON والمصفوفة مع دليل 628/628 وUI Registry. | السجلات تعكس الرموز الستة دون إعادة بناء أو تغيير شكل الرموز أو العقود المعتمدة. |
 | 4 | Group 4 — Execution & Processing | تثبيت دليل TRANSFORM وبقية حدود التنفيذ | مطابقة EXECUTE/PROCESS/COMPUTE/TRANSFORM/ACTION/FINISH مع Semantic/QIR/VM/Web؛ إصلاح الخلل الفعلي فقط. | اختبارات الانحدار والحدود تمر، ولا يُعاد بناء التنفيذ القائم. |
 | 5 | Group 5 — Conditions & Decisions | الحفاظ على إغلاق V1 | مطابقة IF/ELSE/ELSE_IF/EQUAL/GREATER/LESS مع Grammar وSemantic/QIR والقيود المعتمدة. | إغلاق V1 محفوظ، بما فيه قيد LIST equality. |
 | 6 | Group 6 — Loops & Flow | الحفاظ على إغلاق V1 | مطابقة LOOP/REPEAT/BREAK/CONTINUE/RETURN/EXIT مع QIR 2.0 HALT/REPEAT_INIT وVM/Web. | لا تغيير غير مطلوب؛ أي تعديل يختبر focused ثم integration. |
@@ -598,7 +598,7 @@ User / QX Studio (واجهة مستقلة)
 | 9 | Group 9 — Input & Output | تثبيت host capability boundary | مطابقة INPUT/OUTPUT/READ/WRITE/DISPLAY/RECEIVE في Semantic/QIR 2.3/VM/Web، واختبار host sync/async والرفض الآمن. | لا وصول غير مصرح للنظام أو الشبكة؛ كل عملية مرتبطة بقدرة host صريحة. |
 | 10 | Group 10 — Calls & Components | مزامنة العقود مع التنفيذ | مطابقة CALL/MODULE/COMPONENT/FUNCTION/EVENT/TRIGGER مع AST وSemantic وQIR 2.4 وVM/Web. | كل رمز له عقد مستقل واختبارات positive/negative؛ لا تعميم دعم المجموعة. |
 | 11 | Group 11 — Errors & Diagnostics | مغلقة ومتحقق منها | التنفيذ عبر Parser/AST/Semantic/QIR 2.5/VM/Web مثبت على `327950fb5fecb3f0e194a3fe0b011b75e28185cd`؛ full suite 642/642 PASS. | لا إعادة تنفيذ؛ الانتقال إلى Group 12 وفق الخطة المعتمدة. |
-| 12 | Group 12 — Build & Runtime | تصميم دورة البناء والـtargets | تحديد BUILD/COMPILE/PACKAGE/RUN/DEPLOY/VERSION، وربطها بـTarget Build Planner وWeb/Android Backend وGradle. | دورة البناء والتشغيل والتجميع موثقة ومختبرة، وAPK ينتج عبر Gradle ويعمل مستقلاً. |
+| 12 | Group 12 — Build & Runtime | الحفاظ على دورة منتج Web/Android الحالية؛ الرموز اللغوية ما زالت غير منفذة دلالياً | ربط الرموز الستة بعقود Semantic/QIR وTarget Build Planner والـbackends القائمة دون إعادة إنشاء Android generator. | كل رمز لغوي له عقد ومسار واختبارات؛ يبقى DEPLOY خاضعاً للتفويض، ويظل مسار APK الحالي محفوظاً. |
 
 ### 14.3 قواعد الانتقال بين المجموعات
 
@@ -615,7 +615,7 @@ User / QX Studio (واجهة مستقلة)
 بعد إغلاق المجموعات الاثنتي عشرة وعقودها، يُستكمل مسار المنتج وفق الاعتماديات:
 
 1. ربط Group 12 مع Web Backend وAndroid Native Host + WebView + typed Bridge.
-2. بناء Android Project Generator وGradle Wrapper وإنتاج Debug APK ثم Release APK ضمن صلاحيات التوقيع المعتمدة.
+2. الحفاظ على Android Project Generator وGradle Wrapper ومسار Debug APK المثبت؛ لا يُعاد بناؤها. يُستكمل Release APK فقط بعد توفير إعدادات التوقيع وتفويض المالك.
 3. إكمال التصدير المحلي والتحقق من المحتوى والبصمات (Product item 14).
 4. حسم نطاق التكاملات الخارجية (Product item 7) بقرار المالك.
 5. إكمال MCP (Product item 15) بعد استقرار الواجهات.
@@ -668,3 +668,24 @@ User / QX Studio (واجهة مستقلة)
 ### 15.4 النطاق المحمي
 
 كل التغييرات أعلاه على فرع `audit/geometric-language-alignment` داخل `alisrm73/ALI-QX). لا تعديل لـ`Mathematics/` أو مستودع آخر، ولا merge إلى `main` أو نشر أو إصدار.
+
+---
+
+## 16. تسوية تعارض سجلات التنفيذ — 2026-12-01
+
+هذا القسم هو أحدث تسوية لحالة التنفيذ، ويعلو على أي استنتاج أقدم في أقسام التدقيق التاريخية إذا تعارض معه. لا يحذف السجل التاريخي ولا يغيّر أي رمز أو عقد دستوري أو Grammar أو QIR schema أو تنفيذ معتمد.
+
+- **Group 1 — Creation & Definition:** IMPLEMENTED — VERIFIED كتصريحات compile-time وQIR metadata فقط؛ الاختبار المركز 8/8 وFull qx-core 633/633 على أدلة Termux المسجلة. لا VM/Web runtime لهذه التصريحات، وهذا حد تصميمي.
+- **Group 2 — Data & Storage:** التنفيذ الأساسي موجود عبر Semantic/QIR/VM/Web، مع قيود موثقة لـVALUE وRECORD وFETCH وأنواع البيانات. أدلة الاختبارات موزعة على تشغيلات مركزة؛ لا تُحوّل النتائج الجزئية إلى ادعاء Full Suite أحدث.
+- **Group 3 — Interface & Design:** الرموز الستة SCREEN/PANEL/BLOCK/WINDOW/BUTTON/LAYOUT لها مسارات تنفيذ UI. دليل `QX/spec/GEOMETRIC-GROUP-3-VALIDATION-2026-11-30.md` يثبت Full qx-core suite بنتيجة 628/628 على source commit `a97caee44d3cb7bf8e7a1178ce51dad6a72277b3`. تحديث JSON والمصفوفة يعكس هذا الدليل؛ لا تغيير في أشكال الرموز.
+- **Group 4 — Execution & Processing:** التنفيذ موجود ومختبر وفق الأدلة الخاصة بكل رمز. يبقى قيد TRANSFORM: تشغيل سابق 190/191 ثم regression مستهدف 1/1؛ لا يُدّعى أن المجموعة الكاملة أُعيد تشغيلها بنتيجة 191/191.
+- **Group 5 — Conditions & Decisions:** مغلقة V1 وفق قرار المالك والدليل 238/238؛ مساواة LIST غير مدعومة.
+- **Group 6 — Loops & Flow:** التنفيذ موجود؛ focused suite 15/15، لكن SHA للاختبار لم يُلتقط. تبقى هذه المحدودية ظاهرة ولا تُستبدل بتخمين SHA.
+- **Group 7 — Linking & Communication:** metadata-only؛ لا module resolution أو network أو credentials أو publishing وقت التشغيل.
+- **Group 8 — Security & Permissions:** metadata-only؛ لا runtime authentication/authorization enforcement أو encryption.
+- **Group 9 — Input & Output:** تنفيذ QIR 2.3 وVM/Web ضمن host capabilities محدودة؛ RECEIVE يُرفض دون trusted host في static Web.
+- **Group 10 — Calls & Components:** التنفيذ موجود على طبقات Semantic/QIR 2.4/VM/Web؛ MODULE وCOMPONENT وEVENT لها حدود declaration/metadata، بينما CALL/FUNCTION قابلة للتنفيذ وTRIGGER عبر dispatch صريح.
+- **Group 11 — Errors & Diagnostics:** IMPLEMENTED — VERIFIED على commit `327950fb5fecb3f0e194a3fe0b011b75e28185cd`؛ Full qx-core suite 642/642.
+- **Group 12 — Build & Runtime:** Web وAndroid product lifecycle موجودان؛ Android Backend وGradle generator ودليل APK Debug مثبتة في `QX/spec/GROUP-12-ANDROID-LIFECYCLE-EVIDENCE.md`. لكن الرموز اللغوية BUILD/COMPILE/PACKAGE/RUN/DEPLOY/VERSION تبقى غير منفذة دلالياً حتى تمر عبر Semantic/QIR وعقود اللغة. لا يُخلط وجود `project-build-workflow` أو Android product backend مع تنفيذ هذه الرموز.
+
+**قاعدة منع التعارض:** كلمة `DRAFT` في ملف العقود تصف حالة اعتماد/اكتمال حقول العقد، ولا تعني أن التنفيذ غير موجود. حالة التنفيذ تُقرأ من `implementationStatus` لكل رمز، مع الأدلة والقيود، ثم تُلخّص في هذه الخطة ومصفوفة التغطية. لا يجوز استخدام سجل تاريخي قديم أو حالة DRAFT وحدها لإعلان رمز منفذ بأنه غير منفذ.
