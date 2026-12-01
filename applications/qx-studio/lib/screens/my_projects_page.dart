@@ -110,15 +110,14 @@ class _MyProjectsPageState extends State<MyProjectsPage> {
     if (_backupBusy) return;
     setState(() => _backupBusy = true);
     try {
-      final selected = await FilePicker.pickFiles(
+      final selectedFile = await FilePicker.pickFile(
         type: FileType.custom,
         allowedExtensions: const ['qxbackup'],
-        allowMultiple: false,
       );
-      if (selected == null || selected.files.isEmpty) return;
+      if (selectedFile == null) return;
 
-      final selectedFile = selected.files.single;
-      if (selectedFile.size > ProjectBackupService.maxBackupBytes) {
+      final selectedSize = await selectedFile.length();
+      if (selectedSize > ProjectBackupService.maxBackupBytes) {
         throw const FormatException('ملف النسخة أكبر من الحد المسموح.');
       }
       final selectedPath = selectedFile.path;
