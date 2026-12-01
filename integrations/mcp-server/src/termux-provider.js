@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
-import { lstat, open, readdir, realpath, unlink } from "node:fs/promises";
+import { lstat, mkdir, open, readdir, realpath, rmdir, unlink } from "node:fs/promises";
 import path from "node:path";
 import { approveProjectDraft, assertProjectApproved } from "../../../engine/qx-core/src/index.js";
 
@@ -10,6 +10,7 @@ const MAX_PROJECTS = 200;
 const RECORD_PATTERN = /^[a-f0-9]{64}\.json$/;
 const TEMP_PATTERN = /^\.[a-f0-9]{64}\.[0-9a-f-]{36}\.tmp$/;
 const STALE_TEMP_AGE_MS = 60 * 60 * 1000;
+const REGISTRATION_LOCK_NAME = ".registration.lock";
 
 function fail(code, message) {
   const error = new Error(message);
@@ -62,6 +63,20 @@ async function cleanStaleTemporaryRecords(registryRoot) {
     if (now - info.mtimeMs >= STALE_TEMP_AGE_MS) await unlink(filePath);
   }
 }
+async function acquireRegistrationLock(registryRoot) {
+  const lockPath = path.join(registryRoot, REGISTRATION_LOCK_NAME);
+  try {
+    await mkdir(lockPath, { mode: 0o700 });
+  } catch (error) {
+    if (error.code === "EEXIST") {
+      fail("QX_TERMUX_REGISTRATION_BUSY",
+        "Another project registration is in progress or a stale registration lock needs manual inspection");
+    }
+    throw error;
+  }
+  return async () => rmdir(lockPath);
+}
+
 async function readRecord(registryRoot, fileName) {
   if (!RECORD_PATTERN.test(fileName)) {
     fail("QX_TERMUX_RECORD_INVALID", "Registry contains an unexpected record filename");
@@ -115,66 +130,69 @@ export async function registerApprovedTermuxProject({ registryRoot, project } = 
   const configuredRoot = resolveRegistryRoot(registryRoot);
   validateApprovedProject(project);
   const root = await assertRegistryDirectory(configuredRoot);
-  await cleanStaleTemporaryRecords(root);
-  const entries = await readdir(root, { withFileTypes: true });
-  const recordCount = entries.filter(entry => RECORD_PATTERN.test(entry.name)).length;
-  if (recordCount >= MAX_PROJECTS) {
-    fail("QX_TERMUX_REGISTRY_LIMIT", "Registry cannot contain more than 200 projects");
-  }
-
-  const fileName = recordName(project.projectId);
-  const target = path.join(root, fileName);
+  const releaseLock = await acquireRegistrationLock(root);
   try {
-    await lstat(target);
-    fail("QX_TERMUX_RECORD_EXISTS", "Project is already registered; existing records are never overwritten");
-  } catch (error) {
-    if (error.code !== "ENOENT") throw error;
-  }
-
-  const record = JSON.stringify({ schemaVersion: RECORD_SCHEMA_VERSION, project });
-  const bytes = Buffer.from(record, "utf8");
-  if (bytes.length > MAX_RECORD_BYTES) {
-    fail("QX_TERMUX_RECORD_TOO_LARGE", "Approved project record exceeds the 256 KiB limit");
-  }
-
-  // Create the destination with O_EXCL ("wx") so an existing record can
-  // never be replaced. Android/Termux storage may reject hard links, so the
-  // record is written through this exclusively-created file handle instead.
-  // Keep the handle open until the complete record is synced.
-  let handle;
-  let createdInfo;
-  try {
-    handle = await open(target, "wx", 0o600);
-    createdInfo = await handle.stat();
-    await handle.writeFile(bytes);
-    await handle.sync();
-    await handle.close();
-    handle = null;
-    return Object.freeze({
-      projectId: project.projectId,
-      projectDigest: project.digest,
-      recordName: fileName
-    });
-  } catch (error) {
-    await handle?.close().catch(() => {});
-    // Remove only the exact file this invocation created. If the process is
-    // interrupted before cleanup, the incomplete record remains fail-closed
-    // and cannot be overwritten by a later registration attempt.
-    if (createdInfo) {
-      try {
-        const current = await lstat(target);
-        if (current.isFile() && current.dev === createdInfo.dev &&
-            current.ino === createdInfo.ino) {
-          await unlink(target);
-        }
-      } catch (cleanupError) {
-        if (cleanupError.code !== "ENOENT") throw cleanupError;
-      }
+    await cleanStaleTemporaryRecords(root);
+    const entries = await readdir(root, { withFileTypes: true });
+    const recordCount = entries.filter(entry => RECORD_PATTERN.test(entry.name)).length;
+    if (recordCount >= MAX_PROJECTS) {
+      fail("QX_TERMUX_REGISTRY_LIMIT", "Registry cannot contain more than 200 projects");
     }
-    throw error;
+
+    const fileName = recordName(project.projectId);
+    const target = path.join(root, fileName);
+    try {
+      await lstat(target);
+      fail("QX_TERMUX_RECORD_EXISTS", "Project is already registered; existing records are never overwritten");
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+
+    const record = JSON.stringify({ schemaVersion: RECORD_SCHEMA_VERSION, project });
+    const bytes = Buffer.from(record, "utf8");
+    if (bytes.length > MAX_RECORD_BYTES) {
+      fail("QX_TERMUX_RECORD_TOO_LARGE", "Approved project record exceeds the 256 KiB limit");
+    }
+
+    // Create the destination with O_EXCL ("wx") so an existing record can
+    // never be replaced. Android/Termux storage may reject hard links, so the
+    // record is written through this exclusively-created file handle instead.
+    let handle;
+    let createdInfo;
+    try {
+      handle = await open(target, "wx", 0o600);
+      createdInfo = await handle.stat();
+      await handle.writeFile(bytes);
+      await handle.sync();
+      await handle.close();
+      handle = null;
+      return Object.freeze({
+        projectId: project.projectId,
+        projectDigest: project.digest,
+        recordName: fileName
+      });
+    } catch (error) {
+      await handle?.close().catch(() => {});
+      // Remove only the exact file this invocation created. If the process is
+      // interrupted before cleanup, the incomplete record remains fail-closed
+      // and cannot be overwritten by a later registration attempt.
+      if (createdInfo) {
+        try {
+          const current = await lstat(target);
+          if (current.isFile() && current.dev === createdInfo.dev &&
+              current.ino === createdInfo.ino) {
+            await unlink(target);
+          }
+        } catch (cleanupError) {
+          if (cleanupError.code !== "ENOENT") throw cleanupError;
+        }
+      }
+      throw error;
+    }
+  } finally {
+    await releaseLock();
   }
 }
-
 /**
  * Runs the existing QX review-to-approval transition only after a trusted
  * local host explicitly confirms the exact reviewed project digest, then
@@ -247,11 +265,17 @@ export function createTermuxProjectProvider({ registryRoot } = {}) {
       await cleanStaleTemporaryRecords(root);
       const entries = await readdir(root, { withFileTypes: true });
       const names = entries.filter(entry => !TEMP_PATTERN.test(entry.name)).map(entry => {
+        if (entry.name === REGISTRATION_LOCK_NAME) {
+          if (entry.isSymbolicLink() || !entry.isDirectory()) {
+            fail("QX_TERMUX_REGISTRY_UNSAFE", "Registration lock must be a real directory");
+          }
+          return null;
+        }
         if (entry.isSymbolicLink() || !entry.isFile() || !RECORD_PATTERN.test(entry.name)) {
           fail("QX_TERMUX_REGISTRY_UNSAFE", "Registry contains an unexpected entry");
         }
         return entry.name;
-      }).sort();
+      }).filter(Boolean).sort();
       if (names.length > MAX_PROJECTS) {
         fail("QX_TERMUX_REGISTRY_LIMIT", "Registry contains more than 200 projects");
       }
