@@ -9,6 +9,7 @@ import {
   submitProjectForReview
 } from "../../../engine/qx-core/src/index.js";
 import {
+  approveAndRegisterTermuxProject,
   createTermuxProjectProvider,
   registerApprovedTermuxProject
 } from "../src/termux-provider.js";
@@ -27,9 +28,99 @@ function approvedProject(projectId = "termux-test-project") {
   return approveProjectDraft(review.project, { approvedDigest: review.project.digest });
 }
 
+function reviewableProject(projectId = "termux-review-project") {
+  const draft = createProjectDraft({
+    projectId,
+    target: "web",
+    title: "Termux review project",
+    description: "A project awaiting explicit host approval",
+    requirements: ["A home page is available"],
+    pages: [{ id: "home", title: "Home" }]
+  });
+  const review = submitProjectForReview(draft);
+  assert.equal(review.diagnostics.length, 0);
+  return review.project;
+}
+
 async function temporaryDirectory() {
   return mkdtemp(path.join(os.tmpdir(), "ali-qx-termux-"));
 }
+
+test("Termux registration follows QX review and requires explicit trusted-host approval", async () => {
+  const root = await temporaryDirectory();
+  try {
+    const project = reviewableProject();
+    let approvalCalls = 0;
+    const registration = await approveAndRegisterTermuxProject({
+      registryRoot: root,
+      project,
+      approvedDigest: project.digest,
+      approvalHost: async request => {
+        approvalCalls += 1;
+        assert.equal(request.action, "approve_qx_project");
+        assert.equal(request.project.status, "ready_for_review");
+        assert.equal(request.projectDigest, project.digest);
+        assert.equal(request.approvedDigest, project.digest);
+        return { approved: true };
+      }
+    });
+
+    assert.equal(approvalCalls, 1);
+    assert.equal(registration.status, "registered");
+    assert.equal(registration.registered, true);
+    const provider = createTermuxProjectProvider({ registryRoot: root });
+    const opened = await provider.openProject(project.projectId);
+    assert.equal(opened.project.status, "approved");
+    assert.equal(opened.project.digest, project.digest);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("Termux registration writes nothing when explicit approval is declined", async () => {
+  const root = await temporaryDirectory();
+  try {
+    const project = reviewableProject("termux-declined-project");
+    const result = await approveAndRegisterTermuxProject({
+      registryRoot: root,
+      project,
+      approvedDigest: project.digest,
+      approvalHost: async () => ({ approved: false })
+    });
+    assert.equal(result.status, "approval_declined");
+    assert.equal(result.registered, false);
+    assert.deepEqual(await (await import("node:fs/promises")).readdir(root), []);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("Termux registration requires a trusted approval host and the exact reviewed digest", async () => {
+  const root = await temporaryDirectory();
+  try {
+    const project = reviewableProject("termux-stale-review");
+    await assert.rejects(
+      approveAndRegisterTermuxProject({
+        registryRoot: root,
+        project,
+        approvedDigest: "sha256:stale",
+        approvalHost: async () => ({ approved: true })
+      }),
+      { code: "QX_PROJECT_APPROVAL_STALE" }
+    );
+    await assert.rejects(
+      approveAndRegisterTermuxProject({
+        registryRoot: root,
+        project,
+        approvedDigest: project.digest
+      }),
+      { code: "QX_TERMUX_APPROVAL_HOST_REQUIRED" }
+    );
+    assert.deepEqual(await (await import("node:fs/promises")).readdir(root), []);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
 
 test("Termux provider lists and opens only registered QX-approved projects", async () => {
   const root = await temporaryDirectory();
