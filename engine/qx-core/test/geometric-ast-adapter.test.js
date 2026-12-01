@@ -119,6 +119,31 @@ test("rejects malformed or unsupported geometric symbols in statement and expres
       : `${symbol.glyph}()`;
     const statement = analyze(parse(statementSource));
 
+    if (symbol.group === "BUILD_RUNTIME") {
+      if (symbol.name === "COMPILE") {
+        assert.equal(statement.valid, true, symbol.name + ": " + JSON.stringify(statement.diagnostics));
+      } else {
+        assert.equal(statement.valid, false, symbol.name);
+        assert.ok(
+          statement.diagnostics.some(item => item.code === "QX3226"),
+          `statement: ${symbol.name} must reject missing lifecycle prerequisites`
+        );
+      }
+
+      const expressionAst = parse(`DATA.CREATE(value, ${symbol.glyph}())`);
+      const expression = analyze(expressionAst);
+      assert.equal(expression.valid, false, `expression: ${symbol.name}`);
+      assert.ok(
+        expression.diagnostics.some(item => item.code === "QX3028"),
+        `expression position: ${symbol.name}`
+      );
+      assert.throws(
+        () => lowerToQIR(expressionAst, expression),
+        error => error.code === "QIR_E_SEMANTIC_ERRORS"
+      );
+      continue;
+    }
+
     if (symbol.group === "CREATION_DEFINITION") {
       const expectedCodes = symbol.name === "ORIGIN"
         ? ["QX3132", "QX3133"]
