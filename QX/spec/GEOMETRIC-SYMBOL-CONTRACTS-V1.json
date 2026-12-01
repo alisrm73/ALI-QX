@@ -3216,7 +3216,7 @@
         "qir": "METADATA_ONLY",
         "vm": "NOT_DESIGNED",
         "backend": "NOT_DESIGNED",
-        "tests": "FOCUSED_GROUP_TESTS_PASS"
+        "tests": "PASS_GROUP8_FOCUSED_SECURITY_TESTS_8_OF_8; PASS_GEOMETRIC_AST_ADAPTER_TESTS_18_OF_18; HISTORICAL_FULL_QX_CORE_SUITE_PASS_569_OF_569_TESTED_SHA_AND_NODE_VERSION_NOT_CAPTURED"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -3282,7 +3282,7 @@
         "qir": "METADATA_ONLY",
         "vm": "NOT_DESIGNED",
         "backend": "NOT_DESIGNED",
-        "tests": "FOCUSED_GROUP_TESTS_PASS"
+        "tests": "PASS_GROUP8_FOCUSED_SECURITY_TESTS_8_OF_8; PASS_GEOMETRIC_AST_ADAPTER_TESTS_18_OF_18; HISTORICAL_FULL_QX_CORE_SUITE_PASS_569_OF_569_TESTED_SHA_AND_NODE_VERSION_NOT_CAPTURED"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -3348,7 +3348,7 @@
         "qir": "METADATA_ONLY",
         "vm": "NOT_DESIGNED",
         "backend": "NOT_DESIGNED",
-        "tests": "FOCUSED_GROUP_TESTS_PASS"
+        "tests": "PASS_GROUP8_FOCUSED_SECURITY_TESTS_8_OF_8; PASS_GEOMETRIC_AST_ADAPTER_TESTS_18_OF_18; HISTORICAL_FULL_QX_CORE_SUITE_PASS_569_OF_569_TESTED_SHA_AND_NODE_VERSION_NOT_CAPTURED"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -3414,7 +3414,7 @@
         "qir": "METADATA_ONLY",
         "vm": "NOT_DESIGNED",
         "backend": "NOT_DESIGNED",
-        "tests": "FOCUSED_GROUP_TESTS_PASS"
+        "tests": "PASS_GROUP8_FOCUSED_SECURITY_TESTS_8_OF_8; PASS_GEOMETRIC_AST_ADAPTER_TESTS_18_OF_18; HISTORICAL_FULL_QX_CORE_SUITE_PASS_569_OF_569_TESTED_SHA_AND_NODE_VERSION_NOT_CAPTURED"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -3480,7 +3480,7 @@
         "qir": "METADATA_ONLY",
         "vm": "NOT_DESIGNED",
         "backend": "NOT_DESIGNED",
-        "tests": "FOCUSED_GROUP_TESTS_PASS"
+        "tests": "PASS_GROUP8_FOCUSED_SECURITY_TESTS_8_OF_8; PASS_GEOMETRIC_AST_ADAPTER_TESTS_18_OF_18; HISTORICAL_FULL_QX_CORE_SUITE_PASS_569_OF_569_TESTED_SHA_AND_NODE_VERSION_NOT_CAPTURED"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -3546,7 +3546,7 @@
         "qir": "METADATA_ONLY",
         "vm": "NOT_DESIGNED",
         "backend": "NOT_DESIGNED",
-        "tests": "FOCUSED_GROUP_TESTS_PASS"
+        "tests": "PASS_GROUP8_FOCUSED_SECURITY_TESTS_8_OF_8; PASS_GEOMETRIC_AST_ADAPTER_TESTS_18_OF_18; HISTORICAL_FULL_QX_CORE_SUITE_PASS_569_OF_569_TESTED_SHA_AND_NODE_VERSION_NOT_CAPTURED"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
