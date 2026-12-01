@@ -1,4 +1,5 @@
 import test from "node:test";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, rm, stat, symlink, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -213,6 +214,37 @@ test("Termux registration enforces the 200-project limit at write time", async (
       { code: "QX_TERMUX_REGISTRY_LIMIT" }
     );
     assert.equal((await (await import("node:fs/promises")).readdir(root)).length, 200);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("Termux registration serializes concurrent writes at the 200-project limit", async () => {
+  const root = await temporaryDirectory();
+  try {
+    for (let index = 0; index < 199; index += 1) {
+      const name = createHash("sha256").update("existing-" + index, "utf8").digest("hex") + ".json";
+      await writeFile(path.join(root, name), "{}");
+    }
+
+    const attempts = await Promise.allSettled([
+      registerApprovedTermuxProject({
+        registryRoot: root,
+        project: approvedProject("termux-concurrent-a")
+      }),
+      registerApprovedTermuxProject({
+        registryRoot: root,
+        project: approvedProject("termux-concurrent-b")
+      })
+    ]);
+
+    assert.equal(attempts.filter(result => result.status === "fulfilled").length, 1);
+    const rejected = attempts.find(result => result.status === "rejected");
+    assert.ok(rejected);
+    assert.equal(rejected.reason.code, "QX_TERMUX_REGISTRATION_BUSY");
+    const records = (await (await import("node:fs/promises")).readdir(root))
+      .filter(name => /^[a-f0-9]{64}\\.json$/.test(name));
+    assert.equal(records.length, 200);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
