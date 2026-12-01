@@ -1,3 +1,5 @@
+import readline from "node:readline";
+
 const PROTOCOL_VERSION = "2026-07-28";
 const MAX_MESSAGE_BYTES = 2 * 1024 * 1024;
 
@@ -146,8 +148,7 @@ export function createQXStdioTransport(server, {
     }
   }
 
-  const { createInterface } = await import("node:readline");
-  const rl = createInterface({ input, crlfDelay: Infinity });
+  const rl = readline.createInterface({ input, crlfDelay: Infinity });
   rl.on("line", line => {
     if (Buffer.byteLength(line, "utf8") > MAX_MESSAGE_BYTES) {
       onError(new Error("MCP message exceeded the 2 MiB limit"));
