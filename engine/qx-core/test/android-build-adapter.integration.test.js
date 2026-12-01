@@ -260,7 +260,6 @@ test("Android APK build failure prevents version creation", async t => {
 
   await assert.rejects(
     orchestrator.run({
-      target: "android",
       project: state.project,
       buildPlan: state.buildPlan
     }),
