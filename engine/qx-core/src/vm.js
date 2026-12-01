@@ -58,6 +58,17 @@ function cloneValue(value) {
   return value;
 }
 
+function freezeHostSnapshot(value) {
+  if (Array.isArray(value)) return Object.freeze(value.map(freezeHostSnapshot));
+  if (value && typeof value === "object" &&
+      (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)) {
+    return Object.freeze(Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, freezeHostSnapshot(item)])
+    ));
+  }
+  return value;
+}
+
 function createQIRExecution(module, options = {}) {
   const diagnostics = validateQIR(module);
   if (diagnostics.length) {
@@ -85,6 +96,11 @@ function createQIRExecution(module, options = {}) {
   const grantedPermissions = Array.isArray(options.grantedPermissions) ? options.grantedPermissions : [];
   const integrationBroker = options.integrationBroker;
   const ioHost = options.ioHost;
+  const usesProjectLifecycle = Object.hasOwn(module, "project_lifecycle_v1");
+  const skipProjectLifecycle = options.skipProjectLifecycle === true;
+  const projectLifecycleHost = options.projectLifecycleHost;
+  let projectLifecycleCompleted = false;
+  let projectLifecycleResult = null;
   const variableNames = new Map(module.globals.map(item => [item.id, item.name]));
   for (const fn of [module.initializer, ...module.functions]) for (const block of fn.blocks) for (const inst of block.instructions)
     if (inst.opcode === "DECLARE" && inst.operands?.variable && inst.operands?.name) variableNames.set(inst.operands.variable, inst.operands.name);
@@ -553,12 +569,17 @@ function createQIRExecution(module, options = {}) {
       globals: Object.freeze(resultGlobals),
       outputs: Object.freeze(outputs.map(item => Object.freeze({ ...item }))),
       diagnostics: Object.freeze(runtimeDiagnostics.map(item => Object.freeze({ ...item }))),
-      instructionCount: state.instructions
+      instructionCount: state.instructions,
+      ...(projectLifecycleCompleted
+        ? { projectLifecycle: freezeHostSnapshot(projectLifecycleResult) }
+        : {})
     });
   }
 
   function runSync() {
     if (initialized) return resultSnapshot();
+    if (usesProjectLifecycle && !skipProjectLifecycle)
+      throw new QXVMError("QX_VM_ASYNC_REQUIRED", "QIR module contains a project lifecycle plan; call runQIRAsync", null, { function: module.initializer.id });
     if (usesIntegration)
       throw new QXVMError("QX_VM_ASYNC_REQUIRED", "QIR module uses INTEGRATION.REQUEST; call runQIRAsync", null, { function: module.initializer.id });
     const generator = executeFunction(module.initializer, [], 1);
@@ -576,6 +597,24 @@ function createQIRExecution(module, options = {}) {
     if (initialized) return resultSnapshot();
     if (usesIntegration && typeof integrationBroker?.request !== "function")
       throw new QXVMError("QX_VM_INTEGRATION_UNAVAILABLE", "No trusted integration broker was supplied", null, { function: module.initializer.id });
+    if (usesProjectLifecycle && !skipProjectLifecycle && !projectLifecycleCompleted) {
+      if (typeof projectLifecycleHost?.execute !== "function")
+        throw new QXVMError("QX_VM_PROJECT_LIFECYCLE_UNAVAILABLE", "No trusted project lifecycle host capability was supplied", null, { function: module.initializer.id });
+      const plan = module.project_lifecycle_v1;
+      const request = Object.freeze({
+        phases: Object.freeze([...plan.phases]),
+        locations: Object.freeze(plan.locations.map(location => Object.freeze({ ...location }))),
+        signal: options.signal ?? null
+      });
+      const hostResult = await projectLifecycleHost.execute(request);
+      if (!hostResult || typeof hostResult !== "object" || Array.isArray(hostResult) ||
+          (Object.getPrototypeOf(hostResult) !== Object.prototype &&
+            Object.getPrototypeOf(hostResult) !== null)) {
+        throw new QXVMError("QX_VM_PROJECT_LIFECYCLE_RESULT_INVALID", "Project lifecycle host must return a plain result record", null, { function: module.initializer.id });
+      }
+      projectLifecycleResult = freezeHostSnapshot(hostResult);
+      projectLifecycleCompleted = true;
+    }
     const generator = executeFunction(module.initializer, [], 1);
     let step = generator.next();
     while (!step.done) {
