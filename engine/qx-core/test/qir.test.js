@@ -931,7 +931,7 @@ test("Group 12 lifecycle plan lowers into validated QIR 2.6 metadata", () => {
 test("QIR 2.6 rejects malformed project lifecycle metadata", () => {
   const qir = compile(["⬢⃝()", "⬟()", "⬤()"].join("\n"));
   const invalid = structuredClone(qir);
-  invalid.project_lifecycle_v1.phases = ["build", "compile"];
+  invalid.project_lifecycle_v1.phases = ["compile", "run", "build"];
   assert.ok(validateQIR(invalid).some(item =>
     item.code === "QIR_E_PROJECT_LIFECYCLE_V1"
   ));
