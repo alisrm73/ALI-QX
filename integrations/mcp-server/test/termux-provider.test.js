@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, rm, stat, symlink } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, stat, symlink, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -174,6 +174,62 @@ test("Termux provider rejects symbolic-link registry roots and unexpected entrie
     await import("node:fs/promises").then(({ writeFile }) =>
       writeFile(path.join(actual, "unexpected.txt"), "not a project record"));
     await assert.rejects(provider.listProjects(), { code: "QX_TERMUX_REGISTRY_UNSAFE" });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("Termux registration never overwrites an existing project record", async () => {
+  const root = await temporaryDirectory();
+  try {
+    const original = approvedProject("termux-no-overwrite");
+    await registerApprovedTermuxProject({ registryRoot: root, project: original });
+    const recordName = (await (await import("node:fs/promises")).readdir(root))[0];
+    const recordPath = path.join(root, recordName);
+    const before = await readFile(recordPath, "utf8");
+
+    await assert.rejects(
+      registerApprovedTermuxProject({ registryRoot: root, project: original }),
+      { code: "QX_TERMUX_RECORD_EXISTS" }
+    );
+    assert.equal(await readFile(recordPath, "utf8"), before);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("Termux registration enforces the 200-project limit at write time", async () => {
+  const root = await temporaryDirectory();
+  try {
+    for (let index = 0; index < 200; index += 1) {
+      const project = approvedProject("termux-limit-" + index);
+      await registerApprovedTermuxProject({ registryRoot: root, project });
+    }
+    await assert.rejects(
+      registerApprovedTermuxProject({
+        registryRoot: root,
+        project: approvedProject("termux-limit-overflow")
+      }),
+      { code: "QX_TERMUX_REGISTRY_LIMIT" }
+    );
+    assert.equal((await (await import("node:fs/promises")).readdir(root)).length, 200);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("Termux provider removes stale temporary records without blocking the registry", async () => {
+  const root = await temporaryDirectory();
+  try {
+    const temporaryName = "." + "a".repeat(64) + "." + "12345678-1234-1234-1234-123456789abc" + ".tmp";
+    const temporaryPath = path.join(root, temporaryName);
+    await writeFile(temporaryPath, "interrupted write", { mode: 0o600 });
+    const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    await utimes(temporaryPath, old, old);
+
+    const provider = createTermuxProjectProvider({ registryRoot: root });
+    assert.deepEqual(await provider.listProjects(), []);
+    await assert.rejects(stat(temporaryPath), { code: "ENOENT" });
   } finally {
     await rm(root, { recursive: true, force: true });
   }
