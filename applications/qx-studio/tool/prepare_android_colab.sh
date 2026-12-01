@@ -90,10 +90,10 @@ if gradle_path is None:
 
 gradle_text = gradle_path.read_text(encoding="utf-8")
 min_sdk_pattern = re.compile(
-    r"^([ \\t]*minSdk(?:Version)?[ \\t]*(?:=[ \\t]*)?)(?:flutter\\.minSdkVersion|\\d+)([ \\t]*(?://.*)?)$",
+    r"^([ \t]*minSdk(?:Version)?[ \t]*(?:=[ \t]*)?)(?:flutter\.minSdkVersion|\d+)([ \t]*(?://.*)?)$",
     re.MULTILINE,
 )
-gradle_text, replacements = min_sdk_pattern.subn(r"\\g<1>23\\g<2>", gradle_text)
+gradle_text, replacements = min_sdk_pattern.subn(r"\g<1>23\g<2>", gradle_text)
 if replacements != 1:
     raise SystemExit(
         "ERROR: Expected exactly one generated minSdk setting; "
@@ -152,7 +152,7 @@ if "@xml/backup_rules" not in application.attrib.values():
     raise SystemExit("ERROR: Legacy backup rules were not linked in the manifest.")
 if "@xml/data_extraction_rules" not in application.attrib.values():
     raise SystemExit("ERROR: Android 12+ backup rules were not linked in the manifest.")
-if not re.search(r"^[ \\t]*minSdk(?:Version)?[ \\t]*(?:=[ \\t]*)?23\\b", gradle_text, re.MULTILINE):
+if not re.search(r"^[ \t]*minSdk(?:Version)?[ \t]*(?:=[ \t]*)?23\b", gradle_text, re.MULTILINE):
     raise SystemExit("ERROR: Android minSdk verification failed.")
 
 print("Android platform generated; Termux RUN_COMMAND permission and secure-storage backup rules verified.")
