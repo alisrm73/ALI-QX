@@ -181,7 +181,7 @@ const TOOL_DEFINITIONS = Object.freeze([
               content: { type: "string" },
               expectedContentDigest: { type: ["string","null"] }
             },
-            required: ["providerId","projectId","relativePath","mode","content","expectedContentDigest"],
+            required: ["relativePath","mode","content","expectedContentDigest"],
             additionalProperties: false
           }
         }
