@@ -1,7 +1,8 @@
-# Group 10 — Detailed Executable Contracts V1 (Decision Draft)
+# Group 10 — Detailed Executable Contracts V1
 
-**Status:** APPROVED — owner approved all six decisions in Section 14; implementation proceeds in staged slices.  
-**Branch:** `audit/geometric-language-alignment`  
+**Status:** APPROVED V1 CONTRACT — IMPLEMENTED — VERIFIED within the per-symbol boundaries recorded below. The filename retains its historical `DRAFT` suffix; this content is the approved current contract, not an open proposal.  
+**Implementation evidence:** full qx-core suite 633/633 at source HEAD `73e3fee7b21d7727385f83b3fc34e23326e3da30`, Termux Node.js `v24.22.3`, duration `10951.135146 ms`.  
+**Original implementation branch:** `audit/geometric-language-alignment`  
 **Scope:** Group 10 only: CALL `⌘`, MODULE `⌬`, COMPONENT `⌭`, FUNCTION `⌮`, EVENT `⌯`, TRIGGER `⌰`.  
 **Parent architectural decision:** Group 10 direction approved and recorded in commit `6329552d273d9b58672159ec01d4997f53307c5d`.
 
@@ -14,7 +15,7 @@ The owner approved the architectural direction:
 - EVENT is declaration-only in the initial slice.
 - TRIGGER uses an explicit trusted-host dispatch model with bounded synchronous execution; no autonomous event sources are enabled in V1.
 
-The owner approved all six concrete defaults in Section 14. These signatures, arities, scopes, and restrictions are binding for the V1 Group 10 implementation. FUNCTION/CALL, MODULE, COMPONENT, and EVENT have prior implementation records. A TRIGGER candidate implementation now exists on the current work branch across AST, semantic analysis, QIR 2.4, VM, and Web; validation remains pending under the test gate in Section 9.4. QIR changes are permitted only when existing instructions support the approved call/return contract or a separately versioned QIR proposal is approved.
+The owner approved all six concrete defaults in Section 14. These signatures, arities, scopes, and restrictions are binding for the V1 Group 10 implementation. FUNCTION/CALL, MODULE, COMPONENT, and EVENT implementation records are followed by the integrated TRIGGER implementation. All six slices are covered by the final full-suite verification recorded in Section 9.5 and `QX/spec/IMPLEMENTATION-EVIDENCE-GROUP-10-FUNCTION-CALL-V1.md`; the test output does not provide a separate focused-only run. QIR changes are permitted only when existing instructions support the approved call/return contract or a separately versioned QIR proposal is approved.
 
 ## 2. Shared rules
 
@@ -251,7 +252,7 @@ Proposed semantic AST node: `EventDeclaration`; metadata only. Runtime delivery 
 ### 9.4 QIR and compatibility gate
 
 - TRIGGER bindings and EVENT schemas use a separately versioned QIR metadata schema. They must not be added to QIR 2.3 or reinterpret existing metadata.
-- QIR 2.4 is the implementation candidate for the dedicated `event_metadata_v1` and `trigger_metadata_v1` fields. It is not considered validated or releasable until deterministic serialization, metadata validation, VM dispatch, Web host-dispatch, and regression tests pass together.
+- QIR 2.4 implements the dedicated `event_metadata_v1` and `trigger_metadata_v1` fields. Deterministic serialization, metadata validation, VM dispatch, Web host-dispatch, and regression coverage are included in the integrated 633/633 full-suite evidence.
 - Older QIR versions and programs without EVENT/TRIGGER must retain their existing behavior.
 - Invalid EVENT/TRIGGER declarations, unresolved names, duplicate bindings, mismatched handler signatures, malformed payloads, and asynchronous handler paths must be rejected before handler execution.
 - The implementation may be exercised on the current work branch for validation, but no merge, deployment, publication, or release claim is permitted before the full gate passes.
@@ -265,13 +266,13 @@ The working branch now contains the complete candidate implementation across AST
 - QIR 2.4 carries deterministic `event_metadata_v1` and `trigger_metadata_v1` metadata. The validator rejects unversioned metadata, malformed schemas, duplicate parameter names, invalid payload types, and handlers that can yield through asynchronous host operations.
 - VM exports `createQIRRuntime` with explicit synchronous `dispatchEvent`, exact RECORD payload validation, bounded safe cloning of nested LIST/RECORD values, circular/accessor rejection, same-event re-entrancy rejection, and a shared dispatch-depth counter enforced against the existing `maxCallDepth` limit; handler function calls continue to consume that same execution-depth budget.
 - Static Web builds expose `host.qxRuntime.dispatchEvent` as an explicit host boundary after the program is run. The generated runtime selects `window` in browsers and `globalThis` in non-browser hosts, preserving the same bounded payload cloning and validation without requiring a `window` global. No automatic EVENT source, timer, queue, polling, or TRIGGER listener is registered; the existing Run-button listener remains a UI control.
-- The focused regression file now contains 18 test cases covering semantic checks, QIR 2.4 metadata/round-trip, malformed metadata, VM dispatch, and Web API generation.
+- `engine/qx-core/test/group-10-triggers.test.js` contains 19 test cases covering semantic checks, QIR 2.4 metadata/round-trip, malformed metadata, VM dispatch, and Web API generation.
 
-**Validation status (2026-11-30):** the owner-provided Termux run of the complete QX Core suite passed at commit `a663efd0473b9d91d79013edddfdcb422c8e87eb`: 614 tests passed, 0 failed, duration `9280.330494 ms`. This includes the regression proving Web TRIGGER host dispatch works without a `window` global. No Node.js version was included in this run output. The result validates the current branch implementation; it does not authorize merge, publication, deployment, or release.
+**Final validation status (2026-11-30):** the owner-provided Termux run of the complete QX Core suite passed at source HEAD `73e3fee7b21d7727385f83b3fc34e23326e3da30`: 633 passed, 0 failed, 0 cancelled, 0 skipped, 0 todo; Node.js `v24.22.3`; command `cd engine/qx-core && npm test`; duration `10951.135146 ms`. The full suite discovered the five Group 10 test files, including 19 TRIGGER test cases and the regression proving Web host dispatch works without a `window` global. No separate focused-only run or GitHub Actions success is claimed. This historical evidence does not by itself claim deployment or production release.
 
 ## 10. Cross-symbol namespaces and ordering
 
-Proposed module-local namespaces:
+Approved V1 module-local namespaces:
 - Functions: unique function names.
 - Components: unique component aliases.
 - Events: unique event names.
@@ -292,7 +293,7 @@ At minimum, test diagnostics for:
 - unsupported recursion;
 - unknown component registry key or pinned version;
 - invalid event payload schema;
-- every TRIGGER use while blocked.
+- valid same-module TRIGGER binding plus rejection of unresolved, duplicate, malformed, nested, or payload-mismatched bindings.
 
 All invalid forms must be rejected before QIR. Tests must prove that invalid Group 10 syntax cannot disappear from the semantic result and cannot be emitted as executable or metadata QIR.
 
@@ -314,10 +315,10 @@ All invalid forms must be rejected before QIR. Tests must prove that invalid Gro
 - MODULE coexistence with ORIGIN without namespace collision.
 - COMPONENT registry key/version positive and negative lookup tests, without registry mutation.
 - EVENT payload schema validation and proof of no dispatch/subscription.
-- TRIGGER rejection in every syntactic position.
+- TRIGGER valid same-module EVENT/FUNCTION binding, exact payload field-name/type matching, and rejection of malformed, nested, duplicate, or unresolved bindings.
 
 ### QIR / VM / Web
-- No QIR changes until the call/return mapping is proven against the current schema.
+- Validate the existing QIR function/call mapping and its typed return behavior; keep EVENT/TRIGGER in the separately versioned QIR 2.4 metadata fields.
 - QIR validator rejects unsupported Group 10 forms.
 - If a later QIR extension is required, version it explicitly and test old-version compatibility.
 - VM and Web Backend must have parity for every enabled call/return behavior.
@@ -342,9 +343,9 @@ All invalid forms must be rejected before QIR. Tests must prove that invalid Gro
 | 5 | MODULE metadata | MODULE identity rules approved | Compile-time metadata tests; no loader |
 | 6 | COMPONENT registry reference | Registry schema and read-only lookup verified | Registry positive/negative tests; no lifecycle mutation |
 | 7 | EVENT metadata | Event schema approved | Payload schema tests; no runtime delivery |
-| 8 | TRIGGER | Candidate QIR 2.4, VM, and Web implementation committed on the work branch; validation pending | Semantic binding tests, QIR validator/serialization tests, VM dispatch tests, Web host-dispatch parity, payload validation and resource/re-entrancy tests |
+| 8 | TRIGGER | **IMPLEMENTED — VERIFIED** across AST/Semantic/QIR 2.4/VM/Web within the explicit host-dispatch boundary | 19 test cases are included in the historical full qx-core 633/633 suite; no separate focused-only result is claimed |
 
-Each successful implementation slice receives its own independent commit and evidence record. Do not merge to `main`, deploy, or publish.
+Each implementation slice received independent commits and evidence. The integrated source state at `73e3fee7b21d7727385f83b3fc34e23326e3da30` is an ancestor of current `main`; this contract closeout changes documentation only and does not claim deployment or production release.
 
 ## 14. Approved owner decisions
 
@@ -355,9 +356,9 @@ The owner approved these concrete defaults as written:
 3. MODULE: optional single top-level Identifier; distinct from ORIGIN; metadata-only; no loader or cross-module resolution.
 4. COMPONENT: four arguments `(alias Identifier, componentType StringLiteral, pinnedVersion StringLiteral, registryRelease StringLiteral)`; exact read-only resolution by `(componentType, pinnedVersion, registryRelease)`; declaration-only metadata; no instantiation or lifecycle mutation.
 5. EVENT: event Identifier plus payload RecordLiteral; declaration-only metadata; no dispatch or subscriptions.
-6. TRIGGER: `⌰(eventName, handlerFunction)` is approved as a top-level, statement-only binding between one same-module EVENT and one same-module geometric FUNCTION. The handler parameters must exactly match EVENT payload field names and types. Each EVENT may have at most one binding. Dispatch is synchronous and initiated only by trusted host code through an explicit runtime session API; no autonomous event sources, listeners, timers, queues, polling, retries, or implicit dispatch are enabled. Re-entrant dispatch of the same event is rejected, and execution is bounded by the existing call-depth and instruction budgets. The dedicated QIR metadata schema and VM/Web runtime boundary must pass their specified tests before TRIGGER is considered implemented or released.
+6. TRIGGER: `⌰(eventName, handlerFunction)` is approved as a top-level, statement-only binding between one same-module EVENT and one same-module geometric FUNCTION. The handler parameters must exactly match EVENT payload field names and types. Each EVENT may have at most one binding. Dispatch is synchronous and initiated only by trusted host code through an explicit runtime session API; no autonomous event sources, listeners, timers, queues, polling, retries, or implicit dispatch are enabled. Re-entrant dispatch of the same event is rejected, and execution is bounded by the existing call-depth and instruction budgets. The dedicated QIR metadata schema and VM/Web runtime boundary passed within the historical full qx-core 633/633 regression run; no autonomous event sources or unrestricted host capabilities are included.
 
-Approval confirmation received: “نعتمد”. All six items above are approved, with the TRIGGER details specified in Section 9. The implementation sequence and gates in Section 13 remain binding. Approval does not authorize unversioned QIR changes, merge to `main`, deployment, or publication.
+Approval confirmation received: “نعتمد”. All six items above are approved. The integrated implementation passed the recorded 633/633 full qx-core regression suite at the source HEAD stated above. This confirms the approved V1 scope and does not authorize unversioned QIR changes, deployment, publication, or expansion beyond the documented host/metadata boundaries.
 
 
 ## Validation execution
@@ -365,7 +366,7 @@ Approval confirmation received: “نعتمد”. All six items above are approv
 - The complete QX Core test suite is configured to run on pushes to `audit/geometric-language-alignment` through `.github/workflows/geometric-language-validation.yml`.
 - Termux validation commit: `a663efd0473b9d91d79013edddfdcb422c8e87eb`.
 - Command: `npm test` (complete QX Core suite).
-- Result supplied from the project Termux environment: **614 passed, 0 failed, 0 cancelled, 0 skipped, 0 todo**.
-- Duration: `9280.330494 ms`.
-- Node.js version: not included in the supplied output; intentionally not inferred.
+- Result supplied from the project Termux environment: **633 passed, 0 failed, 0 cancelled, 0 skipped, 0 todo**.
+- Duration: `10951.135146 ms`.
+- Node.js version: `v24.22.3`.
 - The GitHub Actions workflow was configured, but no Actions run result is recorded here; the validation evidence above is the actual Termux test output.
