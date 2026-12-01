@@ -27,7 +27,8 @@ async function fixture(t) {
   await fs.mkdir(root);
   await fs.mkdir(output);
   const draft = createProjectDraft({
-    projectId: "export-demo", title: "Export demo", description: "Verified export fixture",
+    projectId: "export-demo",
+    target: "web", title: "Export demo", description: "Verified export fixture",
     requirements: ["The page is available"], pages: [{ id: "home", title: "Home" }]
   });
   const ready = submitProjectForReview(draft).project;
