@@ -113,6 +113,7 @@ test("reports unmatched project requirements and detailed items without auto-res
 
   const result = await analyzeProjectIdeaReviewPackage({
     projectId: "community-site",
+    target: "web",
     idea,
     ...callbacks(project, details)
   });
@@ -137,6 +138,7 @@ test("keeps project and detailed-analysis clarification questions together", asy
 
   const result = await analyzeProjectIdeaReviewPackage({
     projectId: "community-site",
+    target: "web",
     idea,
     ...callbacks(project, details)
   });
@@ -151,6 +153,7 @@ test("keeps project and detailed-analysis clarification questions together", asy
 test("requires both trusted analyzer callbacks and validates timeout", async () => {
   await assert.rejects(analyzeProjectIdeaReviewPackage({
     projectId: "community-site",
+    target: "web",
     idea,
     analyzeProject: async () => projectAnalysis()
   }), error => {
@@ -161,6 +164,7 @@ test("requires both trusted analyzer callbacks and validates timeout", async () 
 
   await assert.rejects(analyzeProjectIdeaReviewPackage({
     projectId: "community-site",
+    target: "web",
     idea,
     timeoutMs: 0,
     ...callbacks()
@@ -170,6 +174,7 @@ test("requires both trusted analyzer callbacks and validates timeout", async () 
 test("preserves existing analyzer failures without converting them into a review package", async () => {
   await assert.rejects(analyzeProjectIdeaReviewPackage({
     projectId: "community-site",
+    target: "web",
     idea,
     analyzeProject: async () => { throw new Error("private host detail"); },
     analyzeDetails: async () => detailsAnalysis()
