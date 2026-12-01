@@ -41,9 +41,9 @@ test("Group 12 rejects arguments and bodies", () => {
 
 test("Group 12 statements inside a function remain unsupported", () => {
   const result = analyze(parse([
-    '⌮(work, {}, "TXT")',
-    "⬢⃝() {",
-    '  ⊟("not allowed")',
+    '⌮(work, {}, "BOOL") {',
+    "  ⬢⃝()",
+    "  ⤷(TRUE)",
     "}"
   ].join("\n")));
   assert.equal(result.valid, false);
