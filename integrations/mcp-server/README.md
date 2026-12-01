@@ -78,6 +78,8 @@ createQXStdioTransport(server);
 
 ## أدوات MCP
 
+كل استدعاء يتعامل مع مشروع يرسل `providerId` و`projectId` صراحةً؛ `qx_project_select` لا ينشئ جلسة أو اختياراً محفوظاً.
+
 - `qx_environment_list`: عرض الموفّرات والقدرات.
 - `qx_project_list`: عرض مشاريع موفّر محدد.
 - `qx_project_select`: التحقق من مشروع معتمد صراحةً؛ لا ينشئ جلسة أو اختياراً مستمراً، ويجب تمرير `providerId` و`projectId` مجدداً في كل أداة لاحقة.
