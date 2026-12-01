@@ -10,7 +10,8 @@ import {
 
 function approvedProject() {
   const draft = createProjectDraft({
-    projectId: "test-suite-demo", title: "Test suite demo", description: "Project test report fixture",
+    projectId: "test-suite-demo",
+    target: "web", title: "Test suite demo", description: "Project test report fixture",
     requirements: ["The home page renders"], pages: [{ id: "home", title: "Home" }]
   });
   const ready = submitProjectForReview(draft).project;
