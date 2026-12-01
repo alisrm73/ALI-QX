@@ -94,6 +94,7 @@ export function createWebBuildAdapter(workflowOptions = {}) {
       );
 
       const runtimeResult = runQIR(built.qir, {
+        skipProjectLifecycle: true,
         uiLock: built.generated.uiLock
       });
 
