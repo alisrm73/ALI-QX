@@ -13,6 +13,7 @@ import {
 function fixture() {
   const draft = createProjectDraft({
     projectId: "smart-test-demo",
+    target: "web",
     title: "Smart test demo",
     description: "Smart test runner fixture",
     requirements: ["The generated page renders"],

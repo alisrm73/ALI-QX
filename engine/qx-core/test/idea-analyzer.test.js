@@ -22,6 +22,7 @@ test("turns a natural-language idea into a reviewable immutable project draft", 
   let received;
   const result = await analyzeProjectIdea({
     projectId: "community-site",
+    target: "web",
     idea: "Build a website for our local community with news.",
     analyze: async request => {
       received = request;
@@ -40,9 +41,21 @@ test("turns a natural-language idea into a reviewable immutable project draft", 
   assert.equal(result.project.approval, null);
 });
 
+test("requires an explicit user-selected target before review", async () => {
+  const result = await analyzeProjectIdea({
+    projectId: "target-required",
+    idea: "Build a website for a community.",
+    analyze: async () => validAnalysis()
+  });
+  assert.equal(result.status, "needs_clarification");
+  assert.deepEqual(result.diagnostics.map(item => item.code), ["QX_PROJECT_TARGET_MISSING"]);
+  assert.equal(result.project.target, null);
+});
+
 test("keeps ambiguity as clarification and never approves the project", async () => {
   const result = await analyzeProjectIdea({
     projectId: "unclear-site",
+    target: "web",
     idea: "Build me a booking website.",
     analyze: async () => validAnalysis({
       openQuestions: ["Which booking rules and availability source should be used?"]

@@ -5,7 +5,8 @@ import { createBuildPlan, assertBuildPlanForProject, selectBuildTasks } from "..
 
 function approvedProject() {
   const draft = createProjectDraft({
-    projectId: "build-demo", title: "Build demo", description: "A project for build planning tests",
+    projectId: "build-demo",
+    target: "web", title: "Build demo", description: "A project for build planning tests",
     requirements: ["The site has a home page"], pages: [{ id: "home", title: "Home" }]
   });
   const reviewed = submitProjectForReview(draft).project;
@@ -34,7 +35,8 @@ test("creates a deterministic topological plan tied to the approved project revi
 
 test("requires an approved exact project revision before creating a plan", () => {
   const draft = createProjectDraft({
-    projectId: "build-demo", title: "Build demo", description: "Not approved",
+    projectId: "build-demo",
+    target: "web", title: "Build demo", description: "Not approved",
     requirements: ["Home"], pages: [{ id: "home", title: "Home" }]
   });
   assert.throws(() => createBuildPlan(draft, { tasks }), { code: "QX_PROJECT_BUILD_NOT_APPROVED" });

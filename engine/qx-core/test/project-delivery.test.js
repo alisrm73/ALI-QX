@@ -25,7 +25,8 @@ async function fixture(t) {
   await fs.mkdir(root);
   await fs.mkdir(path.join(root, "dist"));
   const draft = createProjectDraft({
-    projectId: "delivery-demo", title: "Delivery demo", description: "A verified delivery fixture",
+    projectId: "delivery-demo",
+    target: "web", title: "Delivery demo", description: "A verified delivery fixture",
     requirements: ["The page is available"], pages: [{ id: "home", title: "Home" }]
   });
   const ready = submitProjectForReview(draft).project;

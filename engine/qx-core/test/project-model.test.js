@@ -8,6 +8,7 @@ import {
 function completeDraft(overrides = {}) {
   return createProjectDraft({
     projectId: "demo-site",
+    target: "web",
     title: "Demo site",
     description: "A small informational website",
     requirements: ["Visitors can read the overview"],
@@ -30,16 +31,29 @@ test("creates a deterministic immutable project draft with a content digest", ()
 test("rejects malformed manifests, duplicate page IDs, and unsupported fields", () => {
   assert.throws(() => completeDraft({ unexpected: true }), { name: "QXProjectError", code: "QX_PROJECT_INVALID" });
   assert.throws(() => completeDraft({ pages: [{ id: "home", title: "Home" }, { id: "home", title: "Duplicate" }] }), { code: "QX_PROJECT_INVALID" });
-  assert.throws(() => createProjectDraft({ projectId: "bad id", title: "Demo", description: "Invalid ID" }), { code: "QX_PROJECT_INVALID" });
+  assert.throws(() => createProjectDraft({ projectId: "bad id",
+    target: "web", title: "Demo", description: "Invalid ID" }), { code: "QX_PROJECT_INVALID" });
 });
 
-test("blocks review approval when requirements or pages are missing or questions remain", () => {
+test("blocks review approval when requirements, pages, or clarification details are missing", () => {
   const result = submitProjectForReview(completeDraft({ requirements: [], pages: [], openQuestions: ["Which audience should the site serve?"] }));
   assert.equal(result.project.status, "needs_clarification");
   assert.deepEqual(result.diagnostics.map(item => item.code), [
     "QX_PROJECT_REQUIREMENTS_MISSING", "QX_PROJECT_PAGES_MISSING", "QX_PROJECT_CLARIFICATION_REQUIRED"
   ]);
   assert.throws(() => approveProjectDraft(result.project, { approvedDigest: result.project.digest }), { code: "QX_PROJECT_APPROVAL_BLOCKED" });
+});
+
+test("requires a platform target before a project can enter review", () => {
+  const draft = completeDraft({ target: null });
+  const result = submitProjectForReview(draft);
+  assert.equal(result.project.status, "needs_clarification");
+  assert.deepEqual(result.diagnostics.map(item => item.code), ["QX_PROJECT_TARGET_MISSING"]);
+  assert.throws(() => approveProjectDraft(result.project, { approvedDigest: result.project.digest }), { code: "QX_PROJECT_APPROVAL_BLOCKED" });
+  const targetlessReady = { ...draft, status: "ready_for_review" };
+  assert.throws(() => approveProjectDraft(targetlessReady, { approvedDigest: targetlessReady.digest }), {
+    code: "QX_PROJECT_APPROVAL_BLOCKED"
+  });
 });
 
 test("allows review only after all required planning details are supplied", () => {
@@ -55,6 +69,7 @@ test("requires explicit approval of the exact reviewed digest before build acces
   const approved = approveProjectDraft(reviewed, { approvedDigest: reviewed.digest });
   assert.equal(approved.status, "approved");
   assert.equal(approved.approval.digest, approved.digest);
+  assert.equal(approved.target, "web");
   assert.equal(assertProjectApproved(approved), approved);
   assert.throws(() => assertProjectApproved(approved, { expectedDigest: "sha256:other" }), { code: "QX_PROJECT_BUILD_NOT_APPROVED" });
 });
@@ -76,6 +91,18 @@ test("revision increments the revision and invalidates an earlier approval", () 
   assert.notEqual(revised.digest, approved.digest);
   assert.equal(revised.approval, null);
   assert.throws(() => assertProjectApproved(revised), { code: "QX_PROJECT_BUILD_NOT_APPROVED" });
+});
+
+test("changing the selected target creates a new revision and invalidates approval", () => {
+  const approved = approveProjectDraft(submitProjectForReview(completeDraft()).project, {
+    approvedDigest: submitProjectForReview(completeDraft()).project.digest
+  });
+  const revised = reviseProjectDraft(approved, { target: "android" });
+  assert.equal(revised.target, "android");
+  assert.equal(revised.revision, 2);
+  assert.notEqual(revised.digest, approved.digest);
+  assert.equal(revised.status, "draft");
+  assert.equal(revised.approval, null);
 });
 
 test("rejects tampered manifests before review or approval", () => {

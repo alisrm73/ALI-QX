@@ -18,6 +18,7 @@ try {
   await fs.mkdir(path.join(root, "dist"), { recursive: true });
   const draft = createProjectDraft({
     projectId: "phase7-browser-acceptance",
+    target: "web",
     title: "Phase 7 Acceptance Site",
     description: "A small static website generated from an approved structured project brief.",
     requirements: ["Display the project overview"],

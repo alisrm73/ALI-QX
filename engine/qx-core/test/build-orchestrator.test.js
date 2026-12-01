@@ -15,9 +15,10 @@ import {
   DEFAULT_BUILD_LIFECYCLE_PHASES
 } from "../src/build-orchestrator.js";
 
-function approvedProject(projectId = "orchestrator-test") {
+function approvedProject(projectId = "orchestrator-test", target = "web") {
   const draft = createProjectDraft({
     projectId,
+    target,
     title: "Orchestrator test",
     description: "A project for build orchestrator tests",
     requirements: ["The project can be built"],
@@ -83,7 +84,6 @@ function allPhases(calls = []) {
 function run(orchestrator, options = {}) {
   const { project, buildPlan } = fixture();
   return orchestrator.run({
-    target: "web",
     project,
     buildPlan,
     ...options
@@ -108,6 +108,7 @@ test("validates an approved project and its real build plan", async () => {
   const result = await run(orchestrator);
 
   assert.equal(result.status, "completed");
+  assert.equal(result.target, "web");
   assert.deepEqual(result.completedPhases, DEFAULT_BUILD_LIFECYCLE_PHASES);
   assert.deepEqual(calls, DEFAULT_BUILD_LIFECYCLE_PHASES);
 });
@@ -115,6 +116,7 @@ test("validates an approved project and its real build plan", async () => {
 test("rejects an unapproved project before invoking adapters", async () => {
   const draft = createProjectDraft({
     projectId: "unapproved",
+    target: "web",
     title: "Unapproved",
     description: "Not approved",
     requirements: ["Build"],
@@ -137,7 +139,6 @@ test("rejects an unapproved project before invoking adapters", async () => {
 
   await assert.rejects(
     orchestrator.run({
-      target: "web",
       project: draft,
       buildPlan,
       phases: ["compile"]
@@ -167,7 +168,6 @@ test("rejects a build plan belonging to another project", async () => {
 
   await assert.rejects(
     orchestrator.run({
-      target: "web",
       project: first.project,
       buildPlan: second.buildPlan,
       phases: ["compile"]
@@ -179,6 +179,14 @@ test("rejects a build plan belonging to another project", async () => {
   );
 
   assert.equal(adapterCalled, false);
+});
+
+test("rejects a separately supplied target even when it matches the approved project", async () => {
+  const orchestrator = createBuildOrchestrator({ adapters: { web: allPhases() } });
+  const { project, buildPlan } = fixture();
+  await assert.rejects(orchestrator.run({
+    project, buildPlan, target: "web", phases: ["compile"]
+  }), { code: "QX_BUILD_TARGET_SOURCE_INVALID" });
 });
 
 test("rejects deployment without a host authorization capability", async () => {
@@ -324,8 +332,10 @@ test("rejects unsupported targets and adapter methods", () => {
     adapters: { web: allPhases() }
   });
 
+  const androidProject = approvedProject("android-target", "android");
+  const androidPlan = validPlan(androidProject);
   return assert.rejects(
-    run(orchestrator, { target: "android" }),
+    orchestrator.run({ project: androidProject, buildPlan: androidPlan, phases: ["compile"] }),
     { code: "QX_BUILD_TARGET_UNSUPPORTED" }
   );
 });

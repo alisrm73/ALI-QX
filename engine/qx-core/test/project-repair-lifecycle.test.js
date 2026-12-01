@@ -39,6 +39,7 @@ test("integrates diagnostic, reviewed proposal, explicit host approval, safe rep
 
   const draft = createProjectDraft({
     projectId: "repair-lifecycle-integration",
+    target: "web",
     title: "Repair lifecycle integration",
     description: "A static project used to verify the complete repair lifecycle",
     requirements: ["The application readiness flag must be true"],

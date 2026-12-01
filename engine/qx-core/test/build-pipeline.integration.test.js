@@ -15,6 +15,7 @@ import {
 function approvedProject(title = "Integrated build pipeline") {
   const draft = createProjectDraft({
     projectId: "integrated-build-pipeline",
+    target: "web",
     title,
     description: "A project used to verify the complete pre-build planning pipeline",
     requirements: [

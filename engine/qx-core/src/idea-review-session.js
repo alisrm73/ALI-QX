@@ -90,6 +90,7 @@ function validateReviewPackage(value) {
   if (!isPlainObject(value) || value.schemaVersion !== "1.0.0" ||
       typeof value.ideaDigest !== "string" || !DIGEST_PATTERN.test(value.ideaDigest) ||
       !isPlainObject(value.project) || typeof value.project.projectId !== "string" ||
+      !(value.project.target === undefined || value.project.target === null || value.project.target === "web" || value.project.target === "android") ||
       value.project.approval !== null ||
       !isPlainObject(value.details) ||
       !Array.isArray(value.details.functions) ||
@@ -294,6 +295,7 @@ export async function reanalyzeProjectIdeaReviewSession({
 
   const reviewPackage = await analyzeProjectIdeaReviewPackage({
     projectId: session.reviewPackage.project.projectId,
+    target: session.reviewPackage.project.target,
     idea: revisedIdea,
     analyzeProject,
     analyzeDetails,

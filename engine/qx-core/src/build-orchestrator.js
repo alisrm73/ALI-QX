@@ -289,7 +289,7 @@ export function createBuildOrchestrator({
     targets: Object.freeze([...registry.keys()]),
 
     async run({
-      target,
+      target: requestedTarget,
       project,
       buildPlan,
       phases = DEFAULT_PHASES,
@@ -299,9 +299,14 @@ export function createBuildOrchestrator({
 
       const selectedPhases = validatePhases(phases);
 
+      const target = project.target;
+      if (requestedTarget !== undefined) {
+        fail("QX_BUILD_TARGET_SOURCE_INVALID",
+          "Build target must come from the approved project manifest, not a separate run option");
+      }
       if (typeof target !== "string" || !registry.has(target)) {
         fail("QX_BUILD_TARGET_UNSUPPORTED",
-          "No registered adapter exists for the requested target");
+          "No registered adapter exists for the approved project's target");
       }
 
       if (signal !== undefined &&

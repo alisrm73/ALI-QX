@@ -68,6 +68,9 @@ export async function runProjectBuildWorkflow({
   lifecycleArtifacts
 } = {}) {
   assertProjectApproved(project, { expectedDigest: expectedProjectDigest });
+  if (project.target !== "web") {
+    fail("QX_PROJECT_WORKFLOW_TARGET_UNSUPPORTED", "The static Web workflow requires a project approved for the Web target");
+  }
   assertBuildPlanForProject(project, buildPlan);
   if (!workspace || typeof workspace !== "object") {
     fail("QX_WORKSPACE_CONFIG_INVALID", "An opened project workspace is required");

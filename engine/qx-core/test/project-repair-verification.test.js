@@ -39,6 +39,7 @@ async function setup(t) {
   await fs.writeFile(path.join(root, "src/app.js"), before);
   const draft = createProjectDraft({
     projectId: "repair-verification-demo",
+    target: "web",
     title: "Repair verification demo",
     description: "Verify a repair before reporting success",
     requirements: ["Readiness must be true"],

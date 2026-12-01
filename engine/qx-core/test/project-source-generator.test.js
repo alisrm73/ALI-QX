@@ -11,6 +11,7 @@ import {
 function approvedProject(overrides = {}) {
   const draft = createProjectDraft({
     projectId: "generated-site",
+    target: "web",
     title: "موقعي التجريبي",
     description: "موقع تعريفي بسيط",
     requirements: ["عرض معلومات تعريفية"],

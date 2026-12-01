@@ -13,6 +13,7 @@ import {
 function fixture() {
   const draft = createProjectDraft({
     projectId: "blueprint-demo",
+    target: "web",
     title: "Blueprint demo",
     description: "A project used to verify the unified pre-build blueprint",
     requirements: ["Show a home overview", "Accept a contact request"],
@@ -118,6 +119,7 @@ test("rejects tampered, stale, or mismatched blueprint inputs", () => {
 
   const revisedDraft = createProjectDraft({
     projectId: "blueprint-demo",
+    target: "web",
     title: "Revised blueprint demo",
     description: "A revised project with a new approved digest",
     requirements: ["Show a revised home overview"],

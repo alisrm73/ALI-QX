@@ -57,6 +57,7 @@ async function fixture(t, fileContents = { "src/app.js": "before" }) {
   }
   const draft = createProjectDraft({
     projectId: "repair-execution-demo",
+    target: "web",
     title: "Repair execution demo",
     description: "A project for repair authorization tests",
     requirements: ["A home page is available"],

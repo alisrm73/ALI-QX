@@ -99,6 +99,7 @@ function createConsistency(project, report) {
  */
 export async function analyzeProjectIdeaReviewPackage({
   projectId,
+  target,
   idea,
   analyzeProject,
   analyzeDetails,
@@ -112,7 +113,7 @@ export async function analyzeProjectIdeaReviewPackage({
   }
 
   const [projectResult, detailsResult] = await Promise.all([
-    analyzeProjectIdea({ projectId, idea, analyze: analyzeProject, timeoutMs }),
+    analyzeProjectIdea({ projectId, target, idea, analyze: analyzeProject, timeoutMs }),
     analyzeProjectIdeaDetails({ idea, analyze: analyzeDetails, timeoutMs })
   ]);
 

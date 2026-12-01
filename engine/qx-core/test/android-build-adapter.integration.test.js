@@ -24,6 +24,7 @@ async function fixture(t, suffix) {
 
   const draft = createProjectDraft({
     projectId: `android-${suffix}`,
+    target: "android",
     title: "ALI-QX Android Integration",
     description: "Android lifecycle integration verification",
     requirements: ["Display the project overview"],
@@ -122,7 +123,6 @@ test("Android lifecycle: compile, build, run, package and version", async t => {
   });
 
   const result = await orchestrator.run({
-    target: "android",
     project: state.project,
     buildPlan: state.buildPlan
   });
@@ -202,7 +202,6 @@ test("Android RUN failure prevents APK packaging and versioning", async t => {
 
   await assert.rejects(
     orchestrator.run({
-      target: "android",
       project: state.project,
       buildPlan: state.buildPlan
     }),
@@ -261,7 +260,6 @@ test("Android APK build failure prevents version creation", async t => {
 
   await assert.rejects(
     orchestrator.run({
-      target: "android",
       project: state.project,
       buildPlan: state.buildPlan
     }),

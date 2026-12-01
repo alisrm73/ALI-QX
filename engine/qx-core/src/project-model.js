@@ -124,7 +124,7 @@ function normalizePages(value) {
 }
 
 function projectContent(project) {
-  return {
+  const content = {
     schemaVersion: project.schemaVersion,
     projectId: project.projectId,
     revision: project.revision,
@@ -136,6 +136,8 @@ function projectContent(project) {
     integrationRequirements: project.integrationRequirements,
     openQuestions: project.openQuestions
   };
+  if (Object.hasOwn(project, "target")) content.target = project.target;
+  return content;
 }
 
 function seal(project, status, approval = null) {
@@ -150,6 +152,7 @@ function seal(project, status, approval = null) {
 
 function assertProject(project) {
   if (!isPlainObject(project) || project.schemaVersion !== "1.0.0" ||
+      !(project.target === undefined || project.target === null || project.target === "web" || project.target === "android") ||
       !Number.isSafeInteger(project.revision) || project.revision < 1 ||
       typeof project.digest !== "string" || project.digest !== digest(projectContent(project))) {
     fail("QX_PROJECT_INVALID", "Project manifest is malformed or its content digest does not match");
@@ -160,7 +163,7 @@ export function createProjectDraft(input) {
   if (!isPlainObject(input)) fail("QX_PROJECT_INVALID", "Project draft input must be an object");
   const allowed = [
     "projectId", "title", "description", "requirements", "pages",
-    "dataRequirements", "integrationRequirements", "openQuestions"
+    "dataRequirements", "integrationRequirements", "openQuestions", "target"
   ];
   if (Object.keys(input).some(key => !allowed.includes(key)) ||
       !["projectId", "title", "description"].every(key => Object.hasOwn(input, key))) {
@@ -168,8 +171,13 @@ export function createProjectDraft(input) {
   }
   const projectId = requireText(input.projectId, "projectId", 128);
   if (!PROJECT_ID_PATTERN.test(projectId)) fail("QX_PROJECT_INVALID", "projectId format is invalid");
+  const target = input.target === undefined ? null : input.target;
+  if (target !== null && target !== "web" && target !== "android") {
+    fail("QX_PROJECT_INVALID", "target must be web or android when selected");
+  }
   const project = {
     schemaVersion: "1.0.0",
+    target,
     projectId,
     revision: 1,
     title: requireText(input.title, "title", 120),
@@ -189,6 +197,9 @@ export function submitProjectForReview(project) {
     fail("QX_PROJECT_INVALID_TRANSITION", "Only a draft can be submitted for review");
   }
   const diagnostics = [];
+  if (project.target !== "web" && project.target !== "android") {
+    diagnostics.push({ code: "QX_PROJECT_TARGET_MISSING", message: "Select web or android before submitting the project for review" });
+  }
   if (project.requirements.length === 0) {
     diagnostics.push({ code: "QX_PROJECT_REQUIREMENTS_MISSING", message: "At least one project requirement is required" });
   }
@@ -209,6 +220,9 @@ export function approveProjectDraft(project, { approvedDigest } = {}) {
   assertProject(project);
   if (project.status !== "ready_for_review") {
     fail("QX_PROJECT_APPROVAL_BLOCKED", "Project must be ready for review before approval");
+  }
+  if (project.target !== "web" && project.target !== "android") {
+    fail("QX_PROJECT_APPROVAL_BLOCKED", "A Web or Android target must be selected before project approval");
   }
   if (typeof approvedDigest !== "string" || approvedDigest !== project.digest) {
     fail("QX_PROJECT_APPROVAL_STALE", "Approval must reference the exact reviewed project digest");
@@ -238,13 +252,14 @@ export function reviseProjectDraft(project, changes) {
   if (!isPlainObject(changes)) fail("QX_PROJECT_INVALID", "Project revision changes must be an object");
   const allowed = [
     "title", "description", "requirements", "pages",
-    "dataRequirements", "integrationRequirements", "openQuestions"
+    "dataRequirements", "integrationRequirements", "openQuestions", "target"
   ];
   if (Object.keys(changes).length === 0 || Object.keys(changes).some(key => !allowed.includes(key))) {
     fail("QX_PROJECT_INVALID", "Revision must contain supported project content changes");
   }
   const merged = {
     projectId: project.projectId,
+    target: Object.hasOwn(changes, "target") ? changes.target : project.target,
     title: changes.title ?? project.title,
     description: changes.description ?? project.description,
     requirements: changes.requirements ?? project.requirements,
@@ -259,7 +274,8 @@ export function reviseProjectDraft(project, changes) {
 
 export function assertProjectApproved(project, { expectedDigest } = {}) {
   assertProject(project);
-  if (project.status !== "approved" || !project.approval ||
+  if ((project.target !== "web" && project.target !== "android") ||
+      project.status !== "approved" || !project.approval ||
       project.approval.digest !== project.digest ||
       (expectedDigest !== undefined && expectedDigest !== project.digest)) {
     fail("QX_PROJECT_BUILD_NOT_APPROVED", "Project build is blocked until this exact project revision is approved");

@@ -10,7 +10,7 @@
 
 ## 2. الشريحة 8.1 — عقد التحليل التأسيسي
 
-أضيفت `analyzeProjectIdea({ projectId, idea, analyze, timeoutMs })` في `engine/qx-core/src/idea-analyzer.js`. تستدعي callback يقدمه المضيف الموثوق، وتتحقق من الناتج عبر `project-model` الحالي. لا تنفذ اتصال شبكة أو تقرأ أسراراً، ولا تعتمد المخطط أو تبدأ البناء.
+أضيفت `analyzeProjectIdea({ projectId, target, idea, analyze, timeoutMs })` في `engine/qx-core/src/idea-analyzer.js`. تستدعي callback يقدمه المضيف الموثوق، وتتحقق من الناتج عبر `project-model` الحالي. لا تنفذ اتصال شبكة أو تقرأ أسراراً، ولا تعتمد المخطط أو تبدأ البناء.
 
 ### معايير القبول 8.1
 
@@ -68,11 +68,12 @@
 
 ## 5. الشريحة 8.3 — حزمة مراجعة موحدة وتحليل الاتساق
 
-تضيف `analyzeProjectIdeaReviewPackage({ projectId, idea, analyzeProject, analyzeDetails, timeoutMs })` في `engine/qx-core/src/idea-review-package.js`. تستدعي عقد 8.1 و8.2 القائمين باستخدام callbackين موثوقين يمررهما المضيف، وتعيد حزمة واحدة تتضمن مسودة المشروع وتشخيصاتها والتقرير التفصيلي ونتيجة مقارنة الاتساق.
+تضيف `analyzeProjectIdeaReviewPackage({ projectId, target, idea, analyzeProject, analyzeDetails, timeoutMs })` في `engine/qx-core/src/idea-review-package.js`. تستدعي عقد 8.1 و8.2 القائمين باستخدام callbackين موثوقين يمررهما المضيف، وتعيد حزمة واحدة تتضمن مسودة المشروع وتشخيصاتها والتقرير التفصيلي ونتيجة مقارنة الاتساق.
 
 ### عقد الحزمة
 
 - `project`: مسودة المشروع الناتجة من عقد 8.1، دون تعديل.
+- `target`: اختيار يمرره المضيف من قرار المستخدم (`web` أو `android`) ولا يستنتجه المحلل من نص الفكرة. يجوز تركه غير محدد عند إنشاء المسودة؛ عندها تبقى الحزمة في حالة `needs_clarification` مع `QX_PROJECT_TARGET_MISSING`، ولا يمكن اعتماد المشروع أو بدء البناء حتى يحدد المستخدم المنصة.
 - `details`: التقرير التفصيلي الناتج من عقد 8.2، دون تعديل.
 - `diagnostics`: تشخيصات المراجعة الأصلية من 8.1.
 - `consistency.unmatchedProjectRequirements`: متطلبات المشروع التي لم تجد دليلاً نصياً متداخلاً في تقرير التفاصيل.
