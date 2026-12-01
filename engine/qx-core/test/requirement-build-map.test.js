@@ -12,6 +12,7 @@ import {
 function approvedProject(title = "Traceability demo") {
   const draft = createProjectDraft({
     projectId: "traceability-demo",
+    target: "web",
     title,
     description: "A project used to verify requirement-to-build traceability",
     requirements: [
