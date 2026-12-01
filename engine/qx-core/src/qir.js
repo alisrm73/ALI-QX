@@ -366,7 +366,7 @@ function validCreationDefinitionsV2(value) {
 }
 
 const VALUE_TYPES = new Set(["NUM", "TXT", "BOOL", "LIST", "NULL", "RECORD"]);
-const validType = (type, version) => VALUE_TYPES.has(type) && (type !== "RECORD" || ["1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3", "2.4", "2.5"].includes(version));
+const validType = (type, version) => VALUE_TYPES.has(type) && (type !== "RECORD" || ["1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3", "2.4", "2.5", "2.6"].includes(version));
 const locationOf = node => {
   const value = node?.location ?? { line: 1, column: 1, offset: 0 };
   return { line: value.line, column: value.column, offset: value.offset };
@@ -1109,6 +1109,7 @@ class ModuleLowerer {
     this.creationDefinitionsV2 = analysis.creation_definitions_v2 ?? null;
     this.integrationDefinitionsV1 = analysis.integration_definitions_v1 ?? null;
     this.securityDefinitionsV1 = analysis.security_definitions_v1 ?? null;
+    this.projectLifecycleV1 = analysis.project_lifecycle_v1 ?? null;
     this.eventMetadataV1 = (analysis.event_metadata ?? []).map((event, index) => ({
       id: "event_" + index,
       name: event.name,
@@ -1234,7 +1235,7 @@ class ModuleLowerer {
   lower() {
     const initializerDescriptor = { id: "fn_0", kind: "module_initializer", name: null, parameters: [], returnType: "NULL", node: this.program };
     const initializerBuilder = new FunctionBuilder(this, initializerDescriptor);
-    const topLevel = this.program.body.filter(node => !["FunctionDeclaration", "OriginDeclaration", "GeometricEventDeclaration", "GeometricTriggerDeclaration"].includes(node.type));
+    const topLevel = this.program.body.filter(node => !["FunctionDeclaration", "OriginDeclaration", "GeometricEventDeclaration", "GeometricTriggerDeclaration"].includes(node.type) && !(node.type === "GeometricStatement" && node.group === "BUILD_RUNTIME"));
     const initializer = initializerBuilder.finish(topLevel);
     const functions = this.functionDescriptors.map(descriptor => {
       const builder = new FunctionBuilder(this, descriptor);
@@ -1252,8 +1253,8 @@ class ModuleLowerer {
       handler_function_id: this.functionsByName.get(trigger.handler)?.id
     }));
     return {
-      format: "QIR", version: this.usesGroup11 ? "2.5" : hasEventMetadata ? "2.4" : usesGroup9 ? "2.3" : this.creationDefinitionsV2 || this.integrationDefinitionsV1?.length || this.securityDefinitionsV1?.length ? "2.2" : this.creationDefinitions ? "2.1" : this.usesHalt || this.usesRepeat ? "2.0" : this.usesAction ? "1.9" : this.usesTransform ? "1.8" : this.usesStaticUI ? "1.7" : this.usesRecord ? "1.6" : this.usesImmutable ? "1.5" : usesUITree ? "1.4" : usesIntegration ? "1.3" : usesUI ? "1.2" : usesListOperations ? "1.1" : "1.0", module_id: "module_0", unicode_version: "18.0.0",
-      globals: this.globals, ...(this.creationDefinitionsV2 ? { creation_definitions_v2: this.creationDefinitionsV2 } : this.creationDefinitions ? { creation_definitions: this.creationDefinitions } : {}), ...(this.integrationDefinitionsV1?.length ? { integration_definitions_v1: this.integrationDefinitionsV1 } : {}), ...(this.securityDefinitionsV1?.length ? { security_definitions_v1: this.securityDefinitionsV1 } : {}), ...(hasEventMetadata ? { event_metadata_v1: this.eventMetadataV1, trigger_metadata_v1: triggerMetadataV1 } : {}), initializer, functions
+      format: "QIR", version: this.projectLifecycleV1 ? "2.6" : this.usesGroup11 ? "2.5" : hasEventMetadata ? "2.4" : usesGroup9 ? "2.3" : this.creationDefinitionsV2 || this.integrationDefinitionsV1?.length || this.securityDefinitionsV1?.length ? "2.2" : this.creationDefinitions ? "2.1" : this.usesHalt || this.usesRepeat ? "2.0" : this.usesAction ? "1.9" : this.usesTransform ? "1.8" : this.usesStaticUI ? "1.7" : this.usesRecord ? "1.6" : this.usesImmutable ? "1.5" : usesUITree ? "1.4" : usesIntegration ? "1.3" : usesUI ? "1.2" : usesListOperations ? "1.1" : "1.0", module_id: "module_0", unicode_version: "18.0.0",
+      globals: this.globals, ...(this.creationDefinitionsV2 ? { creation_definitions_v2: this.creationDefinitionsV2 } : this.creationDefinitions ? { creation_definitions: this.creationDefinitions } : {}), ...(this.integrationDefinitionsV1?.length ? { integration_definitions_v1: this.integrationDefinitionsV1 } : {}), ...(this.securityDefinitionsV1?.length ? { security_definitions_v1: this.securityDefinitionsV1 } : {}), ...(this.projectLifecycleV1 ? { project_lifecycle_v1: { schema_version: "1.0", phases: [...this.projectLifecycleV1.phases], locations: this.projectLifecycleV1.locations.map(location => ({ line: location.line, column: location.column, offset: location.offset })) } } : {}), ...(hasEventMetadata ? { event_metadata_v1: this.eventMetadataV1, trigger_metadata_v1: triggerMetadataV1 } : {}), initializer, functions
     };
   }
 }
@@ -1346,12 +1347,50 @@ function validEventTriggerMetadata(module) {
   return true;
 }
 
+function validProjectLifecycleV1(value) {
+  const order = ["compile", "build", "run", "package", "version", "deploy"];
+  const dependencies = {
+    compile: [],
+    build: ["compile"],
+    run: ["build"],
+    package: ["build", "run"],
+    version: ["package"],
+    deploy: ["package", "version"]
+  };
+  if (!value || typeof value !== "object" || Array.isArray(value) ||
+      Object.keys(value).sort().join(",") !== "locations,phases,schema_version" ||
+      value.schema_version !== "1.0" || !Array.isArray(value.phases) ||
+      !Array.isArray(value.locations) || value.phases.length === 0 ||
+      value.phases.length !== value.locations.length) return false;
+  const indexes = value.phases.map(phase => order.indexOf(phase));
+  if (indexes.some((index, position) => index < 0 ||
+      position > 0 && index <= indexes[position - 1])) return false;
+  const included = new Set(value.phases);
+  for (const phase of value.phases) {
+    if (dependencies[phase].some(required => !included.has(required))) return false;
+  }
+  return value.locations.every(location =>
+    location && typeof location === "object" && !Array.isArray(location) &&
+    Object.keys(location).sort().join(",") === "column,line,offset" &&
+    Number.isSafeInteger(location.line) && location.line >= 1 &&
+    Number.isSafeInteger(location.column) && location.column >= 1 &&
+    Number.isSafeInteger(location.offset) && location.offset >= 0
+  );
+}
+
 export function validateQIR(module) {
   const diagnostics = [];
   const report = (code, message, location = null, extra = {}) =>
     diagnostics.push({ code, severity: "ERROR", message, location, ...extra });
-  if (!module || module.format !== "QIR" || !["1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3", "2.4", "2.5"].includes(module.version) || module.unicode_version !== "18.0.0") {
+  if (!module || module.format !== "QIR" || !["1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2.0", "2.1", "2.2", "2.3", "2.4", "2.5", "2.6"].includes(module.version) || module.unicode_version !== "18.0.0") {
     report("QIR_E_SCHEMA", "Invalid QIR module header"); return diagnostics;
+  }
+  const hasProjectLifecycleV1 = Object.hasOwn(module, "project_lifecycle_v1");
+  if (hasProjectLifecycleV1 || module.version === "2.6") {
+    if (module.version !== "2.6" || !hasProjectLifecycleV1 ||
+        !validProjectLifecycleV1(module.project_lifecycle_v1)) {
+      report("QIR_E_PROJECT_LIFECYCLE_V1", "QIR 2.6 requires a valid, versioned project lifecycle plan");
+    }
   }
   const hasEventMetadataV1 = Object.hasOwn(module, "event_metadata_v1");
   const hasTriggerMetadataV1 = Object.hasOwn(module, "trigger_metadata_v1");
@@ -1359,7 +1398,7 @@ export function validateQIR(module) {
     report("QIR_E_TRIGGER_VERSION_GATE", "Unversioned EVENT/TRIGGER metadata is not supported");
   }
   if (hasEventMetadataV1 || hasTriggerMetadataV1 || module.version === "2.4") {
-    if (!["2.4", "2.5"].includes(module.version) || !hasEventMetadataV1 || !hasTriggerMetadataV1 ||
+    if (!["2.4", "2.5", "2.6"].includes(module.version) || !hasEventMetadataV1 || !hasTriggerMetadataV1 ||
         !validEventTriggerMetadata(module)) {
       report("QIR_E_EVENT_TRIGGER_SCHEMA", "QIR 2.4 requires valid, versioned EVENT and TRIGGER metadata");
     }
@@ -1542,7 +1581,7 @@ export function validateQIR(module) {
         if (inst.opcode === "RECORD_GET") {
           const op = inst.operands ?? {};
           const fieldTypes = { code: "TXT", message: "TXT", function: "TXT", location: "RECORD", handled: "BOOL", line: "NUM", column: "NUM", offset: "NUM" };
-          if (module.version !== "2.5" || Object.keys(op).sort().join(",") !== "field,record" ||
+          if (!["2.5", "2.6"].includes(module.version) || Object.keys(op).sort().join(",") !== "field,record" ||
               !Object.hasOwn(fieldTypes, op.field) || valueTypes.get(op.record) !== "RECORD" || inst.type !== fieldTypes[op.field])
             report("QIR_E_RECORD_GET_SCHEMA", "RECORD_GET requires a valid QIR 2.5 RECOVER error field access", inst.source);
         }
