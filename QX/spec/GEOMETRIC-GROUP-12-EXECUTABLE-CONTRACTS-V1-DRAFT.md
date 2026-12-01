@@ -172,7 +172,7 @@
 
 تُحوّل أخطاء المنسّق والمحوّلات إلى تشخيصات لغة مستقرة، مع حفظ رمز الخطأ الأصلي في بيانات التشخيص:
 
-- `QX_PROJECT_APPROVAL_REQUIRED` — المشروع غير معتمد.
+- `QX_PROJECT_APPROVAL_BLOCKED` / `QX_PROJECT_APPROVAL_STALE` — المشروع غير معتمد أو أن الموافقة لا تطابق بصمة المشروع.
 - `QX_BUILD_PLAN_INVALID` / `QX_BUILD_PLAN_STALE` — خطة البناء غير صالحة أو لا تطابق المشروع.
 - `QX_BUILD_TARGET_UNSUPPORTED` — لا يوجد محوّل للهدف المعتمد.
 - `QX_BUILD_PHASE_UNSUPPORTED` — المحوّل لا يدعم المرحلة.
