@@ -39,7 +39,7 @@ test("blocks review approval when requirements, pages, target, or clarification 
   const result = submitProjectForReview(completeDraft({ requirements: [], pages: [], openQuestions: ["Which audience should the site serve?"] }));
   assert.equal(result.project.status, "needs_clarification");
   assert.deepEqual(result.diagnostics.map(item => item.code), [
-    "QX_PROJECT_REQUIREMENTS_MISSING", "QX_PROJECT_PAGES_MISSING", "QX_PROJECT_CLARIFICATION_REQUIRED"
+    "QX_PROJECT_REQUIREMENTS_MISSING", "QX_PROJECT_PAGES_MISSING", "QX_PROJECT_TARGET_MISSING", "QX_PROJECT_CLARIFICATION_REQUIRED"
   ]);
   assert.throws(() => approveProjectDraft(result.project, { approvedDigest: result.project.digest }), { code: "QX_PROJECT_APPROVAL_BLOCKED" });
 });
