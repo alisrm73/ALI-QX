@@ -124,7 +124,7 @@ function normalizePages(value) {
 }
 
 function projectContent(project) {
-  return {
+  const content = {
     schemaVersion: project.schemaVersion,
     projectId: project.projectId,
     revision: project.revision,
