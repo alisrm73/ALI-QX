@@ -50,6 +50,10 @@ test("requires a platform target before a project can enter review", () => {
   assert.equal(result.project.status, "needs_clarification");
   assert.deepEqual(result.diagnostics.map(item => item.code), ["QX_PROJECT_TARGET_MISSING"]);
   assert.throws(() => approveProjectDraft(result.project, { approvedDigest: result.project.digest }), { code: "QX_PROJECT_APPROVAL_BLOCKED" });
+  const targetlessReady = { ...draft, status: "ready_for_review" };
+  assert.throws(() => approveProjectDraft(targetlessReady, { approvedDigest: targetlessReady.digest }), {
+    code: "QX_PROJECT_APPROVAL_BLOCKED"
+  });
 });
 
 test("allows review only after all required planning details are supplied", () => {
