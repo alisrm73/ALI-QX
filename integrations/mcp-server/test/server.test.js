@@ -91,6 +91,8 @@ test("repair proposal is review-only and is bound to the selected project digest
     certainty: "confirmed"
   });
   const proposal = await server.callTool("qx_repair_propose", {
+    providerId: "test-provider",
+    projectId: project.projectId,
     diagnostic: diagnostic.structuredContent,
     basis: "A deterministic test proposal",
     changes: [{
@@ -127,6 +129,8 @@ test("repair preview validates exact proposed changes without writing", async ()
     certainty: "confirmed"
   });
   const proposal = await server.callTool("qx_repair_propose", {
+    providerId: "test-provider",
+    projectId: project.projectId,
     diagnostic: diagnostic.structuredContent,
     basis: "A deterministic preview proposal",
     changes: [{
@@ -137,6 +141,8 @@ test("repair preview validates exact proposed changes without writing", async ()
     tests: [{ name: "preview-test", purpose: "Verify preview data" }]
   });
   const preview = await server.callTool("qx_repair_preview", {
+    providerId: "test-provider",
+    projectId: project.projectId,
     proposal: proposal.structuredContent,
     changes: [{
       relativePath: "src/preview.js",
@@ -173,6 +179,8 @@ test("repair execution fails closed without a trusted approval host", async () =
     certainty: "confirmed"
   });
   const proposal = await server.callTool("qx_repair_propose", {
+    providerId: "test-provider",
+    projectId: project.projectId,
     diagnostic: diagnostic.structuredContent,
     basis: "A deterministic test proposal",
     changes: [{
@@ -183,6 +191,8 @@ test("repair execution fails closed without a trusted approval host", async () =
     tests: [{ name: "example-test", purpose: "Verify the proposed behavior" }]
   });
   const response = await server.callTool("qx_repair_execute", {
+    providerId: "test-provider",
+    projectId: project.projectId,
     proposal: proposal.structuredContent,
     changes: [{
       relativePath: "src/example.js",
