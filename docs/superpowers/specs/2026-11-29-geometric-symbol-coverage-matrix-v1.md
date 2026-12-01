@@ -160,7 +160,7 @@ The following table mirrors each symbol's layer-specific `implementationStatus` 
 - WARNING emits a non-fatal diagnostic; ERROR raises a language error and transfers to the nearest lexical EXCEPTION/RECOVER boundary or propagates as `QX_LANGUAGE_ERROR`.
 - EXCEPTION requires exactly one final direct RECOVER clause. RECOVER exposes only `code`, `message`, and `location`; nested location fields are restricted to `line`, `column`, and `offset`.
 - DEBUG emits only when the VM debug option or browser `window.__QX_DEBUG_ENABLED__ === true` is enabled. LOG accepts scalar values only and uses no implicit external sink; it does not automatically redact secrets or sensitive strings.
-- VM freezes its diagnostic records; the browser output channel does not guarantee object immutability. `handled` is runtime handler-state metadata, not proof that recovery completed.
+- VM freezes its diagnostic records; the browser output channel does not guarantee object immutability. `handled` becomes true when a handler in the current or calling frame accepts the error; it does not prove recovery completed.
 
 ### Group 12
 - Web and Android build lifecycles are implemented as product infrastructure.
