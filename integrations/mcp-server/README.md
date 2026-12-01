@@ -29,7 +29,24 @@ cd integrations/mcp-server
 npm start
 ```
 
-يسجل المضيف المحلي مشروعاً سبق اعتماده عبر `registerApprovedTermuxProject({ registryRoot, project })` من `src/termux-provider.js`. تُخزن نسخة JSON محدودة من كائن QX المعتمد فقط، بملف صلاحياته `0600` وبصمة QX الأصلية. لا تُنسخ ملفات المشروع نفسها. إعادة التحقق تستخدم `assertProjectApproved` الموجود في QX Core. هذا التحقق يثبت اتساق الحالة والبصمة وفق نموذج QX الحالي، لكنه **ليس توقيعاً تشفيرياً لهوية الشخص الذي وافق**؛ لا يضيف هذا الموفّر موافقة بشرية أو مفتاح توقيع.
+المسار الموصى به لربط التسجيل بدورة اعتماد QX هو `approveAndRegisterTermuxProject({ registryRoot, project, approvedDigest, approvalHost })` من `src/termux-provider.js`. يستقبل كائن المشروع بحالة `ready_for_review` وبصمته الدقيقة، ويتحقق أولاً من صلاحية انتقال QX عبر `approveProjectDraft` دون حفظ. بعد ذلك يمرر تفاصيل المشروع والبصمة إلى `approvalHost` الموثوق؛ يجب على المضيف عرض تفاصيل المشروع وانتظار موافقة بشرية صريحة، ثم إعادة `{ approved: true }` فقط عند الموافقة. عند الرفض لا يُكتب أي سجل. بعد الموافقة ينفذ المسار انتقال QX الفعلي إلى `approved` ثم يسجل النسخة المعتمدة.
+
+```js
+import { approveAndRegisterTermuxProject } from "./src/termux-provider.js";
+
+const registration = await approveAndRegisterTermuxProject({
+  registryRoot,
+  project: review.project,
+  approvedDigest: review.project.digest,
+  approvalHost: async request => {
+    // يجب أن يعرض المضيف تفاصيل request.project للمستخدم،
+    // وألا يعيد approved: true إلا بعد فعل موافقة صريح.
+    return await hostRequestExplicitApproval(request);
+  }
+});
+```
+
+`hostRequestExplicitApproval` مثال لواجهة المضيف التي يجب تنفيذها؛ ليست مضمّنة في الحزمة. تبقى `registerApprovedTermuxProject({ registryRoot, project })` دالة تسجيل منخفضة المستوى للمضيف الموثوق الذي أكمل اعتماد QX مسبقاً. تُخزن نسخة JSON محدودة من كائن QX المعتمد فقط، بملف صلاحياته `0600` وبصمة QX الأصلية. لا تُنسخ ملفات المشروع نفسها. إعادة التحقق تستخدم `assertProjectApproved` الموجود في QX Core. قرار الموافقة يأتي من callback المضيف الموثوق؛ هذا المسار لا يضيف توقيعاً تشفيرياً لهوية الشخص الذي وافق ولا يحتفظ بإثبات مستقل لهويته.
 
 ## دمج الجسر داخل مضيف موثوق
 
