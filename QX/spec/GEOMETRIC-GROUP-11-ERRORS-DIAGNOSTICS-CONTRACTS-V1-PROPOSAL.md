@@ -53,7 +53,7 @@ Group 11 is a language-level diagnostic and exception-control layer over the exi
 
 ### 2.4 RECOVER — `⛑`
 
-**Proposed signature:** `⛑(error: Identifier) { handler statements }`  
+**Signature:** `⛑(error: Identifier) { handler statements }`  
 **Position:** exactly once as the final direct child of an EXCEPTION body.  
 **Body:** required.  
 **Effect:** bind a read-only, handler-local error record with the approved public fields `code`, `message`, and `location`; execute the recovery body. Internal stack traces, host paths, credentials, raw host exceptions, and VM internals are not exposed.  
@@ -61,7 +61,7 @@ Group 11 is a language-level diagnostic and exception-control layer over the exi
 
 ### 2.5 DEBUG — `⛒`
 
-**Proposed signature:** `⛒(message: TXT)`  
+**Signature:** `⛒(message: TXT)`  
 **Position:** statement; module or function execution body.  
 **Body:** forbidden.  
 **Effect:** emit a debug diagnostic only when debug mode is explicitly enabled. With debug mode disabled, no diagnostic event is appended; the message expression is still evaluated according to normal language evaluation rules before the diagnostic instruction.  
@@ -69,7 +69,7 @@ Group 11 is a language-level diagnostic and exception-control layer over the exi
 
 ### 2.6 LOG — `⛕`
 
-**Proposed signature:** `⛕(message: TXT, fields: RECORD?)`  
+**Signature:** `⛕(message: TXT, fields: RECORD?)`  
 **Position:** statement; module or function execution body.  
 **Body:** forbidden.  
 **Effect:** emit a structured informational log event through the runtime diagnostic channel. The optional RECORD is limited to scalar values (TXT, NUM, BOOL, NULL); nested objects and executable values are rejected.  
@@ -127,7 +127,7 @@ The approved V1 model deliberately separates:
 - DEBUG: opt-in diagnostic trace.
 - LOG: structured informational event.
 
-**Approval record:** The owner approved this proposal on 2026-11-30. Implementation is authorized within Group 11 only, including semantic AST, QIR 2.5 if required, VM and browser runtime, focused regression tests, and implementation evidence. Existing Groups 1–10, the 72 glyph definitions, and Grammar V1 remain unchanged.
+**Approval record:** The owner approved the six signatures and EXCEPTION/RECOVER structure on 2026-11-30. The approved scope was implemented and verified on source commit `327950fb5fecb3f0e194a3fe0b011b75e28185cd`, then merged through PR #87. Existing Groups 1–10, the 72 glyph definitions, and Grammar V1 remain unchanged.
 
 ## 8. Non-goals
 
