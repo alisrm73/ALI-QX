@@ -12,7 +12,6 @@ import {
 
 const SERVER_NAME = "ali-qx-mcp-bridge";
 const SERVER_VERSION = "0.1.0";
-const MCP_PROTOCOL_VERSION = "2026-07-28";
 const MAX_TOOL_INPUT_BYTES = 2 * 1024 * 1024;
 const MAX_PROVIDERS = 32;
 const MAX_PROJECTS = 200;
@@ -37,7 +36,7 @@ const TOOL_DEFINITIONS = Object.freeze([
   },
   {
     name: "qx_project_select",
-    description: "Select one project through an explicitly named environment provider.",
+    description: "Validate one project through an explicitly named environment provider; no selection is persisted between requests.",
     inputSchema: {
       type: "object",
       properties: {
@@ -70,7 +69,7 @@ const TOOL_DEFINITIONS = Object.freeze([
   },
   {
     name: "qx_repair_propose",
-    description: "Create a review-only QX repair proposal for the currently selected approved project. Never writes files.",
+    description: "Create a review-only QX repair proposal for an explicitly identified approved project. Never writes files.",
     inputSchema: {
       type: "object",
       properties: {
@@ -148,7 +147,7 @@ const TOOL_DEFINITIONS = Object.freeze([
   },
   {
     name: "qx_smart_test",
-    description: "Run the existing QX smart test runner using trusted test executors supplied by the selected environment provider.",
+    description: "Run the existing QX smart test runner using trusted test executors supplied by the explicitly identified environment provider.",
     inputSchema: {
       type: "object",
       properties: {
