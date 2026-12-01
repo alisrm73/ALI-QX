@@ -134,9 +134,10 @@ function projectContent(project) {
     pages: project.pages,
     dataRequirements: project.dataRequirements,
     integrationRequirements: project.integrationRequirements,
-    openQuestions: project.openQuestions,
-    target: project.target
+    openQuestions: project.openQuestions
   };
+  if (Object.hasOwn(project, "target")) content.target = project.target;
+  return content;
 }
 
 function seal(project, status, approval = null) {
@@ -151,7 +152,7 @@ function seal(project, status, approval = null) {
 
 function assertProject(project) {
   if (!isPlainObject(project) || project.schemaVersion !== "1.0.0" ||
-      !(project.target === null || project.target === "web" || project.target === "android") ||
+      !(project.target === undefined || project.target === null || project.target === "web" || project.target === "android") ||
       !Number.isSafeInteger(project.revision) || project.revision < 1 ||
       typeof project.digest !== "string" || project.digest !== digest(projectContent(project))) {
     fail("QX_PROJECT_INVALID", "Project manifest is malformed or its content digest does not match");
@@ -196,7 +197,7 @@ export function submitProjectForReview(project) {
     fail("QX_PROJECT_INVALID_TRANSITION", "Only a draft can be submitted for review");
   }
   const diagnostics = [];
-  if (project.target === null) {
+  if (project.target !== "web" && project.target !== "android") {
     diagnostics.push({ code: "QX_PROJECT_TARGET_MISSING", message: "Select web or android before submitting the project for review" });
   }
   if (project.requirements.length === 0) {
