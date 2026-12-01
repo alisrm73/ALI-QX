@@ -1,7 +1,7 @@
 # مصفوفة التوافق والتكامل للغة QX
 # QX Geometric Language Compatibility & Integration Matrix
 
-**الحالة | Status:** Groups 1 و9 و10 موثقة وفق حدودها المنفذة: Group 1 compile-time/QIR metadata؛ Group 9 I/O ضمن host capabilities محدودة؛ Group 10 CALL/FUNCTION تنفيذ وMODULE/COMPONENT/EVENT metadata وTRIGGER trusted-host dispatch. هذا الملف يحدد حدود التوافق، وتُقرأ حالة كل رمز من الخطة الرئيسية ومصفوفة التغطية.
+**الحالة | Status:** Groups 1 و9 و10 و11 موثقة وفق حدودها المنفذة: Group 1 compile-time/QIR metadata؛ Group 9 I/O ضمن host capabilities محدودة؛ Group 10 CALL/FUNCTION تنفيذ وMODULE/COMPONENT metadata وEVENT/TRIGGER host dispatch؛ Group 11 WARNING/ERROR/EXCEPTION/RECOVER/DEBUG/LOG عبر QIR 2.5 وVM/Web. Groups 1–11 مواءمتها مرتبطة بأدلة كل مجموعة، ولا يعني ذلك اكتمال جميع الرموز الـ72.
 **الفرع | Branch:** `audit/geometric-language-alignment`
 **المرجع الأعلى للأبجدية | Canonical vocabulary:** `الدستور الهندسي للغة QX — QX Geometric Language Specification.md`
 
@@ -14,26 +14,26 @@
 يوجد في المستودع مساران يجب عدم دمجهما اصطلاحياً:
 
 1. **الأبجدية الهندسية المعتمدة:** 12 مجموعة و72 رمزاً؛ الأشكال والأسماء والوظائف الواردة في الدستور معتمدة.
-2. **شريحة المحرك القابلة للتنفيذ حالياً:** تشمل الصياغة التنفيذية الحالية مثل `DATA.CREATE` و`UI.SHOW`، إضافة إلى Group 1 كتصريحات compile-time وQIR 2.2 metadata، وGroup 9 كـI/O ضمن host capabilities محدودة، وGroup 10 حيث CALL/FUNCTION تنفذان عبر QIR/VM/Web، وMODULE/COMPONENT/EVENT تبقى metadata-only، وTRIGGER يتيح dispatch متزامناً وصريحاً عبر trusted host. بقية الرموز لها حالات متفاوتة حسب سجل العقود؛ لا يجوز تعميم دعم رمز على بقية الأبجدية أو وصف metadata بأنه Runtime.
+2. **شريحة المحرك القابلة للتنفيذ حالياً:** تشمل الصياغة التنفيذية الحالية مثل `DATA.CREATE` و`UI.SHOW`، إضافة إلى Group 1 كتصريحات compile-time وQIR 2.2 metadata، وGroup 9 كـI/O ضمن host capabilities محدودة، وGroup 10 حيث CALL/FUNCTION تنفذان عبر QIR/VM/Web وMODULE/COMPONENT/EVENT metadata وTRIGGER trusted-host dispatch، وGroup 11 كتشخيصات لغة واستثناءات QIR 2.5 مع nearest-handler recovery. بقية الرموز لها حالات متفاوتة حسب سجل العقود؛ لا يجوز تعميم دعم رمز على بقية الأبجدية أو وصف metadata بأنه Runtime.
 
-Grammar V1 معتمدة وموجودة في Parser، وتنتج العقد النحوية العامة `GeometricStatement` و`GeometricCallExpression`. جسر AST غير مدمّر يحافظ على المصدر ويكيّف Group 1 declarations، وGroup 10 CALL/FUNCTION/MODULE/COMPONENT/EVENT/TRIGGER وفق عقودها. يطبق Semantic Analyzer تحقق Group 1 compile-time، وGroup 9 I/O، وGroup 10 function/call typing وdeclaration metadata وevent/trigger binding. QIR يدعم metadata 2.2 للمجموعة الأولى، وIO_CALL 2.3 للمجموعة التاسعة، وEVENT/TRIGGER metadata 2.4 للمجموعة العاشرة. CALL/FUNCTION لهما مسار VM/Web؛ MODULE/COMPONENT metadata فقط، وEVENT لا ينشئ مصدراً تلقائياً، وTRIGGER يتطلب dispatch صريحاً من trusted host. لا يجوز تعميم دعم رمز على بقية الأبجدية.
+Grammar V1 معتمدة وموجودة في Parser، وتنتج العقد النحوية العامة `GeometricStatement` و`GeometricCallExpression`. جسر AST غير مدمّر يحافظ على المصدر ويكيّف Group 1 وGroup 10 وGroup 11 وفق عقودها. يطبق Semantic Analyzer تحقق Group 1 compile-time وGroup 9 I/O وGroup 10 function/call typing وGroup 11 signatures وEXCEPTION/RECOVER. QIR يدعم metadata 2.2 للمجموعة الأولى، وIO_CALL 2.3 للمجموعة التاسعة، وEVENT/TRIGGER metadata 2.4 للمجموعة العاشرة، وتعليمات التشخيص والاستثناءات 2.5 للمجموعة الحادية عشرة. لا يجوز تعميم دعم رمز على بقية الأبجدية.
 
 ## 3. مصفوفة الطبقات
 
 | الطبقة | الوضع الموجود | التوافق مع الأبجدية الهندسية | الإجراء المطلوب |
 |---|---|---|---|
 | سجل الرموز | 72 رمزاً في الدستور وسجل مركزي في `geometric-symbols.js` | مطابق في الفحص الساكن: 72/72، و12 مجموعة × 6 | توحيد الهوية الدستورية والداخلية وتسلسل Unicode في السجل التنفيذي |
-| عقود الرموز | ملف `GEOMETRIC-SYMBOL-CONTRACTS-V1.json` يضم 72 عقداً مستقلاً | DRAFT على مستوى الملف؛ عقود Groups 1–10 تُقرأ حسب حالة كل رمز، وGroups 9 و10 تمت مواءمة سجلاتها مع عقود التنفيذ والأدلة | استكمال الحقول غير المحسومة فقط؛ لا تعميم حالة مجموعة على أخرى |
+| عقود الرموز | ملف `GEOMETRIC-SYMBOL-CONTRACTS-V1.json` يضم 72 عقداً مستقلاً | DRAFT على مستوى الملف؛ عقود Groups 1–11 تُقرأ حسب حالة كل رمز، وتمت مواءمة Group 11 مع عقدها المعتمد وأدلة التنفيذ | استكمال الحقول غير المحسومة فقط؛ لا تعميم حالة مجموعة على أخرى |
 | Unicode | جداول Unicode 18.0.0 وتطبيع NFC ومعالجة معرفات | لا يثبت التقاط الرموز الهندسية المركبة | توثيق نقاط الترميز واختبارات كل رمز |
 | Lexer | يقرأ الصياغة التنفيذية الحالية، ويسجل الرموز الـ72 في `geometric-symbols.js` ويلتقطها كـ`GEOMETRIC_SYMBOL` مع glyph/name/group والموقع؛ يطابق الأطول أولاً للرموز المركبة | دعم الالتقاط الأولي موجود على فرع المراجعة؛ لم تُشغّل الاختبارات بعد | تشغيل اختبارات الرموز على Node.js والتحقق من حدود Unicode على المنصات |
-| Parser | يحلل الصياغة التنفيذية الحالية، واستدعاءات الرموز الهندسية `GLYPH(args)` والكتل `{...}` والاستدعاءات المتداخلة؛ يربط ELSE_IF/ELSE بعقدة IF | توجد Grammar V1 baseline وعقد AST عامة؛ لا توجد بعد قيود دلالية خاصة بكل رمز | اختبارات القواعد، ثم إضافة قيود التركيبات الصحيحة والخاطئة لكل مجموعة |
-| AST | يحتفظ بالعقد النحوية العامة؛ ويضيف `geometric-ast-adapter.js` mapping غير مدمّر للرموز الستة الأولى إلى أنواعها المتخصصة | Group 1 AST mapping منفذ؛ Semantic يستهلك التصريحات بعد التحقق ويولّد metadata V2 عبر QIR؛ لا Runtime lowering | استكمال mapping والعقود للمجموعات الأخرى دون افتراض دلالات غير معتمدة |
-| Semantic Analyzer | يتحقق من الشريحة التقليدية، وGroup 1 عبر `analyzeCreationDefinitions`، وGroup 9 I/O، وGroup 10 function/call typing وMODULE/COMPONENT/EVENT/TRIGGER declarations | Group 1 compile-time؛ Group 9 عمليات I/O ضمن host capability؛ Group 10 CALL/FUNCTION typing، وMODULE/COMPONENT/EVENT metadata، وTRIGGER same-module binding | الحفاظ على حدود كل مجموعة؛ لا صلاحيات host ضمنية ولا cross-module resolution |
-| QIR | تمثيل وسيط منفذ ومتحقق؛ يدعم `creation_definitions_v2` 2.2 وGroup 9 `IO_CALL` 2.3 وGroup 10 EVENT/TRIGGER metadata v1 في QIR 2.4 | Group 1 compile-time metadata؛ Group 9 I/O operands؛ Group 10 existing function/call lowering وversioned `event_metadata_v1`/`trigger_metadata_v1` مع validator | الحفاظ على التوافق الخلفي وإصدارات QIR لكل مجموعة؛ لا تضف opcode أو تعيد تفسير إصدار سابق |
-| VM | تنفذ تعليمات QIR التشغيلية الحالية، بما فيها Group 9 I/O وGroup 10 function calls و`dispatchEvent` الصريح | Group 1 لا يتطلب VM؛ Group 9 يستخدم ioHost؛ Group 10 FUNCTION/CALL تنفيذ محدود، وMODULE/COMPONENT/EVENT declarations فقط، وTRIGGER dispatch متزامن bounded | حافظ على التفويض الصريح وحدود host؛ لا module loader أو autonomous event source |
-| Web Backend | يولد مخرجات ويب من QIR الحالي، ويدعم Group 9 I/O المحدود وGroup 10 FUNCTION/CALL و`host.qxRuntime.dispatchEvent` | Group 1 metadata فقط؛ Group 9 بلا ملفات أو تخزين دائم أو شبكة؛ Group 10 MODULE/COMPONENT metadata فقط، وEVENT بلا listeners تلقائية، وTRIGGER عبر trusted host dispatch | حافظ على حدود كل مجموعة ولا توسّع صلاحيات host أو lifecycle |
+| Parser | يحلل الصياغة التنفيذية الحالية واستدعاءات الرموز الهندسية `GLYPH(args)` والكتل `{...}`؛ Group 11 يدعم استدعاءات الرموز الستة وكتلة EXCEPTION مع RECOVER أخير مباشر | Group 11 syntax/AST path مثبت ضمن التنفيذ؛ لا تعديل على Grammar V1 | الحفاظ على قيود RECOVER البنيوية؛ لا إعادة كتابة Grammar |
+| AST | يحتفظ بالعقد النحوية العامة؛ `geometric-ast-adapter.js` يكيّف Group 1 وGroup 10 وGroup 11 إلى الأنواع المتخصصة مع حفظ المصدر والرمز الأصلي | Group 11: WarningStatement/ErrorStatement/ExceptionStatement/RecoverClause/DebugStatement/LogStatement | الحفاظ على adapter غير المدمّر ومعلومات المصدر |
+| Semantic Analyzer | يتحقق من Group 1 وGroup 9 وGroup 10، ويطبق Group 11 signatures/context/type checks وEXCEPTION/RECOVER ownership والحقول المسموحة | Group 11 يتحقق من TXT/LOG scalar fields، RECOVER النهائي المباشر، والربط read-only | لا تبتلع أخطاء المضيف أو VM؛ لا تنقيح تلقائي لمحتوى LOG |
+| QIR | يدعم `creation_definitions_v2` 2.2 وGroup 9 `IO_CALL` 2.3 وGroup 10 EVENT/TRIGGER metadata 2.4 وGroup 11 QIR 2.5 | Group 11: `DIAGNOSTIC`, `RAISE`, `TRY_PUSH`, `TRY_POP` مع schema/target validation | الحفاظ على توافق الإصدارات السابقة وعدم ترقية برنامج لا يستخدم Group 11 |
+| VM | تنفذ QIR التشغيلي الحالي، بما فيه Group 9 I/O وGroup 10 function calls/dispatch وGroup 11 diagnostics/exception recovery | Group 11 يتعافى فقط من QXLanguageError عبر أقرب handler؛ أخطاء VM/host لا تُلتقط | الحفاظ على فصل language errors عن invariant/host errors |
+| Web Backend | يولد مخرجات ويب من QIR الحالي، ويدعم Group 9 وGroup 10 وGroup 11 QIR 2.5 diagnostics/recovery | Group 11 يعرض النصوص عبر `textContent`؛ DEBUG يتطلب `window.__QX_DEBUG_ENABLED__ === true` | لا console/network/filesystem/host introspection؛ لا content-based secret redaction claim |
 | INTEGRATION | يوجد Integration Broker وعقد طلبات في الشريحة الحالية | لا يعني أن كل CONNECT/API/AUTH وغيرها مدعوم | ربط كل رمز بقدرة فعلية فقط بعد تعريف العقد والصلاحيات |
-| الاختبارات | اختبارات Group 1 وملفات Group 9/10 ضمن `engine/qx-core/test/` | Group 1 focused 8/8 وQIR metadata 5/5؛ Group 10 full qx-core 633/633 على source HEAD `73e3fee7b21d7727385f83b3fc34e23326e3da30`، Termux Node `v24.22.3`، duration `10951.135146 ms`، وتشمل خمسة ملفات Group 10. دليل تاريخي محلي، لا GitHub CI claim ولا تشغيل جديد على main | لا تخلط full-suite بالدليل focused-only؛ حافظ على حدود metadata-only وhost dispatch |
+| الاختبارات | Group 1 focused 8/8 وQIR metadata 5/5؛ Group 10 full suite 633/633 على SHA `73e3fee...`؛ Group 11 full qx-core 642/642 على source SHA `327950fb5fecb3f0e194a3fe0b011b75e28185cd`، Termux/Android، Node `v24.22.3`، مدة `10626.156262 ms` | Group 11 evidence تاريخي محلي، لا GitHub Actions أو focused-only مستقل ولا تشغيل جديد على HEAD الحالي | لا تخلط full-suite بالدليل focused-only؛ اربط كل نتيجة بSHA وبيئتها |
 
 ## 4. فحص هوية Unicode للرموز المركبة
 
@@ -83,9 +83,9 @@ Grammar V1 معتمدة وموجودة في Parser، وتنتج العقد ال�
 1. اكتمل الجرد الآلي الأولي للرموز والهوية النصية في بيئة الفحص؛ تبقى اختبارات العرض والتقاط الرموز على Android وWindows والمتصفحات وNode.js.
 2. استكمال سجل الرموز التنفيذي بهوية داخلية ثابتة والاسم الدستوري وتسلسل Unicode، مع مطابقة آلية للدستور.
 3. Grammar V1 معتمدة؛ لا تُعاد مراجعتها ولا تُغيّر دون موافقة صريحة. تقتصر القرارات الجديدة على الدلالات الخاصة بالرموز أو أي تعديل نحوي مقترح.
-4. نُفذ جسر AST للمجموعة الأولى، كما نُفذت عقودها الدلالية compile-time وQIR metadata V2؛ تبقى المجموعات الأخرى حسب حالات عقودها.
-5. يحلل Semantic Analyzer تصريحات Group 1 ويمنع أي رمز آخر غير محسوم من المرور إلى QIR.
-6. يحافظ QIR على metadata schema 2.2 للمجموعة الأولى دون تعليمات VM/Web Runtime؛ وتُربط المجموعات الأخرى فقط بعقود متوافقة مثبتة.
+4. نُفذ جسر AST وعقود Group 1؛ كما نُفذت Groups 9–11 ضمن حدودها الموثقة: I/O host-scoped، calls/components/events، وlanguage diagnostics/recovery.
+5. يحافظ Semantic Analyzer على تحقق Group 1 وGroup 9–11؛ ولا يسمح بمرور أي عقد غير محسوم إلى QIR كقدرة قابلة للتنفيذ.
+6. يحافظ QIR على إصدارات 2.2–2.5 الخاصة بالمجموعات المثبتة، مع تعليمات Group 9/11 وإصدارات metadata للمجموعات 1 و10؛ وتبقى المجموعات الأخرى حسب عقودها وأدلتها.
 7. تشغيل اختبارات الوحدة والتكامل والمتصفح وتوثيق النتائج على commit واحد.
 
 
@@ -105,7 +105,7 @@ Grammar V1 معتمدة وموجودة في Parser، وتنتج العقد ال�
 - أُضيف `.github/workflows/geometric-language-validation.yml` لتشغيل `npm test` على فرع العمل عند تغييرات المحرك أو مواصفات اللغة؛ لم تظهر أي Workflow Runs جديدة لهذا الفرع بعد Commit التنفيذ، كما أن combined status للـCommit `f66ccda029338eff586542da35a0ab28bebabc85` لا يعرض checks.
 - لم يُشغّل `npm test` محلياً؛ تعذر استنساخ المستودع في بيئة التنفيذ بسبب فشل DNS للوصول إلى `github.com`. لا توجد نتيجة اختبار جديدة يمكن نسبتها إلى HEAD الحالي.
 - أُجري فحص smoke محدود باستخدام المصدر الفعلي الذي جُلب من Commit `f66ccda029338eff586542da35a0ab28bebabc85` داخل بيئة JavaScript V8: نجحت تحويلات الأنواع الستة، والحفاظ على AST الأصلي، ورفض Semantic Analyzer للعقود غير المحسومة. كما اجتاز ملف الاختبار فحص parsing syntax. هذا لا يشغّل ملف الاختبارات ولا يحل محل `npm test`.
-- **ملاحظة تاريخية قبل مصالحة Group 1:** في تلك اللقطة لم يُشغّل `npm test` ولم تظهر Workflow Runs أو checks. هذه الملاحظة لا تصف الحالة اللاحقة؛ راجع نتائج Termux المثبتة في القسم 11 أدناه.
+- **ملاحظة تاريخية قبل مصالحة Group 1:** هذا القسم يسجل لقطة التدقيق الأولى فقط؛ عبارات عدم تشغيل الاختبارات وغياب checks فيه لا تصف الحالة اللاحقة للمجموعات التي أُغلقت في الأقسام التالية.
 
 
 ## 11. Group 1 reconciliation — 2026-11-30
@@ -153,3 +153,15 @@ Grammar V1 معتمدة وموجودة في Parser، وتنتج العقد ال�
 - **TRIGGER:** `trigger_metadata_v1` in QIR 2.4 binds one same-module EVENT to one same-module geometric FUNCTION. Only explicit trusted-host synchronous dispatch is available through `host.qxRuntime.dispatchEvent`; payload shape/types are exact and bounded, with cycle/accessor/re-entrancy and execution-limit checks. No autonomous listener, timer, queue, polling, or background task is created.
 - **Verification:** owner-supplied full qx-core suite 633/633 at source HEAD `73e3fee7b21d7727385f83b3fc34e23326e3da30`, Termux on Android, Node.js `v24.22.3`, command `cd engine/qx-core && npm test`, duration `10951.135146 ms`. The run discovered five Group 10 test files. No separate focused-only result or GitHub Actions success is claimed; this is historical evidence, not a new run on current `main`.
 - **Disposition:** IMPLEMENTED — VERIFIED within each symbol's stated execution/metadata boundary; no cross-module loader, unrestricted host capability, or autonomous event source.
+
+
+## 12. Group 11 — Errors & Diagnostics Reconciliation — 2026-12-01
+
+- **Symbols:** ⚠ WARNING، ⛔ ERROR، ⛑ RECOVER، ⛒ DEBUG، ⛓️‍💥 EXCEPTION، ⛕ LOG. Glyph/Unicode identities remain unchanged; EXCEPTION retains the four-code-point sequence `U+26D3 U+FE0F U+200D U+1F4A5`.
+- **AST/Semantic:** non-mutating AST adapter maps the six symbols to specialized nodes and preserves source metadata. Semantic validation enforces TXT signatures, LOG scalar RECORD values and unique field names, one final direct RECOVER clause, and the restricted RECOVER record fields (`code`, `message`, `location`; nested location `line`, `column`, `offset`).
+- **QIR:** Group 11 selects QIR 2.5 and uses `DIAGNOSTIC` for WARNING/DEBUG/LOG, `RAISE` for ERROR, and `TRY_PUSH`/`TRY_POP` for EXCEPTION/RECOVER. Validators check version, operands, handler targets, and recovery-field access.
+- **VM/Web:** only language-originated QX errors are caught; VM invariant failures and host exceptions bypass RECOVER. Browser diagnostics use safe `textContent`; DEBUG is gated by `window.__QX_DEBUG_ENABLED__`.
+- **LOG security boundary:** arbitrary objects are not serialized and no external sink is implicit, but string contents are not inspected or redacted automatically; callers must not pass secrets or sensitive values.
+- **Verification:** full qx-core suite 642/642 at source commit `327950fb5fecb3f0e194a3fe0b011b75e28185cd`, Termux/Android, Node.js `v24.22.3`, duration `10626.156262 ms`. No separate focused-only result, GitHub Actions success, or fresh run on current `main` is claimed.
+- **Merge:** PR #87 merged to `main` using Merge; merge commit `0506f32a198c63e569a2c4e3bd6baf0c0358a946`.
+- **Disposition:** IMPLEMENTED — VERIFIED — MERGED within the stated diagnostic and exception boundaries.
