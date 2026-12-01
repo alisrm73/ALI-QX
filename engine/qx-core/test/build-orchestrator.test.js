@@ -15,9 +15,10 @@ import {
   DEFAULT_BUILD_LIFECYCLE_PHASES
 } from "../src/build-orchestrator.js";
 
-function approvedProject(projectId = "orchestrator-test") {
+function approvedProject(projectId = "orchestrator-test", target = "web") {
   const draft = createProjectDraft({
     projectId,
+    target,
     title: "Orchestrator test",
     description: "A project for build orchestrator tests",
     requirements: ["The project can be built"],
@@ -137,7 +138,6 @@ test("rejects an unapproved project before invoking adapters", async () => {
 
   await assert.rejects(
     orchestrator.run({
-      target: "web",
       project: draft,
       buildPlan,
       phases: ["compile"]
@@ -167,7 +167,6 @@ test("rejects a build plan belonging to another project", async () => {
 
   await assert.rejects(
     orchestrator.run({
-      target: "web",
       project: first.project,
       buildPlan: second.buildPlan,
       phases: ["compile"]
@@ -324,8 +323,10 @@ test("rejects unsupported targets and adapter methods", () => {
     adapters: { web: allPhases() }
   });
 
+  const androidProject = approvedProject("android-target", "android");
+  const androidPlan = validPlan(androidProject);
   return assert.rejects(
-    run(orchestrator, { target: "android" }),
+    orchestrator.run({ project: androidProject, buildPlan: androidPlan, phases: ["compile"] }),
     { code: "QX_BUILD_TARGET_UNSUPPORTED" }
   );
 });
