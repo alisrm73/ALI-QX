@@ -4449,7 +4449,7 @@
       "relations": "Caught only by the nearest active EXCEPTION/RECOVER boundary. Without a handler it propagates as QX_LANGUAGE_ERROR. It does not convert VM invariant failures or host exceptions into language errors.",
       "astEffect": "Non-mutating AST adapter maps GeometricStatement to ErrorStatement while preserving glyph and source metadata.",
       "qirLowering": "Lower to QIR 2.5 RAISE {code, message}; RAISE terminates the current basic block and transfers to the active handler when one exists.",
-      "vmRequirements": "Create a language-error envelope with code, message, source location, function identity, and handled state. Transfer to the nearest active handler; otherwise throw QX_LANGUAGE_ERROR. Do not catch host or VM invariant errors.",
+      "vmRequirements": "Create a language-error envelope with code, message, source location, function identity, and handled state. Transfer to the nearest active handler; otherwise throw QX_LANGUAGE_ERROR. The handled flag becomes true when a handler in the current or calling execution frame accepts the error; it does not prove the handler body completed. Do not catch host or VM invariant errors.",
       "backendRequirements": "Generated browser runtime mirrors QIR 2.5 RAISE behavior, validates non-empty bounded TXT values, recovers only through explicit QX handlers, and otherwise reports a safe runtime error using textContent.",
       "possibleErrors": "QX3220 TXT type; QX3221 alternate branch forbidden; QX3223 body forbidden; QX3224 wrong arity; QIR_E_RAISE_TYPE; QIR_E_RAISE_SCHEMA; QX_VM_ERROR_TEXT; QX_LANGUAGE_ERROR.",
       "requiredTests": [
@@ -4518,7 +4518,7 @@
       "astEffect": "Non-mutating AST adapter maps GeometricStatement to RecoverClause while preserving glyph and source metadata; semantic analysis treats it as an EXCEPTION-owned clause, not an ordinary protected statement.",
       "qirLowering": "The RECOVER clause is not lowered as an ordinary statement. Its body becomes the QIR 2.5 handler target established by the enclosing EXCEPTION's TRY_PUSH; the handler binding is a local immutable RECORD.",
       "vmRequirements": "On RAISE, transfer to the nearest handler and bind an immutable record containing code, message, and location. Handler-stack underflow or invalid record access remains a VM error and is not recoverable by the same language handler.",
-      "backendRequirements": "Generated browser runtime mirrors the immutable handler-local RECORD and nearest-handler transfer. Record fields are read through validated RECORD_GET; output is rendered as safe text.",
+      "backendRequirements": "Generated browser runtime mirrors nearest-handler transfer and binds the error RECORD as read-only at the QX language level. Record fields are read through validated RECORD_GET; no JavaScript object-freezing guarantee is part of the cross-backend contract.",
       "possibleErrors": "QX3221 alternate forbidden; QX3231 missing/multiple RECOVER; QX3232 non-final RECOVER; QX3233 wrong argument shape; QX3234 missing handler body; QX3235 alternate forbidden; QX3236 detached RECOVER; QX3237 non-RECOVER field access; QX3238 unknown error field; QX3239 unsupported nested location field; QIR_E_HANDLER_SCHEMA; QIR_E_HANDLER_TARGET; QX_VM_HANDLER_STACK; QX_VM_RECORD_FIELD.",
       "requiredTests": [
         "registry identity and Unicode sequence",
@@ -4654,7 +4654,7 @@
       "astEffect": "Non-mutating AST adapter maps GeometricStatement to ExceptionStatement and preserves source metadata; the protected body and final RecoverClause remain structurally distinct.",
       "qirLowering": "Lower to QIR 2.5 TRY_PUSH {target, error_variable}; lower protected statements; emit TRY_POP on normal fallthrough; compile the RECOVER body into a dedicated handler target and merge control flow.",
       "vmRequirements": "Maintain a lexical handler stack; catch only QXLanguageError raised by QX RAISE. Pop the nearest handler, bind its immutable error RECORD, and transfer to the handler block. Host/VM errors bypass this recovery mechanism.",
-      "backendRequirements": "Generated browser runtime implements the same handler stack, nearest-handler transfer, and restricted language-error catching as VM. Runtime failures are rendered safely; no host or VM invariant error is swallowed.",
+      "backendRequirements": "Generated browser runtime implements the same handler stack, nearest-handler transfer, and restricted language-error catching as VM. The RECOVER binding is read-only at the QX language level. Runtime failures are rendered safely; no host or VM invariant error is swallowed.",
       "possibleErrors": "QX3221 alternate forbidden; QX3229 arguments forbidden; QX3230 protected body required; QX3231 exactly one RECOVER required; QX3232 RECOVER must be final; QIR_E_HANDLER_SCHEMA; QIR_E_HANDLER_TARGET; QX_VM_HANDLER_STACK.",
       "requiredTests": [
         "registry identity and Unicode sequence",
