@@ -37,7 +37,7 @@
 | 9 | Input & Output | Implemented through QIR 2.3, VM host capabilities and Web backend; RECEIVE is rejected in static Web without trusted host. Full suite 568/568; SHA/Node not captured. |
 | 10 | Calls & Components | Integrated implementation verified by full suite 633/633 at 73e3fee...; MODULE/COMPONENT/EVENT are declaration/metadata slices; CALL/FUNCTION execute; TRIGGER uses explicit dispatch only. |
 | 11 | Errors & Diagnostics | IMPLEMENTED — VERIFIED across parser/semantic/QIR 2.5/VM/Web; full suite 642/642 at 327950f... |
-| 12 | Build & Runtime | The product-level Web/Android lifecycle exists and has separate evidence; the six geometric language symbols remain semantically unsupported. DEPLOY remains separately authorized. |
+| 12 | Build & Runtime | The six language symbols are implemented through Semantic/QIR/async VM and the existing build orchestrator with Web/Android adapters. The first five phases are RUNTIME_SUPPORTED; DEPLOY is PARTIAL (fail-closed authorization, no external deploy adapter). |
 
 ## 2. Per-symbol implementation matrix
 
@@ -111,12 +111,12 @@ The following table mirrors each symbol's layer-specific `implementationStatus` 
 | QX.G11.S04 | ⛒ | DEBUG | IMPLEMENTED_VERIFIED; WARNING_ERROR_RECOVER_DEBUG_EXCEPTION_LOG | IMPLEMENTED_QIR_2_5; DIAGNOSTIC_AND_EXCEPTION_CONTROL_FLOW_VALIDATED | IMPLEMENTED; LANGUAGE_ERRORS_RECOVERED_ONLY_AT_NEAREST_EXCEPTION_BOUNDARY; HOST_AND_VM_INVARIANT_ERRORS_NOT_CAUGHT | IMPLEMENTED_BROWSER_DIAGNOSTIC_CHANNEL_AND_SAFE_TEXT_RENDERING | FULL_QX_CORE_SUITE_PASS_642_OF_642; TERMUX; SOURCE_COMMIT_327950FB5FECB3F0E194A3FE0B011B75E28185CD; DURATION_10626.156262_MS; NO_CI_CLAIM |
 | QX.G11.S05 | ⛓️‍💥 | EXCEPTION | IMPLEMENTED_VERIFIED; WARNING_ERROR_RECOVER_DEBUG_EXCEPTION_LOG | IMPLEMENTED_QIR_2_5; DIAGNOSTIC_AND_EXCEPTION_CONTROL_FLOW_VALIDATED | IMPLEMENTED; LANGUAGE_ERRORS_RECOVERED_ONLY_AT_NEAREST_EXCEPTION_BOUNDARY; HOST_AND_VM_INVARIANT_ERRORS_NOT_CAUGHT | IMPLEMENTED_BROWSER_DIAGNOSTIC_CHANNEL_AND_SAFE_TEXT_RENDERING | FULL_QX_CORE_SUITE_PASS_642_OF_642; TERMUX; SOURCE_COMMIT_327950FB5FECB3F0E194A3FE0B011B75E28185CD; DURATION_10626.156262_MS; NO_CI_CLAIM |
 | QX.G11.S06 | ⛕ | LOG | IMPLEMENTED_VERIFIED; WARNING_ERROR_RECOVER_DEBUG_EXCEPTION_LOG | IMPLEMENTED_QIR_2_5; DIAGNOSTIC_AND_EXCEPTION_CONTROL_FLOW_VALIDATED | IMPLEMENTED; LANGUAGE_ERRORS_RECOVERED_ONLY_AT_NEAREST_EXCEPTION_BOUNDARY; HOST_AND_VM_INVARIANT_ERRORS_NOT_CAUGHT | IMPLEMENTED_BROWSER_DIAGNOSTIC_CHANNEL_AND_SAFE_TEXT_RENDERING | FULL_QX_CORE_SUITE_PASS_642_OF_642; TERMUX; SOURCE_COMMIT_327950FB5FECB3F0E194A3FE0B011B75E28185CD; DURATION_10626.156262_MS; NO_CI_CLAIM |
-| QX.G12.S01 | ⬟ | BUILD | UNSUPPORTED | UNSUPPORTED | NOT_REACHED | NOT_REACHED | LEXER_AND_PARSER_TESTS_PRESENT_NOT_RUN; SYMBOL_SPECIFIC_SEMANTIC_QIR_RUNTIME_TESTS_ABSENT |
-| QX.G12.S02 | ⬢⃝ | COMPILE | UNSUPPORTED | UNSUPPORTED | NOT_REACHED | NOT_REACHED | LEXER_AND_PARSER_TESTS_PRESENT_NOT_RUN; SYMBOL_SPECIFIC_SEMANTIC_QIR_RUNTIME_TESTS_ABSENT |
-| QX.G12.S03 | ⬣⃝ | PACKAGE | UNSUPPORTED | UNSUPPORTED | NOT_REACHED | NOT_REACHED | LEXER_AND_PARSER_TESTS_PRESENT_NOT_RUN; SYMBOL_SPECIFIC_SEMANTIC_QIR_RUNTIME_TESTS_ABSENT |
-| QX.G12.S04 | ⬤ | RUN | UNSUPPORTED | UNSUPPORTED | NOT_REACHED | NOT_REACHED | LEXER_AND_PARSER_TESTS_PRESENT_NOT_RUN; SYMBOL_SPECIFIC_SEMANTIC_QIR_RUNTIME_TESTS_ABSENT |
-| QX.G12.S05 | ⬥ | DEPLOY | UNSUPPORTED | UNSUPPORTED | NOT_REACHED | NOT_REACHED | LEXER_AND_PARSER_TESTS_PRESENT_NOT_RUN; SYMBOL_SPECIFIC_SEMANTIC_QIR_RUNTIME_TESTS_ABSENT |
-| QX.G12.S06 | ⬦ | VERSION | UNSUPPORTED | UNSUPPORTED | NOT_REACHED | NOT_REACHED | LEXER_AND_PARSER_TESTS_PRESENT_NOT_RUN; SYMBOL_SPECIFIC_SEMANTIC_QIR_RUNTIME_TESTS_ABSENT |
+| QX.G12.S01 | ⬟ | BUILD | IMPLEMENTED | IMPLEMENTED (`project_lifecycle_v1`) | IMPLEMENTED (async trusted host) | RUNTIME_SUPPORTED | SEMANTIC_QIR_VM_LIFECYCLE_PASS; WEB_PR109_MERGED_04BF773; ANDROID_PR110_MERGED_FF63321; PR110_CI_5_OF_5; DEPLOY_FAIL_CLOSED_TESTED |
+| QX.G12.S02 | ⬢⃝ | COMPILE | IMPLEMENTED | IMPLEMENTED (`project_lifecycle_v1`) | IMPLEMENTED (async trusted host) | RUNTIME_SUPPORTED | SEMANTIC_QIR_VM_LIFECYCLE_PASS; WEB_PR109_MERGED_04BF773; ANDROID_PR110_MERGED_FF63321; PR110_CI_5_OF_5; DEPLOY_FAIL_CLOSED_TESTED |
+| QX.G12.S03 | ⬣⃝ | PACKAGE | IMPLEMENTED | IMPLEMENTED (`project_lifecycle_v1`) | IMPLEMENTED (async trusted host) | RUNTIME_SUPPORTED | SEMANTIC_QIR_VM_LIFECYCLE_PASS; WEB_PR109_MERGED_04BF773; ANDROID_PR110_MERGED_FF63321; PR110_CI_5_OF_5; DEPLOY_FAIL_CLOSED_TESTED |
+| QX.G12.S04 | ⬤ | RUN | IMPLEMENTED | IMPLEMENTED (`project_lifecycle_v1`) | IMPLEMENTED (async trusted host) | RUNTIME_SUPPORTED | SEMANTIC_QIR_VM_LIFECYCLE_PASS; WEB_PR109_MERGED_04BF773; ANDROID_PR110_MERGED_FF63321; PR110_CI_5_OF_5; RUN_IS_QIR_EXECUTION_NOT_EXTERNAL_APP_LAUNCH |
+| QX.G12.S05 | ⬥ | DEPLOY | IMPLEMENTED | IMPLEMENTED (`project_lifecycle_v1`) | IMPLEMENTED (trusted host authorization boundary) | PARTIAL | FAIL_CLOSED_QX_BUILD_DEPLOY_NOT_AUTHORIZED_BEFORE_SIDE_EFFECTS; NO_EXTERNAL_DEPLOYMENT_OR_VERIFIED_ADAPTER |
+| QX.G12.S06 | ⬦ | VERSION | IMPLEMENTED | IMPLEMENTED (`project_lifecycle_v1`) | IMPLEMENTED (async trusted host) | RUNTIME_SUPPORTED | SEMANTIC_QIR_VM_LIFECYCLE_PASS; WEB_PR109_MERGED_04BF773; ANDROID_PR110_MERGED_FF63321; PR110_CI_5_OF_5 |
 
 ## 3. Test evidence map
 
@@ -133,8 +133,8 @@ The following table mirrors each symbol's layer-specific `implementationStatus` 
 | 9 | Full qx-core suite 568/568; QIR 2.3, synchronous/asynchronous VM host, Web input/output, local read/write isolation, static RECEIVE rejection. | Evidence record lacks exact tested SHA, command, and Node version. |
 | 10 | Full qx-core suite 633/633 at source HEAD `73e3fee7b21d7727385f83b3fc34e23326e3da30`; Termux Node v24.22.3. Five Group 10 test files discovered. | FUNCTION/CALL and TRIGGER execution boundaries differ from declaration-only MODULE/COMPONENT/EVENT. No GitHub Actions claim. |
 | 11 | Full qx-core suite 642/642 at source commit `327950fb5fecb3f0e194a3fe0b011b75e28185cd`; Termux/Android, Node v24.22.3, duration 10626.156262 ms; QIR 2.5; merged PR #87 (`0506f32a198c63e569a2c4e3bd6baf0c0358a946`). See `QX/spec/IMPLEMENTATION-EVIDENCE-GROUP-11-ERRORS-DIAGNOSTICS-V1.md`. | Local Termux evidence tied to the source SHA; no focused-only Group 11 count, no CI claim, and no new test run on current HEAD. |
-| 12 Web | Full qx-core suite 652/652; real Web lifecycle integration 1/1; Node v24.22.3; pre-commit HEAD `ab7bce092708b0c11ae266bd91ec44210e934c47`. | Product lifecycle evidence, not proof that the six Group 12 language symbols are implemented. |
-| 12 Android | Full qx-core suite 660/660; focused backend 5/5; lifecycle integration 3/3; Gradle 9.9.2; AGP 9.5.1; BUILD SUCCESSFUL; APK archive and Debug signature verified. | No Release signing. Product lifecycle evidence, not proof of semantic support for BUILD/COMPILE/PACKAGE/RUN/DEPLOY/VERSION. |
+| 12 Web product lifecycle | Full qx-core suite 652/652; real Web lifecycle integration 1/1; Node v24.22.3; pre-commit HEAD `ab7bce092708b0c11ae266bd91ec44210e934c47` (PR #88). | Historical product-lifecycle evidence; later language-symbol integration is evidenced separately by PR #109. |
+| 12 Android product lifecycle | Full qx-core suite 660/660; focused backend 5/5; lifecycle integration 3/3; Gradle 9.9.2; AGP 9.5.1; BUILD SUCCESSFUL; APK archive and Debug signature verified (PR #88). | No Release signing. This product evidence is distinct from the later Android VM lifecycle integration test in PR #110. |
 
 ## 4. Important implementation boundaries
 
@@ -163,9 +163,10 @@ The following table mirrors each symbol's layer-specific `implementationStatus` 
 - VM freezes its diagnostic records; the browser output channel does not guarantee object immutability. `handled` becomes true when a handler in the current or calling frame accepts the error; it does not prove recovery completed.
 
 ### Group 12
-- Web and Android build lifecycles are implemented as product infrastructure.
-- The six Group 12 geometric symbols remain unsupported at the language-semantic/QIR level in the current evidence inventory.
-- DEPLOY is excluded from the default lifecycle and requires separate explicit authorization.
+- The six symbols have implemented Semantic, QIR, and VM paths represented by one `project_lifecycle_v1` plan and delegated through `projectLifecycleHost` to the existing `build-orchestrator` and target adapters.
+- Phase order is `compile → build → run → package → version → deploy`; the first five phases are `RUNTIME_SUPPORTED`.
+- DEPLOY is `PARTIAL`: authorization and fail-closed rejection (`QX_BUILD_DEPLOY_NOT_AUTHORIZED`) before side effects are implemented; no external deployment or verified deployment adapter exists.
+- RUN executes compiled QIR inside QX; it does not launch a browser or physical Android device. The Android VM lifecycle integration in PR #110 uses a test fixture and does not claim an actual Gradle build.
 
 ## 5. QX3028 and recognition boundary
 
@@ -174,7 +175,7 @@ Generic Lexer/Parser recognition, registry presence, and negative unsupported-sy
 ## 6. Reconciliation notes
 
 1. The previous matrix marked Groups 9–11 as UNSUPPORTED despite later implementation evidence. Their per-symbol records are now aligned with the Group 9, Group 10, and Group 11 evidence documents.
-2. Group 12's Web/Android lifecycle evidence is explicitly separated from support for its six geometric language symbols.
+2. Group 12's earlier Web/Android product-lifecycle evidence remains separate from the language-symbol implementation evidence now established by PRs #109 and #110; the six-symbol implementation is no longer UNSUPPORTED.
 3. Group 3 is reconciled as implemented for all six symbols, including WINDOW/BUTTON/LAYOUT, on the recorded 628/628 source evidence; this is a status correction, not a symbol or contract redesign.
 4. Groups 7–8 remain metadata-only; no runtime enforcement is inferred.
 5. Group 1 remains compile-time metadata-only by design.
@@ -202,3 +203,14 @@ This matrix and the contract JSON cover exactly 72 symbols and 12 groups. The ca
 - RECORD: 177/177 across three focused runs (75/75 Semantic+VM, 44/44 QIR+Web asset generation, 58/58 Lexer/Parser+Web Runtime harness); Node.js version and tested HEAD were not captured. This is not the full project suite.
 - FETCH: unresolved derived public parameter regression 1/1 at `d0421d6`; the historical full qx-core suite 633/633 at `8e6fb15` predates that regression-test addition.
 - Therefore Group 2 is recorded as implemented across Semantic/QIR/VM/Web, but its historical evidence is split across runs. Do not assign the missing run HEADs to a guessed SHA or claim these runs were performed on current `main`.
+
+
+## 8. Group 12 status reconciliation — 2026-12-01
+
+This section supersedes the original Group 12 `UNSUPPORTED` / `NOT_REACHED` rows above, which describe the pre-implementation inventory baseline. The current contract source is `QX/spec/GEOMETRIC-SYMBOL-CONTRACTS-V1.json` and records all six symbols as Semantic/QIR/VM `IMPLEMENTED`; Backend is `RUNTIME_SUPPORTED` for BUILD, COMPILE, PACKAGE, RUN, and VERSION, and `PARTIAL` for DEPLOY.
+
+- The shared QIR representation is `project_lifecycle_v1`; it is not a standalone `PROJECT_LIFECYCLE` opcode.
+- `projectLifecycleHost` binds the approved project/build plan and delegates to `build-orchestrator`; PR #109 proves the Web host/orchestrator integration.
+- PR #110 proves the Android VM lifecycle integration through the existing Android adapter test fixture; its five CI checks passed. It does not claim a physical Android run or actual Gradle invocation from the VM test.
+- DEPLOY remains fail-closed without explicit host authorization and has no external deployment adapter or deployment result.
+- These are merged PR test results, not a claim that the same suites were rerun on the current `main` HEAD.
