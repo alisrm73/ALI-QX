@@ -471,3 +471,5 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
     }
   });
 }
+
+export { createQXStdioTransport } from "./stdio-transport.js";
