@@ -16,7 +16,7 @@ function rpcError(id, code, message, data) {
 }
 
 function validRequestId(id) {
-  return (typeof id === "string" && id.length > 0) ||
+  return typeof id === "string" ||
     Number.isSafeInteger(id);
 }
 
@@ -73,9 +73,8 @@ export function createQXStdioTransport(server, {
       return;
     }
 
-    // Notifications are one-way. This server currently has no notification
-    // features; cancellation is acknowledged by stopping no work because all
-    // current tool operations are awaited synchronously within their request.
+    // Notifications are one-way. This bridge does not currently expose
+    // cancellable long-running operations or server notification features.
     if (!hasId) return;
 
     const params = isPlainObject(message.params) ? message.params : {};
