@@ -83,7 +83,7 @@ All Group 11 runtime events use the same bounded diagnostic record shape (the VM
 - `message`: bounded TXT
 - `location`: source line/column/offset when present; never invented
 - `function`: QX function name when available
-- `handled`: runtime handler-state metadata set when RAISE executes; it indicates an active handler in the current execution frame and is not a guarantee that recovery completed successfully
+- `handled`: runtime handler-state metadata; it becomes true when an active handler in the current or calling execution frame accepts the error. It is not a guarantee that the handler body completed successfully.
 
 The record must be bounded and must not include stack traces or arbitrary host objects. RECOVER exposes only `code`, `message`, and `location`; nested location access is restricted to `line`, `column`, and `offset`. Product-level project diagnostics may normalize these events through the existing API; Group 11 does not call project repair or mutate project files.
 
