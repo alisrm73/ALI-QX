@@ -40,7 +40,15 @@ flutter create \
 cp -R "$TMP_DIR/android_shell/android" "$ROOT_DIR/android"
 ANDROID_CREATED=1
 
-echo "Applying Android secure-storage and backup configuration..."
+KOTLIN_DIR="$ROOT_DIR/android/app/src/main/kotlin/com/qxstudio/qx_studio"
+mkdir -p "$KOTLIN_DIR"
+if [[ ! -f "$ROOT_DIR/tool/android/MainActivity.kt" ]]; then
+  echo "ERROR: Termux bridge MainActivity source is missing." >&2
+  exit 1
+fi
+cp "$ROOT_DIR/tool/android/MainActivity.kt" "$KOTLIN_DIR/MainActivity.kt"
+
+echo "Applying Android secure-storage, package visibility, and backup configuration..."
 python3 <<'PY'
 from pathlib import Path
 import re
@@ -70,6 +78,23 @@ if not any(
         len(manifest),
     )
     manifest.insert(application_index, permission)
+
+# Android 11+ package visibility is required to detect the Termux app.
+queries = manifest.find("queries")
+if queries is None:
+    queries = ET.Element("queries")
+    application_index = next(
+        (index for index, element in enumerate(manifest) if element.tag == "application"),
+        len(manifest),
+    )
+    manifest.insert(application_index, queries)
+if not any(
+    element.tag == "package"
+    and element.get(f"{{{android_ns}}}name") == "com.termux"
+    for element in queries
+):
+    termux_package = ET.SubElement(queries, "package")
+    termux_package.set(f"{{{android_ns}}}name", "com.termux")
 
 application = manifest.find("application")
 if application is None:
@@ -146,6 +171,14 @@ if not any(
     for element in ET.parse(manifest_path).getroot()
 ):
     raise SystemExit("ERROR: Termux RUN_COMMAND permission verification failed.")
+if not any(
+    element.tag == "package"
+    and element.get(f"{{{android_ns}}}name") == "com.termux"
+    for element in ET.parse(manifest_path).getroot().find("queries") or []
+):
+    raise SystemExit("ERROR: Termux package visibility query verification failed.")
+if not (android_dir / "app/src/main/kotlin/com/qxstudio/qx_studio/MainActivity.kt").is_file():
+    raise SystemExit("ERROR: Native Termux bridge MainActivity was not installed.")
 if application.get(f"{{{android_ns}}}allowBackup") != "true":
     raise SystemExit("ERROR: Android backup setting verification failed.")
 if "@xml/backup_rules" not in application.attrib.values():
