@@ -26,7 +26,7 @@
 |---:|---|---|
 | 1 | Creation & Definition | Compile-time declarations; QIR 2.2 metadata only; no VM/Web runtime by design. |
 | 2 | Data & Storage | Data, store, fetch, value, record and collection execution; QIR/VM/Web evidence is focused and split across runs. |
-| 3 | Interface & Design | PARTIAL: SCREEN/PANEL/BLOCK supported; WINDOW/BUTTON/LAYOUT remain unsupported. |
+| 3 | Interface & Design | IMPLEMENTED — all six symbols have UI implementation paths; full qx-core suite 628/628 on source commit `a97caee44d3cb7bf8e7a1178ce51dad6a72277b3`. |
 | 4 | Execution & Processing | Implemented with per-symbol focused evidence; TRANSFORM has targeted 1/1 regression after earlier 190/191. |
 | 5 | Conditions & Decisions | Implemented and focused-verified; 238/238 focused tests recorded. |
 | 6 | Loops & Flow | Implemented; focused group suite 15/15; tested SHA not captured; historical full suite 529/529 has stated fixture caveat. |
@@ -58,9 +58,9 @@ The following table mirrors each symbol's layer-specific `implementationStatus` 
 | QX.G03.S01 | △ | SCREEN | VERIFIED_BY_FOCUSED_TERMUX_TESTS | VERIFIED_QIR_1_7 | VERIFIED_BY_FOCUSED_TERMUX_TESTS | VERIFIED_ASSET_AND_BROWSER_RUNTIME_TEST_HARNESS | PASS_184_OF_184_FOCUSED_TESTS |
 | QX.G03.S02 | ▱ | PANEL | VERIFIED_BY_FOCUSED_TERMUX_TESTS | VERIFIED_QIR_1_7 | VERIFIED_BY_FOCUSED_TERMUX_TESTS | VERIFIED_ASSET_AND_BROWSER_RUNTIME_TEST_HARNESS | PASS_184_OF_184_FOCUSED_TESTS |
 | QX.G03.S03 | ▰ | BLOCK | VERIFIED_BY_FOCUSED_TERMUX_TESTS | VERIFIED_QIR_1_7 | VERIFIED_BY_FOCUSED_TERMUX_TESTS | VERIFIED_ASSET_AND_BROWSER_RUNTIME_TEST_HARNESS | PASS_184_OF_184_FOCUSED_TESTS |
-| QX.G03.S04 | ◫ | WINDOW | UNSUPPORTED | UNSUPPORTED | NOT_REACHED | NOT_REACHED | LEXER_AND_PARSER_TESTS_PRESENT_NOT_RUN; SYMBOL_SPECIFIC_SEMANTIC_QIR_RUNTIME_TESTS_ABSENT |
-| QX.G03.S05 | ⌑ | BUTTON | UNSUPPORTED | UNSUPPORTED | NOT_REACHED | NOT_REACHED | LEXER_AND_PARSER_TESTS_PRESENT_NOT_RUN; SYMBOL_SPECIFIC_SEMANTIC_QIR_RUNTIME_TESTS_ABSENT |
-| QX.G03.S06 | ▤ | LAYOUT | UNSUPPORTED | UNSUPPORTED | NOT_REACHED | NOT_REACHED | LEXER_AND_PARSER_TESTS_PRESENT_NOT_RUN; SYMBOL_SPECIFIC_SEMANTIC_QIR_RUNTIME_TESTS_ABSENT |
+| QX.G03.S04 | ◫ | WINDOW | IMPLEMENTED_VERIFIED_BY_GROUP3_UI_TESTS | QIR_1_7_UI_TREE_AND_COMPONENT_REGISTRY_PATH_VERIFIED | IMPLEMENTED_VERIFIED_BY_GROUP3_UI_TESTS | WEB_RENDERER_AND_BROWSER_RUNTIME_TEST_HARNESS_VERIFIED | FULL_QX_CORE_SUITE_PASS_628_OF_628; SOURCE_COMMIT_A97CAEE44D3CB7BF8E7A1178CE51DAD6A72277B3 |
+| QX.G03.S05 | ⌑ | BUTTON | IMPLEMENTED_VERIFIED_BY_GROUP3_UI_TESTS | QIR_1_7_UI_TREE_AND_COMPONENT_REGISTRY_PATH_VERIFIED | IMPLEMENTED_VERIFIED_BY_GROUP3_UI_TESTS | WEB_RENDERER_AND_BROWSER_RUNTIME_TEST_HARNESS_VERIFIED | FULL_QX_CORE_SUITE_PASS_628_OF_628; SOURCE_COMMIT_A97CAEE44D3CB7BF8E7A1178CE51DAD6A72277B3 |
+| QX.G03.S06 | ▤ | LAYOUT | IMPLEMENTED_VERIFIED_BY_GROUP3_UI_TESTS | QIR_1_7_UI_TREE_AND_COMPONENT_REGISTRY_PATH_VERIFIED | IMPLEMENTED_VERIFIED_BY_GROUP3_UI_TESTS | WEB_RENDERER_AND_BROWSER_RUNTIME_TEST_HARNESS_VERIFIED | FULL_QX_CORE_SUITE_PASS_628_OF_628; SOURCE_COMMIT_A97CAEE44D3CB7BF8E7A1178CE51DAD6A72277B3 |
 | QX.G04.S01 | ⟁ | EXECUTE | VERIFIED_BY_FOCUSED_TERMUX_TESTS | VERIFIED_BY_FOCUSED_TERMUX_TESTS | VERIFIED_BY_FOCUSED_TERMUX_TESTS | VERIFIED_BY_FOCUSED_BROWSER_RUNTIME_TESTS | PASS_206_OF_206_FOCUSED_TESTS |
 | QX.G04.S02 | ⧫ | PROCESS | VERIFIED_BY_FOCUSED_TERMUX_TESTS | VERIFIED_SEQUENTIAL_INLINE_LOWERING_AND_GLOBAL_COLLECTION | VERIFIED_BY_FOCUSED_TERMUX_TESTS | VERIFIED_BY_FOCUSED_BROWSER_RUNTIME_TESTS | PASS_214_OF_214_FOCUSED_TERMUX_TESTS |
 | QX.G04.S03 | ⧬ | COMPUTE | VERIFIED_BY_FOCUSED_TERMUX_TESTS | VERIFIED_BY_FOCUSED_TERMUX_TESTS | VERIFIED_BY_FOCUSED_TERMUX_TESTS | VERIFIED_BY_FOCUSED_BROWSER_RUNTIME_TESTS | PASS_187_OF_187_FOCUSED_TESTS |
@@ -122,7 +122,7 @@ The following table mirrors each symbol's layer-specific `implementationStatus` 
 |---:|---|---|
 | 1 | Creation Definitions 8/8; QIR metadata integration 5/5; source HEAD `5d773ebe768803ebf7dc0e3cdb1a975c70f6dd9f`; Node v24.22.3. | Compile-time metadata only; no VM/Web runtime by design. |
 | 2 | Multiple focused runs: semantic 75/75, QIR/Web 44/44, lexer/parser/Web runtime 58/58, VALUE 71/71; separate older runs retained in JSON. | These are separate focused runs, not one aggregate run. Some older evidence lacks tested SHA/Node. |
-| 3 | Focused UI tree evidence supports SCREEN/PANEL/BLOCK. | WINDOW/BUTTON/LAYOUT remain unsupported; no group-wide completion claim. |
+| 3 | Full qx-core validation passed 628/628 on source commit `a97caee44d3cb7bf8e7a1178ce51dad6a72277b3`; Group 3 validation records WINDOW/BUTTON/LAYOUT and UI Registry compatibility. | All six Group 3 symbols have implementation paths; this historical test result remains tied to its recorded source SHA and is not a new HEAD test claim. |
 | 4 | Per-symbol focused tests recorded in JSON; TRANSFORM targeted regression 1/1. | Prior TRANSFORM run 190/191 is not a full pass and remains disclosed. |
 | 5 | Focused Termux suite 238/238. | Historical focused evidence; not a new test run in this reconciliation. |
 | 6 | Group 6 focused file 15/15; historical qx-core 529/529. | Focused tested SHA absent; 529/529 record retains its staged fixture caveat. |
@@ -170,7 +170,7 @@ Generic Lexer/Parser recognition, registry presence, and negative unsupported-sy
 
 1. The previous matrix marked Groups 9–11 as UNSUPPORTED despite later implementation evidence. Their per-symbol records are now aligned with the Group 9, Group 10, and Group 11 evidence documents.
 2. Group 12's Web/Android lifecycle evidence is explicitly separated from support for its six geometric language symbols.
-3. Group 3 remains partial; WINDOW/BUTTON/LAYOUT are not upgraded.
+3. Group 3 is reconciled as implemented for all six symbols, including WINDOW/BUTTON/LAYOUT, on the recorded 628/628 source evidence; this is a status correction, not a symbol or contract redesign.
 4. Groups 7–8 remain metadata-only; no runtime enforcement is inferred.
 5. Group 1 remains compile-time metadata-only by design.
 6. Group 6 retains its missing tested SHA and historical fixture caveat.
