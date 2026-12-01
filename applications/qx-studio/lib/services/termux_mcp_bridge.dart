@@ -1,0 +1,106 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
+
+class TermuxMcpBridge {
+  TermuxMcpBridge({MethodChannel? channel})
+      : _channel = channel ?? const MethodChannel('com.qxstudio/termux_mcp');
+
+  final MethodChannel _channel;
+
+  Future<TermuxBridgeStatus> checkStatus() async {
+    final result = await _channel.invokeMapMethod<String, dynamic>('termuxStatus');
+    return TermuxBridgeStatus(
+      installed: result?['installed'] == true,
+      version: result?['version'] as String?,
+      permissionGranted: result?['permissionGranted'] == true,
+      message: result?['message'] as String?,
+    );
+  }
+
+  Future<TermuxMcpResult> discover() => sendRequest(_request(
+        id: 'discover-1',
+        method: 'server/discover',
+      ));
+
+  Future<TermuxMcpResult> listTools() => sendRequest(_request(
+        id: 'tools-1',
+        method: 'tools/list',
+      ));
+
+  Future<TermuxMcpResult> sendRequest(String requestJson) async {
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'sendMcpRequest',
+      <String, Object?>{'requestJson': requestJson},
+    );
+    if (result == null) {
+      throw const TermuxMcpException('لم تصل استجابة من Termux');
+    }
+
+    return TermuxMcpResult(
+      stdout: result['stdout'] as String? ?? '',
+      stderr: result['stderr'] as String? ?? '',
+      exitCode: result['exitCode'] as int? ?? -1,
+      errorCode: result['errorCode'] as int? ?? -1,
+      errorMessage: result['errorMessage'] as String? ?? '',
+      truncated: result['truncated'] == true,
+    );
+  }
+
+  String _request({required String id, required String method}) {
+    return jsonEncode(<String, Object?>{
+      'jsonrpc': '2.0',
+      'id': id,
+      'method': method,
+      'params': <String, Object?>{
+        '_meta': <String, Object?>{
+          'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+          'io.modelcontextprotocol/clientCapabilities': <String, Object?>{},
+        },
+      },
+    });
+  }
+}
+
+class TermuxBridgeStatus {
+  const TermuxBridgeStatus({
+    required this.installed,
+    required this.permissionGranted,
+    this.version,
+    this.message,
+  });
+
+  final bool installed;
+  final bool permissionGranted;
+  final String? version;
+  final String? message;
+}
+
+class TermuxMcpResult {
+  const TermuxMcpResult({
+    required this.stdout,
+    required this.stderr,
+    required this.exitCode,
+    required this.errorCode,
+    required this.errorMessage,
+    required this.truncated,
+  });
+
+  final String stdout;
+  final String stderr;
+  final int exitCode;
+  final int errorCode;
+  final String errorMessage;
+  final bool truncated;
+
+  bool get succeeded => exitCode == 0 && errorCode == -1 && !truncated;
+}
+
+class TermuxMcpException implements Exception {
+  const TermuxMcpException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
