@@ -18,7 +18,8 @@ async function fixture(t) {
   await fs.mkdir(projectRoot);
   await fs.mkdir(path.join(projectRoot, "src"));
   const draft = createProjectDraft({
-    projectId: "workspace-failure-demo", title: "Workspace failure demo",
+    projectId: "workspace-failure-demo",
+    target: "web", title: "Workspace failure demo",
     description: "Workspace failure-path tests",
     requirements: ["A home page exists"], pages: [{ id: "home", title: "Home" }]
   });
