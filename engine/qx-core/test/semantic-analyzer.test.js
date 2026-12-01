@@ -500,7 +500,7 @@ test("accepts the approved static SCREEN, PANEL, and BLOCK hierarchy", () => {
   assert.equal(result.valid, true, JSON.stringify(result.diagnostics));
 });
 
-test("rejects duplicate UI ids, invalid nesting, and deferred Group 3 symbols", () => {
+test("rejects invalid Group 3 signatures, duplicate UI ids, and invalid placement", () => {
   const cases = [
     '△() { ▱(same) { ▰(same, "x") } }',
     ["△() {", '  ▰(text, "x")', "  ▱(text) {}", "}"].join("\n"),
@@ -514,7 +514,7 @@ test("rejects duplicate UI ids, invalid nesting, and deferred Group 3 symbols", 
   for (const source of cases) {
     const result = check(source);
     assert.equal(result.valid, false, source);
-    assert.ok(result.diagnostics.some(item => ["QX3070", "QX3071", "QX3073", "QX3074"].includes(item.code)), source);
+    assert.ok(result.diagnostics.some(item => ["QX3070", "QX3071", "QX3074"].includes(item.code)), source);
   }
 });
 
