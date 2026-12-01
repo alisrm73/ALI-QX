@@ -23,15 +23,15 @@ Grammar V1 معتمدة وموجودة في Parser، وتنتج العقد ال�
 | الطبقة | الوضع الموجود | التوافق مع الأبجدية الهندسية | الإجراء المطلوب |
 |---|---|---|---|
 | سجل الرموز | 72 رمزاً في الدستور وسجل مركزي في `geometric-symbols.js` | مطابق في الفحص الساكن: 72/72، و12 مجموعة × 6 | توحيد الهوية الدستورية والداخلية وتسلسل Unicode في السجل التنفيذي |
-| عقود الرموز | ملف `GEOMETRIC-SYMBOL-CONTRACTS-V1.json` يضم 72 عقداً مستقلاً | DRAFT؛ الحقول الدلالية غير المحسومة `UNSPECIFIED` | استكمال العقود دون تحويل المقترحات إلى دلالات معتمدة |
+| عقود الرموز | ملف `GEOMETRIC-SYMBOL-CONTRACTS-V1.json` يضم 72 عقداً مستقلاً | DRAFT على مستوى الملف؛ عقود Groups 1–9 تُقرأ حسب حالة كل رمز، وGroup 9 reconciled إلى عقد I/O المعتمد والتنفيذ المثبت | استكمال الحقول غير المحسومة فقط؛ لا تعميم حالة مجموعة على أخرى |
 | Unicode | جداول Unicode 18.0.0 وتطبيع NFC ومعالجة معرفات | لا يثبت التقاط الرموز الهندسية المركبة | توثيق نقاط الترميز واختبارات كل رمز |
 | Lexer | يقرأ الصياغة التنفيذية الحالية، ويسجل الرموز الـ72 في `geometric-symbols.js` ويلتقطها كـ`GEOMETRIC_SYMBOL` مع glyph/name/group والموقع؛ يطابق الأطول أولاً للرموز المركبة | دعم الالتقاط الأولي موجود على فرع المراجعة؛ لم تُشغّل الاختبارات بعد | تشغيل اختبارات الرموز على Node.js والتحقق من حدود Unicode على المنصات |
 | Parser | يحلل الصياغة التنفيذية الحالية، واستدعاءات الرموز الهندسية `GLYPH(args)` والكتل `{...}` والاستدعاءات المتداخلة؛ يربط ELSE_IF/ELSE بعقدة IF | توجد Grammar V1 baseline وعقد AST عامة؛ لا توجد بعد قيود دلالية خاصة بكل رمز | اختبارات القواعد، ثم إضافة قيود التركيبات الصحيحة والخاطئة لكل مجموعة |
 | AST | يحتفظ بالعقد النحوية العامة؛ ويضيف `geometric-ast-adapter.js` mapping غير مدمّر للرموز الستة الأولى إلى أنواعها المتخصصة | Group 1 AST mapping منفذ؛ Semantic يستهلك التصريحات بعد التحقق ويولّد metadata V2 عبر QIR؛ لا Runtime lowering | استكمال mapping والعقود للمجموعات الأخرى دون افتراض دلالات غير معتمدة |
-| Semantic Analyzer | يتحقق من عقود الشريحة التقليدية، ويحلل Group 1 عبر `analyzeCreationDefinitions` | ORIGIN/FORM/CORE/SEED/ROOT/IDENTITY منفذة دلالياً كتصريحات compile-time؛ العقود غير المحسومة لبقية الرموز تبقى محجوبة | الحفاظ على رفض العقود `UNSPECIFIED`، واستكمال كل مجموعة حسب ترتيب المرجع الرئيسي |
-| QIR | تمثيل وسيط منفذ ومتحقق؛ يدعم `creation_definitions_v2` schema 2.2 في إصدارات QIR 2.2–2.4 | Group 1 يولّد metadata compile-time حتمية ويتحقق منها validator؛ لا تُنشأ تعليمات Runtime لهذه التصريحات | الحفاظ على schema 2.2 والتحقق من توافقه الخلفي، وعدم إدخال runtime opcodes للمجموعة |
-| VM | تنفذ تعليمات QIR التشغيلية الحالية | Group 1 لا يتطلب ولا يولد تنفيذ VM؛ هذا حد تصميمي وليس نقصاً في التنفيذ | لا تضف Runtime سلوكاً لتصريحات Group 1؛ اربط المجموعات الأخرى فقط بعقود Runtime معتمدة |
-| Web Backend | يولد مخرجات ويب من QIR الحالي | Group 1 metadata لا تنتج Web Runtime side effects أو واجهة تشغيلية | لا تعرض metadata كدعم Web Runtime؛ اربط الواجهة بالمجموعات ذات العقود التنفيذية المعتمدة فقط |
+| Semantic Analyzer | يتحقق من عقود الشريحة التقليدية، ويحلل Group 1 عبر `analyzeCreationDefinitions`، وعمليات Group 9 عبر I/O operation-specific validation | Group 1 compile-time declarations فقط؛ Group 9 يتحقق من التواقيع والأنواع والtargets القابلة للتغيير قبل QIR؛ لا تمر العقود غير المحسومة كقدرات تنفيذية | الحفاظ على حدود كل مجموعة؛ Group 9 لا يمنح صلاحيات host ضمنية |
+| QIR | تمثيل وسيط منفذ ومتحقق؛ يدعم `creation_definitions_v2` schema 2.2 وGroup 9 `IO_CALL` منذ QIR 2.3، مع مسارات الإصدارات اللاحقة | Group 1 metadata compile-time فقط؛ Group 9 يولّد تعليمات I/O مخصصة ومتحققاً من مخطط operands | الحفاظ على التوافق الخلفي وإصدارات QIR لكل مجموعة؛ لا تُنسب تعليمات Runtime إلى Group 1 |
+| VM | تنفذ تعليمات QIR التشغيلية الحالية، بما فيها Group 9 I/O عبر `ioHost` اختياري | Group 1 لا يتطلب VM؛ Group 9 يدعم host sync/async ويرفض الوصول المباشر إلى stdin/files/network | حافظ على التفويض الصريح وحدود host؛ لا تضف Runtime إلى Group 1 |
+| Web Backend | يولد مخرجات ويب من QIR الحالي، ويدعم Group 9 INPUT/OUTPUT/DISPLAY وREAD/WRITE في مخزن محلي خاص بالتشغيل | Group 1 metadata لا تنتج Web Runtime؛ Group 9 لا يتيح ملفات أو تخزيناً دائماً أو شبكة، ويرفض RECEIVE في static build دون trusted host | حافظ على حدود كل مجموعة ولا توسّع صلاحيات Group 9 |
 | INTEGRATION | يوجد Integration Broker وعقد طلبات في الشريحة الحالية | لا يعني أن كل CONNECT/API/AUTH وغيرها مدعوم | ربط كل رمز بقدرة فعلية فقط بعد تعريف العقد والصلاحيات |
 | الاختبارات | `creation-definitions.test.js` واختبارات QIR metadata | الاختبار المركز 8/8 و`npm test` بنتيجة 633/633 في Termux مع Node.js `v24.22.3`؛ دليل محلي تاريخي مرتبط بمصدره، وليس ادعاء نجاح GitHub CI | الحفاظ على حدود compile-time وعدم إضافة تعليمات Runtime؛ لا تُعد الاختبارات ناجحة على HEAD الحالي ما لم يُسجل تشغيل جديد |
 
@@ -128,3 +128,15 @@ Grammar V1 معتمدة وموجودة في Parser، وتنتج العقد ال�
 - Group 8 focused evidence: `node --test test/group-8-security-definitions.test.js` 8/8; geometric AST adapter tests 18/18; historical full qx-core suite 569/569 (duration 9035.86884 ms). The full-suite output omitted tested SHA and Node.js version.
 - Group 8 remains closed for AST recognition, semantic validation, QIR 2.2 descriptive metadata, and malformed-metadata rejection only; no authentication, authorization enforcement, encryption, or runtime data validation.
 - Result: PASS within the metadata-only boundaries; no runtime behavior is inferred. No new test run is claimed by this documentation update.
+
+
+## Group 9 — Input & Output Reconciliation — 2026-12-01
+
+- **Symbols:** ⊞ INPUT, ⊟ OUTPUT, ⊠ READ, ⊡ WRITE, ⊢ DISPLAY, ⊣ RECEIVE. Glyph identities and Unicode sequences are unchanged.
+- **Contract:** `QX/spec/GEOMETRIC-GROUP-9-INPUT-OUTPUT-IMPLEMENTATION.md` defines the six statement-only signatures, target mutability/type rules, and explicit host boundary. Bodies and alternate branches are rejected.
+- **AST/Semantic:** the generic `GeometricStatement` and source metadata are preserved; a specialized AST node is not required. Semantic validation is operation-specific and checks mutable DATA/COLLECTION targets and exact host-returned types.
+- **QIR:** dedicated validated `IO_CALL` instructions begin at QIR 2.3; operation-specific operand schemas are validated. Existing QIR versions for programs not using Group 9 remain unchanged.
+- **VM:** optional `ioHost` supports `input`, `read`, `write`, and `receive`. The synchronous runner rejects Promise-returning I/O with `QX_VM_ASYNC_REQUIRED`; the asynchronous runner awaits it. Missing methods fail closed. No direct process stdin, operating-system file access, or network connections are added.
+- **Web:** INPUT renders a matching browser control; OUTPUT and DISPLAY use output channels and safe `textContent`; READ/WRITE use a run-scoped in-memory store. Static browser builds reject RECEIVE without a trusted receive host; no cookies, persistent browser storage, files, or network are used.
+- **Verification evidence:** owner-supplied full `qx-core` suite 568/568 passed, duration 10075.463185 ms, recorded in the Group 9 implementation contract. The supplied output omitted tested commit SHA, exact command, and Node.js version; no new run or CI success is claimed by this reconciliation.
+- **Disposition:** IMPLEMENTED — VERIFIED within the documented host capability boundary; not unrestricted system or network I/O.
