@@ -8,6 +8,7 @@ import {
 function completeDraft(overrides = {}) {
   return createProjectDraft({
     projectId: "demo-site",
+    target: "web",
     title: "Demo site",
     description: "A small informational website",
     requirements: ["Visitors can read the overview"],
@@ -30,7 +31,8 @@ test("creates a deterministic immutable project draft with a content digest", ()
 test("rejects malformed manifests, duplicate page IDs, and unsupported fields", () => {
   assert.throws(() => completeDraft({ unexpected: true }), { name: "QXProjectError", code: "QX_PROJECT_INVALID" });
   assert.throws(() => completeDraft({ pages: [{ id: "home", title: "Home" }, { id: "home", title: "Duplicate" }] }), { code: "QX_PROJECT_INVALID" });
-  assert.throws(() => createProjectDraft({ projectId: "bad id", title: "Demo", description: "Invalid ID" }), { code: "QX_PROJECT_INVALID" });
+  assert.throws(() => createProjectDraft({ projectId: "bad id",
+    target: "web", title: "Demo", description: "Invalid ID" }), { code: "QX_PROJECT_INVALID" });
 });
 
 test("blocks review approval when requirements or pages are missing or questions remain", () => {
