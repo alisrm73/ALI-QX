@@ -3,7 +3,7 @@
 **Date:** 2026-11-29  
 **Repository:** `alisrm73/ALI-QX`  
 **Working branch:** `audit/geometric-language-alignment`  
-**Status:** Owner-approved V1 semantic and design baseline (2026-11-29); implementation in progress  
+**Status:** Owner-approved V1; implementation CLOSED — PASS; focused Group 6 verification 15/15. Tested commit SHA not captured.
 **Scope:** Group 6 symbols only: `⟳ LOOP`, `⟲ REPEAT`, `⤴ BREAK`, `⤵ CONTINUE`, `⤷ RETURN`, `⤶ EXIT`.
 
 ## 1. Intent
@@ -307,3 +307,23 @@ Commit إضافة هذه الاختبارات: 346d18e1c0ac85a0012947c9b601e9237
 **تسوية الحالة:** مسارات AST وSemantic Analyzer وQIR وVM وBrowser Backend مسجلة الآن على أنها منفذة ومغطاة بنتيجة الاختبار المركّز 15/15، مع التصريح بأن SHA المختبر غير ملتقط. نتيجة 529/529 تبقى Regression Suite كاملة لـqx-core، وليست بديلاً عن دليل التشغيل المركّز أو عن اختبار نشر خارجي.
 
 **الحدود:** لا يثبت هذا الدليل تشغيل متصفح إنتاج خارجي أو نشر التطبيق، ولا يثبت التحقق المستقل من جميع الرموز الـ72. لا دمج إلى main ولا نشر.
+
+## 19. تسوية الحالة النهائية وإزالة تعارض نقاط التحقق — 2026-12-01
+
+**الحالة الحالية:** Group 6 V1 مغلقة ومتحققة ضمن نطاق الاختبارات المركزة. مسارات LOOP وREPEAT وBREAK وCONTINUE وRETURN وEXIT موجودة في AST وSemantic Analyzer وQIR وVM وBrowser Runtime، ونتيجة الاختبار المركّز 15/15 مثبتة. هذا الإغلاق لا يعني نجاح الاختبارات على HEAD الحالي لـmain أو اختبار نشر/متصفح إنتاج خارجي.
+
+### أدلة التشغيل المركّز المسجلة
+
+1. سجل التحقق في هذا الملف (القسم 18): `node --test test/group-6-loops-flow.test.js`، النتيجة 15/15، مدة 776.501 ms، Termux، Node.js v24.22.3. لم يتضمن خرج الطرفية SHA للاختبار؛ لذلك يبقى testedCommit غير مسجل.
+2. سجل التحقق المستقل في `QX/spec/GEOMETRIC-GROUP-6-LOOPS-FLOW-IMPLEMENTATION.md`: النتيجة 15/15، مدة 689.946769 ms. لم يتضمن ذلك الخرج Node.js version أو testedCommit؛ لا تُستنتج أي منهما.
+
+يُحتفظ بالمدتين كسجلّي تشغيل كما وردتا في مصدريهما، ولا تُدمجان في نتيجة واحدة ولا يُفترض أنهما على Commit واحد.
+
+### تسوية السجلات القديمة
+
+- عبارات «لم تُشغّل الاختبارات» و«PENDING_VERIFICATION» و«implementation in progress» في الأقسام 11–17 تسجل نقاطاً تاريخية سبقت نتيجة 15/15؛ لم تعد وصف الحالة الحالية، وتُقرأ كسجل لتطور التنفيذ وإصلاح fixtures.
+- نتيجة qx-core الكاملة 529/529 تبقى دليلاً تاريخياً منفصلاً على HEAD `a59b2a12064b00cf0e3b129ab155753f3aa11b39` مع تصحيح fixture مرحلي staged قبل Commit الاختبار. لا تُنسب إلى Commit لاحق ولا تُستخدم بديلاً عن نتيجة Group 6 المركزة.
+- لا يوجد SHA موثّق لتشغيل Group 6 المركّز؛ يظل هذا القيد معلناً ولا يُملأ بالتخمين.
+- لا تغيير في الرموز أو العقود أو Grammar أو QIR أو الكود التنفيذي ضمن هذه التسوية التوثيقية.
+
+**نتيجة التسوية:** الحالة المعتمدة للمجموعة السادسة هي CLOSED — PASS ضمن التحقق المركّز 15/15، مع الاحتفاظ بقيد tested SHA غير الملتقط وحدود الأدلة أعلاه. لم تُشغّل اختبارات جديدة في هذا التعديل التوثيقي.
