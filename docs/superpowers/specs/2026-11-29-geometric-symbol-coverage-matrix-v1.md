@@ -2,7 +2,7 @@
 
 - **Status:** Reconciled implementation-status inventory; this document does not approve or redefine constitutional contracts.
 - **Repository:** `alisrm73/ALI-QX`
-- **Baseline:** `main` at `0f528f9447129b7d03bfe516880e29e1b5e8eb07` (2026-12-01; before this reconciliation branch).
+- **Baseline:** `main` at `4db16fdbd5a2bfd3be03e5fc6d7ec3ac8b830e5e` (2026-12-01; after Group 12 status reconciliation in PR #112).
 - **Registry:** `engine/qx-core/src/geometric-symbols.js`
 - **Detailed contract source:** `QX/spec/GEOMETRIC-SYMBOL-CONTRACTS-V1.json`
 - **Reconciliation date:** 2026-12-01.
