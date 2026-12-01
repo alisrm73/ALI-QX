@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
-import { lstat, mkdir, open, readdir, realpath, rename, unlink } from "node:fs/promises";
+import { lstat, open, readdir, realpath, rename, unlink } from "node:fs/promises";
 import path from "node:path";
 import { assertProjectApproved } from "../../../engine/qx-core/src/index.js";
 
@@ -22,8 +22,7 @@ function resolveRegistryRoot(value) {
   return path.normalize(value);
 }
 
-async function assertRegistryDirectory(registryRoot, { create = false } = {}) {
-  if (create) await mkdir(registryRoot, { recursive: true, mode: 0o700 });
+async function assertRegistryDirectory(registryRoot) {
   const info = await lstat(registryRoot);
   if (!info.isDirectory() || info.isSymbolicLink()) {
     fail("QX_TERMUX_REGISTRY_UNSAFE", "Registry root must be a real directory, not a symbolic link");
@@ -101,7 +100,7 @@ async function readRecord(registryRoot, fileName) {
 export async function registerApprovedTermuxProject({ registryRoot, project } = {}) {
   const root = resolveRegistryRoot(registryRoot);
   validateApprovedProject(project);
-  await assertRegistryDirectory(root, { create: true });
+  await assertRegistryDirectory(root);
 
   const fileName = recordName(project.projectId);
   const target = path.join(root, fileName);
