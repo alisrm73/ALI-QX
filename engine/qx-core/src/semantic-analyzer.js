@@ -5,6 +5,7 @@ import { analyzeCreationDefinitions } from "./creation-definitions.js";
 import { analyzeIntegrationDefinitions } from "./integration-definitions.js";
 import { analyzeSecurityDefinitions } from "./security-definitions.js";
 import { resolveUIComponent } from "./ui-component-runtime.js";
+import { analyzeProjectLifecycle } from "./project-lifecycle-language.js";
 
 const TYPES = new Set(["TXT", "NUM", "BOOL", "LIST", "RECORD"]);
 const VALUE_TYPES = [...TYPES];
@@ -45,7 +46,8 @@ export function analyze(program) {
   const creationAnalysis = analyzeCreationDefinitions(semanticProgram);
   const integrationAnalysis = analyzeIntegrationDefinitions(semanticProgram);
   const securityAnalysis = analyzeSecurityDefinitions(semanticProgram);
-  const diagnostics = [...creationAnalysis.diagnostics, ...integrationAnalysis.diagnostics, ...securityAnalysis.diagnostics], moduleScope = new Scope(), functions = new Map();
+  const projectLifecycleAnalysis = analyzeProjectLifecycle(semanticProgram);
+  const diagnostics = [...creationAnalysis.diagnostics, ...integrationAnalysis.diagnostics, ...securityAnalysis.diagnostics, ...projectLifecycleAnalysis.diagnostics], moduleScope = new Scope(), functions = new Map();
   const reported = new Set();
   const report = (code, message, node) => {
     const l = loc(node), key = `${code}:${l.offset}:${message}`;
@@ -682,6 +684,7 @@ export function analyze(program) {
       if (creationAnalysis.consumed.has(node)) continue;
       if (integrationAnalysis.consumed.has(node)) continue;
       if (securityAnalysis.consumed.has(node)) continue;
+      if (projectLifecycleAnalysis.consumed.has(node)) continue;
       if (uiParent && !(node.type === "GeometricStatement" && node.group === "INTERFACE_DESIGN")) {
         report("QX3070", "Only approved UI declarations are allowed inside a static UI tree", node);
         continue;
@@ -1255,6 +1258,9 @@ export function analyze(program) {
     component_metadata: componentMetadata,
     event_metadata: eventMetadata,
     trigger_metadata: triggerMetadata,
+    project_lifecycle_v1: projectLifecycleAnalysis.phases.length
+      ? { phases: projectLifecycleAnalysis.phases, locations: projectLifecycleAnalysis.locations }
+      : null,
     symbols: [...moduleScope.symbols.values()].map(({ name, cell, kind, location }) => ({ name, type: typeOf(cell), kind, location })),
     functions: [...functions.values()].map(fn => ({ name: fn.node.name, parameters: fn.params.map(p => ({ name: p.node.name, type: typeOf(p.cell) })), returnType: typeOf(fn.result), kind: typeOf(fn.result) === "NULL" ? "procedure" : "function" }))
   };
