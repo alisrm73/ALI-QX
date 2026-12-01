@@ -106,6 +106,52 @@ test("repair proposal is review-only and is bound to the selected project digest
   assert.equal(proposal.structuredContent.status, "proposed");
 });
 
+test("repair preview validates exact proposed changes without writing", async () => {
+  const project = approvedProject("mcp-preview-project");
+  const provider = {
+    id: "test-provider",
+    name: "Test provider",
+    capabilities: ["project.open"],
+    async listProjects() { return [{ projectId: project.projectId }]; },
+    async openProject() { return { project }; }
+  };
+  const server = createQXMCPServer({ providers: [provider] });
+  await server.callTool("qx_project_select", {
+    providerId: "test-provider",
+    projectId: project.projectId
+  });
+  const diagnostic = await server.callTool("qx_project_diagnose", {
+    message: "A preview diagnostic",
+    phase: "test",
+    source: "mcp-test",
+    certainty: "confirmed"
+  });
+  const proposal = await server.callTool("qx_repair_propose", {
+    diagnostic: diagnostic.structuredContent,
+    basis: "A deterministic preview proposal",
+    changes: [{
+      filePath: "src/preview.js",
+      scope: "Add one test fixture file",
+      rationale: "Preview must be bound to the proposal"
+    }],
+    tests: [{ name: "preview-test", purpose: "Verify preview data" }]
+  });
+  const preview = await server.callTool("qx_repair_preview", {
+    proposal: proposal.structuredContent,
+    changes: [{
+      relativePath: "src/preview.js",
+      mode: "create",
+      content: "export const preview = true;\\n",
+      expectedContentDigest: null
+    }]
+  });
+  assert.equal(preview.isError, false);
+  assert.equal(preview.structuredContent.writesFiles, false);
+  assert.equal(preview.structuredContent.approvalRequested, false);
+  assert.equal(preview.structuredContent.changes[0].relativePath, "src/preview.js");
+  assert.match(preview.structuredContent.changesDigest, /^sha256:[a-f0-9]{64}$/);
+});
+
 test("repair execution fails closed without a trusted approval host", async () => {
   const project = approvedProject("mcp-no-approval-project");
   const provider = {
