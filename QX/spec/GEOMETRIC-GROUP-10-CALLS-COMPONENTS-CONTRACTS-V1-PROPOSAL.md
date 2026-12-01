@@ -1,6 +1,8 @@
 # Group 10 — Calls & Components: Contract Proposal V1
 
-**Status:** Approved direction — detailed per-symbol contracts and implementation gates remain pending.  
+> **Status note (2026-12-01):** This is a historical design proposal. Do not infer that Group 10 is unimplemented from its proposal-stage wording. Current per-symbol implementation and limitations are recorded in the master plan and contract JSON; MODULE/COMPONENT/EVENT retain their documented declaration/metadata boundaries.
+
+**Status:** HISTORICAL PROPOSAL — V1 implementation status is now tracked per symbol in `QX/spec/GEOMETRIC-SYMBOL-CONTRACTS-V1.json`; proposal-stage pending labels below are not current implementation status.  
 **Branch:** `audit/geometric-language-alignment`  
 **Scope:** Group 10 symbols only: CALL, MODULE, COMPONENT, FUNCTION, EVENT, TRIGGER.  
 **Canonical references:**  
