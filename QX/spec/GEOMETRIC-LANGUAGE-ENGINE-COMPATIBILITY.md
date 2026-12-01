@@ -1,7 +1,7 @@
 # مصفوفة التوافق والتكامل للغة QX
 # QX Geometric Language Compatibility & Integration Matrix
 
-**الحالة | Status:** Groups 1 و9 و10 و11 موثقة وفق حدودها المنفذة. Group 12 لديها دورة منتج Web/Android مثبتة في PR #88، لكن رموزها اللغوية الستة BUILD/COMPILE/PACKAGE/RUN/DEPLOY/VERSION ما زالت غير مدعومة دلالياً في Semantic/QIR؛ لا تعني بنية المنتج تنفيذ رموز اللغة. لا يعني دعم هذه المجموعات اكتمال جميع الرموز الـ72.
+**الحالة | Status:** Groups 1 و9 و10 و11 موثقة وفق حدودها المنفذة. Group 12 — الرموز الستة BUILD/COMPILE/PACKAGE/RUN/DEPLOY/VERSION — منفذة دلالياً عبر Semantic/QIR/VM ومتصلة بـ`build-orchestrator` ومحوّلات Web وAndroid الحالية. المراحل الخمس الأولى `RUNTIME_SUPPORTED`؛ أما DEPLOY فحالة `PARTIAL`: التفويض والرفض المغلق منفذان، ولا يوجد نشر خارجي أو محوّل نشر مثبت. لا يعني ذلك اكتمال جميع الرموز الـ72.
 **الفرع | Branch:** `audit/geometric-language-alignment`
 **المرجع الأعلى للأبجدية | Canonical vocabulary:** `الدستور الهندسي للغة QX — QX Geometric Language Specification.md`
 
@@ -14,33 +14,35 @@
 يوجد في المستودع مساران يجب عدم دمجهما اصطلاحياً:
 
 1. **الأبجدية الهندسية المعتمدة:** 12 مجموعة و72 رمزاً؛ الأشكال والأسماء والوظائف الواردة في الدستور معتمدة.
-2. **شريحة المحرك القابلة للتنفيذ حالياً:** تشمل الصياغة التنفيذية الحالية مثل `DATA.CREATE` و`UI.SHOW`، إضافة إلى Groups 1 و9–11 ضمن حدودها الموثقة. كما توجد دورة منتج Web/Android عبر build orchestrator وadapters، موثقة بشكل مستقل في PR #88؛ وهي بنية منتج ولا تمنح الرموز الهندسية الستة للمجموعة 12 دعماً دلالياً. بقية الرموز لها حالات متفاوتة حسب سجل العقود؛ لا يجوز تعميم دعم رمز على بقية الأبجدية أو وصف metadata بأنه Runtime.
+2. **شريحة المحرك القابلة للتنفيذ حالياً:** تشمل الصياغة التنفيذية الحالية مثل `DATA.CREATE` و`UI.SHOW`، إضافة إلى Groups 1 و9–12 ضمن الحدود المسجلة لكل رمز. Group 12 لها عقد لغة موحد `project_lifecycle_v1` يربط الرموز الستة بـ`build-orchestrator` ومحوّلات Web وAndroid الحالية؛ المراحل الخمس الأولى مدعومة Runtime، وDEPLOY جزئي ومغلق افتراضياً دون تفويض ومحوّل نشر. بقية الرموز لها حالات متفاوتة حسب سجل العقود؛ لا يجوز تعميم دعم رمز على بقية الأبجدية أو وصف metadata بأنه Runtime.
 
-Grammar V1 معتمدة وموجودة في Parser، وتنتج العقد النحوية العامة `GeometricStatement` و`GeometricCallExpression`. جسر AST غير مدمّر يحافظ على المصدر ويكيّف Groups 1 و10 و11 وفق عقودها. يطبق Semantic Analyzer تحقق Groups 1 و9 و10 و11 ضمن حدودها الموثقة. QIR يدعم metadata 2.2 للمجموعة الأولى، وIO_CALL 2.3 للمجموعة التاسعة، وEVENT/TRIGGER metadata 2.4 للمجموعة العاشرة، وتعليمات التشخيص والاستثناءات 2.5 للمجموعة الحادية عشرة. لا توجد حالياً عقود Semantic/QIR معتمدة لرموز Group 12؛ دورة المنتج Web/Android منفصلة عن دعم تلك الرموز.
+Grammar V1 معتمدة وموجودة في Parser، وتنتج العقد النحوية العامة `GeometricStatement` و`GeometricCallExpression`. جسر AST غير مدمّر يحافظ على المصدر ويكيّف Groups 1 و10 و11، ويحوّل Group 12 إلى `ProjectLifecycleStatement` مع حفظ مواقع المصدر. يطبق Semantic Analyzer تحقق Groups 1 و9–12 ضمن حدود كل مجموعة. QIR يدعم metadata 2.2 للمجموعة الأولى، وIO_CALL 2.3 للمجموعة التاسعة، وEVENT/TRIGGER metadata 2.4 للمجموعة العاشرة، وتعليمات التشخيص والاستثناءات 2.5 للمجموعة الحادية عشرة، وتمثيل دورة حياة المشروع `project_lifecycle_v1` للمجموعة 12. تنفذ VM مراحل الخطة عبر مضيف موثوق غير متزامن، ولا تنفذ أدوات البناء أو النشر مباشرة.
 
 ## 3. مصفوفة الطبقات
 
 | الطبقة | الوضع الموجود | التوافق مع الأبجدية الهندسية | الإجراء المطلوب |
 |---|---|---|---|
 | سجل الرموز | 72 رمزاً في الدستور وسجل مركزي في `geometric-symbols.js` | مطابق في الفحص الساكن: 72/72، و12 مجموعة × 6 | توحيد الهوية الدستورية والداخلية وتسلسل Unicode في السجل التنفيذي |
-| عقود الرموز | ملف `GEOMETRIC-SYMBOL-CONTRACTS-V1.json` يضم 72 عقداً مستقلاً | DRAFT على مستوى الملف؛ Groups 1–11 تُقرأ حسب حالة كل رمز. حقول Group 12 الدلالية ما زالت UNSPECIFIED، وحالة Semantic/QIR للرموز الستة UNSUPPORTED | لا تُخترع عقود Group 12 من أسماء الرموز أو من دورة المنتج؛ تُعتمد العقود قبل تنفيذ Semantic/QIR |
+| عقود الرموز | ملف `GEOMETRIC-SYMBOL-CONTRACTS-V1.json` يضم 72 عقداً مستقلاً | `DRAFT` على مستوى الملف بسبب حقول غير محسومة في مجموعات أخرى؛ عقود Group 12 محددة، وSemantic/QIR/VM = IMPLEMENTED للرموز الستة، مع Backend = `RUNTIME_SUPPORTED` للمراحل الخمس الأولى و`PARTIAL` لـDEPLOY | الحفاظ على العقود المعتمدة وعدم تفسير حالة DRAFT العليا على أنها حالة تنفيذ لكل رمز |
 | Unicode | جداول Unicode 18.0.0 وتطبيع NFC ومعالجة معرفات | لا يثبت التقاط الرموز الهندسية المركبة | توثيق نقاط الترميز واختبارات كل رمز |
 | Lexer | يقرأ الصياغة التنفيذية الحالية، ويسجل الرموز الـ72 في `geometric-symbols.js` ويلتقطها كـ`GEOMETRIC_SYMBOL` مع glyph/name/group والموقع؛ يطابق الأطول أولاً للرموز المركبة | دعم الالتقاط الأولي موجود على فرع المراجعة؛ لم تُشغّل الاختبارات بعد | تشغيل اختبارات الرموز على Node.js والتحقق من حدود Unicode على المنصات |
 | Parser | يحلل الصياغة التنفيذية الحالية واستدعاءات الرموز الهندسية `GLYPH(args)` والكتل `{...}`؛ Group 11 يدعم استدعاءات الرموز الستة وكتلة EXCEPTION مع RECOVER أخير مباشر | Group 11 syntax/AST path مثبت ضمن التنفيذ؛ لا تعديل على Grammar V1 | الحفاظ على قيود RECOVER البنيوية؛ لا إعادة كتابة Grammar |
-| AST | يحتفظ بالعقد النحوية العامة؛ `geometric-ast-adapter.js` يكيّف Group 1 وGroup 10 وGroup 11 إلى الأنواع المتخصصة مع حفظ المصدر والرمز الأصلي | Group 11: WarningStatement/ErrorStatement/ExceptionStatement/RecoverClause/DebugStatement/LogStatement | الحفاظ على adapter غير المدمّر ومعلومات المصدر |
-| Semantic Analyzer | يتحقق من Group 1 وGroup 9 وGroup 10، ويطبق Group 11 signatures/context/type checks وEXCEPTION/RECOVER ownership والحقول المسموحة | Group 11 يتحقق من TXT/LOG scalar fields، RECOVER النهائي المباشر، والربط read-only | لا تبتلع أخطاء المضيف أو VM؛ لا تنقيح تلقائي لمحتوى LOG |
-| QIR | يدعم `creation_definitions_v2` 2.2 وGroup 9 `IO_CALL` 2.3 وGroup 10 EVENT/TRIGGER metadata 2.4 وGroup 11 QIR 2.5 | Group 11: `DIAGNOSTIC`, `RAISE`, `TRY_PUSH`, `TRY_POP` مع schema/target validation | الحفاظ على توافق الإصدارات السابقة وعدم ترقية برنامج لا يستخدم Group 11 |
-| VM | تنفذ QIR التشغيلي الحالي، بما فيه Group 9 I/O وGroup 10 function calls/dispatch وGroup 11 diagnostics/exception recovery | Group 11 يتعافى فقط من QXLanguageError عبر أقرب handler؛ أخطاء VM/host لا تُلتقط | الحفاظ على فصل language errors عن invariant/host errors |
-| Web Backend | يولد مخرجات ويب من QIR الحالي، ويدعم Groups 9–11 ضمن حدودها؛ كما يشارك في دورة منتج Web عبر lifecycle adapter | دورة المنتج تشمل COMPILE/BUILD/RUN/PACKAGE/VERSION على مستوى orchestration؛ لا تعني تنفيذ رموز Group 12 اللغوية | لا console/network/filesystem/host introspection غير معتمد؛ لا content-based secret redaction claim |
+| AST | يحتفظ بالعقد النحوية العامة؛ `geometric-ast-adapter.js` يكيّف Group 1 وGroup 10 وGroup 11، ويحوّل Group 12 إلى `ProjectLifecycleStatement` مع حفظ المصدر | Group 11: WarningStatement/ErrorStatement/ExceptionStatement/RecoverClause/DebugStatement/LogStatement؛ Group 12: ProjectLifecyclePlan/ProjectLifecycleStatement | الحفاظ على adapter غير المدمّر ومعلومات المصدر وترتيب المراحل |
+| Semantic Analyzer | يتحقق من Groups 1 و9–12 ضمن عقودها وحدودها | Group 12 يتحقق من المراحل الست، ترتيب الاعتماديات، السياق المعتمد، ورفض المعاملات والأجسام في V1 | الحفاظ على رفض الطلبات غير الصالحة وعدم تمريرها إلى QIR |
+| QIR | يدعم `creation_definitions_v2` 2.2 وGroup 9 `IO_CALL` 2.3 وGroup 10 EVENT/TRIGGER metadata 2.4 وGroup 11 QIR 2.5 وGroup 12 `project_lifecycle_v1` | Group 12 يخفض المراحل إلى خطة دورة موحدة؛ لا opcode مستقل باسم `PROJECT_LIFECYCLE` | الحفاظ على توافق الإصدارات السابقة والتحقق من ترتيب الخطة ومواقع المصدر |
+| VM | تنفذ QIR التشغيلي الحالي، بما فيه Groups 9–12 ضمن حدودها؛ Group 12 تستخدم `runQIRAsync` ومضيف دورة حياة موثوقاً | Group 12 تفوض المراحل إلى المنسّق عبر `projectLifecycleHost`؛ لا تنفذ VM ملفات أو Gradle أو Deploy مباشرة، وsync runner يرفض Promise بـ`QX_VM_ASYNC_REQUIRED` | الحفاظ على حدود المضيف الموثوق والفصل بين أخطاء اللغة وأخطاء المضيف/VM |
+| Web Backend | يولد مخرجات ويب من QIR الحالي، ويدعم Groups 9–12 ضمن حدودها؛ Group 12 متصلة بالمنسّق عبر مضيف دورة الحياة ومحوّل Web الحالي | المراحل الخمس الأولى من رموز Group 12 `RUNTIME_SUPPORTED`؛ DEPLOY `PARTIAL` ولا يوجد نشر خارجي أو محوّل نشر مثبت | لا console/network/filesystem/host introspection غير معتمد؛ لا نشر خارجي دون adapter وتفويض |
 | INTEGRATION | يوجد Integration Broker وعقد طلبات في الشريحة الحالية | لا يعني أن كل CONNECT/API/AUTH وغيرها مدعوم | ربط كل رمز بقدرة فعلية فقط بعد تعريف العقد والصلاحيات |
-| الاختبارات | Group 1 focused 8/8 وQIR metadata 5/5؛ Group 10 full suite 633/633؛ Group 11 full qx-core 642/642؛ Group 12 Web full suite 652/652 وWeb lifecycle 1/1، ثم Android full suite 660/660 وbackend 5/5 وlifecycle 3/3، وGradle assembleDebug BUILD SUCCESSFUL | أدلة Group 12 مرتبطة بعمل PR #88؛ Node `v24.22.3`، Gradle 9.9.2، AGP 9.5.1. هذه اختبارات بنية المنتج وليست اختبارات قبول للرموز اللغوية الستة | لا تُنسب النتائج إلى HEAD الحالي دون تشغيل جديد؛ لا release signing أو deployment claim |
+| الاختبارات | أدلة المنتج Web/Android في PR #88، واختبارات Semantic/QIR/VM وربط Web في PR #109، وربط Android VM في PR #110؛ فحوص PR #110 الخمسة نجحت 5/5 | PR #109 و#110 مدمجان؛ فحوص PR #110 على PR commit `996b182dfd3b3bc004f5945c6487fec7d3419d61`، ولا تُعرض كإعادة تشغيل على HEAD الحالي من `main`. Android VM integration يستخدم fixture ولا يدعي تشغيل Gradle فعلياً | لا release signing أو نشر خارجي؛ لا تُنسب النتائج إلى HEAD الحالي دون تشغيل جديد |
 
 ## 3.1 Group 12 — فصل دورة المنتج عن الرموز اللغوية
 
 - **دورة المنتج Web:** COMPILE → BUILD → RUN → PACKAGE → VERSION؛ دليل التنفيذ في `QX/spec/GROUP-12-WEB-LIFECYCLE-EVIDENCE.md`. سجل PR #88: full qx-core suite 652/652 وWeb lifecycle integration 1/1 على Node.js v24.22.3، مع pre-commit HEAD `ab7bce092708b0c11ae266bd91ec44210e934c47`.
 - **دورة المنتج Android:** Android Native Host يولّد Gradle project ويستهلك أصول Web المحلية عبر WebView، مع typed bridge محدود. دليل التنفيذ في `QX/spec/GROUP-12-ANDROID-LIFECYCLE-EVIDENCE.md`. سجل PR #88: backend tests 5/5، lifecycle integration 3/3، full qx-core suite 660/660، وGradle `assembleDebug` ناجح باستخدام Gradle 9.9.2 وAGP 9.5.1؛ تم التحقق من APK Debug وأصوله وتوقيعه.
 - **حدود المنتج:** لا Release signing ولا نشر خارجي. DEPLOY خارج دورة المنتج الافتراضية ويتطلب تفويضاً صريحاً.
-- **حدود اللغة:** الرموز ⬟ BUILD و⬢⃝ COMPILE و⬣⃝ PACKAGE و⬤ RUN و⬥ DEPLOY و⬦ VERSION معروفة في Registry/Lexer/Parser، لكن حقول عقودها الدلالية ما زالت UNSPECIFIED، وSemantic/QIR = UNSUPPORTED، وVM/Backend = NOT_REACHED وفق سجل العقود ومصفوفة التغطية. لا تُعد دورة المنتج أو أسماء مراحلها تنفيذاً لهذه الرموز.
+- **تنفيذ رموز اللغة:** الرموز الستة لها عقود Semantic/QIR/VM منفذة عبر خطة موحدة بالترتيب `compile → build → run → package → version → deploy`، وتُسلّم إلى `build-orchestrator` ومحوّلات Web/Android الحالية عبر `projectLifecycleHost`. المراحل COMPILE وBUILD وRUN وPACKAGE وVERSION ذات Backend = `RUNTIME_SUPPORTED`. DEPLOY ذات Backend = `PARTIAL`: الرفض المغلق بـ`QX_BUILD_DEPLOY_NOT_AUTHORIZED` مثبت قبل الآثار الجانبية عند غياب التفويض، ولا يوجد نشر خارجي أو محوّل نشر مثبت.
+- **حدود التشغيل:** RUN ينفذ QIR داخل محرك QX ولا يطلق التطبيق فعلياً في متصفح أو جهاز Android. تنفيذ Android VM lifecycle في PR #110 اختبار تكاملي باستخدام fixture لمضيف الاختبار، وليس تشغيل Gradle فعلياً.
+- **الأدلة:** ربط Web بالمنسّق في PR #109 (`04bf77393482701716424e5df2555d8fabe12110`) وربط Android VM في PR #110 (`ff63321f3818aa78a271943069799bca619dd586` merge commit؛ PR head `996b182dfd3b3bc004f5945c6487fec7d3419d61`). فحوص PR #110 كانت 5/5 ناجحة؛ لا تُنسب هذه الفحوص إلى إعادة تشغيل على HEAD الحالي من `main`.
 
 ## 4. فحص هوية Unicode للرموز المركبة
 
@@ -90,10 +92,10 @@ Grammar V1 معتمدة وموجودة في Parser، وتنتج العقد ال�
 1. اكتمل الجرد الآلي الأولي للرموز والهوية النصية في بيئة الفحص؛ تبقى اختبارات العرض والتقاط الرموز على Android وWindows والمتصفحات وNode.js.
 2. استكمال سجل الرموز التنفيذي بهوية داخلية ثابتة والاسم الدستوري وتسلسل Unicode، مع مطابقة آلية للدستور.
 3. Grammar V1 معتمدة؛ لا تُعاد مراجعتها ولا تُغيّر دون موافقة صريحة. تقتصر القرارات الجديدة على الدلالات الخاصة بالرموز أو أي تعديل نحوي مقترح.
-4. نُفذ جسر AST وعقود Group 1؛ كما نُفذت Groups 9–11 ضمن حدودها الموثقة. وأُضيفت دورة منتج Web/Android للمجموعة 12، دون دعم دلالي لرموزها اللغوية الستة.
-5. يحافظ Semantic Analyzer على تحقق Groups 1 و9–11؛ ولا يسمح بمرور أي عقد غير محسوم إلى QIR كقدرة قابلة للتنفيذ. رموز Group 12 ما زالت UNSUPPORTED في Semantic/QIR.
-6. يحافظ QIR على إصدارات 2.2–2.5 الخاصة بالمجموعات المثبتة، مع تعليمات Group 9/11 وإصدارات metadata للمجموعات 1 و10؛ ولا توجد حالياً lowering أو تعليمات QIR معتمدة لرموز Group 12.
-7. تشغيل اختبارات الوحدة والتكامل والمتصفح وتوثيق النتائج على commit واحد.
+4. نُفذ جسر AST وعقود Groups 1 و9–12 ضمن الحدود الموثقة؛ Group 12 تربط الرموز الستة بخطة دورة الحياة الموحدة والمنسّق ومحوّلات Web/Android الحالية.
+5. يطبق Semantic Analyzer عقود Group 12، بما فيها ترتيب الاعتماديات ورفض المعاملات والأجسام والسياقات غير الصالحة.
+6. يدعم QIR تمثيل `project_lifecycle_v1`، وتنفذ VM الخطة بصورة غير متزامنة عبر `projectLifecycleHost` الموثوق. DEPLOY يبقى جزئياً ومغلقاً افتراضياً دون تفويض ومحوّل نشر.
+7. أدلة التكامل: PR #109 Web host-orchestrator وPR #110 Android VM lifecycle؛ فحوص PR #110 نجحت 5/5 على PR commit المسجل، ولا يُدّعى تشغيل جديد على HEAD الحالي من `main`.
 
 
 ## 9. معيار إعلان التوافق
