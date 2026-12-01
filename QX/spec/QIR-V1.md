@@ -1,5 +1,5 @@
-# مواصفة QIR V1
-**QX Intermediate Representation — Versions 1.0–1.8**
+# مواصفة QIR | QX Intermediate Representation
+**Versions 1.0–2.6**
 
 - الحالة: المواصفة المعتمدة لـ QIR V1، والتنفيذ البرمجي متاح في `engine/qx-core/src/qir.js` مع اختبارات القبول في `engine/qx-core/test/qir.test.js`.
 - النطاق: المرحلة الثالثة من ALI-QX.
@@ -1290,3 +1290,32 @@ QIR 1.8 يحتفظ بميزات الإصدارات السابقة، بما في�
 ## FINISH V1 — Existing JUMP lowering
 
 `⧯()` is a statement valid only inside a PROCESS body. The QIR lowerer maintains a nested PROCESS continuation-target stack. FINISH emits the existing `JUMP` terminator to the nearest active PROCESS continuation block; a nested PROCESS therefore consumes its own FINISH without exiting its parent. The continuation block resumes statements after that PROCESS. No `FINISH` opcode is introduced and the QIR version remains unchanged. VM and Browser Runtime execute the existing JUMP instruction. Semantic diagnostics reject arguments (`QX3090`), body/alternate (`QX3091`), and use outside PROCESS (`QX3092`). The focused ten-file Termux suite passed **224/224** tests (0 failures, cancellations, or skips) with Node.js `v24.22.3` at commit `1365347530685bd8f89cc994dd9f4b1b407045f1` in `2273.905036 ms`. Coverage includes semantic validation, existing-JUMP lowering and validation, VM execution, nested PROCESS continuation in the generated Browser Runtime, the RETURN-before-unreachable-FINISH regression, Web Backend, command registry, lexer/parser, and parser boundaries. This is a focused suite, not the full project suite; Browser Runtime was exercised in the repository test harness only, with no external production browser or deployment test claimed. No merge to `main` or deployment occurred.
+
+## 17.23 امتداد QIR 2.6 — خطة دورة حياة المشروع | Project Lifecycle Plan
+
+يضيف QIR 2.6 حقل بيانات وصفية اختيارياً باسم `project_lifecycle_v1` لتمثيل خطة دورة الحياة التي اجتازت التحليل الدلالي للمجموعة 12. لا يضيف الامتداد Opcode جديداً ولا ينفذ مراحل البناء أو التشغيل داخل VM.
+
+**المخطط:**
+
+```json
+{
+  "project_lifecycle_v1": {
+    "schema_version": "1.0",
+    "phases": ["compile", "build", "run", "package", "version", "deploy"],
+    "locations": [
+      { "line": 1, "column": 1, "offset": 0 }
+    ]
+  }
+}
+```
+
+- `phases` قائمة مرتبة وفريدة من المراحل المعتمدة: compile ثم build ثم run ثم package ثم version ثم deploy.
+- تظل اعتماديات المراحل ملزمة: build يتطلب compile؛ run يتطلب build؛ package يتطلب build وrun؛ version يتطلب package؛ deploy يتطلب package وversion.
+- `locations` تحفظ موضع المصدر لكل مرحلة وبالترتيب نفسه، ويجب أن يتطابق عددها مع عدد المراحل.
+- يتحقق QIR Validator من إصدار المخطط، أسماء المراحل وترتيبها واعتمادياتها ومواضع المصدر. يرفض المخطط غير الصحيح بالرمز `QIR_E_PROJECT_LIFECYCLE_V1`.
+- لا يسمح هذا الامتداد بوسائط أو أجسام أو فروع بديلة لرموز المجموعة 12؛ يرفضها Semantic Analyzer قبل خفض QIR.
+- تُحفظ الخطة كبيانات وصفية على الوحدة، ولا تتحول إلى تعليمات تنفيذ في initializer أو functions. لذلك لا تشغّل VM أوامر نظام أو Gradle أو نشر.
+- يستخدم QIR 2.6 جميع عقود الإصدارات السابقة، بما فيها QIR 2.5 وميزات مجموعات الأخطاء والتشخيص، دون تغيير سلوكها.
+- يظل تنفيذ المراحل مسؤولية المضيف الموثوق عبر منسق البناء الحالي ومحوّلات الهدف المعتمدة. هذا الامتداد لا يمنح صلاحية Deploy ولا ينفذها.
+
+**حدود هذا الامتداد:** يثبت QIR 2.6 تمثيل خطة دورة الحياة والتحقق منها فقط. لا يثبت تنفيذ VM أو تشغيل Web/Android أو التغليف أو إصدار النسخة أو النشر؛ وتُعالج هذه المراحل في خطوات مستقلة بعد اعتماد ربط QIR.
