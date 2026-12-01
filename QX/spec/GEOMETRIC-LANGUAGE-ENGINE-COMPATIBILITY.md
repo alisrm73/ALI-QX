@@ -105,7 +105,7 @@ Grammar V1 معتمدة وموجودة في Parser، وتنتج العقد ال�
 - أُضيف `.github/workflows/geometric-language-validation.yml` لتشغيل `npm test` على فرع العمل عند تغييرات المحرك أو مواصفات اللغة؛ لم تظهر أي Workflow Runs جديدة لهذا الفرع بعد Commit التنفيذ، كما أن combined status للـCommit `f66ccda029338eff586542da35a0ab28bebabc85` لا يعرض checks.
 - لم يُشغّل `npm test` محلياً؛ تعذر استنساخ المستودع في بيئة التنفيذ بسبب فشل DNS للوصول إلى `github.com`. لا توجد نتيجة اختبار جديدة يمكن نسبتها إلى HEAD الحالي.
 - أُجري فحص smoke محدود باستخدام المصدر الفعلي الذي جُلب من Commit `f66ccda029338eff586542da35a0ab28bebabc85` داخل بيئة JavaScript V8: نجحت تحويلات الأنواع الستة، والحفاظ على AST الأصلي، ورفض Semantic Analyzer للعقود غير المحسومة. كما اجتاز ملف الاختبار فحص parsing syntax. هذا لا يشغّل ملف الاختبارات ولا يحل محل `npm test`.
-- لم يُشغّل `npm test`؛ تعذر استنساخ المستودع محلياً بسبب فشل DNS إلى `github.com`، ولم تتوفر أداة dispatch للـworkflow في موصل GitHub. لم تظهر Workflow Runs جديدة ولا checks على Commit. لذلك لا توجد نتيجة لمجموعة Node الرسمية، ويلزم تشغيلها في بيئة متصلة قبل رفع حالات التنفيذ إلى `VERIFIED`.
+- **ملاحظة تاريخية قبل مصالحة Group 1:** في تلك اللقطة لم يُشغّل `npm test` ولم تظهر Workflow Runs أو checks. هذه الملاحظة لا تصف الحالة اللاحقة؛ راجع نتائج Termux المثبتة في القسم 11 أدناه.
 
 
 ## 11. Group 1 reconciliation — 2026-11-30
@@ -115,7 +115,7 @@ Grammar V1 معتمدة وموجودة في Parser، وتنتج العقد ال�
 - **QIR:** `creation_definitions_v2` schema `2.2` is emitted deterministically and validated for QIR versions `2.2`–`2.4`. Existing QIR tests cover metadata lowering, deterministic ordering, serialization, invalid metadata rejection, and absence of Group 1 runtime instructions.
 - **Runtime boundary:** Group 1 is compile-time only. VM and Web Backend runtime execution are intentionally not designed or claimed.
 - **Commits:** focused test expansion `78ef77289b01871890e2d320ef8a14616ab757e9`; contract reconciliation `27a12bd97d815ea6281b52be177282f97f5cbacf`; coverage matrix reconciliation `b48404d662d56fc36f81c0c26b8f9b26931acc58`.
-- **Verification (updated 2026-12-01):** `node --test test/creation-definitions.test.js` passed `8/8`, and `npm test` passed `633/633`, using Termux with Node.js `v24.22.3`. The run used base commit `856e4dac17680be5211db8d657a4995a7bdee395` with the test expectation correction later recorded in `56af0629d47a000460c5dc8a2e29e58e1c593fcb`; the resulting test-only commit was not rerun as a separate HEAD. No GitHub CI success is claimed. Group 1 is **IMPLEMENTED — VERIFIED** for its compile-time Semantic/QIR metadata contract only; VM/Web runtime remains intentionally not designed.
+- **Verification (reconciled 2026-12-01):** `node --test test/creation-definitions.test.js` passed `8/8`, and the QIR metadata integration tests passed `5/5`, as recorded in the contract JSON at tested commit `5d773ebe768803ebf7dc0e3cdb1a975c70f6dd9f`, using Termux with Node.js `v24.22.3`. The historical full `npm test` result was `633/633` on source HEAD `73e3fee7b21d7727385f83b3fc34e23326e3da30`. The earlier checkpoint based on `856e4dac...` and correction `56af062...` is historical and superseded by these later recorded results. No GitHub CI success or fresh run on current `main` is claimed. Group 1 is **IMPLEMENTED — VERIFIED** for its compile-time Semantic/QIR metadata contract only; VM/Web runtime remains intentionally not designed.
 
 ## Group 7–8 Contract Reconciliation — 2026-11-30
 
