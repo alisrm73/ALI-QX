@@ -83,7 +83,6 @@ function allPhases(calls = []) {
 function run(orchestrator, options = {}) {
   const { project, buildPlan } = fixture();
   return orchestrator.run({
-    target: "web",
     project,
     buildPlan,
     ...options
@@ -115,6 +114,7 @@ test("validates an approved project and its real build plan", async () => {
 test("rejects an unapproved project before invoking adapters", async () => {
   const draft = createProjectDraft({
     projectId: "unapproved",
+    target: "web",
     title: "Unapproved",
     description: "Not approved",
     requirements: ["Build"],
