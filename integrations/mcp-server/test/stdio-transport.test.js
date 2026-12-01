@@ -18,7 +18,15 @@ function nextMessage(stream) {
   });
 }
 
-test("stdio transport negotiates MCP and exposes registered tools after initialization", async () => {
+function meta(protocolVersion = "2026-07-28") {
+  return {
+    "io.modelcontextprotocol/protocolVersion": protocolVersion,
+    "io.modelcontextprotocol/clientInfo": { name: "test-client", version: "1.0.0" },
+    "io.modelcontextprotocol/clientCapabilities": {}
+  };
+}
+
+test("stdio transport serves stateless MCP discovery and tool listing", async () => {
   const input = new PassThrough();
   const output = new PassThrough();
   const errors = [];
@@ -33,28 +41,69 @@ test("stdio transport negotiates MCP and exposes registered tools after initiali
   input.write(JSON.stringify({
     jsonrpc: "2.0",
     id: 1,
-    method: "initialize",
-    params: { protocolVersion: "2025-03-26" }
+    method: "server/discover",
+    params: { _meta: meta() }
   }) + "\n");
-  const initialized = await response;
-  assert.equal(initialized.result.protocolVersion, "2025-03-26");
-  assert.equal(initialized.result.serverInfo.name, "ali-qx-mcp-bridge");
-
-  input.write(JSON.stringify({
-    jsonrpc: "2.0",
-    method: "notifications/initialized"
-  }) + "\n");
+  const discovery = await response;
+  assert.equal(discovery.result.resultType, "complete");
+  assert.deepEqual(discovery.result.supportedVersions, ["2026-07-28"]);
+  assert.equal(discovery.result._meta["io.modelcontextprotocol/serverInfo"].name, "ali-qx-mcp-bridge");
 
   response = nextMessage(output);
   input.write(JSON.stringify({
     jsonrpc: "2.0",
     id: 2,
-    method: "tools/list"
+    method: "tools/list",
+    params: { _meta: meta() }
   }) + "\n");
   const listed = await response;
+  assert.equal(listed.result.resultType, "complete");
   assert.ok(listed.result.tools.some(tool => tool.name === "qx_environment_list"));
   assert.ok(listed.result.tools.some(tool => tool.name === "qx_repair_execute"));
   assert.deepEqual(errors, []);
+
+  transport.close();
+  input.destroy();
+  output.destroy();
+});
+
+test("stdio transport rejects requests without required per-request metadata", async () => {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const server = createQXMCPServer();
+  const transport = createQXStdioTransport(server, { input, output, onError: () => {} });
+
+  const response = nextMessage(output);
+  input.write(JSON.stringify({
+    jsonrpc: "2.0",
+    id: 3,
+    method: "tools/list",
+    params: {}
+  }) + "\n");
+  const rejected = await response;
+  assert.equal(rejected.error.code, -32602);
+
+  transport.close();
+  input.destroy();
+  output.destroy();
+});
+
+test("stdio transport rejects unsupported protocol versions with supported versions", async () => {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const server = createQXMCPServer();
+  const transport = createQXStdioTransport(server, { input, output, onError: () => {} });
+
+  const response = nextMessage(output);
+  input.write(JSON.stringify({
+    jsonrpc: "2.0",
+    id: 4,
+    method: "server/discover",
+    params: { _meta: meta("2025-11-25") }
+  }) + "\n");
+  const rejected = await response;
+  assert.equal(rejected.error.code, -32022);
+  assert.deepEqual(rejected.error.data.supportedVersions, ["2026-07-28"]);
 
   transport.close();
   input.destroy();
