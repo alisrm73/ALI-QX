@@ -1,7 +1,7 @@
 # مصفوفة التوافق والتكامل للغة QX
 # QX Geometric Language Compatibility & Integration Matrix
 
-**الحالة | Status:** تكامل جزئي موثق؛ Group 1 منفذة كتصريحات compile-time وQIR metadata فقط، ولا يثبت اكتمال تنفيذ الأبجدية الهندسية.
+**الحالة | Status:** Group 1 منفذة ومتحقق منها كتصريحات compile-time وQIR metadata فقط؛ لا يتضمن عقدها تنفيذ VM أو Web Runtime. هذا الملف يحدد حدود التوافق، وليس حكماً عاماً بأن بقية الأبجدية غير منفذة؛ تُقرأ حالة كل مجموعة ورمز من الخطة الرئيسية ومصفوفة التغطية.
 **الفرع | Branch:** `audit/geometric-language-alignment`
 **المرجع الأعلى للأبجدية | Canonical vocabulary:** `الدستور الهندسي للغة QX — QX Geometric Language Specification.md`
 
@@ -33,7 +33,7 @@ Grammar V1 معتمدة وموجودة في Parser، وتنتج العقد ال�
 | VM | تنفذ تعليمات QIR التشغيلية الحالية | Group 1 لا يتطلب ولا يولد تنفيذ VM؛ هذا حد تصميمي وليس نقصاً في التنفيذ | لا تضف Runtime سلوكاً لتصريحات Group 1؛ اربط المجموعات الأخرى فقط بعقود Runtime معتمدة |
 | Web Backend | يولد مخرجات ويب من QIR الحالي | Group 1 metadata لا تنتج Web Runtime side effects أو واجهة تشغيلية | لا تعرض metadata كدعم Web Runtime؛ اربط الواجهة بالمجموعات ذات العقود التنفيذية المعتمدة فقط |
 | INTEGRATION | يوجد Integration Broker وعقد طلبات في الشريحة الحالية | لا يعني أن كل CONNECT/API/AUTH وغيرها مدعوم | ربط كل رمز بقدرة فعلية فقط بعد تعريف العقد والصلاحيات |
-| الاختبارات | توجد اختبارات Semantic وQIR للمجموعة الأولى؛ أضيفت خمس حالات focused جديدة إلى `creation-definitions.test.js` في Commit `78ef77289b01871890e2d320ef8a14616ab757e9` | الاختبارات الجديدة لم تُشغّل بعد على هذا Commit؛ QIR tests الحالية تغطي metadata V2 والتحقق والتسلسل وغياب تعليمات Runtime | تشغيل focused Group 1 ثم integration regression على commit موثق؛ لا ترفع الحالة إلى VERIFIED قبل ذلك |
+| الاختبارات | `creation-definitions.test.js` واختبارات QIR metadata | الاختبار المركز 8/8 و`npm test` بنتيجة 633/633 في Termux مع Node.js `v24.22.3`؛ دليل محلي تاريخي مرتبط بمصدره، وليس ادعاء نجاح GitHub CI | الحفاظ على حدود compile-time وعدم إضافة تعليمات Runtime؛ لا تُعد الاختبارات ناجحة على HEAD الحالي ما لم يُسجل تشغيل جديد |
 
 ## 4. فحص هوية Unicode للرموز المركبة
 
@@ -115,7 +115,7 @@ Grammar V1 معتمدة وموجودة في Parser، وتنتج العقد ال�
 - **QIR:** `creation_definitions_v2` schema `2.2` is emitted deterministically and validated for QIR versions `2.2`–`2.4`. Existing QIR tests cover metadata lowering, deterministic ordering, serialization, invalid metadata rejection, and absence of Group 1 runtime instructions.
 - **Runtime boundary:** Group 1 is compile-time only. VM and Web Backend runtime execution are intentionally not designed or claimed.
 - **Commits:** focused test expansion `78ef77289b01871890e2d320ef8a14616ab757e9`; contract reconciliation `27a12bd97d815ea6281b52be177282f97f5cbacf`; coverage matrix reconciliation `b48404d662d56fc36f81c0c26b8f9b26931acc58`.
-- **Verification:** the newly added `creation-definitions.test.js` cases have not yet been executed. GitHub combined status for the test commit returned no checks; no pass count is claimed. Group 1 remains pending execution-based verification and must not be marked closed until the focused and integration tests pass on a recorded commit.
+- **Verification (updated 2026-12-01):** `node --test test/creation-definitions.test.js` passed `8/8`, and `npm test` passed `633/633`, using Termux with Node.js `v24.22.3`. The run used base commit `856e4dac17680be5211db8d657a4995a7bdee395` with the test expectation correction later recorded in `56af0629d47a000460c5dc8a2e29e58e1c593fcb`; the resulting test-only commit was not rerun as a separate HEAD. No GitHub CI success is claimed. Group 1 is **IMPLEMENTED — VERIFIED** for its compile-time Semantic/QIR metadata contract only; VM/Web runtime remains intentionally not designed.
 
 ## Group 7–8 Contract Reconciliation — 2026-11-30
 
