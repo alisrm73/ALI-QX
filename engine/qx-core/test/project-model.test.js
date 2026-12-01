@@ -39,7 +39,7 @@ test("blocks review approval when requirements, pages, target, or clarification 
   const result = submitProjectForReview(completeDraft({ requirements: [], pages: [], openQuestions: ["Which audience should the site serve?"] }));
   assert.equal(result.project.status, "needs_clarification");
   assert.deepEqual(result.diagnostics.map(item => item.code), [
-    "QX_PROJECT_REQUIREMENTS_MISSING", "QX_PROJECT_PAGES_MISSING", "QX_PROJECT_TARGET_MISSING", "QX_PROJECT_CLARIFICATION_REQUIRED"
+    "QX_PROJECT_TARGET_MISSING", "QX_PROJECT_REQUIREMENTS_MISSING", "QX_PROJECT_PAGES_MISSING", "QX_PROJECT_CLARIFICATION_REQUIRED"
   ]);
   assert.throws(() => approveProjectDraft(result.project, { approvedDigest: result.project.digest }), { code: "QX_PROJECT_APPROVAL_BLOCKED" });
 });
@@ -87,6 +87,18 @@ test("revision increments the revision and invalidates an earlier approval", () 
   assert.notEqual(revised.digest, approved.digest);
   assert.equal(revised.approval, null);
   assert.throws(() => assertProjectApproved(revised), { code: "QX_PROJECT_BUILD_NOT_APPROVED" });
+});
+
+test("changing the selected target creates a new revision and invalidates approval", () => {
+  const approved = approveProjectDraft(submitProjectForReview(completeDraft()).project, {
+    approvedDigest: submitProjectForReview(completeDraft()).project.digest
+  });
+  const revised = reviseProjectDraft(approved, { target: "android" });
+  assert.equal(revised.target, "android");
+  assert.equal(revised.revision, 2);
+  assert.notEqual(revised.digest, approved.digest);
+  assert.equal(revised.status, "draft");
+  assert.equal(revised.approval, null);
 });
 
 test("rejects tampered manifests before review or approval", () => {
