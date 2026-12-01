@@ -18,7 +18,8 @@ async function fixture(t) {
   await fs.mkdir(projectRoot);
   await fs.mkdir(path.join(projectRoot, "src"));
   const draft = createProjectDraft({
-    projectId: "workspace-demo", title: "Workspace demo", description: "Workspace tests",
+    projectId: "workspace-demo",
+    target: "web", title: "Workspace demo", description: "Workspace tests",
     requirements: ["A home page exists"], pages: [{ id: "home", title: "Home" }]
   });
   const reviewed = submitProjectForReview(draft).project;
@@ -48,7 +49,8 @@ test("requires an existing absolute root and canonicalizes it", async t => {
 test("binds workspace operations to the approved project identity", async t => {
   const { workspace } = await fixture(t);
   const otherDraft = createProjectDraft({
-    projectId: "different-project", title: "Other", description: "Another project",
+    projectId: "different-project",
+    target: "web", title: "Other", description: "Another project",
     requirements: ["A page"], pages: [{ id: "home", title: "Home" }]
   });
   const otherProject = approveProjectDraft(
