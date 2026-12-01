@@ -93,7 +93,7 @@ The record must be bounded and must not include stack traces or arbitrary host o
 - The non-mutating AST adapter maps the six symbols to `WarningStatement`, `ErrorStatement`, `ExceptionStatement`, `RecoverClause`, `DebugStatement`, and `LogStatement`, preserving the original glyph and source metadata.
 - Preserve source locations for each symbol and each nested statement.
 - EXCEPTION owns a protected body and one final RECOVER handler; RECOVER is not lowered as an ordinary executable child of the protected body.
-- No parser grammar rewrite is proposed. The generic invocation and nested-block syntax in Grammar V1 is sufficient for the proposed structure; any need to change Grammar V1 must be raised separately before implementation.
+- No parser grammar rewrite was made or is required. The generic invocation and nested-block syntax in Grammar V1 supports the approved structure; Grammar V1 remains unchanged.
 
 ## 5. Implemented QIR / VM / Web contract
 
