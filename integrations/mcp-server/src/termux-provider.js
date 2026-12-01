@@ -7,7 +7,7 @@ import { assertProjectApproved } from "../../../engine/qx-core/src/index.js";
 const RECORD_SCHEMA_VERSION = "1.0.0";
 const MAX_RECORD_BYTES = 256 * 1024;
 const MAX_PROJECTS = 200;
-const RECORD_PATTERN = /^[a-f0-9]{64}\\.json$/;
+const RECORD_PATTERN = /^[a-f0-9]{64}\.json$/;
 
 function fail(code, message) {
   const error = new Error(message);
