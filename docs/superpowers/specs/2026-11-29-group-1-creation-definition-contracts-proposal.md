@@ -1,6 +1,8 @@
 # Group 1 — Creation & Definition: Approved V1 Contract
 
-**Status:** DESIGN APPROVED — IMPLEMENTATION IN PROGRESS
+> **تنبيه الحالة | Status note (2026-12-01):** هذه وثيقة تصميم تاريخية وليست لوحة حالة تنفيذ. عبارات implementation-in-progress أو pending داخلها تصف وقت إعداد المقترح؛ Group 1 أصبحت IMPLEMENTED — VERIFIED كتصريحات compile-time وQIR metadata فقط. المرجع الحالي للحالة هو `QX/spec/ALI-QX-MASTER-INTEGRATED-PLAN.md` و`QX/spec/GEOMETRIC-SYMBOL-CONTRACTS-V1.json`.
+
+**Status:** HISTORICAL DESIGN PROPOSAL — Group 1 implementation subsequently verified; see the current master plan and contract JSON implementationStatus.
 **Branch:** `audit/geometric-language-alignment`
 **Scope:** The six Group 1 symbols only: ORIGIN, FORM, CORE, SEED, ROOT, IDENTITY.
 **Change boundary:** This document is a proposal only. It does not modify the symbol-contract JSON, source code, grammar, AST implementation, Semantic Analyzer, QIR, VM, Web Backend, or tests. No semantic decision is adopted by this document.
