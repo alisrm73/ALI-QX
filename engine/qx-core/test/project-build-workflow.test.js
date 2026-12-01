@@ -18,6 +18,7 @@ async function fixture(t) {
   await fs.mkdir(path.join(root, "dist"));
   const draft = createProjectDraft({
     projectId: "workflow-demo",
+    target: "web",
     title: "Workflow Demo",
     description: "A generated static website",
     requirements: ["Display the project overview"],
@@ -107,6 +108,7 @@ test("rejects a build plan for another project and invalid permissions before wr
   const { project, buildPlan, workspace, writePermissions, testCases } = await fixture(t);
   const otherDraft = createProjectDraft({
     projectId: "different-workflow-project",
+    target: "web",
     title: "Other Project",
     description: "A different approved project",
     requirements: ["Display an overview"],
