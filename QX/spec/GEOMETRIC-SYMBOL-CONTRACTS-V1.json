@@ -997,14 +997,14 @@
       "outputType": "UI_TREE_ENVELOPE",
       "allowsBody": "REQUIRED",
       "allowedContexts": "MODULE_SCOPE_ONLY_ONCE_PER_MODULE",
-      "preconditions": "At most one SCREEN may appear in a module, and it must be a module-level statement.",
-      "validationRules": "Require zero arguments and a body. Permit only PANEL and BLOCK direct children. Reject nesting and all deferred Group 3 symbols. SCREEN produces the QX.UI.TREE envelope and is not itself a component node.",
-      "relations": "Creates the root envelope for the QX.UI.TREE host bridge; child nodes are produced by PANEL and BLOCK.",
-      "astEffect": "UNSPECIFIED",
-      "qirLowering": "QIR 1.7 MAKE_UI_TREE followed by the existing UI.TREE command; no new host component or QIR value type.",
-      "vmRequirements": "UNSPECIFIED",
-      "backendRequirements": "UNSPECIFIED",
-      "possibleErrors": "UNSPECIFIED",
+      "preconditions": "At most one SCREEN may appear in a module, and it must be a direct module-level statement.",
+      "validationRules": "Require zero arguments and a body. Permit PANEL, BLOCK, WINDOW, LAYOUT, and BUTTON as direct children. WINDOW, LAYOUT, and BUTTON enforce their own direct-SCREEN placement rules; PANEL and BLOCK enforce their approved parent rules. Reject nested or duplicate SCREEN declarations and alternate branches. SCREEN produces the QX.UI.TREE envelope and is not itself a component node.",
+      "relations": "Creates the QX.UI.TREE root envelope. Direct child declarations are PANEL, BLOCK, WINDOW, LAYOUT, and BUTTON, each lowered according to its own approved contract.",
+      "astEffect": "Preserves the source-located geometric declaration and lowers it to its approved static QX.UI.TREE representation; no arbitrary source execution.",
+      "qirLowering": "QIR 1.7 MAKE_UI_TREE followed by the existing UI.TREE command; BUTTON event references use the existing QIR 2.4 EVENT/TRIGGER path. No new UI-tree opcode.",
+      "vmRequirements": "Materialize and validate the complete static UI tree, component Registry versions, and qx.ui-lock pins before host rendering; BUTTON dispatch is mediated by the existing EVENT/TRIGGER mechanism.",
+      "backendRequirements": "Web backend emits the QX.UI.TREE host bridge and renders approved pinned components; BUTTON click dispatch is host-controlled and source JavaScript is not executed.",
+      "possibleErrors": "QX3070 for invalid placement, signature, body, or alternate; QX3071 for duplicate UI IDs; QX3073 for any unapproved UI symbol.",
       "requiredTests": [
         "registry identity and Unicode sequence",
         "Lexer tokenization and source locations",
@@ -1024,7 +1024,8 @@
         "qir": "VERIFIED_QIR_1_7",
         "vm": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
         "backend": "VERIFIED_ASSET_AND_BROWSER_RUNTIME_TEST_HARNESS",
-        "tests": "PASS_184_OF_184_FOCUSED_TESTS"
+        "tests": "FOCUSED_GROUP3_CORE_PASS_184_OF_184; FULL_QX_CORE_SUITE_PASS_628_OF_628; SOURCE_COMMIT_A97CAEE44D3CB7BF8E7A1178CE51DAD6A72277B3; GROUP3_ALL_SIX_SYMBOLS_AND_UI_REGISTRY_LOCK_REGRESSION_INCLUDED",
+        "testedCommit": "a97caee44d3cb7bf8e7a1178ce51dad6a72277b3"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -1039,8 +1040,9 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
-        "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
+        "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md",
+        "QX/spec/GEOMETRIC-GROUP-3-UI-IMPLEMENTATION-BOUNDARIES-V1-DRAFT.md",
+        "QX/spec/GEOMETRIC-GROUP-3-VALIDATION-2026-11-30.md"
       ]
     },
     {
@@ -1072,15 +1074,15 @@
       "inputTypes": "ONE_IDENTIFIER_UI_ID",
       "outputType": "UI.CONTAINER@1.0.0_COMPONENT",
       "allowsBody": "REQUIRED",
-      "allowedContexts": "INSIDE_SCREEN_OR_PANEL_ONLY",
-      "preconditions": "The id must match the host component ID format and be unique within the screen tree.",
-      "validationRules": "Require exactly one Identifier and a body. Permit only PANEL and BLOCK children. Reject use outside SCREEN or PANEL, duplicate/invalid ids, alternate branches, and deferred Group 3 symbols.",
-      "relations": "Maps to the existing host component UI.CONTAINER@1.0.0 with empty props; no registry release is added or changed.",
-      "astEffect": "UNSPECIFIED",
+      "allowedContexts": "INSIDE_SCREEN_PANEL_WINDOW_OR_LAYOUT",
+      "preconditions": "The id must match the host component ID format and be unique within the complete screen tree.",
+      "validationRules": "Require exactly one Identifier and a body. Permit PANEL and BLOCK children only. Allow PANEL inside SCREEN, PANEL, WINDOW, or LAYOUT. Reject invalid or duplicate IDs, use elsewhere, alternate branches, and nested WINDOW, LAYOUT, or BUTTON declarations.",
+      "relations": "Maps to UI.CONTAINER@1.0.0 with empty props; nested PANEL/BLOCK children are represented in the static QX.UI.TREE.",
+      "astEffect": "Preserves the source-located geometric declaration and lowers it to its approved static QX.UI.TREE representation; no arbitrary source execution.",
       "qirLowering": "QIR 1.7 MAKE_UI_TREE component descriptor for UI.CONTAINER@1.0.0.",
-      "vmRequirements": "UNSPECIFIED",
-      "backendRequirements": "UNSPECIFIED",
-      "possibleErrors": "UNSPECIFIED",
+      "vmRequirements": "Validate and materialize the approved QX.UI.TREE descriptor through the existing VM path, enforcing host Registry and qx.ui-lock pins before rendering.",
+      "backendRequirements": "Use the host-controlled Web renderer and Browser Runtime path for the pinned UI component; source-provided HTML, JavaScript, callbacks, and arbitrary CSS are not executed.",
+      "possibleErrors": "QX3070 for invalid signature, body, parent, or alternate; QX3071 for duplicate UI IDs; QX3074 for invalid host component IDs.",
       "requiredTests": [
         "registry identity and Unicode sequence",
         "Lexer tokenization and source locations",
@@ -1100,7 +1102,8 @@
         "qir": "VERIFIED_QIR_1_7",
         "vm": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
         "backend": "VERIFIED_ASSET_AND_BROWSER_RUNTIME_TEST_HARNESS",
-        "tests": "PASS_184_OF_184_FOCUSED_TESTS"
+        "tests": "FOCUSED_GROUP3_CORE_PASS_184_OF_184; FULL_QX_CORE_SUITE_PASS_628_OF_628; SOURCE_COMMIT_A97CAEE44D3CB7BF8E7A1178CE51DAD6A72277B3; GROUP3_ALL_SIX_SYMBOLS_AND_UI_REGISTRY_LOCK_REGRESSION_INCLUDED",
+        "testedCommit": "a97caee44d3cb7bf8e7a1178ce51dad6a72277b3"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -1115,8 +1118,9 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
-        "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
+        "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md",
+        "QX/spec/GEOMETRIC-GROUP-3-UI-IMPLEMENTATION-BOUNDARIES-V1-DRAFT.md",
+        "QX/spec/GEOMETRIC-GROUP-3-VALIDATION-2026-11-30.md"
       ]
     },
     {
@@ -1155,15 +1159,15 @@
       "inputTypes": "IDENTIFIER_AND_TXT_EXPRESSION",
       "outputType": "UI.TEXT_BLOCK@1.0.0_COMPONENT",
       "allowsBody": "FORBIDDEN",
-      "allowedContexts": "INSIDE_SCREEN_OR_PANEL_ONLY",
+      "allowedContexts": "INSIDE_SCREEN_PANEL_WINDOW_OR_LAYOUT",
       "preconditions": "The id must match the host component ID format and be unique within the screen tree; text must infer TXT.",
-      "validationRules": "Require exactly two arguments: Identifier and TXT expression. Reject non-TXT expressions, invalid or duplicate ids, bodies, use outside SCREEN or PANEL, alternate branches, and deferred Group 3 symbols.",
-      "relations": "Maps to existing host component UI.TEXT_BLOCK@1.0.0 with empty props and exactly one text child.",
-      "astEffect": "UNSPECIFIED",
+      "validationRules": "Require exactly two arguments: Identifier and TXT expression. Reject non-TXT expressions, invalid or duplicate IDs, bodies, alternate branches, and use outside SCREEN, PANEL, WINDOW, or LAYOUT.",
+      "relations": "Maps to UI.TEXT_BLOCK@1.0.0 with empty props and exactly one text child.",
+      "astEffect": "Preserves the source-located geometric declaration and lowers it to its approved static QX.UI.TREE representation; no arbitrary source execution.",
       "qirLowering": "QIR 1.7 MAKE_UI_TREE text node references the TXT ValueId; runtime materializes the text before UI.TREE validation.",
-      "vmRequirements": "UNSPECIFIED",
-      "backendRequirements": "UNSPECIFIED",
-      "possibleErrors": "UNSPECIFIED",
+      "vmRequirements": "Validate and materialize the approved QX.UI.TREE descriptor through the existing VM path, enforcing host Registry and qx.ui-lock pins before rendering.",
+      "backendRequirements": "Use the host-controlled Web renderer and Browser Runtime path for the pinned UI component; source-provided HTML, JavaScript, callbacks, and arbitrary CSS are not executed.",
+      "possibleErrors": "QX3070 for invalid signature, body, parent, or alternate; QX3071 for duplicate UI IDs; QX3072 for non-TXT content; QX3074 for invalid host component IDs.",
       "requiredTests": [
         "registry identity and Unicode sequence",
         "Lexer tokenization and source locations",
@@ -1183,7 +1187,8 @@
         "qir": "VERIFIED_QIR_1_7",
         "vm": "VERIFIED_BY_FOCUSED_TERMUX_TESTS",
         "backend": "VERIFIED_ASSET_AND_BROWSER_RUNTIME_TEST_HARNESS",
-        "tests": "PASS_184_OF_184_FOCUSED_TESTS"
+        "tests": "FOCUSED_GROUP3_CORE_PASS_184_OF_184; FULL_QX_CORE_SUITE_PASS_628_OF_628; SOURCE_COMMIT_A97CAEE44D3CB7BF8E7A1178CE51DAD6A72277B3; GROUP3_ALL_SIX_SYMBOLS_AND_UI_REGISTRY_LOCK_REGRESSION_INCLUDED",
+        "testedCommit": "a97caee44d3cb7bf8e7a1178ce51dad6a72277b3"
       },
       "syntacticRecognition": {
         "grammarV1": "APPROVED",
@@ -1198,8 +1203,9 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
-        "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
+        "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md",
+        "QX/spec/GEOMETRIC-GROUP-3-UI-IMPLEMENTATION-BOUNDARIES-V1-DRAFT.md",
+        "QX/spec/GEOMETRIC-GROUP-3-VALIDATION-2026-11-30.md"
       ]
     },
     {
@@ -1213,22 +1219,41 @@
         "label": "الواجهات والتصميم | Group 3: Interface & Design"
       },
       "constitutionalFunction": "إنشاء نافذة — Create a window",
-      "semanticRole": "UNSPECIFIED",
-      "usagePosition": "UNSPECIFIED",
-      "acceptsArguments": "UNSPECIFIED",
-      "argumentSchema": "UNSPECIFIED",
-      "inputTypes": "UNSPECIFIED",
-      "outputType": "UNSPECIFIED",
-      "allowsBody": "UNSPECIFIED",
-      "allowedContexts": "UNSPECIFIED",
-      "preconditions": "UNSPECIFIED",
-      "validationRules": "UNSPECIFIED",
-      "relations": "UNSPECIFIED",
-      "astEffect": "UNSPECIFIED",
-      "qirLowering": "UNSPECIFIED",
-      "vmRequirements": "UNSPECIFIED",
-      "backendRequirements": "UNSPECIFIED",
-      "possibleErrors": "UNSPECIFIED",
+      "semanticRole": "STATIC_UI_CONTAINER_COMPONENT",
+      "usagePosition": "STATEMENT_ONLY",
+      "acceptsArguments": "REQUIRED_EXACT_COUNT",
+      "argumentSchema": {
+        "count": 2,
+        "parameters": [
+          {
+            "position": 1,
+            "name": "id",
+            "nodeType": "Identifier",
+            "required": true,
+            "meaning": "Literal UI component id; not resolved as a QX variable"
+          },
+          {
+            "position": 2,
+            "name": "title",
+            "nodeType": "Expression",
+            "required": true,
+            "meaning": "TXT title expression rendered as literal text",
+            "requiredType": "TXT"
+          }
+        ]
+      },
+      "inputTypes": "IDENTIFIER_AND_TXT_EXPRESSION",
+      "outputType": "UI.WINDOW@1.0.0_COMPONENT",
+      "allowsBody": "REQUIRED_NON_EMPTY",
+      "allowedContexts": "DIRECT_CHILD_OF_SCREEN_ONLY",
+      "preconditions": "The id must match the host component ID format and be unique within the screen tree; title must infer TXT; body must be non-empty and contain only PANEL/BLOCK children. Title length is limited to 200 characters by the host component schema.",
+      "validationRules": "Require exactly two arguments: Identifier and TXT title expression, plus a non-empty body. Permit WINDOW only as a direct SCREEN child. Permit PANEL/BLOCK children only. Reject invalid or duplicate IDs, non-TXT titles, empty/missing bodies, alternate branches, and other parent positions.",
+      "relations": "Maps to UI.WINDOW@1.0.0 in ui-registry-1.2.0; title is literal text and children are PANEL/BLOCK components. It is not an operating-system window or modal.",
+      "astEffect": "Preserves the source-located geometric declaration and lowers it to its approved static QX.UI.TREE representation; no arbitrary source execution.",
+      "qirLowering": "QIR 1.7 MAKE_UI_TREE component descriptor for UI.WINDOW@1.0.0; no new opcode or QX.UI.TREE schema change.",
+      "vmRequirements": "Validate and materialize the approved QX.UI.TREE descriptor through the existing VM path, enforcing host Registry and qx.ui-lock pins before rendering.",
+      "backendRequirements": "Use the host-controlled Web renderer and Browser Runtime path for the pinned UI component; source-provided HTML, JavaScript, callbacks, and arbitrary CSS are not executed.",
+      "possibleErrors": "QX3070 for invalid signature, body, placement, or alternate; QX3071 for duplicate UI IDs; QX3072 for non-TXT title; QX3074 for invalid host component IDs.",
       "requiredTests": [
         "registry identity and Unicode sequence",
         "Lexer tokenization and source locations",
@@ -1243,12 +1268,12 @@
         "lexer": "PRESENT_NOT_RUNTIME_VERIFIED",
         "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
         "rawAst": "PRESENT",
-        "specializedAst": "UNSPECIFIED",
+        "specializedAst": "NOT_REQUIRED_GENERIC_GEOMETRIC_STATEMENT",
         "semanticAnalyzer": "IMPLEMENTED_VERIFIED_BY_GROUP3_UI_TESTS",
         "qir": "QIR_1_7_UI_TREE_AND_COMPONENT_REGISTRY_PATH_VERIFIED",
         "vm": "IMPLEMENTED_VERIFIED_BY_GROUP3_UI_TESTS",
         "backend": "WEB_RENDERER_AND_BROWSER_RUNTIME_TEST_HARNESS_VERIFIED",
-        "tests": "FULL_QX_CORE_SUITE_PASS_628_OF_628; SOURCE_COMMIT_A97CAEE44D3CB7BF8E7A1178CE51DAD6A72277B3; GROUP3_WINDOW_BUTTON_LAYOUT_AND_UI_REGISTRY_REGRESSION_INCLUDED",
+        "tests": "FULL_QX_CORE_SUITE_PASS_628_OF_628; SOURCE_COMMIT_A97CAEE44D3CB7BF8E7A1178CE51DAD6A72277B3; GROUP3_ALL_SIX_SYMBOLS_AND_UI_REGISTRY_LOCK_REGRESSION_INCLUDED",
         "testedCommit": "a97caee44d3cb7bf8e7a1178ce51dad6a72277b3"
       },
       "syntacticRecognition": {
@@ -1264,8 +1289,11 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
-        "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
+        "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md",
+        "QX/spec/GEOMETRIC-GROUP-3-UI-IMPLEMENTATION-BOUNDARIES-V1-DRAFT.md",
+        "QX/spec/GEOMETRIC-GROUP-3-VALIDATION-2026-11-30.md",
+        "QX/spec/GEOMETRIC-GROUP-3-UI-IMPLEMENTATION-BOUNDARIES-V1-DRAFT.md",
+        "QX/spec/GEOMETRIC-GROUP-3-VALIDATION-2026-11-30.md"
       ]
     },
     {
@@ -1279,22 +1307,48 @@
         "label": "الواجهات والتصميم | Group 3: Interface & Design"
       },
       "constitutionalFunction": "إنشاء زر — Create a button",
-      "semanticRole": "UNSPECIFIED",
-      "usagePosition": "UNSPECIFIED",
-      "acceptsArguments": "UNSPECIFIED",
-      "argumentSchema": "UNSPECIFIED",
-      "inputTypes": "UNSPECIFIED",
-      "outputType": "UNSPECIFIED",
-      "allowsBody": "UNSPECIFIED",
-      "allowedContexts": "UNSPECIFIED",
-      "preconditions": "UNSPECIFIED",
-      "validationRules": "UNSPECIFIED",
-      "relations": "UNSPECIFIED",
-      "astEffect": "UNSPECIFIED",
-      "qirLowering": "UNSPECIFIED",
-      "vmRequirements": "UNSPECIFIED",
-      "backendRequirements": "UNSPECIFIED",
-      "possibleErrors": "UNSPECIFIED",
+      "semanticRole": "DECLARATIVE_EVENT_BOUND_UI_BUTTON",
+      "usagePosition": "STATEMENT_ONLY",
+      "acceptsArguments": "REQUIRED_EXACT_COUNT",
+      "argumentSchema": {
+        "count": 3,
+        "parameters": [
+          {
+            "position": 1,
+            "name": "id",
+            "nodeType": "Identifier",
+            "required": true,
+            "meaning": "Literal UI component id; not resolved as a QX variable"
+          },
+          {
+            "position": 2,
+            "name": "label",
+            "nodeType": "Expression",
+            "required": true,
+            "requiredType": "TXT",
+            "meaning": "TXT label expression rendered as literal text"
+          },
+          {
+            "position": 3,
+            "name": "eventName",
+            "nodeType": "Identifier",
+            "required": true,
+            "meaning": "Name of a valid same-module EVENT with empty payload and an existing TRIGGER binding"
+          }
+        ]
+      },
+      "inputTypes": "IDENTIFIER_TXT_EXPRESSION_AND_EVENT_IDENTIFIER",
+      "outputType": "UI.BUTTON@1.0.0_COMPONENT",
+      "allowsBody": "FORBIDDEN",
+      "allowedContexts": "DIRECT_CHILD_OF_SCREEN_ONLY",
+      "preconditions": "The id must match the host component ID format and be unique within the screen tree; label must infer TXT; eventName must resolve to a valid same-module EVENT with empty payload and one valid TRIGGER binding.",
+      "validationRules": "Require exactly three arguments: Identifier id, TXT label expression, and EVENT Identifier. Permit BUTTON only as a direct SCREEN child. Reject non-TXT labels, invalid or duplicate IDs, missing/invalid/payload-bearing EVENT declarations, missing TRIGGER binding, bodies, alternate branches, and all other parent positions.",
+      "relations": "Maps to UI.BUTTON@1.0.0 in ui-registry-1.3.0. The host renders a native button and dispatches the named event with an empty payload through the existing EVENT/TRIGGER path.",
+      "astEffect": "Preserves the source-located geometric declaration and lowers it to its approved static QX.UI.TREE representation; no arbitrary source execution.",
+      "qirLowering": "QIR 2.4 UI.BUTTON descriptor in QX.UI.TREE with EVENT/TRIGGER references; reuses existing event operations and introduces no new UI opcode.",
+      "vmRequirements": "Validate and materialize the approved QX.UI.TREE descriptor through the existing VM path, enforcing host Registry and qx.ui-lock pins before rendering.",
+      "backendRequirements": "Use the host-controlled Web renderer and Browser Runtime path for the pinned UI component; source-provided HTML, JavaScript, callbacks, and arbitrary CSS are not executed.",
+      "possibleErrors": "QX3070 for invalid signature, body, placement, or alternate; QX3071 for duplicate UI IDs; QX3072 for non-TXT label; QX3074 for invalid host component ID; QX3075 for invalid EVENT/TRIGGER binding or non-empty payload; QIR_E_UI_BUTTON_EVENT for malformed QIR event references.",
       "requiredTests": [
         "registry identity and Unicode sequence",
         "Lexer tokenization and source locations",
@@ -1309,12 +1363,12 @@
         "lexer": "PRESENT_NOT_RUNTIME_VERIFIED",
         "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
         "rawAst": "PRESENT",
-        "specializedAst": "UNSPECIFIED",
+        "specializedAst": "NOT_REQUIRED_GENERIC_GEOMETRIC_STATEMENT",
         "semanticAnalyzer": "IMPLEMENTED_VERIFIED_BY_GROUP3_UI_TESTS",
-        "qir": "QIR_1_7_UI_TREE_AND_COMPONENT_REGISTRY_PATH_VERIFIED",
+        "qir": "QIR_1_7_UI_TREE_AND_COMPONENT_REGISTRY_PATH_VERIFIED; QIR_2_4_EVENT_TRIGGER_REFERENCE_VERIFIED",
         "vm": "IMPLEMENTED_VERIFIED_BY_GROUP3_UI_TESTS",
         "backend": "WEB_RENDERER_AND_BROWSER_RUNTIME_TEST_HARNESS_VERIFIED",
-        "tests": "FULL_QX_CORE_SUITE_PASS_628_OF_628; SOURCE_COMMIT_A97CAEE44D3CB7BF8E7A1178CE51DAD6A72277B3; GROUP3_WINDOW_BUTTON_LAYOUT_AND_UI_REGISTRY_REGRESSION_INCLUDED",
+        "tests": "FULL_QX_CORE_SUITE_PASS_628_OF_628; SOURCE_COMMIT_A97CAEE44D3CB7BF8E7A1178CE51DAD6A72277B3; GROUP3_ALL_SIX_SYMBOLS_AND_UI_REGISTRY_LOCK_REGRESSION_INCLUDED",
         "testedCommit": "a97caee44d3cb7bf8e7a1178ce51dad6a72277b3"
       },
       "syntacticRecognition": {
@@ -1330,8 +1384,12 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
-        "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
+        "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md",
+        "QX/spec/GEOMETRIC-GROUP-3-UI-IMPLEMENTATION-BOUNDARIES-V1-DRAFT.md",
+        "QX/spec/GEOMETRIC-GROUP-3-VALIDATION-2026-11-30.md",
+        "QX/spec/GEOMETRIC-GROUP-3-BUTTON-CONTRACT-V1.md",
+        "QX/spec/GEOMETRIC-GROUP-3-UI-IMPLEMENTATION-BOUNDARIES-V1-DRAFT.md",
+        "QX/spec/GEOMETRIC-GROUP-3-VALIDATION-2026-11-30.md"
       ]
     },
     {
@@ -1345,22 +1403,44 @@
         "label": "الواجهات والتصميم | Group 3: Interface & Design"
       },
       "constitutionalFunction": "تحديد تخطيط العناصر — Define element layout",
-      "semanticRole": "UNSPECIFIED",
-      "usagePosition": "UNSPECIFIED",
-      "acceptsArguments": "UNSPECIFIED",
-      "argumentSchema": "UNSPECIFIED",
-      "inputTypes": "UNSPECIFIED",
-      "outputType": "UNSPECIFIED",
-      "allowsBody": "UNSPECIFIED",
-      "allowedContexts": "UNSPECIFIED",
-      "preconditions": "UNSPECIFIED",
-      "validationRules": "UNSPECIFIED",
-      "relations": "UNSPECIFIED",
-      "astEffect": "UNSPECIFIED",
-      "qirLowering": "UNSPECIFIED",
-      "vmRequirements": "UNSPECIFIED",
-      "backendRequirements": "UNSPECIFIED",
-      "possibleErrors": "UNSPECIFIED",
+      "semanticRole": "STATIC_UI_LAYOUT_COMPONENT",
+      "usagePosition": "STATEMENT_ONLY",
+      "acceptsArguments": "REQUIRED_EXACT_COUNT",
+      "argumentSchema": {
+        "count": 2,
+        "parameters": [
+          {
+            "position": 1,
+            "name": "id",
+            "nodeType": "Identifier",
+            "required": true,
+            "meaning": "Literal UI component id; not resolved as a QX variable"
+          },
+          {
+            "position": 2,
+            "name": "direction",
+            "nodeType": "StringLiteral",
+            "required": true,
+            "meaning": "Literal direction enum; no expression or variable reference",
+            "allowedValues": [
+              "ROW",
+              "COLUMN"
+            ]
+          }
+        ]
+      },
+      "inputTypes": "IDENTIFIER_AND_ROW_COLUMN_STRING_LITERAL",
+      "outputType": "UI.LAYOUT@1.0.0_COMPONENT",
+      "allowsBody": "REQUIRED_NON_EMPTY",
+      "allowedContexts": "DIRECT_CHILD_OF_SCREEN_ONLY",
+      "preconditions": "The id must match the host component ID format and be unique within the screen tree; direction must be the literal ROW or COLUMN; body must be non-empty and contain only PANEL/BLOCK children.",
+      "validationRules": "Require exactly two arguments: Identifier and StringLiteral with value ROW or COLUMN, plus a non-empty body. Permit LAYOUT only as a direct SCREEN child. Permit PANEL/BLOCK children only. Reject invalid or duplicate IDs, other direction values, empty/missing bodies, alternate branches, and other parent positions.",
+      "relations": "Maps to UI.LAYOUT@1.0.0 in ui-registry-1.2.0; direction is a fixed ROW/COLUMN enum and children are PANEL/BLOCK components.",
+      "astEffect": "Preserves the source-located geometric declaration and lowers it to its approved static QX.UI.TREE representation; no arbitrary source execution.",
+      "qirLowering": "QIR 1.7 MAKE_UI_TREE component descriptor for UI.LAYOUT@1.0.0; no new opcode or QX.UI.TREE schema change.",
+      "vmRequirements": "Validate and materialize the approved QX.UI.TREE descriptor through the existing VM path, enforcing host Registry and qx.ui-lock pins before rendering.",
+      "backendRequirements": "Use the host-controlled Web renderer and Browser Runtime path for the pinned UI component; source-provided HTML, JavaScript, callbacks, and arbitrary CSS are not executed.",
+      "possibleErrors": "QX3070 for invalid signature, direction, body, placement, or alternate; QX3071 for duplicate UI IDs; QX3074 for invalid host component IDs.",
       "requiredTests": [
         "registry identity and Unicode sequence",
         "Lexer tokenization and source locations",
@@ -1375,12 +1455,12 @@
         "lexer": "PRESENT_NOT_RUNTIME_VERIFIED",
         "parser": "PRESENT_NOT_RUNTIME_VERIFIED",
         "rawAst": "PRESENT",
-        "specializedAst": "UNSPECIFIED",
+        "specializedAst": "NOT_REQUIRED_GENERIC_GEOMETRIC_STATEMENT",
         "semanticAnalyzer": "IMPLEMENTED_VERIFIED_BY_GROUP3_UI_TESTS",
         "qir": "QIR_1_7_UI_TREE_AND_COMPONENT_REGISTRY_PATH_VERIFIED",
         "vm": "IMPLEMENTED_VERIFIED_BY_GROUP3_UI_TESTS",
         "backend": "WEB_RENDERER_AND_BROWSER_RUNTIME_TEST_HARNESS_VERIFIED",
-        "tests": "FULL_QX_CORE_SUITE_PASS_628_OF_628; SOURCE_COMMIT_A97CAEE44D3CB7BF8E7A1178CE51DAD6A72277B3; GROUP3_WINDOW_BUTTON_LAYOUT_AND_UI_REGISTRY_REGRESSION_INCLUDED",
+        "tests": "FULL_QX_CORE_SUITE_PASS_628_OF_628; SOURCE_COMMIT_A97CAEE44D3CB7BF8E7A1178CE51DAD6A72277B3; GROUP3_ALL_SIX_SYMBOLS_AND_UI_REGISTRY_LOCK_REGRESSION_INCLUDED",
         "testedCommit": "a97caee44d3cb7bf8e7a1178ce51dad6a72277b3"
       },
       "syntacticRecognition": {
@@ -1396,8 +1476,11 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
-        "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
+        "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md",
+        "QX/spec/GEOMETRIC-GROUP-3-UI-IMPLEMENTATION-BOUNDARIES-V1-DRAFT.md",
+        "QX/spec/GEOMETRIC-GROUP-3-VALIDATION-2026-11-30.md",
+        "QX/spec/GEOMETRIC-GROUP-3-UI-IMPLEMENTATION-BOUNDARIES-V1-DRAFT.md",
+        "QX/spec/GEOMETRIC-GROUP-3-VALIDATION-2026-11-30.md"
       ]
     },
     {
@@ -5049,65 +5132,32 @@
     }
   ],
   "contractFieldCountDefinition": "Counts the 24 semantic/execution contract fields; excludes symbolId, internalName, and referenceDocuments.",
-  "implementationNotes": "The six approved Group 1 statement forms are mapped by geometric-ast-adapter.js to their approved specialized AST node types under DefinitionDeclaration. The adapter preserves the original parser AST and all source/syntax fields.,Semantic Analyzer applies a uniform QX3028 guard to specialized geometric statements through their GeometricStatement syntaxType, and to GeometricCallExpression values. This blocks unresolved symbols while their semantic contracts remain UNSPECIFIED; it does not implement their semantic behavior.,The focused Node test file test/geometric-ast-adapter.test.js passed 7/7 on Termux with Node.js v24.22.3 at commit 663cfc76efa216cbdd4c30c0a4ac4cddd2e2c3db. This evidence does not establish a full-suite pass, lexer/parser suite pass, successful QIR lowering, or VM/backend execution.,Owner-approved usage-position decision (2026-11-28): ORIGIN, FORM, CORE, SEED, ROOT, and IDENTITY are valid only in statement position and invalid as expressions. This decision does not specify argument count or types, output, body policy, declaration ordering or relations, or execution semantics. Their semantic contracts remain otherwise UNSPECIFIED and QIR lowering remains blocked.,Follow-up Termux verification reported by the owner on 2026-11-28: node --test test/geometric-ast-adapter.test.js passed 8/8 (0 failed; 620.443307 ms), including the new statement-only Group 1 expression rejection test. The terminal excerpt did not include Node.js version or git HEAD, so neither is asserted here. This remains a focused test-file result, not a full-suite or QIR/VM/backend success.,Follow-up Termux verification reported by the owner on 2026-11-28 for Group 2 usage-position enforcement: node --test test/geometric-ast-adapter.test.js passed 9/9 (0 failed; 759.40573 ms). The two preceding node --check commands for semantic-analyzer.js and geometric-ast-adapter.test.js were chained with && and therefore completed successfully before the test command ran. The supplied terminal excerpt did not include Node.js version or git HEAD, so neither is asserted. This is a focused test-file result, not a full-suite or successful QIR/VM/backend result.,Owner-approved argument-shape decision for Group 2 (2026-11-28): DATA(name: Identifier, initialValue: Expression); STORE(target: Identifier, value: Expression); FETCH(reference: Identifier); VALUE(name: Identifier, value: Expression); RECORD(name: Identifier, fields: Expression); COLLECTION(name: Identifier). All arguments are required and arity is exact. RECORD.fields remains a generic Expression because QX V1 has no approved record-field/map literal shape. This decision does not determine value types, name resolution/existence, mutability, storage scope, persistence, collection element schema, record field semantics, output types, body policy, or QIR lowering; those remain UNSPECIFIED.,Group 2 argument-shape enforcement implementation added on 2026-11-28: semantic-analyzer.js checks exact arity and AST node kinds for DATA, STORE, FETCH, VALUE, RECORD, and COLLECTION. Identifier designator positions are syntax-only and are not name-resolved by this guard; Expression positions are traversed by the existing expression analyzer. This was an intermediate state; see the subsequent semantic implementation note and verification evidence.\n2026-11-28: The assistant selected and recorded a conservative Group 2 semantic design at the user's explicit delegation. DATA is mutable; VALUE is immutable; STORE updates only existing mutable DATA/COLLECTION bindings; FETCH reads initialized supported bindings; COLLECTION creates an empty mutable LIST. RECORD remains explicitly deferred because QX V1 has no record literal or RECORD type; it must not be coerced to LIST. These are contract decisions, not implementation claims. Group 2 remains blocked from QIR until symbol-specific analyzer implementation, QIR lowering, runtime support, and tests are completed.,Group 2 semantic analyzer implementation added on 2026-11-28: DATA declares mutable initialized NUM/TXT/BOOL/LIST bindings; STORE updates only existing mutable DATA/COLLECTION bindings with exact type and prohibits implicit module-binding mutation from functions; FETCH resolves supported bindings as typed expressions; COLLECTION declares an initialized mutable LIST. VALUE remains blocked pending immutable QIR/runtime enforcement; RECORD remains deferred. All Group 2 geometric statements reject bodies/alternate branches. This implementation is analyzer-only: no geometric Group 2 QIR lowering, VM execution, or Web Backend support is claimed.\n\nOwner approval and implementation in progress (2026-11-28): RECORD now uses a named-field RecordLiteral `{ field: Expression, ... }`, with unique Identifier keys and non-NULL supported values. RECORD bindings are immutable; FETCH reads the complete record; field selection and field mutation remain unspecified. QIR 1.6 adds RECORD and MAKE_RECORD; VM and Web Runtime implementations and focused regression tests have been added. All new RECORD tests remain pending Termux execution; no test success is claimed here. Earlier statements that RECORD is deferred are historical and superseded by this decision.\n\nGroup 3 first-release contracts for SCREEN/PANEL/BLOCK have been approved. Their QIR 1.7 MAKE_UI_TREE, VM, and Web Runtime implementation is present in source but focused Termux tests have not yet been run; status fields intentionally remain pending verification. WINDOW, BUTTON, and LAYOUT remain deferred.\n\nGroup 3 Termux verification (2026-11-28): On branch `audit/geometric-language-alignment`, commit `ea557ed8639507a2e753be3bfe94ea847c0cbc21`, Node.js `v24.22.3`, the focused nine-file test command passed 184/184 (0 failed; 2006.133229 ms). The eight listed `node --check` commands also completed successfully before the test command. This verifies SCREEN/PANEL/BLOCK implementation through QIR 1.7, VM, Web asset generation, and browser runtime test-harness coverage. It is not a full-suite result or production deployment verification. WINDOW, BUTTON, and LAYOUT remain deferred and unsupported.\n\nOwner-approved Group 4 V1 closure (2026-11-29): The six Group 4 symbols EXECUTE, PROCESS, COMPUTE, TRANSFORM, ACTION, and FINISH have approved V1 contracts and implemented execution paths recorded in this specification. Focused Termux evidence is recorded per symbol: EXECUTE 206/206; PROCESS 214/214; COMPUTE 187/187; ACTION 221/221; FINISH 224/224. TRANSFORM's earlier focused run was 190/191; the failing Browser Runtime fixture was corrected and the targeted regression passed 1/1 on commit 88951687436208ebb37f859535e0a5698a490fa7, but the complete 191-test focused suite was not rerun. Therefore Group 4 V1 is closed by owner approval with that explicit TRANSFORM verification limitation; this does not assert a full-project test pass, completion of all 72 symbols, external production browser testing, merge to main, or deployment.\n\nOwner-approved Group 5 V1 contracts (2026-11-29): IF/ELSE_IF/ELSE form an attached conditional chain with BOOL conditions and required bodies; EQUAL accepts matching NUM/TXT/BOOL only (LIST excluded because QIR V1 VM does not define LIST equality); GREATER/LESS accept matching NUM or TXT operands. Implementation reuses existing BinaryExpression, BINARY, BRANCH, and JUMP paths without a QIR version or opcode change. Source and focused regression tests were added on audit/geometric-language-alignment; tests have not yet been executed, so no verification evidence is recorded.\n\nOwner-approved Group 5 V1 closure (2026-11-29): The six Group 5 symbols IF, ELSE_IF, ELSE, EQUAL, GREATER, and LESS have approved V1 contracts and implementation paths. The owner approved formal closure after the focused ten-file Termux regression run passed 238/238 on Node.js v24.22.3 at commit 03dbabcd05d6d95ebbda0ae67aea4407774fce91. The run covers geometric AST adaptation, semantic validation, QIR lowering, VM and Browser Runtime test-harness behavior, plus shared lexer/parser and prior-group regressions. EQUAL LIST remains unsupported; lexer/parser entries remain PRESENT_NOT_RUNTIME_VERIFIED because this run does not establish independent runtime verification of all geometric symbols; the test run is focused, not the full project suite; no production browser deployment, merge to main, or deployment is claimed.\n\nOwner-approved Group 6 V1 semantic contracts (2026-11-29): LOOP is a condition-controlled BOOL statement; REPEAT evaluates one NUM count once and requires a finite non-negative safe integer at runtime; BREAK and CONTINUE target the nearest LOOP/REPEAT only; geometric RETURN accepts zero arguments only for NULL-returning functions or one compatible value; EXIT terminates the whole program including from nested functions. Existing WHILE and traditional RETURN remain supported. LOOP/REPEAT/BREAK/CONTINUE lower through existing BRANCH/JUMP; RETURN reuses RETURN; EXIT requires QIR 2.0 HALT. Approval of contracts and design does not claim source implementation or test success.\n\nGroup 6 implementation inspection checkpoint (2026-11-29): The source branch already contains specialized AST adaptation, semantic validation, QIR lowering/validation, VM execution, and browser-runtime execution paths for LOOP, REPEAT, BREAK, CONTINUE, RETURN, and EXIT. Inspected source blob SHAs: geometric-ast-adapter.js 6ff8834ba57ccde52575727837fc76fed4bb0eb6; semantic-analyzer.js 1f31087bf4822b7e9d9d7685f9dcb8fd792c5ad3; qir.js 37faaf932df35b2c76fb49410850c00ad37eb66f; vm.js e3aa008b9332fb740ad36aa72021853101748fae; web-backend.js 49e70af9ff1c0c4418d17f0b164c4c3d679e1124. Added focused cross-layer regression file engine/qx-core/test/group-6-loops-flow.test.js; final fixture correction is on commit 97007a9da5bfdda534ab57331c8b6bba3b3f68fa. The test file has not yet been executed. Group 6 implementation statuses therefore mean present in source but pending execution-based verification; no pass count or testedCommit is asserted.\n\nGroup 6 regression extension (2026-11-29): commit 346d18e1c0ac85a0012947c9b601e92376a61c06 adds three focused tests for FINISH inside a LOOP nested in PROCESS, EXIT preservation of prior globals/outputs with suppression of later instructions, and QIR 2.0 enforcement for REPEAT_INIT/HALT. GitHub Actions query returned zero workflow runs and zero check-runs for the commit; project tests have not been executed. Keep Group 6 statuses IMPLEMENTED_PENDING_VERIFICATION / ADDED_NOT_EXECUTED until actual test output is recorded.\n\nGroup 6 fixture correction (2026-11-29): owner-provided Termux output exposed two invalid test fixtures in commit 346d18e1c0ac85a0012947c9b601e92376a61c06. Commit 836164edf0af851fc6c28c609df725ffca86114f corrects them: EXIT test no longer declares a global after EXIT; REPEAT_INIT version test uses a declared NUM counter; HALT version test uses a declared global before EXIT. Tests have not yet been rerun; Group 6 remains pending verification.\n\nGroup 6 follow-up fixes (2026-11-29): owner-provided Termux traces exposed (1) a browser EXIT assertion that incorrectly expected qx-output to contain no nodes, although the runtime adds qx-meta execution metadata; commit 1634cc09123008c6491f086daf40124d8bae032c now asserts no qx-value output. (2) QIR 2.0 globals/DECLARE omitted required mutable fields unless usesImmutable was otherwise enabled; commit 893f80ef8a58eddbb64814979d1b2d3e29582ffd includes REPEAT/EXIT in that schema feature detection. Neither fix has been rerun yet; Group 6 remains pending verification.\nGroup 6 follow-up (2026-11-29): Termux reported 14/15 focused tests passing; the remaining Browser LOOP/REPEAT/BREAK/CONTINUE test triggered QIR_E_UNINITIALIZED_LOAD. The unconditional BREAK in REPEAT leaves its generated advance block unreachable, but that block still contains a counter LOAD. The validator incorrectly treated blocks absent from flow.inStates as having an empty initialization state. Commit bc19716d4accc2654e4eccf62648ef968b2af622 limits uninitialized-load diagnostics to reachable blocks (those with a flow.inStates entry); other QIR checks remain active. Not rerun yet; Group 6 remains PENDING_VERIFICATION.\n\nGroup 1 — Creation & Definition source reconciliation (2026-11-30): All six contracts ⬡ ORIGIN, ⬢ FORM, ◈ CORE, ⬣ SEED, ⬠ ROOT, and ⟐ IDENTITY are implemented in Lexer/Parser/AST/Semantic paths. `creation-definitions.js` emits deterministic `creation_definitions_v2` schema 2.2 metadata; QIR validator accepts this metadata on QIR 2.2–2.4 and rejects malformed metadata. These declarations are compile-time only: no VM or Web runtime execution is designed or claimed. Focused `creation-definitions.test.js` coverage was expanded in commit `78ef77289b01871890e2d320ef8a14616ab757e9`; this new test file version has not yet been executed. Existing QIR V2 tests are present in `qir.test.js`, but no new execution result is inferred. Group 1 remains PARTIAL_PENDING_EXECUTION until the focused and integration regression commands pass on a recorded commit.\nSupplemental Group 1 source checks (2026-11-30): In an isolated JavaScript V8 runtime, the actual `creation-definitions.js` analyzer source (blob `234d91486400d4a9a156d213e4566044c5de8e57`) was invoked against constructed specialized-AST fixtures. One positive fixture passed for complete schema 2.2 metadata, all six declaration kinds, deterministic source ordering, and NFC normalization; three negative fixtures passed for invalid/duplicate FORM fields, unresolved FORM/CORE/ROOT references, and duplicate/invalid IDENTITY rules. The expanded Node test file also passed JavaScript syntax parsing in V8 (8 test declarations). These checks do not execute the Node test runner, Lexer/Parser, or QIR test suite and do not replace the required Termux Node execution.\n\nImplementation-status reconciliation update (2026-12-01): The top-level `status: DRAFT` describes contract approval/completeness only; it is not an implementation-status value and must never be used to classify every symbol as unimplemented. Read each symbol's `implementationStatus` and its recorded evidence. Group 1's earlier PARTIAL_PENDING_EXECUTION note is superseded by the recorded Termux results: creation-definitions focused tests 8/8 and full qx-core suite 633/633 on Node.js v24.22.3; its QIR remains compile-time metadata only, with no VM/Web runtime by design. Group 3's earlier WINDOW/BUTTON/LAYOUT deferred/UNSUPPORTED notes are superseded by the current per-symbol implementationStatus entries and full qx-core suite 628/628 on source commit a97caee44d3cb7bf8e7a1178ce51dad6a72277b3; glyphs, names, grammar, and contracts were not changed by this status reconciliation. Group 12 product-level Web/Android lifecycle evidence is separate from semantic support for BUILD/COMPILE/PACKAGE/RUN/DEPLOY/VERSION, which remain unsupported at the geometric language layer.",
+  "implementationNotes": "The six approved Group 1 statement forms are mapped by geometric-ast-adapter.js to their approved specialized AST node types under DefinitionDeclaration. The adapter preserves the original parser AST and all source/syntax fields.,Semantic Analyzer applies a uniform QX3028 guard to specialized geometric statements through their GeometricStatement syntaxType, and to GeometricCallExpression values. This blocks unresolved symbols while their semantic contracts remain UNSPECIFIED; it does not implement their semantic behavior.,The focused Node test file test/geometric-ast-adapter.test.js passed 7/7 on Termux with Node.js v24.22.3 at commit 663cfc76efa216cbdd4c30c0a4ac4cddd2e2c3db. This evidence does not establish a full-suite pass, lexer/parser suite pass, successful QIR lowering, or VM/backend execution.,Owner-approved usage-position decision (2026-11-28): ORIGIN, FORM, CORE, SEED, ROOT, and IDENTITY are valid only in statement position and invalid as expressions. This decision does not specify argument count or types, output, body policy, declaration ordering or relations, or execution semantics. Their semantic contracts remain otherwise UNSPECIFIED and QIR lowering remains blocked.,Follow-up Termux verification reported by the owner on 2026-11-28: node --test test/geometric-ast-adapter.test.js passed 8/8 (0 failed; 620.443307 ms), including the new statement-only Group 1 expression rejection test. The terminal excerpt did not include Node.js version or git HEAD, so neither is asserted here. This remains a focused test-file result, not a full-suite or QIR/VM/backend success.,Follow-up Termux verification reported by the owner on 2026-11-28 for Group 2 usage-position enforcement: node --test test/geometric-ast-adapter.test.js passed 9/9 (0 failed; 759.40573 ms). The two preceding node --check commands for semantic-analyzer.js and geometric-ast-adapter.test.js were chained with && and therefore completed successfully before the test command ran. The supplied terminal excerpt did not include Node.js version or git HEAD, so neither is asserted. This is a focused test-file result, not a full-suite or successful QIR/VM/backend result.,Owner-approved argument-shape decision for Group 2 (2026-11-28): DATA(name: Identifier, initialValue: Expression); STORE(target: Identifier, value: Expression); FETCH(reference: Identifier); VALUE(name: Identifier, value: Expression); RECORD(name: Identifier, fields: Expression); COLLECTION(name: Identifier). All arguments are required and arity is exact. RECORD.fields remains a generic Expression because QX V1 has no approved record-field/map literal shape. This decision does not determine value types, name resolution/existence, mutability, storage scope, persistence, collection element schema, record field semantics, output types, body policy, or QIR lowering; those remain UNSPECIFIED.,Group 2 argument-shape enforcement implementation added on 2026-11-28: semantic-analyzer.js checks exact arity and AST node kinds for DATA, STORE, FETCH, VALUE, RECORD, and COLLECTION. Identifier designator positions are syntax-only and are not name-resolved by this guard; Expression positions are traversed by the existing expression analyzer. This was an intermediate state; see the subsequent semantic implementation note and verification evidence.\n2026-11-28: The assistant selected and recorded a conservative Group 2 semantic design at the user's explicit delegation. DATA is mutable; VALUE is immutable; STORE updates only existing mutable DATA/COLLECTION bindings; FETCH reads initialized supported bindings; COLLECTION creates an empty mutable LIST. RECORD remains explicitly deferred because QX V1 has no record literal or RECORD type; it must not be coerced to LIST. These are contract decisions, not implementation claims. Group 2 remains blocked from QIR until symbol-specific analyzer implementation, QIR lowering, runtime support, and tests are completed.,Group 2 semantic analyzer implementation added on 2026-11-28: DATA declares mutable initialized NUM/TXT/BOOL/LIST bindings; STORE updates only existing mutable DATA/COLLECTION bindings with exact type and prohibits implicit module-binding mutation from functions; FETCH resolves supported bindings as typed expressions; COLLECTION declares an initialized mutable LIST. VALUE remains blocked pending immutable QIR/runtime enforcement; RECORD remains deferred. All Group 2 geometric statements reject bodies/alternate branches. This implementation is analyzer-only: no geometric Group 2 QIR lowering, VM execution, or Web Backend support is claimed.\n\nOwner approval and implementation in progress (2026-11-28): RECORD now uses a named-field RecordLiteral `{ field: Expression, ... }`, with unique Identifier keys and non-NULL supported values. RECORD bindings are immutable; FETCH reads the complete record; field selection and field mutation remain unspecified. QIR 1.6 adds RECORD and MAKE_RECORD; VM and Web Runtime implementations and focused regression tests have been added. All new RECORD tests remain pending Termux execution; no test success is claimed here. Earlier statements that RECORD is deferred are historical and superseded by this decision.\n\nHistorical Group 3 checkpoint: SCREEN/PANEL/BLOCK contracts and QIR 1.7 implementation were initially verified separately. At that checkpoint WINDOW, BUTTON, and LAYOUT had not yet been implemented; this interim status was superseded by the later approved WINDOW/LAYOUT and BUTTON contracts and the full 628/628 qx-core result.\n\nGroup 3 Termux verification (2026-11-28): On branch `audit/geometric-language-alignment`, commit `ea557ed8639507a2e753be3bfe94ea847c0cbc21`, Node.js `v24.22.3`, the focused nine-file test command passed 184/184 (0 failed; 2006.133229 ms). The eight listed `node --check` commands also completed successfully before the test command. This historical focused run verifies SCREEN/PANEL/BLOCK through QIR 1.7, VM, Web asset generation, and browser runtime test-harness coverage. It was not a full-suite result. The deferred status of WINDOW/BUTTON/LAYOUT at that commit was superseded by their later approved implementation and the full 628/628 qx-core result.\n\nOwner-approved Group 4 V1 closure (2026-11-29): The six Group 4 symbols EXECUTE, PROCESS, COMPUTE, TRANSFORM, ACTION, and FINISH have approved V1 contracts and implemented execution paths recorded in this specification. Focused Termux evidence is recorded per symbol: EXECUTE 206/206; PROCESS 214/214; COMPUTE 187/187; ACTION 221/221; FINISH 224/224. TRANSFORM's earlier focused run was 190/191; the failing Browser Runtime fixture was corrected and the targeted regression passed 1/1 on commit 88951687436208ebb37f859535e0a5698a490fa7, but the complete 191-test focused suite was not rerun. Therefore Group 4 V1 is closed by owner approval with that explicit TRANSFORM verification limitation; this does not assert a full-project test pass, completion of all 72 symbols, external production browser testing, merge to main, or deployment.\n\nOwner-approved Group 5 V1 contracts (2026-11-29): IF/ELSE_IF/ELSE form an attached conditional chain with BOOL conditions and required bodies; EQUAL accepts matching NUM/TXT/BOOL only (LIST excluded because QIR V1 VM does not define LIST equality); GREATER/LESS accept matching NUM or TXT operands. Implementation reuses existing BinaryExpression, BINARY, BRANCH, and JUMP paths without a QIR version or opcode change. Source and focused regression tests were added on audit/geometric-language-alignment; tests have not yet been executed, so no verification evidence is recorded.\n\nOwner-approved Group 5 V1 closure (2026-11-29): The six Group 5 symbols IF, ELSE_IF, ELSE, EQUAL, GREATER, and LESS have approved V1 contracts and implementation paths. The owner approved formal closure after the focused ten-file Termux regression run passed 238/238 on Node.js v24.22.3 at commit 03dbabcd05d6d95ebbda0ae67aea4407774fce91. The run covers geometric AST adaptation, semantic validation, QIR lowering, VM and Browser Runtime test-harness behavior, plus shared lexer/parser and prior-group regressions. EQUAL LIST remains unsupported; lexer/parser entries remain PRESENT_NOT_RUNTIME_VERIFIED because this run does not establish independent runtime verification of all geometric symbols; the test run is focused, not the full project suite; no production browser deployment, merge to main, or deployment is claimed.\n\nOwner-approved Group 6 V1 semantic contracts (2026-11-29): LOOP is a condition-controlled BOOL statement; REPEAT evaluates one NUM count once and requires a finite non-negative safe integer at runtime; BREAK and CONTINUE target the nearest LOOP/REPEAT only; geometric RETURN accepts zero arguments only for NULL-returning functions or one compatible value; EXIT terminates the whole program including from nested functions. Existing WHILE and traditional RETURN remain supported. LOOP/REPEAT/BREAK/CONTINUE lower through existing BRANCH/JUMP; RETURN reuses RETURN; EXIT requires QIR 2.0 HALT. Approval of contracts and design does not claim source implementation or test success.\n\nGroup 6 implementation inspection checkpoint (2026-11-29): The source branch already contains specialized AST adaptation, semantic validation, QIR lowering/validation, VM execution, and browser-runtime execution paths for LOOP, REPEAT, BREAK, CONTINUE, RETURN, and EXIT. Inspected source blob SHAs: geometric-ast-adapter.js 6ff8834ba57ccde52575727837fc76fed4bb0eb6; semantic-analyzer.js 1f31087bf4822b7e9d9d7685f9dcb8fd792c5ad3; qir.js 37faaf932df35b2c76fb49410850c00ad37eb66f; vm.js e3aa008b9332fb740ad36aa72021853101748fae; web-backend.js 49e70af9ff1c0c4418d17f0b164c4c3d679e1124. Added focused cross-layer regression file engine/qx-core/test/group-6-loops-flow.test.js; final fixture correction is on commit 97007a9da5bfdda534ab57331c8b6bba3b3f68fa. The test file has not yet been executed. Group 6 implementation statuses therefore mean present in source but pending execution-based verification; no pass count or testedCommit is asserted.\n\nGroup 6 regression extension (2026-11-29): commit 346d18e1c0ac85a0012947c9b601e92376a61c06 adds three focused tests for FINISH inside a LOOP nested in PROCESS, EXIT preservation of prior globals/outputs with suppression of later instructions, and QIR 2.0 enforcement for REPEAT_INIT/HALT. GitHub Actions query returned zero workflow runs and zero check-runs for the commit; project tests have not been executed. Keep Group 6 statuses IMPLEMENTED_PENDING_VERIFICATION / ADDED_NOT_EXECUTED until actual test output is recorded.\n\nGroup 6 fixture correction (2026-11-29): owner-provided Termux output exposed two invalid test fixtures in commit 346d18e1c0ac85a0012947c9b601e92376a61c06. Commit 836164edf0af851fc6c28c609df725ffca86114f corrects them: EXIT test no longer declares a global after EXIT; REPEAT_INIT version test uses a declared NUM counter; HALT version test uses a declared global before EXIT. Tests have not yet been rerun; Group 6 remains pending verification.\n\nGroup 6 follow-up fixes (2026-11-29): owner-provided Termux traces exposed (1) a browser EXIT assertion that incorrectly expected qx-output to contain no nodes, although the runtime adds qx-meta execution metadata; commit 1634cc09123008c6491f086daf40124d8bae032c now asserts no qx-value output. (2) QIR 2.0 globals/DECLARE omitted required mutable fields unless usesImmutable was otherwise enabled; commit 893f80ef8a58eddbb64814979d1b2d3e29582ffd includes REPEAT/EXIT in that schema feature detection. Neither fix has been rerun yet; Group 6 remains pending verification.\nGroup 6 follow-up (2026-11-29): Termux reported 14/15 focused tests passing; the remaining Browser LOOP/REPEAT/BREAK/CONTINUE test triggered QIR_E_UNINITIALIZED_LOAD. The unconditional BREAK in REPEAT leaves its generated advance block unreachable, but that block still contains a counter LOAD. The validator incorrectly treated blocks absent from flow.inStates as having an empty initialization state. Commit bc19716d4accc2654e4eccf62648ef968b2af622 limits uninitialized-load diagnostics to reachable blocks (those with a flow.inStates entry); other QIR checks remain active. Not rerun yet; Group 6 remains PENDING_VERIFICATION.\n\nGroup 1 — Creation & Definition source reconciliation (2026-11-30): All six contracts ⬡ ORIGIN, ⬢ FORM, ◈ CORE, ⬣ SEED, ⬠ ROOT, and ⟐ IDENTITY are implemented in Lexer/Parser/AST/Semantic paths. `creation-definitions.js` emits deterministic `creation_definitions_v2` schema 2.2 metadata; QIR validator accepts this metadata on QIR 2.2–2.4 and rejects malformed metadata. These declarations are compile-time only: no VM or Web runtime execution is designed or claimed. Focused `creation-definitions.test.js` coverage was expanded in commit `78ef77289b01871890e2d320ef8a14616ab757e9`; this new test file version has not yet been executed. Existing QIR V2 tests are present in `qir.test.js`, but no new execution result is inferred. Group 1 remains PARTIAL_PENDING_EXECUTION until the focused and integration regression commands pass on a recorded commit.\nSupplemental Group 1 source checks (2026-11-30): In an isolated JavaScript V8 runtime, the actual `creation-definitions.js` analyzer source (blob `234d91486400d4a9a156d213e4566044c5de8e57`) was invoked against constructed specialized-AST fixtures. One positive fixture passed for complete schema 2.2 metadata, all six declaration kinds, deterministic source ordering, and NFC normalization; three negative fixtures passed for invalid/duplicate FORM fields, unresolved FORM/CORE/ROOT references, and duplicate/invalid IDENTITY rules. The expanded Node test file also passed JavaScript syntax parsing in V8 (8 test declarations). These checks do not execute the Node test runner, Lexer/Parser, or QIR test suite and do not replace the required Termux Node execution.\n\nImplementation-status reconciliation update (2026-12-01): The top-level `status: DRAFT` describes contract approval/completeness only; it is not an implementation-status value and must never be used to classify every symbol as unimplemented. Read each symbol's `implementationStatus` and its recorded evidence. Group 1's earlier PARTIAL_PENDING_EXECUTION note is superseded by the recorded Termux results: creation-definitions focused tests 8/8 and full qx-core suite 633/633 on Node.js v24.22.3; its QIR remains compile-time metadata only, with no VM/Web runtime by design. Group 3's six symbols SCREEN/PANEL/BLOCK/WINDOW/BUTTON/LAYOUT have approved implementation contracts and verified UI paths. The full qx-core suite passed 628/628 on source commit a97caee44d3cb7bf8e7a1178ce51dad6a72277b3. The older deferred/UNSUPPORTED statements are historical only and are not current constraints; glyphs, names, and Unicode sequences remain unchanged. Group 12 product-level Web/Android lifecycle evidence is separate from semantic support for BUILD/COMPILE/PACKAGE/RUN/DEPLOY/VERSION, which remain unsupported at the geometric language layer.",
   "verificationEvidence": {
-    "scope": "Focused Group 3 SCREEN/PANEL/BLOCK implementation verification across Semantic Analyzer, QIR 1.7, VM, Web asset generation, and browser runtime test harness",
+    "scope": "Complete Group 3 verification for SCREEN, PANEL, BLOCK, WINDOW, BUTTON, and LAYOUT within the full qx-core regression suite",
     "branch": "audit/geometric-language-alignment",
-    "commit": "ea557ed8639507a2e753be3bfe94ea847c0cbc21",
-    "date": "2026-11-28",
-    "environment": "Termux; Node.js v24.22.3",
-    "workingDirectory": "~/ALI-QX-geometric-worktree/engine/qx-core",
+    "commit": "a97caee44d3cb7bf8e7a1178ce51dad6a72277b3",
+    "date": "2026-11-30",
+    "environment": "Termux; Node.js version not captured in the supplied test record",
+    "workingDirectory": "engine/qx-core",
     "commands": [
       {
-        "command": "node --check src/semantic-analyzer.js",
-        "result": "PASS"
-      },
-      {
-        "command": "node --check src/qir.js",
-        "result": "PASS"
-      },
-      {
-        "command": "node --check src/vm.js",
-        "result": "PASS"
-      },
-      {
-        "command": "node --check src/web-backend.js",
-        "result": "PASS"
-      },
-      {
-        "command": "node --check test/semantic-analyzer.test.js",
-        "result": "PASS"
-      },
-      {
-        "command": "node --check test/qir.test.js",
-        "result": "PASS"
-      },
-      {
-        "command": "node --check test/vm.test.js",
-        "result": "PASS"
-      },
-      {
-        "command": "node --check test/web-backend-runtime.test.js",
-        "result": "PASS"
-      },
-      {
-        "command": "node --test test/semantic-analyzer.test.js test/qir.test.js test/vm.test.js test/web-backend.test.js test/web-backend-runtime.test.js test/geometric-symbol-lexer.test.js test/geometric-symbol-parser.test.js test/lexer-parser.test.js test/lexer-parser-boundaries.test.js",
+        "command": "npm test",
         "result": "PASS",
-        "tests": 184,
-        "passed": 184,
+        "tests": 628,
+        "passed": 628,
         "failed": 0,
         "cancelled": 0,
         "skipped": 0,
         "todo": 0,
-        "durationMs": 2006.133229
+        "durationMs": 11258.118646
       }
     ],
-    "includedCoverage": "Approved SCREEN/PANEL/BLOCK contracts; module-level SCREEN uniqueness and placement; nested PANEL/BLOCK rules and unique host IDs; TXT expression enforcement; deferred WINDOW/BUTTON/LAYOUT rejection; QIR 1.7 MAKE_UI_TREE validation and backward compatibility; VM execution; Web asset generation and browser runtime test-harness execution; lexer/parser boundaries.",
+    "includedCoverage": "All six Group 3 symbols; WINDOW/LAYOUT static UI components; BUTTON native renderer and EVENT/TRIGGER dispatch; UI Registry 1.2.0/1.3.0 and deterministic UI lock regressions; full qx-core regression suite.",
     "limitations": [
-      "This is a focused nine-file test run, not the complete project test suite.",
-      "Browser runtime execution is established only within the repository test harness; no external production deployment/browser test is claimed.",
-      "WINDOW, BUTTON, and LAYOUT remain deferred and unsupported in this release.",
-      "The result does not establish completion of all 72 geometric symbols or the full QX implementation."
+      "This is a full qx-core test-suite result on the recorded source commit, not a production deployment or external browser test.",
+      "The Node.js version was not captured in the supplied test record.",
+      "The result is historical and does not claim a new test run on the current main HEAD."
     ]
   },
   "verificationEvidenceHistory": [
@@ -5412,7 +5462,7 @@
       ]
     },
     {
-      "scope": "Focused Group 3 SCREEN/PANEL/BLOCK implementation verification across Semantic Analyzer, QIR 1.7, VM, Web asset generation, and browser runtime test harness",
+      "scope": "Historical focused Group 3 SCREEN/PANEL/BLOCK verification before WINDOW/LAYOUT/BUTTON implementation",
       "branch": "audit/geometric-language-alignment",
       "commit": "ea557ed8639507a2e753be3bfe94ea847c0cbc21",
       "date": "2026-11-28",
@@ -5463,11 +5513,11 @@
           "durationMs": 2006.133229
         }
       ],
-      "includedCoverage": "Approved SCREEN/PANEL/BLOCK contracts; module-level SCREEN uniqueness and placement; nested PANEL/BLOCK rules and unique host IDs; TXT expression enforcement; deferred WINDOW/BUTTON/LAYOUT rejection; QIR 1.7 MAKE_UI_TREE validation and backward compatibility; VM execution; Web asset generation and browser runtime test-harness execution; lexer/parser boundaries.",
+      "includedCoverage": "Approved SCREEN/PANEL/BLOCK contracts; module-level SCREEN uniqueness and placement; nested PANEL/BLOCK rules and unique host IDs; TXT expression enforcement; historical rejection of WINDOW/BUTTON/LAYOUT at that earlier implementation checkpoint; QIR 1.7 MAKE_UI_TREE validation and backward compatibility; VM execution; Web asset generation and browser runtime test-harness execution; lexer/parser boundaries.",
       "limitations": [
         "This is a focused nine-file test run, not the complete project test suite.",
         "Browser runtime execution is established only within the repository test harness; no external production deployment/browser test is claimed.",
-        "WINDOW, BUTTON, and LAYOUT remain deferred and unsupported in this release.",
+        "At this historical commit WINDOW, BUTTON, and LAYOUT were not yet implemented; that checkpoint was superseded by their later approved contracts and the full 628/628 result on a97caee.",
         "The result does not establish completion of all 72 geometric symbols or the full QX implementation."
       ]
     },
