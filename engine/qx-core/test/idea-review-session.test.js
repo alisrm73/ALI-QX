@@ -23,6 +23,7 @@ function packageFor(source = idea) {
     project: {
       schemaVersion: "1.0.0",
       projectId: "community-site",
+      target: "web",
       status: "ready_for_review",
       requirements: ["Visitors can read community news"],
       approval: null
