@@ -8,7 +8,7 @@
 - **Reconciliation date:** 2026-12-01.
 - **Scope:** all 72 symbols across 12 groups. Documentation/status reconciliation only.
 
-> This reconciliation changes implementation-status records only. It does not change glyphs, Unicode sequences, constitutional names/functions, grammar, signatures, QIR schemas, source implementation, or runtime behavior. The contract document remains `DRAFT` because several constitutional contract fields remain `UNSPECIFIED`; a status reconciliation is not contract approval.
+> Historical scope note: the original matrix reconciliation was an implementation-status inventory and did not change glyphs, Unicode sequences, constitutional names/functions, grammar, signatures, QIR schemas, source implementation, or runtime behavior. Group 11's approved contracts and implementation evidence are now recorded separately; the contract JSON remains `DRAFT` only because unresolved fields elsewhere in the 72-symbol inventory still require their own contract-approval work.
 
 ## Status rules
 
