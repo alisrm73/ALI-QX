@@ -1,0 +1,418 @@
+import {
+  authorizeProjectRepair,
+  createProjectDiagnostic,
+  createProjectRepairApprovalChallenge,
+  createProjectRepairProposal,
+  executeProjectRepair,
+  runProjectSmartTestRunner,
+  serializeProjectRepairApprovalChallenge,
+  assertProjectApproved
+} from "../../../engine/qx-core/src/index.js";
+
+const SERVER_NAME = "ali-qx-mcp-bridge";
+const SERVER_VERSION = "0.1.0";
+const MAX_TOOL_INPUT_BYTES = 2 * 1024 * 1024;
+const MAX_PROVIDERS = 32;
+const MAX_PROJECTS = 200;
+const MAX_CHANGES = 20;
+const MAX_CHANGE_BYTES = 10 * 1024 * 1024;
+
+const TOOL_DEFINITIONS = Object.freeze([
+  {
+    name: "qx_environment_list",
+    description: "List registered optional environment providers and their declared capabilities.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false }
+  },
+  {
+    name: "qx_project_list",
+    description: "List projects exposed by one explicitly selected environment provider.",
+    inputSchema: {
+      type: "object",
+      properties: { providerId: { type: "string", minLength: 1, maxLength: 80 } },
+      required: ["providerId"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "qx_project_select",
+    description: "Select one project through an explicitly named environment provider.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        providerId: { type: "string", minLength: 1, maxLength: 80 },
+        projectId: { type: "string", minLength: 1, maxLength: 128 }
+      },
+      required: ["providerId", "projectId"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "qx_project_diagnose",
+    description: "Normalize an existing QX error into a bounded evidence-based project diagnostic; does not scan or change files.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        message: { type: "string", minLength: 1, maxLength: 4000 },
+        errorName: { type: "string", maxLength: 120 },
+        code: { type: "string", maxLength: 120 },
+        phase: { type: "string", enum: ["lexer","parser","semantic","qir","vm","web_backend","integration","test","workspace","build","unknown"] },
+        source: { type: "string", minLength: 1, maxLength: 120 },
+        certainty: { type: "string", enum: ["confirmed","potential","insufficient_information"] },
+        severity: { type: "string", enum: ["error","warning","info"] },
+        filePath: { type: "string", maxLength: 1024 },
+        artifactId: { type: "string", maxLength: 128 }
+      },
+      required: ["message","phase","source","certainty"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "qx_repair_propose",
+    description: "Create a review-only QX repair proposal for the currently selected approved project. Never writes files.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        diagnostic: { type: "object" },
+        basis: { type: "string", minLength: 1, maxLength: 1500 },
+        risk: { type: "string", enum: ["low","medium","high"] },
+        changes: {
+          type: "array", minItems: 1, maxItems: 20,
+          items: {
+            type: "object",
+            properties: {
+              filePath: { type: "string", minLength: 1, maxLength: 1024 },
+              scope: { type: "string", minLength: 1, maxLength: 500 },
+              rationale: { type: "string", minLength: 1, maxLength: 1000 },
+              lineRange: {
+                type: "object",
+                properties: {
+                  startLine: { type: "integer", minimum: 1 },
+                  endLine: { type: "integer", minimum: 1 }
+                },
+                required: ["startLine","endLine"],
+                additionalProperties: false
+              }
+            },
+            required: ["filePath","scope","rationale"],
+            additionalProperties: false
+          }
+        },
+        tests: {
+          type: "array", minItems: 1, maxItems: 30,
+          items: {
+            type: "object",
+            properties: {
+              name: { type: "string", minLength: 1, maxLength: 160 },
+              purpose: { type: "string", minLength: 1, maxLength: 1000 }
+            },
+            required: ["name","purpose"],
+            additionalProperties: false
+          }
+        }
+      },
+      required: ["diagnostic","basis","changes","tests"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "qx_smart_test",
+    description: "Run the existing QX smart test runner using trusted test executors supplied by the selected environment provider.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        scope: { type: "string", enum: ["all","affected"] },
+        fileDigests: { type: "object", additionalProperties: { type: "string" } },
+        timeoutMs: { type: "integer", minimum: 1, maximum: 300000 }
+      },
+      additionalProperties: false
+    }
+  },
+  {
+    name: "qx_repair_execute",
+    description: "Request trusted-host human approval for the exact proposed changes, then authorize and execute once through QX Core. Fails closed if no trusted approval host is configured.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        proposal: { type: "object" },
+        changes: {
+          type: "array", minItems: 1, maxItems: 20,
+          items: {
+            type: "object",
+            properties: {
+              relativePath: { type: "string", minLength: 1, maxLength: 1024 },
+              mode: { type: "string", enum: ["create","replace"] },
+              content: { type: "string" },
+              expectedContentDigest: { type: ["string","null"] }
+            },
+            required: ["relativePath","mode","content","expectedContentDigest"],
+            additionalProperties: false
+          }
+        }
+      },
+      required: ["proposal","changes"],
+      additionalProperties: false
+    }
+  }
+]);
+
+function fail(code, message) {
+  const error = new Error(message);
+  error.code = code;
+  throw error;
+}
+
+function isPlainObject(value) {
+  return value !== null && typeof value === "object" &&
+    !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype;
+}
+
+function boundedText(value, field, max = 1000) {
+  if (typeof value !== "string" || value.trim().length === 0 || value.length > max) {
+    fail("QX_MCP_INPUT_INVALID", field + " must be a non-empty string of at most " + max + " characters");
+  }
+  return value.trim();
+}
+
+function safeJsonSize(value) {
+  let encoded;
+  try { encoded = JSON.stringify(value); } catch { fail("QX_MCP_INPUT_INVALID", "Tool arguments must be JSON data"); }
+  if (Buffer.byteLength(encoded, "utf8") > MAX_TOOL_INPUT_BYTES) {
+    fail("QX_MCP_INPUT_TOO_LARGE", "Tool arguments exceed the 2 MiB limit");
+  }
+}
+
+function normalizeProvider(provider) {
+  if (!isPlainObject(provider) ||
+      typeof provider.id !== "string" || !/^[a-z][a-z0-9._-]{0,79}$/.test(provider.id) ||
+      typeof provider.name !== "string" || provider.name.length < 1 || provider.name.length > 120 ||
+      !Array.isArray(provider.capabilities) || provider.capabilities.length > 32 ||
+      provider.capabilities.some(item => typeof item !== "string" || !/^[a-z][a-z0-9._-]{0,63}$/.test(item)) ||
+      new Set(provider.capabilities).size !== provider.capabilities.length ||
+      typeof provider.listProjects !== "function" ||
+      typeof provider.openProject !== "function") {
+    fail("QX_MCP_PROVIDER_INVALID", "Each environment provider must declare an id, name, capabilities, listProjects, and openProject");
+  }
+  return Object.freeze({
+    id: provider.id,
+    name: provider.name,
+    capabilities: Object.freeze([...provider.capabilities]),
+    listProjects: provider.listProjects,
+    openProject: provider.openProject
+  });
+}
+
+function result(value) {
+  return {
+    content: [{ type: "text", text: JSON.stringify(value) }],
+    structuredContent: value,
+    isError: false
+  };
+}
+
+function toolError(error) {
+  return {
+    content: [{ type: "text", text: JSON.stringify({
+      code: typeof error?.code === "string" ? error.code : "QX_MCP_TOOL_FAILED",
+      message: typeof error?.message === "string" ? error.message.slice(0, 1000) : "MCP tool failed"
+    }) }],
+    isError: true
+  };
+}
+
+export function createQXMCPServer({ providers = [], approvalHost = null } = {}) {
+  if (!Array.isArray(providers) || providers.length > MAX_PROVIDERS) {
+    fail("QX_MCP_PROVIDER_INVALID", "providers must be an array of at most " + MAX_PROVIDERS + " entries");
+  }
+  const normalized = providers.map(normalizeProvider);
+  if (new Set(normalized.map(provider => provider.id)).size !== normalized.length) {
+    fail("QX_MCP_PROVIDER_INVALID", "Environment provider identifiers must be unique");
+  }
+  if (approvalHost !== null && typeof approvalHost !== "function") {
+    fail("QX_MCP_APPROVAL_HOST_INVALID", "approvalHost must be a trusted host callback");
+  }
+
+  const providerMap = new Map(normalized.map(provider => [provider.id, provider]));
+  let selected = null;
+
+  async function callTool(name, args = {}) {
+    if (!isPlainObject(args)) fail("QX_MCP_INPUT_INVALID", "Tool arguments must be a JSON object");
+    safeJsonSize(args);
+
+    if (name === "qx_environment_list") {
+      return result(normalized.map(({ id, name, capabilities }) => ({ id, name, capabilities })));
+    }
+
+    if (name === "qx_project_list") {
+      const provider = providerMap.get(boundedText(args.providerId, "providerId", 80));
+      if (!provider) fail("QX_MCP_PROVIDER_NOT_FOUND", "The requested environment provider is not registered");
+      const projects = await provider.listProjects();
+      if (!Array.isArray(projects) || projects.length > MAX_PROJECTS) {
+        fail("QX_MCP_PROVIDER_RESULT_INVALID", "Environment provider returned an invalid project list");
+      }
+      const safeProjects = projects.map(item => {
+        if (!isPlainObject(item) || typeof item.projectId !== "string" ||
+            item.projectId.length < 1 || item.projectId.length > 128 ||
+            (item.title !== undefined && (typeof item.title !== "string" || item.title.length > 200))) {
+          fail("QX_MCP_PROVIDER_RESULT_INVALID", "Environment provider returned malformed project metadata");
+        }
+        return { projectId: item.projectId, title: item.title ?? null };
+      });
+      return result(safeProjects);
+    }
+
+    if (name === "qx_project_select") {
+      const providerId = boundedText(args.providerId, "providerId", 80);
+      const projectId = boundedText(args.projectId, "projectId", 128);
+      const provider = providerMap.get(providerId);
+      if (!provider) fail("QX_MCP_PROVIDER_NOT_FOUND", "The requested environment provider is not registered");
+      const context = await provider.openProject(projectId);
+      if (!isPlainObject(context) || !context.project) {
+        fail("QX_MCP_PROVIDER_RESULT_INVALID", "Environment provider did not return a QX project context");
+      }
+      assertProjectApproved(context.project, { expectedDigest: context.project.digest });
+      if (context.project.projectId !== projectId) {
+        fail("QX_MCP_PROJECT_MISMATCH", "Environment provider opened a different project than requested");
+      }
+      selected = Object.freeze({ provider, context });
+      return result({
+        providerId,
+        projectId,
+        projectDigest: context.project.digest,
+        revision: context.project.revision,
+        target: context.project.target,
+        capabilities: provider.capabilities
+      });
+    }
+
+    if (name === "qx_project_diagnose") {
+      const message = boundedText(args.message, "message", 4000);
+      const diagnostic = createProjectDiagnostic({
+        error: {
+          name: args.errorName ?? "Error",
+          code: args.code ?? null,
+          message
+        },
+        phase: args.phase,
+        source: args.source,
+        certainty: args.certainty,
+        severity: args.severity ?? "error",
+        filePath: args.filePath,
+        artifactId: args.artifactId
+      });
+      return result(diagnostic);
+    }
+
+    if (name === "qx_repair_propose") {
+      if (!selected) fail("QX_MCP_PROJECT_NOT_SELECTED", "Select an approved project before creating a repair proposal");
+      const proposal = createProjectRepairProposal({
+        diagnostic: args.diagnostic,
+        projectDigest: selected.context.project.digest,
+        basis: args.basis,
+        risk: args.risk ?? "medium",
+        changes: args.changes,
+        tests: args.tests
+      });
+      return result(proposal);
+    }
+
+    if (name === "qx_smart_test") {
+      if (!selected) fail("QX_MCP_PROJECT_NOT_SELECTED", "Select an approved project before running tests");
+      const context = selected.context;
+      if (!context.buildPlan || !Array.isArray(context.testCases) ||
+          !Array.isArray(context.testCapabilities) || !isPlainObject(context.testExecutors)) {
+        fail("QX_MCP_TEST_CONTEXT_UNAVAILABLE",
+          "Selected environment has not supplied a trusted build plan, test cases, capabilities, and executors");
+      }
+      const report = await runProjectSmartTestRunner(context.project, context.buildPlan, {
+        expectedProjectDigest: context.project.digest,
+        testCases: context.testCases,
+        capabilities: context.testCapabilities,
+        executors: context.testExecutors,
+        fileDigests: args.fileDigests ?? {},
+        scope: args.scope ?? "all",
+        timeoutMs: args.timeoutMs ?? 30000
+      });
+      return result(report);
+    }
+
+    if (name === "qx_repair_execute") {
+      if (!selected) fail("QX_MCP_PROJECT_NOT_SELECTED", "Select an approved project before requesting a repair");
+      if (typeof approvalHost !== "function") {
+        fail("QX_MCP_TRUSTED_APPROVAL_HOST_REQUIRED",
+          "Repair execution is disabled because no trusted human-approval host is connected");
+      }
+      const context = selected.context;
+      if (!context.workspace) {
+        fail("QX_MCP_WORKSPACE_UNAVAILABLE", "The selected provider does not expose a QX Workspace for authorized repair");
+      }
+      if (!isPlainObject(args.proposal) || !Array.isArray(args.changes) ||
+          args.changes.length < 1 || args.changes.length > MAX_CHANGES) {
+        fail("QX_MCP_INPUT_INVALID", "A repair proposal and 1–20 exact changes are required");
+      }
+      let totalBytes = 0;
+      for (const change of args.changes) {
+        if (!isPlainObject(change) || typeof change.content !== "string") {
+          fail("QX_MCP_INPUT_INVALID", "Each repair change must include exact UTF-8 content");
+        }
+        totalBytes += Buffer.byteLength(change.content, "utf8");
+        if (Buffer.byteLength(change.content, "utf8") > MAX_CHANGE_BYTES ||
+            totalBytes > 20 * 1024 * 1024) {
+          fail("QX_MCP_INPUT_TOO_LARGE", "Repair content exceeds QX authorization limits");
+        }
+      }
+      const challenge = createProjectRepairApprovalChallenge({
+        project: context.project,
+        expectedProjectDigest: context.project.digest,
+        proposal: args.proposal,
+        changes: args.changes
+      });
+      const serializedChallenge = serializeProjectRepairApprovalChallenge(challenge);
+      const approvalResult = await approvalHost(Object.freeze({
+        providerId: selected.provider.id,
+        project: Object.freeze({
+          projectId: context.project.projectId,
+          title: context.project.title,
+          digest: context.project.digest
+        }),
+        proposal: args.proposal,
+        changes: args.changes,
+        challenge,
+        serializedChallenge
+      }));
+      if (!isPlainObject(approvalResult) || approvalResult.approved !== true ||
+          typeof approvalResult.signature !== "string") {
+        return result({ status: "approval_declined_or_unavailable", writes: [] });
+      }
+      const authorization = authorizeProjectRepair({
+        project: context.project,
+        expectedProjectDigest: context.project.digest,
+        proposal: args.proposal,
+        changes: args.changes,
+        approval: { challenge, signature: approvalResult.signature }
+      });
+      const report = await executeProjectRepair({
+        authorization,
+        workspace: context.workspace,
+        project: context.project,
+        expectedProjectDigest: context.project.digest
+      });
+      return result(report);
+    }
+
+    fail("QX_MCP_TOOL_NOT_FOUND", "Unknown QX MCP tool: " + String(name).slice(0, 120));
+  }
+
+  return Object.freeze({
+    name: SERVER_NAME,
+    version: SERVER_VERSION,
+    tools: TOOL_DEFINITIONS,
+    async callTool(name, args) {
+      try { return await callTool(name, args); }
+      catch (error) { return toolError(error); }
+    },
+    listTools() { return TOOL_DEFINITIONS; },
+    listEnvironments() {
+      return normalized.map(({ id, name, capabilities }) => ({ id, name, capabilities }));
+    }
+  });
+}
