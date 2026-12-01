@@ -1,6 +1,6 @@
 # Group 9 — Input & Output Implementation Contract
 
-**Status:** Implementation contract for the approved Group 9 signatures and host boundaries. This document does not modify the constitutional symbol registry or fill its `UNSPECIFIED` fields.
+**Status:** Implementation contract for the approved Group 9 signatures and host boundaries. This document preserves the constitutional symbol registry and defines the approved Group 9 signatures and host boundaries; the six Group 9 contract records in `GEOMETRIC-SYMBOL-CONTRACTS-V1.json` are reconciled to this implementation contract in the 2026-12-01 documentation closeout.
 
 ## 1. Approved symbols and signatures
 
@@ -58,7 +58,7 @@ Every instruction must have an exact operation-specific operand schema, valid va
 
 ## 6. Non-goals and compatibility
 
-- No changes to the 72 constitutional glyphs, Unicode sequences, names, group membership, or the Group 9 `UNSPECIFIED` fields in `GEOMETRIC-SYMBOL-CONTRACTS-V1.json`.
+- No changes to the 72 constitutional glyphs, Unicode sequences, names, or group membership. The JSON implementation/contract records are maintained separately and must match this approved Group 9 contract.
 - No new fifth base library group.
 - No changes to Groups 1–8 semantics or metadata.
 - No stdin, filesystem access, implicit network access, persistent browser storage, or implicit permission grants.
