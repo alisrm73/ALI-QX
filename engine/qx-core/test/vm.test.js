@@ -547,3 +547,51 @@ test("propagates language errors from called functions to the nearest EXCEPTION 
   ].join("\n"));
   assert.deepEqual(runQIR(module).outputs.map(item => item.value), ["caught nested"]);
 });
+
+
+test("executes a Group 12 lifecycle plan only through the trusted asynchronous VM host", async () => {
+  const module = compile([
+    "⬢⃝()",
+    "⬟()",
+    "⬤()",
+    "⬣⃝()",
+    "⬦()",
+    "⬥()"
+  ].join("\\n"));
+  let hostCalls = 0;
+  const host = {
+    async execute(request) {
+      hostCalls++;
+      assert.deepEqual(request.phases, [
+        "compile", "build", "run", "package", "version", "deploy"
+      ]);
+      assert.equal(request.locations.length, 6);
+      assert.equal(Object.isFrozen(request), true);
+      assert.equal(Object.isFrozen(request.phases), true);
+      await Promise.resolve();
+      return { status: "completed", completedPhases: [...request.phases] };
+    }
+  };
+
+  assert.throws(() => runQIR(module, { projectLifecycleHost: host }),
+    error => error instanceof QXVMError && error.code === "QX_VM_ASYNC_REQUIRED");
+  assert.equal(hostCalls, 0);
+
+  await assert.rejects(runQIRAsync(module),
+    error => error instanceof QXVMError && error.code === "QX_VM_PROJECT_LIFECYCLE_UNAVAILABLE");
+  assert.equal(hostCalls, 0);
+
+  const result = await runQIRAsync(module, { projectLifecycleHost: host });
+  assert.equal(hostCalls, 1);
+  assert.deepEqual(result.projectLifecycle.completedPhases, [
+    "compile", "build", "run", "package", "version", "deploy"
+  ]);
+  assert.equal(Object.isFrozen(result.projectLifecycle), true);
+  assert.equal(Object.isFrozen(result.projectLifecycle.completedPhases), true);
+});
+
+test("allows the trusted build adapter to run the already-planned QIR without recursive lifecycle dispatch", () => {
+  const module = compile(["⬢⃝()", "⬟()", "⬤()", "⬣⃝()", "⬦()", "⬥()"].join("\\n"));
+  const result = runQIR(module, { skipProjectLifecycle: true });
+  assert.equal(result.projectLifecycle, undefined);
+});
