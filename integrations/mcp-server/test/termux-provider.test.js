@@ -243,7 +243,7 @@ test("Termux registration serializes concurrent writes at the 200-project limit"
     assert.ok(rejected);
     assert.equal(rejected.reason.code, "QX_TERMUX_REGISTRATION_BUSY");
     const records = (await (await import("node:fs/promises")).readdir(root))
-      .filter(name => /^[a-f0-9]{64}\\.json$/.test(name));
+      .filter(name => /^[a-f0-9]{64}\.json$/.test(name));
     assert.equal(records.length, 200);
   } finally {
     await rm(root, { recursive: true, force: true });
