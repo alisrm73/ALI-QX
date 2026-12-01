@@ -557,7 +557,7 @@ test("executes a Group 12 lifecycle plan only through the trusted asynchronous V
     "⬣⃝()",
     "⬦()",
     "⬥()"
-  ].join("\\n"));
+  ].join("\n"));
   let hostCalls = 0;
   const host = {
     async execute(request) {
@@ -591,7 +591,7 @@ test("executes a Group 12 lifecycle plan only through the trusted asynchronous V
 });
 
 test("allows the trusted build adapter to run the already-planned QIR without recursive lifecycle dispatch", () => {
-  const module = compile(["⬢⃝()", "⬟()", "⬤()", "⬣⃝()", "⬦()", "⬥()"].join("\\n"));
+  const module = compile(["⬢⃝()", "⬟()", "⬤()", "⬣⃝()", "⬦()", "⬥()"].join("\n"));
   const result = runQIR(module, { skipProjectLifecycle: true });
   assert.equal(result.projectLifecycle, undefined);
 });
