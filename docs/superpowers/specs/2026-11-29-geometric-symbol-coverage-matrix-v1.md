@@ -6,7 +6,7 @@
 - **Registry:** `engine/qx-core/src/geometric-symbols.js`
 - **Detailed contract source:** `QX/spec/GEOMETRIC-SYMBOL-CONTRACTS-V1.json`
 - **Reconciliation date:** 2026-12-01.
-- **Scope:** all 72 symbols across 12 groups. Documentation/status reconciliation only.
+- **Scope:** all 72 symbols across 12 groups. This matrix records implementation status; Group 11's previously approved contract fields and evidence are reconciled in the dedicated Group 11 records. No glyph, constitutional signature, Grammar V1, source implementation, or runtime redesign.
 
 > Historical scope note: the original matrix reconciliation was an implementation-status inventory and did not change glyphs, Unicode sequences, constitutional names/functions, grammar, signatures, QIR schemas, source implementation, or runtime behavior. Group 11's approved contracts and implementation evidence are now recorded separately; the contract JSON remains `DRAFT` only because unresolved fields elsewhere in the 72-symbol inventory still require their own contract-approval work.
 
