@@ -177,7 +177,7 @@ User / QX Studio (واجهة مستقلة)
 | 8 | Security & Permissions: `⛨ SECURITY`, `⛉ AUTH`, `⛊ PERMISSION`, `⛋ ACCESS`, `⛌ ENCRYPT`, `⛍ VALIDATE` | تصريحات metadata والتحقق موجودة؛ لا authentication/authorization enforcement ولا encryption runtime ولا runtime data validation. | لا تسويق metadata على أنها حماية تنفيذية. أي enforcement لاحق يحتاج عقداً منفصلاً ونموذج تهديد واختبارات. |
 | 9 | Input & Output: `⊞ INPUT`, `⊟ OUTPUT`, `⊠ READ`, `⊡ WRITE`, `⊢ DISPLAY`, `⊣ RECEIVE` | مسار IO_CALL في QIR 2.3 وتنفيذ VM/Browser وقراءة/كتابة محلية موجود ضمن حدود host المصرح. RECEIVE غير المدعوم يُرفض في المسار الثابت. | الحفاظ على صلاحيات host والحدود؛ لا ادعاء بوجود وصول غير محدود للنظام أو الشبكة. |
 | 10 | Calls & Components: `⌘ CALL`, `⌬ MODULE`, `⌭ COMPONENT`, `⌮ FUNCTION`, `⌯ EVENT`, `⌰ TRIGGER` | **IMPLEMENTED — VERIFIED ضمن حدود كل رمز:** CALL/FUNCTION تنفيذ typed في QIR/VM/Web؛ MODULE/COMPONENT semantic metadata فقط دون QIR lowering؛ EVENT metadata في QIR 2.4؛ TRIGGER dispatch متزامن وصريح عبر host API. Full suite **633/633** على source HEAD `73e3fee7b21d7727385f83b3fc34e23326e3da30`، Termux Node `v24.22.3`. | تمت مزامنة العقود الستة مع التنفيذ والأدلة؛ الحفاظ على declaration-only للـMODULE/COMPONENT/EVENT وعلى trusted-host dispatch لـTRIGGER. لا cross-module loader أو autonomous event sources. |
-| 11 | Errors & Diagnostics: `⚠ WARNING`, `⛔ ERROR`, `⛑ RECOVER`, `⛒ DEBUG`, `⛓️‍💥 EXCEPTION`, `⛕ LOG` | منفذة عبر Parser/AST/Semantic/QIR 2.5/VM/Web؛ Group 11 مغلقة ومتحقق منها على commit `327950fb5fecb3f0e194a3fe0b011b75e28185cd` مع full suite بنتيجة 642/642. | الحفاظ على حدود الاستثناءات والسجلات الآمنة وتوافق QIR؛ لا إعادة فتح المجموعة دون خلل مثبت أو قرار مالك. |
+| 11 | Errors & Diagnostics: `⚠ WARNING`, `⛔ ERROR`, `⛑ RECOVER`, `⛒ DEBUG`, `⛓️‍💥 EXCEPTION`, `⛕ LOG` | **IMPLEMENTED — VERIFIED — MERGED** عبر Parser/AST/Semantic/QIR 2.5/VM/Web؛ source commit المختبر `327950fb5fecb3f0e194a3fe0b011b75e28185cd`، full suite 642/642 على Termux/Android وNode `v24.22.3`، مدة `10626.156262 ms`. PR #87 دُمج بCommit `0506f32a198c63e569a2c4e3bd6baf0c0358a946`. | الحفاظ على أقرب EXCEPTION handler، وفصل أخطاء اللغة عن أخطاء المضيف/VM؛ LOG لا يملك تنقيحاً تلقائياً لمحتوى الأسرار. لا إعادة فتح المجموعة دون خلل مثبت أو قرار مالك. |
 | 12 | Build & Runtime: `⬟ BUILD`, `⬢⃝ COMPILE`, `⬣⃝ PACKAGE`, `⬤ RUN`, `⬥ DEPLOY`, `⬦ VERSION` | دورة بناء المنتج على مستوى Web وAndroid موجودة؛ Android Backend وGradle project generator ودليل APK Debug موجودة ومثبتة باختبارات مستقلة. هذا لا يعني أن الرموز الهندسية الستة نفسها مدعومة دلالياً في Semantic/QIR؛ تبقى غير منفذة كلغة حتى تنفيذ عقودها وربطها. | الحفاظ على مسار Web/Android القائم، ثم تصميم وتنفيذ تكامل الرموز اللغوية الستة مع Target Build Planner والـbackends، مع صلاحيات تنفيذ وتوقيع ونشر محكومة. |
 
 ### 4.1 قواعد إغلاق أي رمز
@@ -196,7 +196,7 @@ User / QX Studio (واجهة مستقلة)
 
 ### 4.2 الفجوة التوثيقية المعروفة
 
-`QX/spec/GEOMETRIC-SYMBOL-CONTRACTS-V1.json` ما زال `1.0-draft / DRAFT` ويحتوي حالات قديمة لا تطابق التنفيذ الحالي، خصوصاً في المجموعات 1 و3 و7–10. لا يُستخدم هذا الملف حالياً كدليل موثوق على حالة التنفيذ. يُعاد توحيده في مرحلة موثقة بعد مطابقة كل رمز بالمصدر والاختبار؛ لا تُغيّر حالة رمز اعتماداً على التخمين.
+`QX/spec/GEOMETRIC-SYMBOL-CONTRACTS-V1.json` كان تاريخياً غير متزامن مع التنفيذ. تمت مواءمة العقود والأدلة للمجموعات 1–11 وفق حالة كل رمز؛ وتبقى حالة الملف العليا `DRAFT` بسبب حقول/قرارات عقدية أخرى لم تُحسم على مستوى الأبجدية كلها. لا تُقرأ `DRAFT` كحكم بأن الرموز غير منفذة؛ تُقرأ حالة كل رمز من `implementationStatus` مع عقده ودليله.
 
 ---
 
@@ -227,7 +227,7 @@ User / QX Studio (واجهة مستقلة)
 
 - **بند المنتج 13** هو Project Diagnostics/Repair على مستوى إدارة المشروع.
 - **مجموعة اللغة 11** هي رموز WARNING/ERROR/RECOVER/DEBUG/EXCEPTION/LOG داخل لغة QX.
-- وجود `project-diagnostics.js` لا يثبت تنفيذ Group 11.
+- وجود `project-diagnostics.js` وحده لا يثبت تنفيذ Group 11؛ تنفيذ الرموز اللغوية الستة مثبت مستقلاً عبر Parser/AST/Semantic/QIR 2.5/VM/Web وسجل الأدلة `QX/spec/IMPLEMENTATION-EVIDENCE-GROUP-11-ERRORS-DIAGNOSTICS-V1.md`.
 
 وبالمثل:
 
@@ -288,16 +288,16 @@ User / QX Studio (واجهة مستقلة)
 
 **بوابة الخروج:** العقود والسجل متطابقة مع التنفيذ، والفجوات المفتوحة معروفة ومختبرة.
 
-### المرحلة 3 — تنفيذ Group 11: Errors & Diagnostics
+### المرحلة 3 — تنفيذ Group 11: Errors & Diagnostics — مكتملة
 
-- اعتماد معنى وتوقيع وسياق كل رمز من الستة.
-- تحديد source locations وشدة الخطأ وانتشاره.
-- تحديد حدود RECOVER: ما يمكن استعادته وما يجب أن يوقف التنفيذ.
-- فصل DEBUG عن LOG، ومنع تسريب الأسرار أو البيانات الحساسة في السجلات.
-- تنفيذ AST/Semantic/QIR/VM/Web behavior.
-- اختبارات إيجابية وسلبية وتداخل واستثناءات وأخطاء متداخلة وحدود recovery.
+- اعتُمدت تواقيع WARNING وERROR وRECOVER وDEBUG وEXCEPTION وLOG وبنية EXCEPTION/RECOVER في 2026-11-30.
+- نُفذت مواضع المصدر والتحقق الدلالي وحدود التعافي؛ RECOVER يلتقط أخطاء اللغة فقط عبر أقرب handler، ولا يبتلع أخطاء VM أو المضيف.
+- فُصل DEBUG عن LOG؛ لا توجد وجهة خارجية ضمنية ولا تنقيح تلقائي لمحتوى الأسرار داخل LOG، وعلى البرنامج عدم تمرير بيانات حساسة.
+- اكتمل AST/Semantic/QIR 2.5/VM/Web implementation.
+- اجتاز full qx-core suite عدد 642/642 على source commit `327950fb5fecb3f0e194a3fe0b011b75e28185cd`، Termux/Android، Node `v24.22.3`، مدة `10626.156262 ms`.
+- PR #87 مدمج في `main` بCommit `0506f32a198c63e569a2c4e3bd6baf0c0358a946`.
 
-**بوابة الخروج:** جميع رموز Group 11 لها عقود مكتملة ومسار تنفيذي واختبارات.
+**بوابة الخروج:** **مُجتازة** — العقود والتنفيذ والاختبارات مثبتة؛ لا إعادة فتح دون خلل مثبت أو قرار مالك.
 
 ### المرحلة 4 — تصميم وتنفيذ Group 12: Build & Runtime
 
@@ -517,6 +517,7 @@ User / QX Studio (واجهة مستقلة)
 | AUD-07 | سجل التغطية | المصدر الحالي يتضمن تنفيذات أحدث من بعض تقارير المجموعات. | **تمت المعالجة لاحقاً:** مصفوفة 2026-11-29 الحالية تسجل Group 1 كـcompile-time/QIR metadata، وGroup 2 كتنفيذ Semantic/QIR/VM/Web؛ ولا تعمم الدعم على بقية الرموز. | مغلق للمجموعتين 1 و2؛ تبقى حالات بقية المجموعات وفق سجلاتها الفردية. |
 | AUD-08 | توافق المحرك | المصدر الحالي يتضمن Group 1 QIR V2 وGroups 7–10. | **تمت المعالجة لاحقاً:** ملف التوافق الحالي يثبت Group 1 كتصريحات compile-time وQIR metadata، ويصرح أن VM/Web runtime غير مطلوبين حسب التصميم. | مغلق للمجموعة الأولى؛ الحفاظ على حدود التوافق المعلنة. |
 | AUD-09 | مصدر التوليد | بصمة الدستور الحالية في شجرة الفرع هي `430816e0efffdac383d4436eaf7e2853d972b1a4`. | JSON يسجل `generatedFrom.constitutionBlobSha` بقيمة أقدم `65422713de06b36f0c292e4fc847b02c35eb5b6a`. | إعادة توليد/تحديث بصمة المصدر عند مزامنة السجل، والتحقق آلياً من التطابق. |
+| AUD-10 | Group 11 — Errors & Diagnostics | الرموز الستة منفذة عبر Parser/AST/Semantic/QIR 2.5/VM/Web؛ full qx-core 642/642 على source commit `327950fb5fecb3f0e194a3fe0b011b75e28185cd`، Termux/Android، Node `v24.22.3`. PR #87 merged عبر `0506f32a198c63e569a2c4e3bd6baf0c0358a946`. | **تمت المعالجة:** كانت وثيقة العقود تحمل اسم Proposal رغم اعتمادها وتنفيذها ودمجها؛ كما لم يكن سجل الأدلة المستقل مرتبطاً بالخطة ومصفوفة التغطية. | مغلق توثيقياً: تثبيت حالة APPROVED/IMPLEMENTED/VERIFIED/MERGED، إضافة سجل الأدلة، وتوحيد حدود QIR 2.5 وRECOVER وLOG. لا ادعاء بـCI أو focused-only مستقل أو تشغيل جديد على HEAD الحالي. |
 
 **قاعدة حاكمة:** لا يُحل أي تعارض بمجرد تغيير كلمة الحالة. يجب ربط كل رمز بالـglyph والاسم الدستوري وUnicode والعقد والطبقات المنفذة والاختبارات والقيود، ثم تحديث السجل من الأدلة.
 
@@ -534,7 +535,7 @@ User / QX Studio (واجهة مستقلة)
 | 8 — Security & Permissions | تصريحات metadata مع تحقق Semantic وQIR 2.2. | لا authentication/authorization enforcement ولا encryption Runtime؛ لا يجوز وصفها كحماية تنفيذية. |
 | 9 — Input & Output | QIR 2.3 IO_CALL وVM host operations وWeb input/output وrun-scoped local store. | صلاحيات host محدودة؛ لا filesystem أو network عامين؛ RECEIVE يحتاج trusted host ولا يعمل في static browser build. |
 | 10 — Calls & Components | CALL/FUNCTION تنفيذ typed في QIR/VM/Web؛ MODULE وCOMPONENT semantic metadata فقط دون QIR lowering؛ EVENT إعلان QIR metadata؛ TRIGGER ربط EVENT/FUNCTION عبر dispatch متزامن وصريح من trusted host. | تمت مطابقة العقود الستة مع التنفيذ؛ full suite تاريخي 633/633 على `73e3fee7b21d7727385f83b3fc34e23326e3da30`، Termux Node v24.22.3. |
-| 11 — Errors & Diagnostics | العقود الستة منفذة عبر Parser/AST/Semantic/QIR 2.5/VM/Web؛ الحالة IMPLEMENTED — VERIFIED على `327950fb5fecb3f0e194a3fe0b011b75e28185cd`. full suite: 642/642 PASS. | مغلقة؛ الحفاظ على source locations، nearest-handler propagation، وفصل أخطاء اللغة عن أخطاء المضيف، مع عدم تغيير حدود الأمان. |
+| 11 — Errors & Diagnostics | العقود الستة منفذة عبر Parser/AST/Semantic/QIR 2.5/VM/Web؛ source commit المختبر `327950fb5fecb3f0e194a3fe0b011b75e28185cd`، full suite 642/642 PASS على Termux/Android وNode `v24.22.3`. PR #87 merged عبر `0506f32a198c63e569a2c4e3bd6baf0c0358a946`. | مغلقة؛ الحفاظ على source locations وnearest-handler propagation وفصل أخطاء اللغة عن أخطاء المضيف. لا ادعاء بـGitHub Actions أو focused-only مستقل. |
 | 12 — Build & Runtime | دورة منتج Web/Android موجودة ومثبتة بشكل منفصل؛ الرموز اللغوية الستة غير مدعومة دلالياً بعد. | تنفيذ عقود اللغة وربطها بالـorchestrator والـbackends القائمة؛ لا يُعاد بناء Android Gradle generator الموجود. |
 
 ### 13.4 فجوات البنية والاختبار والتكامل
@@ -599,7 +600,7 @@ User / QX Studio (واجهة مستقلة)
 | 8 | Group 8 — Security & Permissions | تثبيت حد metadata-only | مطابقة SECURITY/AUTH/PERMISSION/ACCESS/ENCRYPT/VALIDATE؛ لا ادعاء بإنفاذ أمني غير موجود. | حدود الأمان معلنة؛ أي Runtime enforcement يحتاج موافقة وعقوداً ونموذج تهديد. |
 | 9 | Group 9 — Input & Output | تثبيت host capability boundary | مطابقة INPUT/OUTPUT/READ/WRITE/DISPLAY/RECEIVE في Semantic/QIR 2.3/VM/Web، واختبار host sync/async والرفض الآمن. | لا وصول غير مصرح للنظام أو الشبكة؛ كل عملية مرتبطة بقدرة host صريحة. |
 | 10 | Group 10 — Calls & Components | **مكتملة توثيقياً — IMPLEMENTED — VERIFIED ضمن الحدود** | تمت مطابقة CALL/MODULE/COMPONENT/FUNCTION/EVENT/TRIGGER مع AST وSemantic وQIR 2.4 وVM/Web؛ CALL/FUNCTION تنفيذ، وMODULE/COMPONENT/EVENT metadata، وTRIGGER explicit host dispatch. | full qx-core 633/633 على SHA `73e3fee7b21d7727385f83b3fc34e23326e3da30`؛ لا focused-only أو GitHub CI claim. |
-| 11 | Group 11 — Errors & Diagnostics | مغلقة ومتحقق منها | التنفيذ عبر Parser/AST/Semantic/QIR 2.5/VM/Web مثبت على `327950fb5fecb3f0e194a3fe0b011b75e28185cd`؛ full suite 642/642 PASS. | لا إعادة تنفيذ؛ الانتقال إلى Group 12 وفق الخطة المعتمدة. |
+| 11 | Group 11 — Errors & Diagnostics | مغلقة ومتحقق منها ومُدمجة | التنفيذ عبر Parser/AST/Semantic/QIR 2.5/VM/Web مثبت على source commit `327950fb5fecb3f0e194a3fe0b011b75e28185cd`؛ full suite 642/642 PASS على Termux/Android وNode `v24.22.3`. PR #87 merge commit `0506f32a198c63e569a2c4e3bd6baf0c0358a946`. | لا إعادة تنفيذ؛ الانتقال إلى Group 12 وفق الخطة المعتمدة. |
 | 12 | Group 12 — Build & Runtime | الحفاظ على دورة منتج Web/Android الحالية؛ الرموز اللغوية ما زالت غير منفذة دلالياً | ربط الرموز الستة بعقود Semantic/QIR وTarget Build Planner والـbackends القائمة دون إعادة إنشاء Android generator. | كل رمز لغوي له عقد ومسار واختبارات؛ يبقى DEPLOY خاضعاً للتفويض، ويظل مسار APK الحالي محفوظاً. |
 
 ### 14.3 قواعد الانتقال بين المجموعات
@@ -623,7 +624,7 @@ User / QX Studio (واجهة مستقلة)
 5. إكمال MCP (Product item 15) بعد استقرار الواجهات.
 6. تنفيذ Release Gate (Product item 16) بدورة E2E للويب وAPK.
 
-**قرار البدء التالي:** Groups 1–10 مغلقة وفق قرارات المالك. Group 11 مغلقة ومتحقق منها على commit `327950fb5fecb3f0e194a3fe0b011b75e28185cd` بنتيجة 642/642. الانتقال التالي هو Group 12 — Build & Runtime وفق نطاقها وعقودها المعتمدة، دون إعادة فتح المجموعات المغلقة.
+**قرار البدء التالي:** Groups 1–11 مغلقة وفق قرارات المالك؛ Group 11 مثبتة بنتيجة 642/642 على source commit `327950fb5fecb3f0e194a3fe0b011b75e28185cd` ومُدمجة عبر PR #87 في `main`. الانتقال التالي هو Group 12 — Build & Runtime وفق نطاقها وعقودها المعتمدة، دون إعادة فتح المجموعات المغلقة.
 
 
 ---
@@ -687,7 +688,7 @@ User / QX Studio (واجهة مستقلة)
 - **Group 8 — Security & Permissions:** metadata-only؛ لا runtime authentication/authorization enforcement أو encryption.
 - **Group 9 — Input & Output:** تنفيذ QIR 2.3 وVM/Web ضمن host capabilities محدودة؛ RECEIVE يُرفض دون trusted host في static Web.
 - **Group 10 — Calls & Components:** **IMPLEMENTED — VERIFIED ضمن الحدود الفردية**؛ CALL/FUNCTION تنفيذ typed عبر QIR/VM/Web؛ MODULE/COMPONENT semantic compile-time metadata فقط دون QIR lowering؛ EVENT مخطط metadata في QIR 2.4 ولا ينشئ مصدراً تلقائياً؛ TRIGGER يربط EVENT/FUNCTION ويتيح dispatch متزامناً عبر `host.qxRuntime.dispatchEvent` فقط. الدليل: full qx-core suite 633/633 على source HEAD `73e3fee7b21d7727385f83b3fc34e23326e3da30`، Termux Node `v24.22.3`، مدة `10951.135146 ms`، وخمسة ملفات Group 10 ضمن الاختبار. لا GitHub CI claim.
-- **Group 11 — Errors & Diagnostics:** IMPLEMENTED — VERIFIED على commit `327950fb5fecb3f0e194a3fe0b011b75e28185cd`؛ Full qx-core suite 642/642.
+- **Group 11 — Errors & Diagnostics:** IMPLEMENTED — VERIFIED — MERGED؛ source commit `327950fb5fecb3f0e194a3fe0b011b75e28185cd`، Full qx-core suite 642/642 على Termux/Android وNode `v24.22.3`، duration `10626.156262 ms`؛ PR #87 merge commit `0506f32a198c63e569a2c4e3bd6baf0c0358a946`.
 - **Group 12 — Build & Runtime:** Web وAndroid product lifecycle موجودان؛ Android Backend وGradle generator ودليل APK Debug مثبتة في `QX/spec/GROUP-12-ANDROID-LIFECYCLE-EVIDENCE.md`. لكن الرموز اللغوية BUILD/COMPILE/PACKAGE/RUN/DEPLOY/VERSION تبقى غير منفذة دلالياً حتى تمر عبر Semantic/QIR وعقود اللغة. لا يُخلط وجود `project-build-workflow` أو Android product backend مع تنفيذ هذه الرموز.
 
 **قاعدة منع التعارض:** كلمة `DRAFT` في ملف العقود تصف حالة اعتماد/اكتمال حقول العقد، ولا تعني أن التنفيذ غير موجود. حالة التنفيذ تُقرأ من `implementationStatus` لكل رمز، مع الأدلة والقيود، ثم تُلخّص في هذه الخطة ومصفوفة التغطية. لا يجوز استخدام سجل تاريخي قديم أو حالة DRAFT وحدها لإعلان رمز منفذ بأنه غير منفذ.
