@@ -2,6 +2,7 @@ import {
   authorizeProjectRepair,
   createProjectDiagnostic,
   createProjectRepairApprovalChallenge,
+  createProjectRepairChangeSetDigest,
   createProjectRepairProposal,
   executeProjectRepair,
   runProjectSmartTestRunner,
@@ -111,6 +112,32 @@ const TOOL_DEFINITIONS = Object.freeze([
         }
       },
       required: ["diagnostic","basis","changes","tests"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "qx_repair_preview",
+    description: "Validate and display the exact proposed file changes and their change-set digest without writing files or requesting approval.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        proposal: { type: "object" },
+        changes: {
+          type: "array", minItems: 1, maxItems: 20,
+          items: {
+            type: "object",
+            properties: {
+              relativePath: { type: "string", minLength: 1, maxLength: 1024 },
+              mode: { type: "string", enum: ["create","replace"] },
+              content: { type: "string" },
+              expectedContentDigest: { type: ["string","null"] }
+            },
+            required: ["relativePath","mode","content","expectedContentDigest"],
+            additionalProperties: false
+          }
+        }
+      },
+      required: ["proposal","changes"],
       additionalProperties: false
     }
   },
@@ -313,6 +340,34 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
         tests: args.tests
       });
       return result(proposal);
+    }
+
+    if (name === "qx_repair_preview") {
+      if (!selected) fail("QX_MCP_PROJECT_NOT_SELECTED", "Select an approved project before previewing a repair");
+      if (!isPlainObject(args.proposal) || !Array.isArray(args.changes) ||
+          args.changes.length < 1 || args.changes.length > MAX_CHANGES) {
+        fail("QX_MCP_INPUT_INVALID", "A repair proposal and 1–20 exact changes are required");
+      }
+      const paths = args.proposal.changes?.map(change => change.filePath);
+      if (!Array.isArray(paths) || paths.length !== args.changes.length ||
+          args.changes.some((change, index) => change.relativePath !== paths[index])) {
+        fail("QX_MCP_REPAIR_PROPOSAL_MISMATCH", "Exact change paths and order must match the repair proposal");
+      }
+      const changesDigest = createProjectRepairChangeSetDigest(args.changes);
+      return result({
+        projectId: selected.context.project.projectId,
+        projectDigest: selected.context.project.digest,
+        proposalId: args.proposal.id,
+        changesDigest,
+        changes: args.changes.map(change => ({
+          relativePath: change.relativePath,
+          mode: change.mode,
+          expectedContentDigest: change.expectedContentDigest,
+          content: change.content
+        })),
+        writesFiles: false,
+        approvalRequested: false
+      });
     }
 
     if (name === "qx_smart_test") {
