@@ -35,12 +35,20 @@ test("rejects malformed manifests, duplicate page IDs, and unsupported fields", 
     target: "web", title: "Demo", description: "Invalid ID" }), { code: "QX_PROJECT_INVALID" });
 });
 
-test("blocks review approval when requirements or pages are missing or questions remain", () => {
+test("blocks review approval when requirements, pages, target, or clarification details are missing", () => {
   const result = submitProjectForReview(completeDraft({ requirements: [], pages: [], openQuestions: ["Which audience should the site serve?"] }));
   assert.equal(result.project.status, "needs_clarification");
   assert.deepEqual(result.diagnostics.map(item => item.code), [
     "QX_PROJECT_REQUIREMENTS_MISSING", "QX_PROJECT_PAGES_MISSING", "QX_PROJECT_CLARIFICATION_REQUIRED"
   ]);
+  assert.throws(() => approveProjectDraft(result.project, { approvedDigest: result.project.digest }), { code: "QX_PROJECT_APPROVAL_BLOCKED" });
+});
+
+test("requires a platform target before a project can enter review", () => {
+  const draft = completeDraft({ target: null });
+  const result = submitProjectForReview(draft);
+  assert.equal(result.project.status, "needs_clarification");
+  assert.deepEqual(result.diagnostics.map(item => item.code), ["QX_PROJECT_TARGET_MISSING"]);
   assert.throws(() => approveProjectDraft(result.project, { approvedDigest: result.project.digest }), { code: "QX_PROJECT_APPROVAL_BLOCKED" });
 });
 
@@ -57,6 +65,7 @@ test("requires explicit approval of the exact reviewed digest before build acces
   const approved = approveProjectDraft(reviewed, { approvedDigest: reviewed.digest });
   assert.equal(approved.status, "approved");
   assert.equal(approved.approval.digest, approved.digest);
+  assert.equal(approved.target, "web");
   assert.equal(assertProjectApproved(approved), approved);
   assert.throws(() => assertProjectApproved(approved, { expectedDigest: "sha256:other" }), { code: "QX_PROJECT_BUILD_NOT_APPROVED" });
 });
