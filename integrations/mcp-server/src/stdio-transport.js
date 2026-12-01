@@ -1,18 +1,44 @@
-import readline from "node:readline";
-
-const SUPPORTED_PROTOCOL_VERSIONS = new Set([
-  "2024-11-05",
-  "2025-03-26",
-  "2025-06-18"
-]);
+const PROTOCOL_VERSION = "2026-07-28";
 const MAX_MESSAGE_BYTES = 2 * 1024 * 1024;
 
 function writeMessage(output, message) {
   output.write(JSON.stringify(message) + "\n");
 }
 
-function rpcError(id, code, message) {
-  return { jsonrpc: "2.0", id, error: { code, message } };
+function rpcError(id, code, message, data) {
+  const error = { code, message };
+  if (data !== undefined) error.data = data;
+  const response = { jsonrpc: "2.0", error };
+  if (id !== undefined) response.id = id;
+  return response;
+}
+
+function validRequestId(id) {
+  return (typeof id === "string" && id.length > 0) ||
+    (Number.isSafeInteger(id) && id >= 0);
+}
+
+function isPlainObject(value) {
+  return value !== null && typeof value === "object" &&
+    !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype;
+}
+
+function validateRequestMeta(params) {
+  const meta = params?._meta;
+  if (!isPlainObject(meta) ||
+      typeof meta["io.modelcontextprotocol/protocolVersion"] !== "string" ||
+      !isPlainObject(meta["io.modelcontextprotocol/clientCapabilities"])) {
+    return { valid: false, error: "Every MCP request requires protocolVersion and clientCapabilities in params._meta" };
+  }
+  if (meta["io.modelcontextprotocol/protocolVersion"] !== PROTOCOL_VERSION) {
+    return {
+      valid: false,
+      unsupported: true,
+      error: "Unsupported MCP protocol version",
+      data: { supportedVersions: [PROTOCOL_VERSION] }
+    };
+  }
+  return { valid: true };
 }
 
 export function createQXStdioTransport(server, {
@@ -25,88 +51,107 @@ export function createQXStdioTransport(server, {
     throw new TypeError("A QX MCP server instance is required");
   }
 
-  let initialized = false;
-  let closed = false;
+  const serverInfo = { name: server.name, version: server.version };
 
   async function handle(message) {
     if (!message || typeof message !== "object" || Array.isArray(message) ||
         message.jsonrpc !== "2.0" || typeof message.method !== "string") {
       if (message && Object.hasOwn(message, "id")) {
         writeMessage(output, rpcError(message.id, -32600, "Invalid JSON-RPC request"));
+      } else {
+        writeMessage(output, rpcError(undefined, -32600, "Invalid JSON-RPC request"));
       }
       return;
     }
+
     const hasId = Object.hasOwn(message, "id");
-    const id = hasId ? message.id : null;
-    const params = message.params && typeof message.params === "object" &&
-      !Array.isArray(message.params) ? message.params : {};
+    const id = hasId ? message.id : undefined;
+    if (hasId && !validRequestId(id)) {
+      writeMessage(output, rpcError(id, -32600, "Request id must be a non-empty string or non-negative safe integer"));
+      return;
+    }
+
+    // Notifications are one-way. This server currently has no notification
+    // features; cancellation is acknowledged by stopping no work because all
+    // current tool operations are awaited synchronously within their request.
+    if (!hasId) return;
+
+    const params = isPlainObject(message.params) ? message.params : {};
+    const metaCheck = validateRequestMeta(params);
+    if (!metaCheck.valid) {
+      writeMessage(output, rpcError(
+        id,
+        metaCheck.unsupported ? -32022 : -32602,
+        metaCheck.error,
+        metaCheck.data
+      ));
+      return;
+    }
 
     try {
-      if (message.method === "initialize") {
-        const requested = params.protocolVersion;
-        const protocolVersion = SUPPORTED_PROTOCOL_VERSIONS.has(requested)
-          ? requested : "2024-11-05";
+      if (message.method === "server/discover") {
         writeMessage(output, {
           jsonrpc: "2.0",
           id,
           result: {
-            protocolVersion,
+            resultType: "complete",
+            supportedVersions: [PROTOCOL_VERSION],
             capabilities: { tools: { listChanged: false } },
-            serverInfo: { name: server.name, version: server.version }
+            _meta: { "io.modelcontextprotocol/serverInfo": serverInfo },
+            ttlMs: 0,
+            cacheScope: "private"
           }
         });
         return;
       }
 
-      if (message.method === "notifications/initialized") {
-        initialized = true;
-        return;
-      }
-
-      if (message.method === "ping") {
-        if (hasId) writeMessage(output, { jsonrpc: "2.0", id, result: {} });
-        return;
-      }
-
       if (message.method === "tools/list") {
-        if (!initialized) {
-          if (hasId) writeMessage(output, rpcError(id, -32002, "Server has not received notifications/initialized"));
-          return;
-        }
         writeMessage(output, {
           jsonrpc: "2.0",
           id,
-          result: { tools: server.listTools() }
+          result: {
+            resultType: "complete",
+            tools: server.listTools(),
+            _meta: { "io.modelcontextprotocol/serverInfo": serverInfo },
+            ttlMs: 0,
+            cacheScope: "private"
+          }
         });
         return;
       }
 
       if (message.method === "tools/call") {
-        if (!initialized) {
-          writeMessage(output, rpcError(id, -32002, "Server has not received notifications/initialized"));
-          return;
-        }
         const name = params.name;
         if (typeof name !== "string" || name.length > 120) {
           writeMessage(output, rpcError(id, -32602, "tools/call requires a valid tool name"));
           return;
         }
         const toolResult = await server.callTool(name, params.arguments ?? {});
-        writeMessage(output, { jsonrpc: "2.0", id, result: toolResult });
+        writeMessage(output, {
+          jsonrpc: "2.0",
+          id,
+          result: {
+            ...toolResult,
+            resultType: "complete",
+            _meta: { "io.modelcontextprotocol/serverInfo": serverInfo }
+          }
+        });
         return;
       }
 
-      if (hasId) writeMessage(output, rpcError(id, -32601, "Method not found"));
+      writeMessage(output, rpcError(id, -32601, "Method not found"));
     } catch (error) {
       onError(error);
-      if (hasId) writeMessage(output, rpcError(id, -32603, "Internal MCP server error"));
+      writeMessage(output, rpcError(id, -32603, "Internal MCP server error"));
     }
   }
 
-  const rl = readline.createInterface({ input, crlfDelay: Infinity });
+  const { createInterface } = await import("node:readline");
+  const rl = createInterface({ input, crlfDelay: Infinity });
   rl.on("line", line => {
     if (Buffer.byteLength(line, "utf8") > MAX_MESSAGE_BYTES) {
       onError(new Error("MCP message exceeded the 2 MiB limit"));
+      writeMessage(output, rpcError(undefined, -32700, "Parse error"));
       return;
     }
     let message;
@@ -114,15 +159,15 @@ export function createQXStdioTransport(server, {
       message = JSON.parse(line);
     } catch {
       onError(new Error("Invalid JSON received on MCP stdio"));
+      writeMessage(output, rpcError(undefined, -32700, "Parse error"));
       return;
     }
     void handle(message);
   });
-  rl.on("close", () => { closed = true; });
 
   return Object.freeze({
     close() {
-      if (!closed) rl.close();
+      rl.close();
     }
   });
 }
