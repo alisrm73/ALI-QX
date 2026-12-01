@@ -32,6 +32,7 @@ async function fixture(t, suffix) {
 
   const draft = createProjectDraft({
     projectId: "group12-" + suffix,
+    target: "web",
     title: "Group 12 Integration",
     description: "Integrated Web lifecycle verification",
     requirements: ["Display the project overview"],
@@ -132,7 +133,6 @@ test("Group 12 real Web lifecycle: compile, build, run, package, version and fai
   });
 
   const result = await orchestrator.run({
-    target: "web",
     project: good.project,
     buildPlan: good.buildPlan
   });
@@ -209,7 +209,6 @@ test("Group 12 real Web lifecycle: compile, build, run, package, version and fai
 
   await assert.rejects(
     failingOrchestrator.run({
-      target: "web",
       project: bad.project,
       buildPlan: bad.buildPlan
     }),
