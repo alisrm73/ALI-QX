@@ -9,6 +9,7 @@ on:
       - feat/qx-web-reader
       - feat/qx-web-browser
       - feat/qx-network-reconnect-resilience
+      - fix/qx-https-only-web-policy
   pull_request:
     branches:
       - main
