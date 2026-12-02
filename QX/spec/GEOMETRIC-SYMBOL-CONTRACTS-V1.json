@@ -1967,7 +1967,7 @@
         "label": "الشروط والقرارات | Group 5: Conditions & Decisions"
       },
       "constitutionalFunction": "بدء شرط — Begin a condition",
-      "semanticRole": "UNSPECIFIED",
+      "semanticRole": "CONDITIONAL_CHAIN_ENTRY_STATEMENT",
       "usagePosition": "STATEMENT_ONLY",
       "acceptsArguments": "REQUIRED",
       "argumentSchema": "Exactly one Expression",
@@ -2038,7 +2038,7 @@
         "label": "الشروط والقرارات | Group 5: Conditions & Decisions"
       },
       "constitutionalFunction": "مسار بديل — Alternative branch",
-      "semanticRole": "UNSPECIFIED",
+      "semanticRole": "FINAL_FALLBACK_BRANCH_STATEMENT",
       "usagePosition": "STATEMENT_ONLY",
       "acceptsArguments": "NONE",
       "argumentSchema": "No arguments",
@@ -2109,7 +2109,7 @@
         "label": "الشروط والقرارات | Group 5: Conditions & Decisions"
       },
       "constitutionalFunction": "شرط بديل — Alternative condition",
-      "semanticRole": "UNSPECIFIED",
+      "semanticRole": "CONDITIONAL_ALTERNATE_BRANCH_STATEMENT",
       "usagePosition": "STATEMENT_ONLY",
       "acceptsArguments": "REQUIRED",
       "argumentSchema": "Exactly one Expression",
@@ -2181,7 +2181,7 @@
         "label": "الشروط والقرارات | Group 5: Conditions & Decisions"
       },
       "constitutionalFunction": "مقارنة التساوي — Equality comparison",
-      "semanticRole": "UNSPECIFIED",
+      "semanticRole": "BOOLEAN_EQUALITY_COMPARISON_EXPRESSION",
       "usagePosition": "EXPRESSION_ONLY",
       "acceptsArguments": "REQUIRED",
       "argumentSchema": "Exactly two Expressions",
@@ -2252,7 +2252,7 @@
         "label": "الشروط والقرارات | Group 5: Conditions & Decisions"
       },
       "constitutionalFunction": "مقارنة الأكبر — Greater-than comparison",
-      "semanticRole": "UNSPECIFIED",
+      "semanticRole": "BOOLEAN_GREATER_THAN_COMPARISON_EXPRESSION",
       "usagePosition": "EXPRESSION_ONLY",
       "acceptsArguments": "REQUIRED",
       "argumentSchema": "Exactly two Expressions",
@@ -2323,7 +2323,7 @@
         "label": "الشروط والقرارات | Group 5: Conditions & Decisions"
       },
       "constitutionalFunction": "مقارنة الأصغر — Less-than comparison",
-      "semanticRole": "UNSPECIFIED",
+      "semanticRole": "BOOLEAN_LESS_THAN_COMPARISON_EXPRESSION",
       "usagePosition": "EXPRESSION_ONLY",
       "acceptsArguments": "REQUIRED",
       "argumentSchema": "Exactly two Expressions",
