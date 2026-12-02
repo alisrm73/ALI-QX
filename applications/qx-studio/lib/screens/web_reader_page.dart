@@ -7,11 +7,9 @@ class WebReaderPage extends StatefulWidget {
   const WebReaderPage({
     super.key,
     required this.url,
-    this.suggestedTitle,
   });
 
   final Uri url;
-  final String? suggestedTitle;
 
   @override
   State<WebReaderPage> createState() => _WebReaderPageState();
