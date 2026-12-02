@@ -128,7 +128,7 @@ class TermuxMcpBridge {
     return TermuxMcpResult(
       stdout: output.toString().trim(),
       stderr: '',
-      exitCode: succeeded ? 0 : exitCode,
+      exitCode: succeeded ? 0 : (exitCode == 0 ? 1 : exitCode),
       errorCode: succeeded ? -1 : errorCode,
       errorMessage: errorMessage,
       truncated: truncated,
