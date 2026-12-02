@@ -20,7 +20,7 @@ void main() {
     await server.close(force: true);
   });
 
-  Uri get pageUri => Uri.parse('http://127.0.0.1:${server.port}/page');
+  Uri pageUri() => Uri.parse('http://127.0.0.1:${server.port}/page');
 
   test('extracts readable text and removes executable and navigation content',
       () async {
@@ -48,7 +48,7 @@ void main() {
       await request.response.close();
     });
 
-    final page = await reader.read(pageUri);
+    final page = await reader.read(pageUri());
 
     expect(page.title, 'Example article');
     expect(page.description, 'Article summary');
