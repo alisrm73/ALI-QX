@@ -12,6 +12,7 @@ on:
       - fix/qx-https-only-web-policy
       - fix/qx-web-browser-popup-navigation
       - feat/qx-mwmbl-search-suggestions
+      - feat/qx-search-follow-up-exploration
   pull_request:
     branches:
       - main

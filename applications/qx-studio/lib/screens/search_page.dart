@@ -12,9 +12,16 @@ import 'web_reader_page.dart';
 import 'web_browser_page.dart';
 
 class SearchPage extends StatefulWidget {
-  const SearchPage({super.key, this.store});
+  const SearchPage({
+    super.key,
+    this.store,
+    this.webSearchLoader,
+    this.followUpLoader,
+  });
 
   final ProjectStore? store;
+  final Future<List<MwmblSearchResult>> Function(String query)? webSearchLoader;
+  final Future<List<String>> Function(String query)? followUpLoader;
 
   @override
   State<SearchPage> createState() => _SearchPageState();
@@ -30,6 +37,10 @@ class _SearchPageState extends State<SearchPage> {
   Timer? _suggestionDebounce;
   String? _webError;
   List<String> _suggestions = const [];
+  List<String> _followUpSuggestions = const [];
+  bool _isLoadingFollowUps = false;
+  String? _followUpError;
+  String? _lastSuccessfulWebQuery;
   List<MwmblSearchResult> _webResults = const [];
 
   @override
@@ -94,6 +105,35 @@ class _SearchPageState extends State<SearchPage> {
     _runWebSearch();
   }
 
+  Future<void> _loadFollowUpSuggestions() async {
+    final query = _lastSuccessfulWebQuery;
+    if (query == null || _isLoadingFollowUps) return;
+    setState(() {
+      _isLoadingFollowUps = true;
+      _followUpError = null;
+      _followUpSuggestions = const [];
+    });
+    try {
+      final suggestions = await (widget.followUpLoader?.call(query) ??
+          _webSearch.suggest(query));
+      if (!mounted || _lastSuccessfulWebQuery != query) return;
+      setState(() {
+        _followUpSuggestions = suggestions;
+      });
+    } on QxNetworkException catch (error) {
+      if (!mounted) return;
+      setState(() => _followUpError = _networkErrorMessage(error));
+    } on MwmblSearchException catch (error) {
+      if (!mounted) return;
+      setState(() => _followUpError = error.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _followUpError = 'تعذّر جلب عبارات متابعة البحث.');
+    } finally {
+      if (mounted) setState(() => _isLoadingFollowUps = false);
+    }
+  }
+
   Future<void> _runWebSearch() async {
     final query = _controller.text.trim();
     if (query.isEmpty || _isSearching) return;
@@ -102,12 +142,19 @@ class _SearchPageState extends State<SearchPage> {
       _isSearching = true;
       _webError = null;
       _suggestions = const [];
+      _followUpSuggestions = const [];
+      _followUpError = null;
+      _lastSuccessfulWebQuery = null;
       _webResults = const [];
     });
     try {
-      final results = await _webSearch.search(query);
+      final results = await (widget.webSearchLoader?.call(query) ??
+          _webSearch.search(query));
       if (!mounted) return;
-      setState(() => _webResults = results);
+      setState(() {
+        _webResults = results;
+        _lastSuccessfulWebQuery = query;
+      });
     } on QxNetworkException catch (error) {
       if (!mounted) return;
       setState(() => _webError = _networkErrorMessage(error));
@@ -264,7 +311,30 @@ class _SearchPageState extends State<SearchPage> {
         child: Text('اكتب عبارة ثم ابدأ البحث على الإنترنت.'),
       );
     }
-    return ListView.separated(
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: OutlinedButton.icon(
+              onPressed: _isLoadingFollowUps ? null : _loadFollowUpSuggestions,
+              icon: const Icon(Icons.explore_outlined),
+              label: const Text('استكشف عبارات متابعة البحث'),
+            ),
+          ),
+        ),
+        if (_isLoadingFollowUps)
+          const LinearProgressIndicator(minHeight: 2),
+        if (_followUpError != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Text(_followUpError!, textAlign: TextAlign.center),
+          ),
+        if (_followUpSuggestions.isNotEmpty)
+          _buildFollowUpSuggestions(),
+        Expanded(
+          child: ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
       itemCount: _webResults.length,
       separatorBuilder: (_, __) => const Divider(height: 1),
@@ -310,8 +380,31 @@ class _SearchPageState extends State<SearchPage> {
           ),
         );
       },
+          ),
+        ),
+      ],
     );
   }
+
+  Widget _buildFollowUpSuggestions() => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'عبارات متابعة مقترحة / Suggested follow-ups',
+              style: TextStyle(color: Color(0xFFAA9FFF), fontSize: 12),
+            ),
+            ..._followUpSuggestions.map((suggestion) => ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.manage_search_rounded, size: 19),
+                  title: Text(suggestion, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  onTap: () => _selectSuggestion(suggestion),
+                )),
+          ],
+        ),
+      );
 
   Widget _buildProjectResults() => FutureBuilder<List<QxProject>>(
         future: _projects,
