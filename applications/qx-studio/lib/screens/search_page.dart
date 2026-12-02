@@ -27,10 +27,8 @@ class _SearchPageState extends State<SearchPage> {
   late final MwmblSearchService _webSearch;
   bool _searchWeb = false;
   bool _isSearching = false;
-  bool _isLoadingSuggestions = false;
   Timer? _suggestionDebounce;
   String? _webError;
-  String? _suggestionQuery;
   List<String> _suggestions = const [];
   List<MwmblSearchResult> _webResults = const [];
 
@@ -56,15 +54,12 @@ class _SearchPageState extends State<SearchPage> {
     if (query.length < 2) {
       setState(() {
         _suggestions = const [];
-        _suggestionQuery = null;
-        _isLoadingSuggestions = false;
       });
       return;
     }
     setState(() {
       _suggestions = const [];
       _suggestionQuery = query;
-      _isLoadingSuggestions = true;
     });
     // Debounce typing so we do not send a request for every keystroke.
     _suggestionDebounce = Timer(const Duration(milliseconds: 1200), () {
@@ -79,13 +74,11 @@ class _SearchPageState extends State<SearchPage> {
       if (!mounted || _controller.text.trim() != query || !_searchWeb) return;
       setState(() {
         _suggestions = suggestions;
-        _isLoadingSuggestions = false;
       });
     } catch (_) {
       if (!mounted || _controller.text.trim() != query) return;
       setState(() {
         _suggestions = const [];
-        _isLoadingSuggestions = false;
       });
     }
   }
@@ -98,8 +91,6 @@ class _SearchPageState extends State<SearchPage> {
     );
     setState(() {
       _suggestions = const [];
-      _suggestionQuery = null;
-      _isLoadingSuggestions = false;
     });
     _runWebSearch();
   }
@@ -112,8 +103,6 @@ class _SearchPageState extends State<SearchPage> {
       _isSearching = true;
       _webError = null;
       _suggestions = const [];
-      _suggestionQuery = null;
-      _isLoadingSuggestions = false;
       _webResults = const [];
     });
     try {
@@ -176,8 +165,6 @@ class _SearchPageState extends State<SearchPage> {
                     _searchWeb = selection.first;
                     _webError = null;
                     _suggestions = const [];
-                    _suggestionQuery = null;
-                    _isLoadingSuggestions = false;
                   });
                   if (selection.first && _controller.text.trim().length >= 2) {
                     _scheduleSuggestions(_controller.text);
