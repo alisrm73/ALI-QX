@@ -291,3 +291,53 @@ test("QX project lifecycle tools revise existing manifests and reject stale appr
   });
   assert.equal(staleApproval.isError, true);
 });
+
+
+test("QX language execution runs parsed source through semantic analysis, QIR, and VM", async () => {
+  const server = createQXMCPServer();
+  const response = await server.callTool("qx_language_execute", {
+    source: 'DATA.CREATE(total, 2 + 3)\\nUI.TEXT("Executed")'
+  });
+  assert.equal(response.isError, false);
+  assert.equal(response.structuredContent.ok, true);
+  assert.equal(response.structuredContent.phase, "executed");
+  assert.equal(response.structuredContent.execution.globals.total, 5);
+  assert.deepEqual(response.structuredContent.execution.outputs.map(item => item.value), ["Executed"]);
+  assert.equal(response.structuredContent.writesFiles, false);
+  assert.equal(response.structuredContent.usesExternalProviders, false);
+});
+
+test("QX language execution returns a structured parser error for malformed source", async () => {
+  const server = createQXMCPServer();
+  const response = await server.callTool("qx_language_execute", {
+    source: "DATA.CREATE(value,"
+  });
+  assert.equal(response.isError, false);
+  assert.equal(response.structuredContent.ok, false);
+  assert.equal(response.structuredContent.phase, "parser");
+  assert.equal(typeof response.structuredContent.error.code, "string");
+});
+
+test("QX language execution stops before QIR when semantic diagnostics are present", async () => {
+  const server = createQXMCPServer();
+  const response = await server.callTool("qx_language_execute", {
+    source: "DATA.CREATE(value, NULL)"
+  });
+  assert.equal(response.isError, false);
+  assert.equal(response.structuredContent.ok, false);
+  assert.equal(response.structuredContent.phase, "semantic");
+  assert.ok(response.structuredContent.diagnostics.length > 0);
+});
+
+test("QX language execution rejects empty and oversized source", async () => {
+  const server = createQXMCPServer();
+  const empty = await server.callTool("qx_language_execute", { source: "  " });
+  assert.equal(empty.isError, true);
+  assert.equal(JSON.parse(empty.content[0].text).code, "QX_LANGUAGE_INPUT_INVALID");
+
+  const oversized = await server.callTool("qx_language_execute", {
+    source: " ".repeat(100001)
+  });
+  assert.equal(oversized.isError, true);
+  assert.equal(JSON.parse(oversized.content[0].text).code, "QX_LANGUAGE_INPUT_INVALID");
+});
