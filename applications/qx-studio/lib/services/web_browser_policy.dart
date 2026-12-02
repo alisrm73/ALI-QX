@@ -9,11 +9,12 @@ Uri? parseWebBrowserAddress(String value) {
   return uri;
 }
 
-/// Only ordinary web URLs may be loaded in the embedded browser.
-/// This blocks javascript:, file:, content:, intent:, and credential URLs.
+/// Only HTTPS web URLs may be loaded in the embedded browser.
+/// This blocks HTTP and unsafe schemes such as javascript:, file:, content:,
+/// intent:, and URLs containing embedded credentials.
 bool isAllowedWebBrowserUri(Uri uri) =>
     uri.hasAuthority &&
     uri.host.isNotEmpty &&
     !uri.host.contains(RegExp(r'[\s%]')) &&
     uri.userInfo.isEmpty &&
-    (uri.scheme == 'https' || uri.scheme == 'http');
+    uri.scheme == 'https';
