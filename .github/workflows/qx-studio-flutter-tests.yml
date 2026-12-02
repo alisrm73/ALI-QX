@@ -3,9 +3,11 @@ name: QX Studio - Flutter checks
 on:
   push:
     branches:
+      - main
       - feat/qx-workspace-provider
   pull_request:
     branches:
+      - main
       - feat/qx-workspace-provider
 
 permissions:

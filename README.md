@@ -89,7 +89,7 @@
 
 **حدود الأبجدية الهندسية:** التنفيذ محدد لكل رمز في `QX/spec/GEOMETRIC-SYMBOL-CONTRACTS-V1.json`. بعض الرموز compile-time أو metadata-only، وبعضها يملك lowering وتنفيذاً فعلياً. المجموعة 10 ليست تنفيذاً موحداً: CALL/FUNCTION لهما تنفيذ typed، MODULE/COMPONENT declarations وmetadata فقط دون QIR lowering، EVENT metadata، وTRIGGER dispatch صريح عبر trusted host. المجموعة 7 لا توفر موصلات إنتاجية أو import resolution أو credentials أو publishing. المجموعة 8 لا تعني وجود authentication أو authorization أو encryption runtime. المجموعة 12 تنفذ دورة محلية؛ DEPLOY لا ينفذ نشراً خارجياً ويتطلب تفويض المضيف.
 
-**المراجع الحاكمة:** سجل العقود لكل رمز، [الخطة المعمارية التكاملية الرئيسية](QX/spec/ALI-QX-MASTER-INTEGRATED-PLAN.md)، و[مصفوفة التوافق والتكامل](QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md). لا تستخدم مقترحات تاريخية لإثبات حالة التنفيذ إذا كان المرجع الحالي يصف الحالة الأحدث.
+**المراجع الحاكمة:** سجل العقود لكل رمز، [الخطة المعمارية التكاملية الرئيسية](QX/spec/ALI-QX-MASTER-INTEGRATED-PLAN.md)، و[مصفوفة التوافق والتكامل](QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md). لا تستخدم مسودات أو مقترحات تاريخية لإثبات حالة التنفيذ إذا كان المرجع الحالي يصف الحالة الأحدث.
 
 ## 13. التوافق مع اللغات والأنظمة الأخرى — QX Bridge
 
