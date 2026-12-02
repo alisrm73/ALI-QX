@@ -10,18 +10,15 @@ void main() {
       );
     });
 
-    test('preserves explicit HTTP and HTTPS addresses', () {
-      expect(
-        parseWebBrowserAddress('http://example.com')?.scheme,
-        'http',
-      );
+    test('accepts explicit HTTPS addresses', () {
       expect(
         parseWebBrowserAddress('https://example.com')?.scheme,
         'https',
       );
     });
 
-    test('rejects empty and malformed addresses', () {
+    test('rejects HTTP, empty, and malformed addresses', () {
+      expect(parseWebBrowserAddress('http://example.com'), isNull);
       expect(parseWebBrowserAddress('  '), isNull);
       expect(parseWebBrowserAddress('https://'), isNull);
       expect(parseWebBrowserAddress('not a valid address'), isNull);
@@ -36,9 +33,9 @@ void main() {
   });
 
   group('isAllowedWebBrowserUri', () {
-    test('allows only HTTP and HTTPS URLs with a host and no credentials', () {
+    test('allows only HTTPS URLs with a host and no credentials', () {
       expect(isAllowedWebBrowserUri(Uri.parse('https://example.com')), isTrue);
-      expect(isAllowedWebBrowserUri(Uri.parse('http://example.com')), isTrue);
+      expect(isAllowedWebBrowserUri(Uri.parse('http://example.com')), isFalse);
       expect(isAllowedWebBrowserUri(Uri.parse('javascript:alert(1)')), isFalse);
       expect(isAllowedWebBrowserUri(Uri.parse('file:///tmp/page.html')), isFalse);
       expect(
