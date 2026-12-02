@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../models/qx_project.dart';
+import '../services/mwmbl_search_service.dart';
 import '../services/project_store.dart';
+import '../services/qx_network_client.dart';
 import '../services/workspace_store.dart';
 import 'workspace_page.dart';
 
@@ -17,17 +19,66 @@ class SearchPage extends StatefulWidget {
 class _SearchPageState extends State<SearchPage> {
   final _controller = TextEditingController();
   late Future<List<QxProject>> _projects;
+  late final QxNetworkClient _networkClient;
+  late final MwmblSearchService _webSearch;
+  bool _searchWeb = false;
+  bool _isSearching = false;
+  String? _webError;
+  List<MwmblSearchResult> _webResults = const [];
 
   @override
   void initState() {
     super.initState();
     _projects = (widget.store ?? ProjectStore()).getProjects();
+    _networkClient = QxNetworkClient();
+    _webSearch = MwmblSearchService(client: _networkClient);
   }
 
   @override
   void dispose() {
     _controller.dispose();
+    _networkClient.close();
     super.dispose();
+  }
+
+  Future<void> _runWebSearch() async {
+    final query = _controller.text.trim();
+    if (query.isEmpty || _isSearching) return;
+    setState(() {
+      _isSearching = true;
+      _webError = null;
+      _webResults = const [];
+    });
+    try {
+      final results = await _webSearch.search(query);
+      if (!mounted) return;
+      setState(() => _webResults = results);
+    } on QxNetworkException catch (error) {
+      if (!mounted) return;
+      setState(() => _webError = _networkErrorMessage(error));
+    } on MwmblSearchException catch (error) {
+      if (!mounted) return;
+      setState(() => _webError = error.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _webError = 'تعذّر إكمال البحث على الإنترنت.');
+    } finally {
+      if (mounted) setState(() => _isSearching = false);
+    }
+  }
+
+  String _networkErrorMessage(QxNetworkException error) {
+    switch (error.error) {
+      case QxNetworkError.timeout:
+        return 'انتهت مهلة الاتصال. تحقق من الإنترنت وحاول مجدداً.';
+      case QxNetworkError.connection:
+        return 'تعذّر الاتصال بالإنترنت. تحقق من Wi-Fi أو بيانات الهاتف.';
+      case QxNetworkError.responseTooLarge:
+        return 'استجابة البحث أكبر من الحد المسموح.';
+      case QxNetworkError.invalidUrl:
+      case QxNetworkError.insecureConnection:
+        return 'تعذّر إنشاء اتصال آمن بخدمة البحث.';
+    }
   }
 
   @override
@@ -37,58 +88,167 @@ class _SearchPageState extends State<SearchPage> {
         body: Column(
           children: [
             Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(
+                    value: false,
+                    icon: Icon(Icons.folder_outlined),
+                    label: Text('مشاريعي'),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    icon: Icon(Icons.public),
+                    label: Text('الإنترنت'),
+                  ),
+                ],
+                selected: {_searchWeb},
+                onSelectionChanged: (selection) {
+                  setState(() {
+                    _searchWeb = selection.first;
+                    _webError = null;
+                  });
+                },
+              ),
+            ),
+            Padding(
               padding: const EdgeInsets.all(16),
               child: TextField(
                 controller: _controller,
                 autofocus: true,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search_rounded),
-                  hintText: 'ابحث في مشاريعك / Search your projects',
-                  border: OutlineInputBorder(),
+                textInputAction: TextInputAction.search,
+                onChanged: (_) {
+                  if (!_searchWeb) setState(() {});
+                },
+                onSubmitted: (_) {
+                  if (_searchWeb) _runWebSearch();
+                },
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  hintText: _searchWeb
+                      ? 'ابحث في الإنترنت / Search the web'
+                      : 'ابحث في مشاريعك / Search your projects',
+                  border: const OutlineInputBorder(),
+                  suffixIcon: _searchWeb
+                      ? IconButton(
+                          tooltip: 'بحث / Search',
+                          onPressed: _isSearching ? null : _runWebSearch,
+                          icon: const Icon(Icons.arrow_forward_rounded),
+                        )
+                      : null,
                 ),
               ),
             ),
             Expanded(
-              child: FutureBuilder<List<QxProject>>(
-                future: _projects,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  if (snapshot.hasError) {
-                    return const Center(child: Text('تعذّر تحميل المشاريع / Could not load projects'));
-                  }
-                  final query = _controller.text.trim().toLowerCase();
-                  final matches = (snapshot.data ?? const <QxProject>[])
-                      .where((project) =>
-                          project.name.toLowerCase().contains(query) ||
-                          project.type.toLowerCase().contains(query) ||
-                          project.description.toLowerCase().contains(query))
-                      .toList();
-                  if (matches.isEmpty) {
-                    return const Center(child: Text('لا توجد نتائج / No results'));
-                  }
-                  return ListView.builder(
-                    itemCount: matches.length,
-                    itemBuilder: (context, index) {
-                      final project = matches[index];
-                      return ListTile(
-                        leading: const Icon(Icons.folder_outlined),
-                        title: Text(project.name),
-                        subtitle: Text(project.type),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => ProjectWorkspacePage(project: project, store: WorkspaceStore()),
-                          ),
-                        ),
-                      );
-                    },
-                  );
-                },
-              ),
+              child: _searchWeb ? _buildWebResults() : _buildProjectResults(),
             ),
           ],
         ),
+      );
+
+  Widget _buildWebResults() {
+    if (_isSearching) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_webError != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.wifi_off_rounded, size: 38),
+              const SizedBox(height: 12),
+              Text(_webError!, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _runWebSearch,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('إعادة المحاولة'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (_webResults.isEmpty) {
+      return const Center(
+        child: Text('اكتب عبارة ثم ابدأ البحث على الإنترنت.'),
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+      itemCount: _webResults.length,
+      separatorBuilder: (_, __) => const Divider(height: 1),
+      itemBuilder: (context, index) {
+        final result = _webResults[index];
+        return ListTile(
+          contentPadding: const EdgeInsets.symmetric(vertical: 8),
+          leading: const Icon(Icons.public_rounded, color: Color(0xFFAA9FFF)),
+          title: Text(result.title),
+          subtitle: Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (result.snippet.isNotEmpty) Text(result.snippet),
+                const SizedBox(height: 5),
+                Text(
+                  result.url.toString(),
+                  style: const TextStyle(
+                    color: Color(0xFF8FBDAB),
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          isThreeLine: result.snippet.isNotEmpty,
+        );
+      },
+    );
+  }
+
+  Widget _buildProjectResults() => FutureBuilder<List<QxProject>>(
+        future: _projects,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return const Center(
+              child: Text('تعذّر تحميل المشاريع / Could not load projects'),
+            );
+          }
+          final query = _controller.text.trim().toLowerCase();
+          final matches = (snapshot.data ?? const <QxProject>[])
+              .where((project) =>
+                  project.name.toLowerCase().contains(query) ||
+                  project.type.toLowerCase().contains(query) ||
+                  project.description.toLowerCase().contains(query))
+              .toList();
+          if (matches.isEmpty) {
+            return const Center(child: Text('لا توجد نتائج / No results'));
+          }
+          return ListView.builder(
+            itemCount: matches.length,
+            itemBuilder: (context, index) {
+              final project = matches[index];
+              return ListTile(
+                leading: const Icon(Icons.folder_outlined),
+                title: Text(project.name),
+                subtitle: Text(project.type),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ProjectWorkspacePage(
+                      project: project,
+                      store: WorkspaceStore(),
+                    ),
+                  ),
+                ),
+              );
+            },
+          );
+        },
       );
 }
