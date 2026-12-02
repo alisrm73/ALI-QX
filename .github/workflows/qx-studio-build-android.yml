@@ -1,10 +1,7 @@
-name: QX Studio - Build Android APK and Termux MCP Bridge
+name: QX Studio - Build Android APK
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - feat/qx-studio-termux-mcp-bridge
 
 permissions:
   contents: read
@@ -62,3 +59,4 @@ jobs:
           name: QX-Studio-Android-APK
           path: applications/qx-studio/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
+          retention-days: 7
