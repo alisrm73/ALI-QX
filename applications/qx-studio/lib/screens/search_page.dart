@@ -209,7 +209,6 @@ class _SearchPageState extends State<SearchPage> {
             MaterialPageRoute<void>(
               builder: (_) => WebReaderPage(
                 url: result.url,
-                suggestedTitle: result.title,
               ),
             ),
           ),
