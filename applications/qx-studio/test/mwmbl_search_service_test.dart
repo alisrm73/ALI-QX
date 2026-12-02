@@ -16,6 +16,7 @@ void main() {
     service = MwmblSearchService(
       client: client,
       endpoint: Uri.parse('http://127.0.0.1:${server.port}/api/v2/search/'),
+      allowHttpForTesting: true,
     );
   });
 
