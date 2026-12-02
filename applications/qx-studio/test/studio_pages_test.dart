@@ -57,8 +57,15 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField), 'DATA.CREATE(answer, 42)');
-    await tester.tap(find.text('تحليل وتنفيذ / Analyze and execute'));
+    final sourceField = find.byType(TextField).first;
+    await tester.ensureVisible(sourceField);
+    await tester.pumpAndSettle();
+    await tester.enterText(sourceField, 'DATA.CREATE(answer, 42)');
+
+    final executeButton = find.text('تحليل وتنفيذ / Analyze and execute');
+    await tester.ensureVisible(executeButton);
+    await tester.pumpAndSettle();
+    await tester.tap(executeButton);
     await tester.pumpAndSettle();
 
     expect(engine.lastSource, 'DATA.CREATE(answer, 42)');
