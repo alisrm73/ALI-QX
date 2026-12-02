@@ -28,10 +28,11 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: SearchPage(store: store)),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
     await tester.enterText(find.byType(TextField), 'ALI offline');
-    await tester.pumpAndSettle();
+    await tester.pump();
 
     expect(find.text('ALI offline project'), findsOneWidget);
     expect(find.text('General'), findsOneWidget);
