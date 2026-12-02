@@ -6,6 +6,7 @@ import '../services/project_store.dart';
 import '../services/qx_network_client.dart';
 import '../services/workspace_store.dart';
 import 'workspace_page.dart';
+import 'web_reader_page.dart';
 
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key, this.store});
@@ -204,6 +205,13 @@ class _SearchPageState extends State<SearchPage> {
             ),
           ),
           isThreeLine: result.snippet.isNotEmpty,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => WebReaderPage(
+                url: result.url,
+              ),
+            ),
+          ),
         );
       },
     );
