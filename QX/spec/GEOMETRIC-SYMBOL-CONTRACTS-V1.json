@@ -1674,7 +1674,7 @@
         "expression-only; reject statement form",
         "pure evaluation; no side effects"
       ],
-      "relations": "UNSPECIFIED",
+      "relations": "Consumes exactly one NUM expression and produces a NUM expression. It may be used wherever a NUM expression is accepted; its arithmetic is represented by existing QIR numeric values and arithmetic instructions, with no standalone COMPUTE opcode.",
       "astEffect": "PRESERVE_GEOMETRIC_CALL_EXPRESSION_AS_NUMERIC_EXPRESSION",
       "qirLowering": "LOWER_ARGUMENT_DIRECTLY_TO_EXISTING_QIR_NUMERIC_VALUE; NO_NEW_OPCODE",
       "vmRequirements": "EXISTING_NUMERIC_QIR_RUNTIME",
@@ -1774,7 +1774,7 @@
         "NUM to BOOL, BOOL to NUM, LIST, RECORD, and NULL conversions are rejected",
         "source values are never mutated"
       ],
-      "relations": "UNSPECIFIED",
+      "relations": "Consumes a source value and an explicit target primitive type (TXT, NUM, or BOOL), subject to the supported conversion rules. The result has the target type; non-identity conversions lower through QIR 1.8 CAST, while same-type requests reuse the original ValueId.",
       "astEffect": "Generic GeometricCallExpression preserved; expression result has the explicit target primitive type",
       "qirLowering": "QIR 1.8 CAST { value, target_type } for supported non-identity primitive conversions; same-type requests reuse the original ValueId",
       "vmRequirements": "CAST performs deterministic bounded primitive conversion and raises QX_VM_TRANSFORM_INVALID for invalid runtime text",
