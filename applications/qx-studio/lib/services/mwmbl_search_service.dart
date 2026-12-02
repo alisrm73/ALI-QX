@@ -31,13 +31,16 @@ class MwmblSearchService {
     required QxNetworkClient client,
     Uri? endpoint,
     this.maxResults = 10,
+    bool allowHttpForTesting = false,
   })  : _client = client,
+        _allowHttpForTesting = allowHttpForTesting,
         _endpoint = endpoint ?? Uri.https(
           'api.mwmbl.org',
           '/api/v2/search/',
         );
 
   final QxNetworkClient _client;
+  final bool _allowHttpForTesting;
   final Uri _endpoint;
   final int maxResults;
 
@@ -117,8 +120,8 @@ class MwmblSearchService {
       return false;
     }
     if (uri.scheme == 'https') return true;
-    if (uri.scheme != 'http') return false;
-    // Loopback HTTP is allowed only for isolated local test servers.
+    if (!_allowHttpForTesting || uri.scheme != 'http') return false;
+    // Loopback HTTP is enabled only by isolated tests, never by app defaults.
     final address = InternetAddress.tryParse(uri.host);
     return uri.host == 'localhost' || (address?.isLoopback ?? false);
   }
