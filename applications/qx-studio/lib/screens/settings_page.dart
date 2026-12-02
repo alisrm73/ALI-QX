@@ -39,6 +39,7 @@ class _SettingsPageState extends State<SettingsPage> {
   final _mcpWorkingDirectoryController = TextEditingController();
   bool _mcpBusy = false;
   String? _mcpMessage;
+  String? _mcpToolsOutput;
   final WorkspaceBridgeServer _workspaceBridge = WorkspaceBridgeServer.instance;
   bool _workspaceBridgeEnabled = false;
   String? _workspaceBridgeMessage;
@@ -323,25 +324,34 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _discoverMcpTools() async {
     if (_mcpScriptPathController.text.trim().isEmpty ||
         _mcpWorkingDirectoryController.text.trim().isEmpty) {
-      setState(() => _mcpMessage = 'أدخل مسار خادم MCP ومجلده أولاً');
+      setState(() {
+        _mcpMessage = 'أدخل مسار خادم MCP ومجلده أولاً';
+        _mcpToolsOutput = null;
+      });
       return;
     }
     setState(() {
       _mcpBusy = true;
       _mcpMessage = null;
+      _mcpToolsOutput = null;
     });
     try {
       final bridge = await _createMcpBridge();
       final result = await bridge.listTools();
       if (!mounted) return;
+      final output = result.stdout.isNotEmpty ? result.stdout : result.stderr;
       setState(() {
         _mcpMessage = result.succeeded
-            ? 'تم الاتصال بخادم MCP بنجاح'
-            : 'تعذّر الاتصال بخادم MCP';
+            ? 'تم الاتصال بخادم MCP بنجاح — قائمة الأدوات أدناه'
+            : 'تعذّر إكمال فحص MCP؛ تفاصيل الاستجابة أدناه';
+        _mcpToolsOutput = output.isEmpty ? result.errorMessage : output;
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() => _mcpMessage = 'فشل الاتصال بخادم MCP');
+      setState(() {
+        _mcpMessage = 'فشل الاتصال بخادم MCP';
+        _mcpToolsOutput = error.toString();
+      });
     } finally {
       if (mounted) setState(() => _mcpBusy = false);
     }
@@ -520,11 +530,34 @@ class _SettingsPageState extends State<SettingsPage> {
                   FilledButton.icon(
                     onPressed: _mcpBusy ? null : _discoverMcpTools,
                     icon: const Icon(Icons.hub_outlined),
-                    label: Text(_mcpBusy ? 'جارٍ الاتصال...' : 'اختبار اتصال MCP'),
+                    label: Text(_mcpBusy ? 'جارٍ الاتصال...' : 'اختبار اتصال MCP وعرض الأدوات'),
                   ),
                   if (_mcpMessage != null) ...[
                     const SizedBox(height: 8),
                     Text(_mcpMessage!, style: const TextStyle(color: Color(0xFFAA9FFF))),
+                  ],
+                  if (_mcpToolsOutput != null) ...[
+                    const SizedBox(height: 12),
+                    const Text(
+                      'أدوات MCP ونتائج الفحص / MCP tools and results',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF151925),
+                        border: Border.all(color: const Color(0xFF343849)),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: SelectableText(
+                        _mcpToolsOutput!.isEmpty
+                            ? 'لم يُرجع الخادم تفاصيل.'
+                            : _mcpToolsOutput!,
+                        style: const TextStyle(color: Color(0xFFE1E4EF), height: 1.45),
+                      ),
+                    ),
                   ],
                 ],
               ),
