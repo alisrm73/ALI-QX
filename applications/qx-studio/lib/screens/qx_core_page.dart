@@ -150,6 +150,68 @@ class _QxCorePageState extends State<QxCorePage> {
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Color(0xFF9DA2B4)),
                 ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                        child: _MetricCard(
+                            label: 'المشاريع / Projects',
+                            value: reports.length)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                        child: _MetricCard(
+                            label: 'الملفات / Files', value: totalFiles)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                        child: _MetricCard(
+                            label: 'المجلدات / Folders', value: totalFolders)),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                if (reports.isEmpty)
+                  const Card(
+                    color: Color(0xFF151923),
+                    child: Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Text(
+                          'لا توجد مشاريع لتحليلها حالياً / No projects to analyze yet'),
+                    ),
+                  ),
+                for (final report in reports)
+                  Card(
+                    color: const Color(0xFF151923),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(report.project.name,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 8),
+                          Text(
+                              '${report.analysis.fileCount} ملفات · ${report.analysis.directoryCount} مجلدات · ${report.analysis.totalBytes} bytes'),
+                          const SizedBox(height: 8),
+                          _CheckLine(
+                              label: 'index.html',
+                              present: report.analysis.hasIndexHtml),
+                          _CheckLine(
+                              label: 'style.css',
+                              present: report.analysis.hasStyleCss),
+                          _CheckLine(
+                              label: 'script.js',
+                              present: report.analysis.hasScriptJs),
+                          if (report.analysis.extensionCounts.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                                'أنواع الملفات / File types: ${report.analysis.extensionCounts.entries.map((e) => '${e.key}: ${e.value}').join(' · ')}',
+                                style:
+                                    const TextStyle(color: Color(0xFF9DA2B4))),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: 16),
                 Card(
                   color: const Color(0xFF151923),
@@ -223,67 +285,6 @@ class _QxCorePageState extends State<QxCorePage> {
                   ),
                 ),
                 const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                        child: _MetricCard(
-                            label: 'المشاريع / Projects',
-                            value: reports.length)),
-                    const SizedBox(width: 8),
-                    Expanded(
-                        child: _MetricCard(
-                            label: 'الملفات / Files', value: totalFiles)),
-                    const SizedBox(width: 8),
-                    Expanded(
-                        child: _MetricCard(
-                            label: 'المجلدات / Folders', value: totalFolders)),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                if (reports.isEmpty)
-                  const Card(
-                    color: Color(0xFF151923),
-                    child: Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Text(
-                          'لا توجد مشاريع لتحليلها حالياً / No projects to analyze yet'),
-                    ),
-                  ),
-                for (final report in reports)
-                  Card(
-                    color: const Color(0xFF151923),
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(report.project.name,
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w800)),
-                          const SizedBox(height: 8),
-                          Text(
-                              '${report.analysis.fileCount} ملفات · ${report.analysis.directoryCount} مجلدات · ${report.analysis.totalBytes} bytes'),
-                          const SizedBox(height: 8),
-                          _CheckLine(
-                              label: 'index.html',
-                              present: report.analysis.hasIndexHtml),
-                          _CheckLine(
-                              label: 'style.css',
-                              present: report.analysis.hasStyleCss),
-                          _CheckLine(
-                              label: 'script.js',
-                              present: report.analysis.hasScriptJs),
-                          if (report.analysis.extensionCounts.isNotEmpty) ...[
-                            const SizedBox(height: 8),
-                            Text(
-                                'أنواع الملفات / File types: ${report.analysis.extensionCounts.entries.map((e) => '${e.key}: ${e.value}').join(' · ')}',
-                                style:
-                                    const TextStyle(color: Color(0xFF9DA2B4))),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
                 const SizedBox(height: 12),
                 FilledButton.icon(
                   onPressed: () => Navigator.of(context).push(
