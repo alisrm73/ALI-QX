@@ -6,11 +6,13 @@ class TermuxMcpBridge {
   TermuxMcpBridge({
     required this.serverScriptPath,
     required this.workingDirectory,
+    this.workspaceBridgeConfig,
     MethodChannel? channel,
   }) : _channel = channel ?? const MethodChannel('com.qxstudio/termux_mcp');
 
   final String serverScriptPath;
   final String workingDirectory;
+  final Map<String, String>? workspaceBridgeConfig;
   final MethodChannel _channel;
 
   Future<TermuxBridgeStatus> checkStatus() async {
@@ -117,10 +119,13 @@ class TermuxMcpBridge {
   }
 
   Future<TermuxMcpResult> sendRequest(String requestJson) async {
+    final stdinPayload = '${jsonEncode(<String, Object?>{
+      'workspaceBridge': workspaceBridgeConfig,
+    })}\\n$requestJson\\n';
     final result = await _channel.invokeMapMethod<String, dynamic>(
       'sendMcpRequest',
       <String, Object?>{
-        'requestJson': requestJson,
+        'requestJson': stdinPayload,
         'serverScriptPath': serverScriptPath,
         'workingDirectory': workingDirectory,
       },

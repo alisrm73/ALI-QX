@@ -122,7 +122,7 @@ export function withQXWorkspaceTools(server, config = null) {
     name: server.name,
     version: server.version,
     listTools() {
-      return [...server.listTools(), ...WORKSPACE_TOOLS];
+      return client ? [...server.listTools(), ...WORKSPACE_TOOLS] : server.listTools();
     },
     async callTool(name, args) {
       if (workspaceNames.has(name)) return callWorkspaceTool(name, args ?? {});

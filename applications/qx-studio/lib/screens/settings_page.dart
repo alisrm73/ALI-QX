@@ -5,6 +5,7 @@ import '../services/telegram_notification_service.dart';
 import '../services/telegram_settings_store.dart';
 import '../services/termux_mcp_bridge.dart';
 import '../services/termux_mcp_settings_store.dart';
+import '../services/workspace_bridge_server.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key, this.store, this.telegramStore, this.mcpSettingsStore});
@@ -38,6 +39,9 @@ class _SettingsPageState extends State<SettingsPage> {
   final _mcpWorkingDirectoryController = TextEditingController();
   bool _mcpBusy = false;
   String? _mcpMessage;
+  final WorkspaceBridgeServer _workspaceBridge = WorkspaceBridgeServer.instance;
+  bool _workspaceBridgeEnabled = false;
+  String? _workspaceBridgeMessage;
 
   @override
   void initState() {
@@ -84,6 +88,7 @@ class _SettingsPageState extends State<SettingsPage> {
       _mcpMessage = 'تعذّرت قراءة إعدادات MCP المحفوظة';
     }
 
+    _workspaceBridgeEnabled = _workspaceBridge.isRunning;
     if (mounted) setState(() => _loading = false);
   }
 
@@ -241,10 +246,46 @@ class _SettingsPageState extends State<SettingsPage> {
 
 
   Future<TermuxMcpBridge> _createMcpBridge() async {
+    final workspaceConfig = _workspaceBridge.isRunning
+        ? <String, String>{
+            'endpoint': _workspaceBridge.endpoint!,
+            'token': _workspaceBridge.token!,
+          }
+        : null;
     return TermuxMcpBridge(
       serverScriptPath: _mcpScriptPathController.text.trim(),
       workingDirectory: _mcpWorkingDirectoryController.text.trim(),
+      workspaceBridgeConfig: workspaceConfig,
     );
+  }
+
+  Future<void> _toggleWorkspaceBridge(bool enabled) async {
+    setState(() {
+      _mcpBusy = true;
+      _workspaceBridgeMessage = null;
+    });
+    try {
+      if (enabled) {
+        await _workspaceBridge.start();
+      } else {
+        await _workspaceBridge.stop();
+      }
+      if (!mounted) return;
+      setState(() {
+        _workspaceBridgeEnabled = _workspaceBridge.isRunning;
+        _workspaceBridgeMessage = _workspaceBridgeEnabled
+            ? 'وسيط Workspace مفعّل محلياً — قراءة فقط'
+            : 'وسيط Workspace متوقف؛ اتصال Termux الأساسي مستقل';
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _workspaceBridgeEnabled = _workspaceBridge.isRunning;
+        _workspaceBridgeMessage = 'تعذّر تغيير حالة وسيط Workspace';
+      });
+    } finally {
+      if (mounted) setState(() => _mcpBusy = false);
+    }
   }
 
   Future<void> _checkTermuxBridge() async {
@@ -417,6 +458,22 @@ class _SettingsPageState extends State<SettingsPage> {
                     'أدخل المسار المحلي لخادم ALI-QX MCP داخل Termux. لا يتم تشغيل أوامر عامة؛ هذا الاتصال مخصص لملف خادم MCP المحدد.',
                     style: TextStyle(color: Color(0xFF9DA2B4)),
                   ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _workspaceBridgeEnabled,
+                    onChanged: _mcpBusy ? null : _toggleWorkspaceBridge,
+                    title: const Text('وسيط Workspace الاختياري (قراءة فقط)'),
+                    subtitle: const Text(
+                      'يتيح لـ MCP قراءة مشاريع وملفات QX Studio عبر 127.0.0.1 فقط. لا يكتب الملفات، ولا يلزم لتشغيل Termux.',
+                    ),
+                  ),
+                  if (_workspaceBridgeMessage != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      _workspaceBridgeMessage!,
+                      style: const TextStyle(color: Color(0xFFAA9FFF)),
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   TextField(
                     controller: _mcpScriptPathController,
