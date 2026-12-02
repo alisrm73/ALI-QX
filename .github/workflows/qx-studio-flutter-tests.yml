@@ -6,6 +6,7 @@ on:
       - main
       - feat/qx-workspace-provider
       - feat/qx-mwmbl-web-search
+      - feat/qx-web-reader
   pull_request:
     branches:
       - main
