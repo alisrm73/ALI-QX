@@ -38,7 +38,6 @@ class _SettingsPageState extends State<SettingsPage> {
   final _mcpWorkingDirectoryController = TextEditingController();
   bool _mcpBusy = false;
   String? _mcpMessage;
-  String? _mcpOutput;
 
   @override
   void initState() {
@@ -102,7 +101,7 @@ class _SettingsPageState extends State<SettingsPage> {
       setState(() => _mcpMessage = 'تم حفظ إعدادات جسر Termux محلياً');
     } catch (error) {
       if (!mounted) return;
-      setState(() => _mcpMessage = 'تعذّر حفظ إعدادات MCP: $error');
+      setState(() => _mcpMessage = 'تعذّر حفظ إعدادات MCP');
     } finally {
       if (mounted) setState(() => _mcpBusy = false);
     }
@@ -252,7 +251,6 @@ class _SettingsPageState extends State<SettingsPage> {
     setState(() {
       _mcpBusy = true;
       _mcpMessage = null;
-      _mcpOutput = null;
     });
     try {
       final bridge = await _createMcpBridge();
@@ -265,7 +263,7 @@ class _SettingsPageState extends State<SettingsPage> {
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() => _mcpMessage = 'تعذّر فحص Termux: $error');
+      setState(() => _mcpMessage = 'تعذّر فحص Termux');
     } finally {
       if (mounted) setState(() => _mcpBusy = false);
     }
@@ -280,7 +278,6 @@ class _SettingsPageState extends State<SettingsPage> {
     setState(() {
       _mcpBusy = true;
       _mcpMessage = null;
-      _mcpOutput = null;
     });
     try {
       final bridge = await _createMcpBridge();
@@ -289,15 +286,11 @@ class _SettingsPageState extends State<SettingsPage> {
       setState(() {
         _mcpMessage = result.succeeded
             ? 'تم الاتصال بخادم MCP بنجاح'
-            : 'لم يكتمل طلب MCP (رمز الخروج: ${result.exitCode})';
-        _mcpOutput = result.stdout.isNotEmpty ? result.stdout : result.stderr;
-        if (result.errorMessage.isNotEmpty) {
-          _mcpOutput = '${_mcpOutput ?? ''}\n${result.errorMessage}';
-        }
+            : 'تعذّر الاتصال بخادم MCP';
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() => _mcpMessage = 'فشل الاتصال بخادم MCP: $error');
+      setState(() => _mcpMessage = 'فشل الاتصال بخادم MCP');
     } finally {
       if (mounted) setState(() => _mcpBusy = false);
     }
@@ -460,18 +453,11 @@ class _SettingsPageState extends State<SettingsPage> {
                   FilledButton.icon(
                     onPressed: _mcpBusy ? null : _discoverMcpTools,
                     icon: const Icon(Icons.hub_outlined),
-                    label: Text(_mcpBusy ? 'جارٍ الاتصال...' : 'الاتصال بخادم MCP وعرض الأدوات'),
+                    label: Text(_mcpBusy ? 'جارٍ الاتصال...' : 'اختبار اتصال MCP'),
                   ),
                   if (_mcpMessage != null) ...[
                     const SizedBox(height: 8),
                     Text(_mcpMessage!, style: const TextStyle(color: Color(0xFFAA9FFF))),
-                  ],
-                  if (_mcpOutput != null) ...[
-                    const SizedBox(height: 8),
-                    SelectableText(
-                      _mcpOutput!,
-                      style: const TextStyle(color: Color(0xFFB4B7C7), fontSize: 12),
-                    ),
                   ],
                 ],
               ),
