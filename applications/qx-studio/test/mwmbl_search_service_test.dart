@@ -80,6 +80,18 @@ void main() {
     );
   });
 
+  test('rejects non-HTTPS external search endpoints', () async {
+    final insecureService = MwmblSearchService(
+      client: client,
+      endpoint: Uri.parse('http://search.example.org/api/'),
+    );
+
+    await expectLater(
+      insecureService.search('QX'),
+      throwsA(isA<MwmblSearchException>()),
+    );
+  });
+
   test('maps rate limiting to a readable error', () async {
     server.listen((request) async {
       request.response.statusCode = HttpStatus.tooManyRequests;
@@ -92,12 +104,13 @@ void main() {
     );
   });
 
-  test('ignores malformed and unsafe result URLs', () async {
+  test('ignores malformed, insecure, and unsafe result URLs', () async {
     server.listen((request) async {
       request.response.headers.contentType = ContentType.json;
       request.response.write(jsonEncode({
         'results': [
           {'title': 'Bad scheme', 'url': 'javascript:alert(1)', 'content': ''},
+          {'title': 'HTTP page', 'url': 'http://example.org/page', 'content': ''},
           {'title': 'No host', 'url': '/relative', 'content': ''},
           {'title': 'Good', 'url': 'https://example.org', 'content': ''},
         ],
