@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../models/qx_project.dart';
@@ -25,7 +27,11 @@ class _SearchPageState extends State<SearchPage> {
   late final MwmblSearchService _webSearch;
   bool _searchWeb = false;
   bool _isSearching = false;
+  bool _isLoadingSuggestions = false;
+  Timer? _suggestionDebounce;
   String? _webError;
+  String? _suggestionQuery;
+  List<String> _suggestions = const [];
   List<MwmblSearchResult> _webResults = const [];
 
   @override
@@ -38,17 +44,76 @@ class _SearchPageState extends State<SearchPage> {
 
   @override
   void dispose() {
+    _suggestionDebounce?.cancel();
     _controller.dispose();
     _networkClient.close();
     super.dispose();
   }
 
+  void _scheduleSuggestions(String value) {
+    _suggestionDebounce?.cancel();
+    final query = value.trim();
+    if (query.length < 2) {
+      setState(() {
+        _suggestions = const [];
+        _suggestionQuery = null;
+        _isLoadingSuggestions = false;
+      });
+      return;
+    }
+    setState(() {
+      _suggestions = const [];
+      _suggestionQuery = query;
+      _isLoadingSuggestions = true;
+    });
+    // Debounce typing so we do not send a request for every keystroke.
+    _suggestionDebounce = Timer(const Duration(milliseconds: 1200), () {
+      _loadSuggestions(query);
+    });
+  }
+
+  Future<void> _loadSuggestions(String query) async {
+    if (!mounted || !_searchWeb || _isSearching) return;
+    try {
+      final suggestions = await _webSearch.suggest(query);
+      if (!mounted || _controller.text.trim() != query || !_searchWeb) return;
+      setState(() {
+        _suggestions = suggestions;
+        _isLoadingSuggestions = false;
+      });
+    } catch (_) {
+      if (!mounted || _controller.text.trim() != query) return;
+      setState(() {
+        _suggestions = const [];
+        _isLoadingSuggestions = false;
+      });
+    }
+  }
+
+  void _selectSuggestion(String suggestion) {
+    _suggestionDebounce?.cancel();
+    _controller.value = TextEditingValue(
+      text: suggestion,
+      selection: TextSelection.collapsed(offset: suggestion.length),
+    );
+    setState(() {
+      _suggestions = const [];
+      _suggestionQuery = null;
+      _isLoadingSuggestions = false;
+    });
+    _runWebSearch();
+  }
+
   Future<void> _runWebSearch() async {
     final query = _controller.text.trim();
     if (query.isEmpty || _isSearching) return;
+    _suggestionDebounce?.cancel();
     setState(() {
       _isSearching = true;
       _webError = null;
+      _suggestions = const [];
+      _suggestionQuery = null;
+      _isLoadingSuggestions = false;
       _webResults = const [];
     });
     try {
@@ -106,10 +171,17 @@ class _SearchPageState extends State<SearchPage> {
                 ],
                 selected: {_searchWeb},
                 onSelectionChanged: (selection) {
+                  _suggestionDebounce?.cancel();
                   setState(() {
                     _searchWeb = selection.first;
                     _webError = null;
+                    _suggestions = const [];
+                    _suggestionQuery = null;
+                    _isLoadingSuggestions = false;
                   });
+                  if (selection.first && _controller.text.trim().length >= 2) {
+                    _scheduleSuggestions(_controller.text);
+                  }
                 },
               ),
             ),
@@ -119,8 +191,12 @@ class _SearchPageState extends State<SearchPage> {
                 controller: _controller,
                 autofocus: true,
                 textInputAction: TextInputAction.search,
-                onChanged: (_) {
-                  if (!_searchWeb) setState(() {});
+                onChanged: (value) {
+                  if (_searchWeb) {
+                    _scheduleSuggestions(value);
+                  } else {
+                    setState(() {});
+                  }
                 },
                 onSubmitted: (_) {
                   if (_searchWeb) _runWebSearch();
@@ -141,9 +217,33 @@ class _SearchPageState extends State<SearchPage> {
                 ),
               ),
             ),
+            if (_searchWeb && _suggestions.isNotEmpty) _buildSuggestions(),
             Expanded(
               child: _searchWeb ? _buildWebResults() : _buildProjectResults(),
             ),
+          ],
+        ),
+      );
+
+  Widget _buildSuggestions() => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.only(left: 8, bottom: 4),
+              child: Text(
+                'اقتراحات البحث / Search suggestions',
+                style: TextStyle(color: Color(0xFFAA9FFF), fontSize: 12),
+              ),
+            ),
+            ..._suggestions.map((suggestion) => ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.search_rounded, size: 19),
+                  title: Text(suggestion, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  onTap: () => _selectSuggestion(suggestion),
+                )),
           ],
         ),
       );
