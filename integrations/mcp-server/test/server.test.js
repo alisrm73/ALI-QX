@@ -208,3 +208,86 @@ test("repair execution fails closed without a trusted approval host", async () =
   const payload = JSON.parse(response.content[0].text);
   assert.equal(payload.code, "QX_MCP_TRUSTED_APPROVAL_HOST_REQUIRED");
 });
+
+
+test("QX project lifecycle tools delegate draft, review, and approval to QX Core", async () => {
+  const server = createQXMCPServer();
+  const draftResponse = await server.callTool("qx_project_draft_create", {
+    projectId: "studio-lifecycle-project",
+    target: "web",
+    title: "Studio lifecycle",
+    description: "A project created through the QX Studio bridge",
+    requirements: ["A home page is required"],
+    pages: [{ id: "home", title: "Home" }]
+  });
+  assert.equal(draftResponse.isError, false);
+  const draft = draftResponse.structuredContent;
+  assert.equal(draft.status, "draft");
+  assert.match(draft.digest, /^sha256:[a-f0-9]{64}$/);
+
+  const reviewResponse = await server.callTool("qx_project_review_submit", {
+    project: draft
+  });
+  assert.equal(reviewResponse.isError, false);
+  const review = reviewResponse.structuredContent;
+  assert.equal(review.project.status, "ready_for_review");
+  assert.deepEqual(review.diagnostics, []);
+
+  const blocked = await server.callTool("qx_project_approve", {
+    project: review.project,
+    approvedDigest: "sha256:stale"
+  });
+  assert.equal(blocked.isError, true);
+
+  const approvedResponse = await server.callTool("qx_project_approve", {
+    project: review.project,
+    approvedDigest: review.project.digest
+  });
+  assert.equal(approvedResponse.isError, false);
+  assert.equal(approvedResponse.structuredContent.status, "approved");
+  assert.equal(approvedResponse.structuredContent.approval.digest,
+    approvedResponse.structuredContent.digest);
+
+  const validated = await server.callTool("qx_project_manifest_validate", {
+    project: approvedResponse.structuredContent
+  });
+  assert.equal(validated.isError, false);
+  assert.equal(validated.structuredContent.valid, true);
+});
+
+test("QX project lifecycle tools revise existing manifests and reject stale approvals", async () => {
+  const server = createQXMCPServer();
+  const first = await server.callTool("qx_project_draft_create", {
+    projectId: "studio-revision-project",
+    target: "web",
+    title: "Revision test",
+    description: "Initial project description",
+    requirements: ["Initial requirement"],
+    pages: [{ id: "home", title: "Home" }]
+  });
+  assert.equal(first.isError, false);
+
+  const revised = await server.callTool("qx_project_draft_create", {
+    projectId: "studio-revision-project",
+    target: "web",
+    title: "Revision test",
+    description: "Updated project description",
+    requirements: ["Initial requirement", "Second requirement"],
+    pages: [{ id: "home", title: "Home" }],
+    existingProject: first.structuredContent
+  });
+  assert.equal(revised.isError, false);
+  assert.equal(revised.structuredContent.revision, 2);
+  assert.equal(revised.structuredContent.status, "draft");
+  assert.notEqual(revised.structuredContent.digest, first.structuredContent.digest);
+
+  const staleReview = await server.callTool("qx_project_review_submit", {
+    project: first.structuredContent
+  });
+  assert.equal(staleReview.isError, false);
+  const staleApproval = await server.callTool("qx_project_approve", {
+    project: staleReview.structuredContent.project,
+    approvedDigest: revised.structuredContent.digest
+  });
+  assert.equal(staleApproval.isError, true);
+});

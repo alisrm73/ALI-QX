@@ -1,13 +1,54 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { Readable } from "node:stream";
 import { chmod, lstat, mkdir } from "node:fs/promises";
 
 import { createQXMCPServer } from "./index.js";
 import { createTermuxProjectProvider } from "./termux-provider.js";
+import { withQXWorkspaceTools } from "./workspace-tools.js";
 import { createQXStdioTransport } from "./stdio-transport.js";
 
-// The Android host uses this dedicated entry point. Keep the approved-project
-// registry inside Termux's private home directory; never scan shared storage.
+// Android sends a private one-request envelope. The first line contains only
+// the optional loopback workspace credentials; the second line is MCP JSON-RPC.
+// Older direct invocations containing a plain MCP request remain supported.
+const inputChunks = [];
+let inputBytes = 0;
+for await (const chunk of process.stdin) {
+  inputBytes += Buffer.byteLength(chunk);
+  if (inputBytes > 128 * 1024) {
+    throw new Error("The ALI-QX mobile MCP request exceeds the 128 KiB limit");
+  }
+  inputChunks.push(Buffer.from(chunk));
+}
+const input = Buffer.concat(inputChunks).toString("utf8");
+const firstLineEnd = input.indexOf("\n");
+if (firstLineEnd < 0) {
+  throw new Error("The ALI-QX mobile MCP request envelope is incomplete");
+}
+const firstLine = input.slice(0, firstLineEnd).trim();
+const remainingInput = input.slice(firstLineEnd + 1);
+let workspaceConfig = null;
+let mcpInput = remainingInput;
+
+let header;
+try {
+  header = JSON.parse(firstLine);
+} catch {
+  throw new Error("The ALI-QX mobile MCP request envelope is invalid");
+}
+if (header && typeof header === "object" &&
+    Object.hasOwn(header, "workspaceBridge")) {
+  workspaceConfig = header.workspaceBridge ?? null;
+} else if (header && typeof header === "object" &&
+           header.jsonrpc === "2.0" && typeof header.method === "string") {
+  // Compatibility with a direct single-line MCP request.
+  mcpInput = input;
+} else {
+  throw new Error("The ALI-QX mobile MCP request envelope is invalid");
+}
+
+// Keep the approved-project registry inside Termux's private home directory;
+// never scan shared storage. This provider remains the primary MCP environment.
 const registryRoot = join(
   homedir(),
   ".local",
@@ -23,8 +64,14 @@ if (registryStat.isSymbolicLink() || !registryStat.isDirectory()) {
 }
 await chmod(registryRoot, 0o700);
 
-const server = createQXMCPServer({
+const coreServer = createQXMCPServer({
   providers: [createTermuxProjectProvider({ registryRoot })]
 });
+const server = withQXWorkspaceTools(coreServer, workspaceConfig);
 
-createQXStdioTransport(server);
+// Each Android invocation handles one request, so feed only the MCP line to
+// the transport after the envelope has been parsed. Credentials never enter
+// command arguments, environment variables, logs, or MCP request metadata.
+createQXStdioTransport(server, {
+  input: Readable.from([mcpInput.endsWith("\n") ? mcpInput : mcpInput + "\n"])
+});

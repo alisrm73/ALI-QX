@@ -4,12 +4,15 @@ import '../services/local_profile_store.dart';
 import '../services/telegram_notification_service.dart';
 import '../services/telegram_settings_store.dart';
 import '../services/termux_mcp_bridge.dart';
+import '../services/termux_mcp_settings_store.dart';
+import '../services/workspace_bridge_server.dart';
 
 class SettingsPage extends StatefulWidget {
-  const SettingsPage({super.key, this.store, this.telegramStore});
+  const SettingsPage({super.key, this.store, this.telegramStore, this.mcpSettingsStore});
 
   final LocalProfileStore? store;
   final TelegramSettingsStore? telegramStore;
+  final TermuxMcpSettingsStore? mcpSettingsStore;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -18,6 +21,7 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   late final LocalProfileStore _store;
   late final TelegramSettingsStore _telegramStore;
+  late final TermuxMcpSettingsStore _mcpSettingsStore;
   late final TelegramNotificationService _telegramService;
 
   final _nameController = TextEditingController();
@@ -35,13 +39,16 @@ class _SettingsPageState extends State<SettingsPage> {
   final _mcpWorkingDirectoryController = TextEditingController();
   bool _mcpBusy = false;
   String? _mcpMessage;
-  String? _mcpOutput;
+  final WorkspaceBridgeServer _workspaceBridge = WorkspaceBridgeServer.instance;
+  bool _workspaceBridgeEnabled = false;
+  String? _workspaceBridgeMessage;
 
   @override
   void initState() {
     super.initState();
     _store = widget.store ?? LocalProfileStore();
     _telegramStore = widget.telegramStore ?? TelegramSettingsStore();
+    _mcpSettingsStore = widget.mcpSettingsStore ?? TermuxMcpSettingsStore();
     _telegramService = TelegramNotificationService(
       settingsStore: _telegramStore,
     );
@@ -69,7 +76,40 @@ class _SettingsPageState extends State<SettingsPage> {
       _telegramMessage = 'تعذّر قراءة إعدادات Telegram المحفوظة';
     }
 
+    try {
+      final mcpSettings = await _mcpSettingsStore.read();
+      if (!mounted) return;
+      if (mcpSettings != null) {
+        _mcpScriptPathController.text = mcpSettings.serverScriptPath;
+        _mcpWorkingDirectoryController.text = mcpSettings.workingDirectory;
+      }
+    } catch (_) {
+      if (!mounted) return;
+      _mcpMessage = 'تعذّرت قراءة إعدادات MCP المحفوظة';
+    }
+
+    _workspaceBridgeEnabled = _workspaceBridge.isRunning;
     if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _saveMcpSettings() async {
+    setState(() {
+      _mcpBusy = true;
+      _mcpMessage = null;
+    });
+    try {
+      await _mcpSettingsStore.save(
+        serverScriptPath: _mcpScriptPathController.text,
+        workingDirectory: _mcpWorkingDirectoryController.text,
+      );
+      if (!mounted) return;
+      setState(() => _mcpMessage = 'تم حفظ إعدادات جسر Termux محلياً');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _mcpMessage = 'تعذّر حفظ إعدادات MCP');
+    } finally {
+      if (mounted) setState(() => _mcpBusy = false);
+    }
   }
 
   Future<void> _save() async {
@@ -206,17 +246,52 @@ class _SettingsPageState extends State<SettingsPage> {
 
 
   Future<TermuxMcpBridge> _createMcpBridge() async {
+    final workspaceConfig = _workspaceBridge.isRunning
+        ? <String, String>{
+            'endpoint': _workspaceBridge.endpoint!,
+            'token': _workspaceBridge.token!,
+          }
+        : null;
     return TermuxMcpBridge(
       serverScriptPath: _mcpScriptPathController.text.trim(),
       workingDirectory: _mcpWorkingDirectoryController.text.trim(),
+      workspaceBridgeConfig: workspaceConfig,
     );
+  }
+
+  Future<void> _toggleWorkspaceBridge(bool enabled) async {
+    setState(() {
+      _mcpBusy = true;
+      _workspaceBridgeMessage = null;
+    });
+    try {
+      if (enabled) {
+        await _workspaceBridge.start();
+      } else {
+        await _workspaceBridge.stop();
+      }
+      if (!mounted) return;
+      setState(() {
+        _workspaceBridgeEnabled = _workspaceBridge.isRunning;
+        _workspaceBridgeMessage = _workspaceBridgeEnabled
+            ? 'وسيط Workspace مفعّل محلياً — قراءة فقط'
+            : 'وسيط Workspace متوقف؛ اتصال Termux الأساسي مستقل';
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _workspaceBridgeEnabled = _workspaceBridge.isRunning;
+        _workspaceBridgeMessage = 'تعذّر تغيير حالة وسيط Workspace';
+      });
+    } finally {
+      if (mounted) setState(() => _mcpBusy = false);
+    }
   }
 
   Future<void> _checkTermuxBridge() async {
     setState(() {
       _mcpBusy = true;
       _mcpMessage = null;
-      _mcpOutput = null;
     });
     try {
       final bridge = await _createMcpBridge();
@@ -229,7 +304,7 @@ class _SettingsPageState extends State<SettingsPage> {
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() => _mcpMessage = 'تعذّر فحص Termux: $error');
+      setState(() => _mcpMessage = 'تعذّر فحص Termux');
     } finally {
       if (mounted) setState(() => _mcpBusy = false);
     }
@@ -244,7 +319,6 @@ class _SettingsPageState extends State<SettingsPage> {
     setState(() {
       _mcpBusy = true;
       _mcpMessage = null;
-      _mcpOutput = null;
     });
     try {
       final bridge = await _createMcpBridge();
@@ -253,15 +327,11 @@ class _SettingsPageState extends State<SettingsPage> {
       setState(() {
         _mcpMessage = result.succeeded
             ? 'تم الاتصال بخادم MCP بنجاح'
-            : 'لم يكتمل طلب MCP (رمز الخروج: ${result.exitCode})';
-        _mcpOutput = result.stdout.isNotEmpty ? result.stdout : result.stderr;
-        if (result.errorMessage.isNotEmpty) {
-          _mcpOutput = '${_mcpOutput ?? ''}\n${result.errorMessage}';
-        }
+            : 'تعذّر الاتصال بخادم MCP';
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() => _mcpMessage = 'فشل الاتصال بخادم MCP: $error');
+      setState(() => _mcpMessage = 'فشل الاتصال بخادم MCP');
     } finally {
       if (mounted) setState(() => _mcpBusy = false);
     }
@@ -388,6 +458,22 @@ class _SettingsPageState extends State<SettingsPage> {
                     'أدخل المسار المحلي لخادم ALI-QX MCP داخل Termux. لا يتم تشغيل أوامر عامة؛ هذا الاتصال مخصص لملف خادم MCP المحدد.',
                     style: TextStyle(color: Color(0xFF9DA2B4)),
                   ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _workspaceBridgeEnabled,
+                    onChanged: _mcpBusy ? null : _toggleWorkspaceBridge,
+                    title: const Text('وسيط Workspace الاختياري (قراءة فقط)'),
+                    subtitle: const Text(
+                      'يتيح لـ MCP قراءة مشاريع وملفات QX Studio عبر 127.0.0.1 فقط. لا يكتب الملفات، ولا يلزم لتشغيل Termux.',
+                    ),
+                  ),
+                  if (_workspaceBridgeMessage != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      _workspaceBridgeMessage!,
+                      style: const TextStyle(color: Color(0xFFAA9FFF)),
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   TextField(
                     controller: _mcpScriptPathController,
@@ -411,6 +497,11 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   ),
                   const SizedBox(height: 14),
+                  FilledButton.icon(
+                    onPressed: _mcpBusy ? null : _saveMcpSettings,
+                    icon: const Icon(Icons.save_outlined),
+                    label: const Text('حفظ مسارات MCP على الهاتف'),
+                  ),
                   OutlinedButton.icon(
                     onPressed: _mcpBusy ? null : _checkTermuxBridge,
                     icon: const Icon(Icons.link_outlined),
@@ -419,18 +510,11 @@ class _SettingsPageState extends State<SettingsPage> {
                   FilledButton.icon(
                     onPressed: _mcpBusy ? null : _discoverMcpTools,
                     icon: const Icon(Icons.hub_outlined),
-                    label: Text(_mcpBusy ? 'جارٍ الاتصال...' : 'الاتصال بخادم MCP وعرض الأدوات'),
+                    label: Text(_mcpBusy ? 'جارٍ الاتصال...' : 'اختبار اتصال MCP'),
                   ),
                   if (_mcpMessage != null) ...[
                     const SizedBox(height: 8),
                     Text(_mcpMessage!, style: const TextStyle(color: Color(0xFFAA9FFF))),
-                  ],
-                  if (_mcpOutput != null) ...[
-                    const SizedBox(height: 8),
-                    SelectableText(
-                      _mcpOutput!,
-                      style: const TextStyle(color: Color(0xFFB4B7C7), fontSize: 12),
-                    ),
                   ],
                 ],
               ),

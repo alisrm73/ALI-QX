@@ -1,0 +1,122 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:qx_studio/services/qx_network_client.dart';
+
+void main() {
+  late HttpServer server;
+  late QxNetworkClient client;
+
+  setUp(() async {
+    server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    client = QxNetworkClient(allowHttpForTesting: true);
+  });
+
+  tearDown(() async {
+    client.close(force: true);
+    await server.close(force: true);
+  });
+
+  test('sends GET requests and returns status, headers, and body', () async {
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType.json;
+      request.response.headers.set('x-qx-test', 'present');
+      request.response.write(jsonEncode({'result': 'connected'}));
+      await request.response.close();
+    });
+
+    final response = await client.get(
+      Uri.parse('http://127.0.0.1:${server.port}/status'),
+    );
+
+    expect(response.statusCode, HttpStatus.ok);
+    expect(response.headers['x-qx-test'], ['present']);
+    expect(response.jsonBody, {'result': 'connected'});
+  });
+
+  test('sends JSON POST requests', () async {
+    server.listen((request) async {
+      final body = await utf8.decoder.bind(request).join();
+      request.response.headers.contentType = ContentType.json;
+      request.response.write(body);
+      await request.response.close();
+    });
+
+    final response = await client.postJson(
+      Uri.parse('http://127.0.0.1:${server.port}/query'),
+      body: {'query': 'QX'},
+    );
+
+    expect(response.statusCode, HttpStatus.ok);
+    expect(response.jsonBody, {'query': 'QX'});
+  });
+
+  test('does not follow redirects automatically', () async {
+    server.listen((request) async {
+      request.response
+        ..statusCode = HttpStatus.found
+        ..headers.set(HttpHeaders.locationHeader, '/redirected');
+      await request.response.close();
+    });
+
+    final response = await client.get(
+      Uri.parse('http://127.0.0.1:${server.port}/redirect'),
+    );
+
+    expect(response.statusCode, HttpStatus.found);
+  });
+
+  test('rejects insecure HTTP by default', () async {
+    final secureClient = QxNetworkClient();
+
+    await expectLater(
+      secureClient.get(Uri.parse('http://example.com')),
+      throwsA(
+        isA<QxNetworkException>().having(
+          (error) => error.error,
+          'error',
+          QxNetworkError.insecureConnection,
+        ),
+      ),
+    );
+    secureClient.close(force: true);
+  });
+
+  test('rejects URLs containing embedded credentials', () async {
+    await expectLater(
+      client.get(Uri.parse('https://user:password@example.com')),
+      throwsA(
+        isA<QxNetworkException>().having(
+          (error) => error.error,
+          'error',
+          QxNetworkError.invalidUrl,
+        ),
+      ),
+    );
+  });
+
+  test('enforces the maximum response size', () async {
+    final limitedClient = QxNetworkClient(
+      allowHttpForTesting: true,
+      maxResponseBytes: 4,
+    );
+
+    server.listen((request) async {
+      request.response.write('12345');
+      await request.response.close();
+    });
+
+    await expectLater(
+      limitedClient.get(Uri.parse('http://127.0.0.1:${server.port}/large')),
+      throwsA(
+        isA<QxNetworkException>().having(
+          (error) => error.error,
+          'error',
+          QxNetworkError.responseTooLarge,
+        ),
+      ),
+    );
+    limitedClient.close(force: true);
+  });
+}

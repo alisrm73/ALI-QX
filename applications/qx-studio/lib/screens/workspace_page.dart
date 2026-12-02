@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/qx_project.dart';
 import '../services/project_store.dart';
 import '../services/workspace_store.dart';
+import 'qx_project_setup_page.dart';
 import 'file_editor_page.dart';
 import 'project_preview_page.dart';
 import 'project_tasks_page.dart';
@@ -291,6 +292,15 @@ class _ProjectWorkspacePageState extends State<ProjectWorkspacePage> {
           title: Text(widget.project.name),
           backgroundColor: const Color(0xFF0B0D13),
           actions: [
+            IconButton(
+              tooltip: 'اعتماد المشروع / Project approval',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => QxProjectSetupPage(project: widget.project),
+                ),
+              ),
+              icon: const Icon(Icons.verified_user_outlined),
+            ),
             IconButton(
               tooltip: 'المهام / Tasks',
               onPressed: () => Navigator.of(context).push(

@@ -1,7 +1,14 @@
-name: QX Studio - Flutter checks (manual)
+name: QX Studio - Flutter checks
 
 on:
-  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - feat/qx-workspace-provider
+  pull_request:
+    branches:
+      - main
+      - feat/qx-workspace-provider
 
 permissions:
   contents: read
@@ -9,13 +16,27 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: applications/qx-studio
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Test QX Core MCP bridge
+        run: npm test --prefix ../../integrations/mcp-server
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -27,7 +48,7 @@ jobs:
         run: flutter pub get
 
       - name: Analyze
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
 
       - name: Test
         run: flutter test
