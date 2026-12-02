@@ -15,6 +15,6 @@ Uri? parseWebBrowserAddress(String value) {
 bool isAllowedWebBrowserUri(Uri uri) =>
     uri.hasAuthority &&
     uri.host.isNotEmpty &&
-    !uri.host.contains(RegExp(r'[\\s%]')) &&
+    !uri.host.contains(RegExp(r'[\s%]')) &&
     uri.userInfo.isEmpty &&
     uri.scheme == 'https';
