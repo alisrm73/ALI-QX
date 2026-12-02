@@ -4800,7 +4800,7 @@
       "qirLowering": "PROJECT_LIFECYCLE phase=build ضمن خطة موحدة مرتبة؛ لا معاملات ولا جسم في V1.",
       "vmRequirements": "تنفذ VM الطلب عبر projectLifecycleHost الموثوق بصورة غير متزامنة؛ لا تنفذ أدوات البناء مباشرة.",
       "backendRequirements": "مدعوم عبر build-orchestrator ومحوّلي Web وAndroid الحاليين.",
-      "possibleErrors": "UNSPECIFIED",
+      "possibleErrors": "Unknown Group 12 symbol (QX3220); arguments, body, or alternate branch are not allowed (QX3221–QX3223); duplicate phase (QX3224); phase order violation (QX3225); missing prerequisite phase (QX3226); malformed or stale build plan, dependency cycle, missing dependency/input, undeclared dependency, or artifact input/output conflict (QX_BUILD_PLAN_INVALID, QX_BUILD_PLAN_CYCLE, QX_BUILD_PLAN_MISSING_DEPENDENCY, QX_BUILD_PLAN_MISSING_INPUT, QX_BUILD_PLAN_UNDECLARED_DEPENDENCY, QX_BUILD_PLAN_INPUT_CONFLICT, QX_BUILD_PLAN_OUTPUT_CONFLICT, QX_BUILD_PLAN_STALE); unsupported project target or BUILD adapter phase, invalid adapter result, phase failure, or cancellation (QX_BUILD_TARGET_UNSUPPORTED, QX_BUILD_PHASE_UNSUPPORTED, QX_BUILD_ADAPTER_RESULT_INVALID, QX_BUILD_PHASE_FAILED, QX_BUILD_CANCELLED).",
       "requiredTests": [
         "registry identity, glyph, and Unicode sequence unchanged",
         "semantic acceptance of the exact phase mapping in approved project lifecycle context",
@@ -4882,7 +4882,7 @@
       "qirLowering": "PROJECT_LIFECYCLE phase=compile ضمن خطة موحدة مرتبة؛ لا معاملات ولا جسم في V1.",
       "vmRequirements": "تنفذ VM الطلب عبر projectLifecycleHost الموثوق بصورة غير متزامنة؛ لا تنفذ الترجمة مباشرة.",
       "backendRequirements": "مدعوم عبر المنسّق ومسار الترجمة الحالي.",
-      "possibleErrors": "UNSPECIFIED",
+      "possibleErrors": "Unknown Group 12 symbol (QX3220); arguments, body, or alternate branch are not allowed (QX3221–QX3223); duplicate phase (QX3224); phase order violation (QX3225); missing prerequisite phase (QX3226); malformed or stale approved build plan, dependency cycle, missing dependency/input, undeclared dependency, or artifact conflict (QX_BUILD_PLAN_INVALID, QX_BUILD_PLAN_CYCLE, QX_BUILD_PLAN_MISSING_DEPENDENCY, QX_BUILD_PLAN_MISSING_INPUT, QX_BUILD_PLAN_UNDECLARED_DEPENDENCY, QX_BUILD_PLAN_INPUT_CONFLICT, QX_BUILD_PLAN_OUTPUT_CONFLICT, QX_BUILD_PLAN_STALE); unsupported target or COMPILE adapter phase, invalid adapter result, phase failure, or cancellation (QX_BUILD_TARGET_UNSUPPORTED, QX_BUILD_PHASE_UNSUPPORTED, QX_BUILD_ADAPTER_RESULT_INVALID, QX_BUILD_PHASE_FAILED, QX_BUILD_CANCELLED).",
       "requiredTests": [
         "registry identity, glyph, and Unicode sequence unchanged",
         "semantic acceptance of the exact phase mapping in approved project lifecycle context",
@@ -4965,7 +4965,7 @@
       "qirLowering": "PROJECT_LIFECYCLE phase=package ضمن خطة موحدة مرتبة؛ لا معاملات ولا جسم في V1.",
       "vmRequirements": "تنفذ VM الطلب عبر projectLifecycleHost الموثوق بصورة غير متزامنة.",
       "backendRequirements": "مدعوم عبر مسارات Web وAndroid الحالية؛ دليل Android VM integration يستخدم fixture اختبار ولا يدعي تشغيل Gradle فعلياً.",
-      "possibleErrors": "UNSPECIFIED",
+      "possibleErrors": "Unknown Group 12 symbol (QX3220); arguments, body, or alternate branch are not allowed (QX3221–QX3223); duplicate phase (QX3224); phase order violation (QX3225); missing prerequisite phase (QX3226); malformed or stale approved build plan, dependency cycle, missing dependency/input, undeclared dependency, or artifact conflict (QX_BUILD_PLAN_INVALID, QX_BUILD_PLAN_CYCLE, QX_BUILD_PLAN_MISSING_DEPENDENCY, QX_BUILD_PLAN_MISSING_INPUT, QX_BUILD_PLAN_UNDECLARED_DEPENDENCY, QX_BUILD_PLAN_INPUT_CONFLICT, QX_BUILD_PLAN_OUTPUT_CONFLICT, QX_BUILD_PLAN_STALE); unsupported target or PACKAGE adapter phase, invalid adapter result, phase failure, or cancellation (QX_BUILD_TARGET_UNSUPPORTED, QX_BUILD_PHASE_UNSUPPORTED, QX_BUILD_ADAPTER_RESULT_INVALID, QX_BUILD_PHASE_FAILED, QX_BUILD_CANCELLED).",
       "requiredTests": [
         "registry identity, glyph, and Unicode sequence unchanged",
         "semantic acceptance of the exact phase mapping in approved project lifecycle context",
@@ -5048,7 +5048,7 @@
       "qirLowering": "PROJECT_LIFECYCLE phase=run ضمن خطة موحدة مرتبة؛ لا معاملات ولا جسم في V1.",
       "vmRequirements": "تنفذ VM الطلب بصورة غير متزامنة عبر المضيف؛ لا يعني ذلك إطلاق التطبيق في متصفح فعلي أو جهاز Android.",
       "backendRequirements": "مدعوم كتنفيذ QIR داخل محرك QX عبر المسار الحالي؛ إطلاق التطبيق الفعلي خارج النطاق.",
-      "possibleErrors": "UNSPECIFIED",
+      "possibleErrors": "Unknown Group 12 symbol (QX3220); arguments, body, or alternate branch are not allowed (QX3221–QX3223); duplicate phase (QX3224); phase order violation (QX3225); missing prerequisite phase (QX3226); synchronous VM invocation or missing trusted lifecycle host (QX_VM_ASYNC_REQUIRED, QX_VM_PROJECT_LIFECYCLE_UNAVAILABLE); malformed or stale approved build plan, unsupported target or RUN adapter phase, invalid adapter result, phase failure, or cancellation (QX_BUILD_PLAN_INVALID, QX_BUILD_PLAN_STALE, QX_BUILD_TARGET_UNSUPPORTED, QX_BUILD_PHASE_UNSUPPORTED, QX_BUILD_ADAPTER_RESULT_INVALID, QX_BUILD_PHASE_FAILED, QX_BUILD_CANCELLED).",
       "requiredTests": [
         "registry identity, glyph, and Unicode sequence unchanged",
         "semantic acceptance of the exact phase mapping in approved project lifecycle context",
@@ -5130,7 +5130,7 @@
       "qirLowering": "PROJECT_LIFECYCLE phase=deploy ضمن الخطة؛ الطلب محمي ولا يمنح البرنامج سلطة التفويض.",
       "vmRequirements": "تمرر VM الطلب للمضيف الموثوق؛ يرفض المضيف غياب التفويض بالرمز QX_BUILD_DEPLOY_NOT_AUTHORIZED قبل الآثار الجانبية.",
       "backendRequirements": "حماية التفويض والرفض المغلق منفذان ومختبران؛ لا يوجد تنفيذ نشر خارجي أو محوّل نشر مثبت.",
-      "possibleErrors": "UNSPECIFIED",
+      "possibleErrors": "Unknown Group 12 symbol (QX3220); arguments, body, or alternate branch are not allowed (QX3221–QX3223); duplicate phase (QX3224); phase order violation (QX3225); missing PACKAGE or VERSION prerequisite (QX3226); invalid deployment authorization gate or absent/denied host authorization (QX_BUILD_DEPLOY_GATE_INVALID, QX_BUILD_DEPLOY_NOT_AUTHORIZED); unsupported target or DEPLOY adapter phase, invalid adapter result, phase failure, or cancellation (QX_BUILD_TARGET_UNSUPPORTED, QX_BUILD_PHASE_UNSUPPORTED, QX_BUILD_ADAPTER_RESULT_INVALID, QX_BUILD_PHASE_FAILED, QX_BUILD_CANCELLED). DEPLOY is authorization-gated only; no external deployment adapter or completed external deployment is established.",
       "requiredTests": [
         "registry identity, glyph, and Unicode sequence unchanged",
         "semantic acceptance of the exact phase mapping in approved project lifecycle context",
@@ -5213,7 +5213,7 @@
       "qirLowering": "PROJECT_LIFECYCLE phase=version ضمن خطة موحدة مرتبة؛ لا معاملات ولا جسم في V1.",
       "vmRequirements": "تنفذ VM الطلب عبر projectLifecycleHost الموثوق بصورة غير متزامنة.",
       "backendRequirements": "مدعوم عبر المنسّق الحالي؛ إنشاء هوية إصدار لا يعني رفعها إلى خدمة خارجية.",
-      "possibleErrors": "UNSPECIFIED",
+      "possibleErrors": "Unknown Group 12 symbol (QX3220); arguments, body, or alternate branch are not allowed (QX3221–QX3223); duplicate phase (QX3224); phase order violation (QX3225); missing PACKAGE prerequisite (QX3226); malformed or stale approved build plan, unsupported target or VERSION adapter phase, invalid adapter result, phase failure, or cancellation (QX_BUILD_PLAN_INVALID, QX_BUILD_PLAN_STALE, QX_BUILD_TARGET_UNSUPPORTED, QX_BUILD_PHASE_UNSUPPORTED, QX_BUILD_ADAPTER_RESULT_INVALID, QX_BUILD_PHASE_FAILED, QX_BUILD_CANCELLED).",
       "requiredTests": [
         "registry identity, glyph, and Unicode sequence unchanged",
         "semantic acceptance of the exact phase mapping in approved project lifecycle context",
