@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qx_studio/services/web_browser_policy.dart';
+import 'package:qx_studio/services/web_browser_navigation.dart';
 
 void main() {
   group('parseWebBrowserAddress', () {
@@ -32,6 +33,15 @@ void main() {
     });
   });
 
+  group('webBrowserSameWindowNavigationScript', () {
+    test('routes new-context links into the current page and keeps HTTPS guard', () {
+      expect(webBrowserSameWindowNavigationScript, contains("anchor.setAttribute('target', '_self')"));
+      expect(webBrowserSameWindowNavigationScript, contains('window.open = function (url)'));
+      expect(webBrowserSameWindowNavigationScript, contains("destination.protocol !== 'https:'"));
+      expect(webBrowserSameWindowNavigationScript, contains('window.location.assign(destination.href)'));
+    });
+  });
+
   group('isAllowedWebBrowserUri', () {
     test('allows only HTTPS URLs with a host and no credentials', () {
       expect(isAllowedWebBrowserUri(Uri.parse('https://example.com')), isTrue);
@@ -45,3 +55,4 @@ void main() {
     });
   });
 }
+
