@@ -7,6 +7,7 @@ import 'package:qx_studio/screens/search_page.dart';
 import 'package:qx_studio/screens/settings_page.dart';
 import 'package:qx_studio/services/local_profile_store.dart';
 import 'package:qx_studio/services/project_store.dart';
+import 'package:qx_studio/services/qx_core_engine_service.dart';
 import 'package:qx_studio/services/telegram_settings_store.dart';
 import 'package:qx_studio/services/termux_mcp_settings_store.dart';
 import 'package:qx_studio/services/workspace_store.dart';
@@ -42,6 +43,27 @@ void main() {
     expect(find.text('QX Demo'), findsOneWidget);
     expect(find.text('2'), findsNWidgets(2));
     expect(find.text('6'), findsOneWidget);
+  });
+
+  testWidgets('QX Core executes source through the injected engine service',
+      (tester) async {
+    final engine = _FakeQxCoreEngineService();
+    await tester.pumpWidget(MaterialApp(
+      home: QxCorePage(
+        store: _MemoryProjectStore(projects),
+        workspaceStore: _MemoryWorkspaceStore(),
+        engineService: engine,
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'DATA.CREATE(answer, 42)');
+    await tester.tap(find.text('تحليل وتنفيذ / Analyze and execute'));
+    await tester.pumpAndSettle();
+
+    expect(engine.lastSource, 'DATA.CREATE(answer, 42)');
+    expect(find.text('اكتمل التنفيذ / Execution completed'), findsOneWidget);
+    expect(find.textContaining('"answer": 42'), findsOneWidget);
   });
 
   testWidgets('Library lists the saved local projects', (tester) async {
@@ -181,5 +203,22 @@ class _MemoryTermuxMcpSettingsStore extends TermuxMcpSettingsStore {
       workingDirectory: workingDirectory,
     );
     saveCount++;
+  }
+}
+
+class _FakeQxCoreEngineService extends QxCoreEngineService {
+  String? lastSource;
+
+  @override
+  Future<Map<String, dynamic>> execute(String source) async {
+    lastSource = source;
+    return <String, dynamic>{
+      'ok': true,
+      'phase': 'executed',
+      'execution': <String, dynamic>{
+        'globals': <String, dynamic>{'answer': 42},
+        'outputs': <Object>[],
+      },
+    };
   }
 }
