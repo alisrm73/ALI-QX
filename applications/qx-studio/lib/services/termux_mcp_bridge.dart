@@ -33,6 +33,29 @@ class TermuxMcpBridge {
         method: 'tools/list',
       ));
 
+  Future<TermuxMcpResult> listEnvironments() => callTool(
+        id: 'environment-list-1',
+        name: 'qx_environment_list',
+      );
+
+  Future<TermuxMcpResult> listProjects({required String providerId}) => callTool(
+        id: 'project-list-1',
+        name: 'qx_project_list',
+        arguments: <String, Object?>{'providerId': providerId},
+      );
+
+  Future<TermuxMcpResult> callTool({
+    required String id,
+    required String name,
+    Map<String, Object?> arguments = const <String, Object?>{},
+  }) {
+    return sendRequest(_toolCallRequest(
+      id: id,
+      name: name,
+      arguments: arguments,
+    ));
+  }
+
   Future<TermuxMcpResult> sendRequest(String requestJson) async {
     final result = await _channel.invokeMapMethod<String, dynamic>(
       'sendMcpRequest',
@@ -62,13 +85,32 @@ class TermuxMcpBridge {
       'id': id,
       'method': method,
       'params': <String, Object?>{
-        '_meta': <String, Object?>{
-          'io.modelcontextprotocol/protocolVersion': '2026-07-28',
-          'io.modelcontextprotocol/clientCapabilities': <String, Object?>{},
-        },
+        '_meta': _requestMeta,
       },
     });
   }
+
+  String _toolCallRequest({
+    required String id,
+    required String name,
+    required Map<String, Object?> arguments,
+  }) {
+    return jsonEncode(<String, Object?>{
+      'jsonrpc': '2.0',
+      'id': id,
+      'method': 'tools/call',
+      'params': <String, Object?>{
+        'name': name,
+        'arguments': arguments,
+        '_meta': _requestMeta,
+      },
+    });
+  }
+
+  static const Map<String, Object?> _requestMeta = <String, Object?>{
+    'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+    'io.modelcontextprotocol/clientCapabilities': <String, Object?>{},
+  };
 }
 
 class TermuxBridgeStatus {
