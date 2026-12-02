@@ -170,7 +170,7 @@ class _QxCorePageState extends State<QxCorePage> {
                           autocorrect: false,
                           enableSuggestions: false,
                           decoration: const InputDecoration(
-                            hintText: 'DATA.CREATE(total, 2 + 3)\\nUI.TEXT("Hello")',
+                            hintText: 'DATA.CREATE(total, 2 + 3)\nUI.TEXT("Hello")',
                             border: OutlineInputBorder(),
                             alignLabelWithHint: true,
                           ),
