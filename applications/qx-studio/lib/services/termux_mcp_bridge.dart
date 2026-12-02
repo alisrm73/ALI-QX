@@ -109,7 +109,7 @@ class TermuxMcpBridge {
     var truncated = false;
 
     for (final entry in results.entries) {
-      output.writeln('=== \${entry.key} ===');
+      output.writeln('=== ' + entry.key + ' ===');
       output.writeln(entry.value.stdout.isNotEmpty
           ? entry.value.stdout
           : entry.value.stderr);
@@ -200,7 +200,20 @@ class TermuxMcpResult {
   final String errorMessage;
   final bool truncated;
 
-  bool get succeeded => exitCode == 0 && errorCode == -1 && !truncated;
+  bool get succeeded {
+    if (exitCode != 0 || errorCode != -1 || truncated) return false;
+    try {
+      final decoded = jsonDecode(stdout);
+      if (decoded is Map<String, dynamic>) {
+        if (decoded['error'] is Map) return false;
+        final result = decoded['result'];
+        if (result is Map && result['isError'] == true) return false;
+      }
+    } catch (_) {
+      // Combined display output is not a single JSON-RPC response.
+    }
+    return true;
+  }
 }
 
 class TermuxMcpException implements Exception {
