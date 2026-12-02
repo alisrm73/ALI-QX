@@ -79,8 +79,16 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    final scriptField = tester.widget<TextField>(find.byType(TextField).at(3));
-    final directoryField = tester.widget<TextField>(find.byType(TextField).at(4));
+    final scriptField = tester.widget<TextField>(find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField &&
+          widget.decoration?.labelText == 'المسار الكامل لملف mobile-stdio.js',
+    ));
+    final directoryField = tester.widget<TextField>(find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField &&
+          widget.decoration?.labelText == 'مجلد integrations/mcp-server',
+    ));
     expect(
       scriptField.controller?.text,
       TermuxMcpSettingsStore.defaultServerScriptPath,
