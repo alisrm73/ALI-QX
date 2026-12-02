@@ -72,7 +72,7 @@ void main() {
       await request.response.close();
     });
 
-    final page = await reader.read(pageUri);
+    final page = await reader.read(pageUri());
 
     expect(page.title, 'Redirected');
     expect(page.text, contains('Read me'));
@@ -90,7 +90,7 @@ void main() {
     });
 
     await expectLater(
-      reader.read(pageUri),
+      reader.read(pageUri()),
       throwsA(isA<WebReaderException>()),
     );
   });
@@ -103,7 +103,7 @@ void main() {
     });
 
     await expectLater(
-      reader.read(pageUri),
+      reader.read(pageUri()),
       throwsA(isA<WebReaderException>()),
     );
   });
