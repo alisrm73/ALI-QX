@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
-
 import '../models/qx_project.dart';
+import 'termux_mcp_bridge.dart';
+import 'termux_mcp_settings_store.dart';
 import 'workspace_store.dart';
 
 class QxProjectReview {
@@ -18,13 +18,32 @@ class QxProjectReview {
   bool get ready => diagnostics.isEmpty;
 }
 
-/// Stores the QX Core project manifest inside the app-private project workspace.
+/// Stores authoritative QX Core manifests in the app-private project workspace.
+/// All lifecycle transitions are executed by QX Core through the existing
+/// Termux MCP bridge; Dart does not calculate or approve project digests.
 class QxProjectManifestStore {
-  QxProjectManifestStore({WorkspaceStore? workspaceStore})
-      : _workspaceStore = workspaceStore ?? WorkspaceStore();
+  QxProjectManifestStore({
+    WorkspaceStore? workspaceStore,
+    TermuxMcpSettingsStore? settingsStore,
+  })  : _workspaceStore = workspaceStore ?? WorkspaceStore(),
+        _settingsStore = settingsStore ?? TermuxMcpSettingsStore();
 
   final WorkspaceStore _workspaceStore;
+  final TermuxMcpSettingsStore _settingsStore;
   static const _fileName = '.qx-project.json';
+
+  Future<TermuxMcpBridge> _bridge() async {
+    final settings = await _settingsStore.read();
+    if (settings == null) {
+      throw StateError(
+        'اضبط اتصال Termux و MCP من الإعدادات أولاً حتى ينفّذ QX Core اعتماد المشروع.',
+      );
+    }
+    return TermuxMcpBridge(
+      serverScriptPath: settings.serverScriptPath,
+      workingDirectory: settings.workingDirectory,
+    );
+  }
 
   Future<Map<String, dynamic>?> load(QxProject project) async {
     final file = await _manifestFile(project);
@@ -41,9 +60,24 @@ class QxProjectManifestStore {
     if (decoded is! Map<String, dynamic>) {
       throw const FormatException('Invalid QX project manifest.');
     }
-    _assertDigest(decoded);
     if (decoded['projectId'] != project.id) {
-      throw const FormatException('QX project manifest belongs to another project.');
+      throw const FormatException(
+        'QX project manifest belongs to another project.',
+      );
+    }
+
+    final validation = await (await _bridge()).callToolStructured(
+      id: 'manifest-validate-${project.id}',
+      name: 'qx_project_manifest_validate',
+      arguments: <String, Object?>{'project': decoded},
+    );
+    if (validation['valid'] != true ||
+        validation['projectId'] != project.id ||
+        validation['digest'] != decoded['digest'] ||
+        validation['status'] != decoded['status']) {
+      throw const FormatException(
+        'QX Core rejected the stored project manifest or its digest.',
+      );
     }
     return decoded;
   }
@@ -117,21 +151,23 @@ class QxProjectManifestStore {
     }).toList();
 
     final previous = await load(project);
-    final content = <String, Object?>{
-      'schemaVersion': '1.0.0',
+    final arguments = <String, Object?>{
       'projectId': project.id,
-      'revision': (previous?['revision'] as int? ?? 0) + 1,
+      'target': target,
       'title': title,
       'description': cleanDescription,
       'requirements': cleanRequirements,
       'pages': cleanPages,
-      'dataRequirements': <String>[],
-      'integrationRequirements': <String>[],
-      'openQuestions': <String>[],
-      'target': target,
+      if (previous != null) 'existingProject': previous,
     };
-
-    final draft = _seal(content, 'draft');
+    final draft = await (await _bridge()).callToolStructured(
+      id: 'project-draft-${project.id}',
+      name: 'qx_project_draft_create',
+      arguments: arguments,
+    );
+    if (draft['projectId'] != project.id || draft['status'] != 'draft') {
+      throw const FormatException('QX Core returned an invalid project draft.');
+    }
     await _write(project, draft);
     return draft;
   }
@@ -146,36 +182,26 @@ class QxProjectManifestStore {
       throw StateError('Only a draft can be submitted for review.');
     }
 
-    final diagnostics = <Map<String, String>>[];
-    if (current['target'] != 'web' && current['target'] != 'android') {
-      diagnostics.add({
-        'code': 'QX_PROJECT_TARGET_MISSING',
-        'message': 'Select Web or Android.',
-      });
+    final response = await (await _bridge()).callToolStructured(
+      id: 'project-review-${project.id}',
+      name: 'qx_project_review_submit',
+      arguments: <String, Object?>{'project': current},
+    );
+    final reviewed = response['project'];
+    final rawDiagnostics = response['diagnostics'];
+    if (reviewed is! Map<String, dynamic> || rawDiagnostics is! List) {
+      throw const FormatException('QX Core returned an invalid review result.');
     }
-    if ((current['requirements'] as List).isEmpty) {
-      diagnostics.add({
-        'code': 'QX_PROJECT_REQUIREMENTS_MISSING',
-        'message': 'Add at least one requirement.',
-      });
-    }
-    if ((current['pages'] as List).isEmpty) {
-      diagnostics.add({
-        'code': 'QX_PROJECT_PAGES_MISSING',
-        'message': 'Describe at least one page.',
-      });
-    }
-    for (final question in current['openQuestions'] as List) {
-      diagnostics.add({
-        'code': 'QX_PROJECT_CLARIFICATION_REQUIRED',
-        'message': question.toString(),
-      });
-    }
-
-    final status =
-        diagnostics.isEmpty ? 'ready_for_review' : 'needs_clarification';
-    final reviewed = _seal(_contentOf(current), status);
     await _write(project, reviewed);
+    final diagnostics = rawDiagnostics.map((item) {
+      if (item is! Map) {
+        throw const FormatException('QX Core returned an invalid diagnostic.');
+      }
+      return <String, String>{
+        'code': item['code']?.toString() ?? '',
+        'message': item['message']?.toString() ?? '',
+      };
+    }).toList();
     return QxProjectReview(
       project: reviewed,
       diagnostics: List.unmodifiable(diagnostics),
@@ -189,82 +215,21 @@ class QxProjectManifestStore {
         'The project must be ready for review before approval.',
       );
     }
-    if (current['target'] != 'web' && current['target'] != 'android') {
-      throw StateError('A Web or Android target is required.');
-    }
-
-    final approved = _seal(
-      _contentOf(current),
-      'approved',
-      {'digest': current['digest']},
+    final approved = await (await _bridge()).callToolStructured(
+      id: 'project-approve-${project.id}',
+      name: 'qx_project_approve',
+      arguments: <String, Object?>{
+        'project': current,
+        'approvedDigest': current['digest'],
+      },
     );
+    if (approved['status'] != 'approved' ||
+        approved['approval'] is! Map ||
+        (approved['approval'] as Map)['digest'] != approved['digest']) {
+      throw const FormatException('QX Core did not return a valid approval.');
+    }
     await _write(project, approved);
     return approved;
-  }
-
-  Map<String, Object?> _contentOf(Map<String, dynamic> project) =>
-      <String, Object?>{
-        'schemaVersion': project['schemaVersion'],
-        'projectId': project['projectId'],
-        'revision': project['revision'],
-        'title': project['title'],
-        'description': project['description'],
-        'requirements': project['requirements'],
-        'pages': project['pages'],
-        'dataRequirements': project['dataRequirements'],
-        'integrationRequirements': project['integrationRequirements'],
-        'openQuestions': project['openQuestions'],
-        if (project.containsKey('target')) 'target': project['target'],
-      };
-
-  Map<String, dynamic> _seal(
-    Map<String, Object?> content,
-    String status, [
-    Map<String, Object?>? approval,
-  ]) {
-    final digest = _digest(content);
-    return <String, dynamic>{
-      ...content,
-      'status': status,
-      'digest': digest,
-      'approval': approval,
-    };
-  }
-
-  String _digest(Object? value) =>
-      'sha256:${sha256.convert(utf8.encode(_canonical(value))).toString()}';
-
-  String _canonical(Object? value) {
-    if (value == null || value is String || value is bool || value is num) {
-      return jsonEncode(value);
-    }
-    if (value is List) {
-      return '[${value.map(_canonical).join(',')}]';
-    }
-    if (value is Map) {
-      final keys = value.keys.cast<String>().toList()..sort();
-      return '{${keys.map((key) =>
-          '${jsonEncode(key)}:${_canonical(value[key])}').join(',')}}';
-    }
-    throw ArgumentError('QX project manifest must contain JSON values only.');
-  }
-
-  void _assertDigest(Map<String, dynamic> project) {
-    final content = _contentOf(project);
-    if (project['digest'] != _digest(content)) {
-      throw const FormatException(
-        'QX project manifest digest does not match its content.',
-      );
-    }
-
-    if (project['status'] == 'approved') {
-      final approval = project['approval'];
-      if (approval is! Map || approval['digest'] != project['digest']) {
-        throw const FormatException(
-          'QX project approval does not match its digest.',
-        );
-      }
-    }
   }
 
   Future<void> _write(
