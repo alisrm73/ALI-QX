@@ -1,7 +1,10 @@
-name: QX Studio - Build Android APK (manual)
+name: QX Studio - Build Android APK and Termux MCP Bridge
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feat/qx-studio-termux-mcp-bridge
 
 permissions:
   contents: read
@@ -9,13 +12,22 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: applications/qx-studio
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Test MCP server
+        run: npm test
+        working-directory: integrations/mcp-server
 
       - name: Set up Java
         uses: actions/setup-java@v4

@@ -40,7 +40,15 @@ flutter create \
 cp -R "$TMP_DIR/android_shell/android" "$ROOT_DIR/android"
 ANDROID_CREATED=1
 
-echo "Applying Android secure-storage and backup configuration..."
+KOTLIN_DIR="$ROOT_DIR/android/app/src/main/kotlin/com/qxstudio/qx_studio"
+mkdir -p "$KOTLIN_DIR"
+if [[ ! -f "$ROOT_DIR/tool/android/MainActivity.kt" ]]; then
+  echo "ERROR: Termux bridge MainActivity source is missing." >&2
+  exit 1
+fi
+cp "$ROOT_DIR/tool/android/MainActivity.kt" "$KOTLIN_DIR/MainActivity.kt"
+
+echo "Applying Android secure-storage, package visibility, and backup configuration..."
 python3 <<'PY'
 from pathlib import Path
 import re
@@ -55,7 +63,40 @@ android_ns = "http://schemas.android.com/apk/res/android"
 ET.register_namespace("android", android_ns)
 
 tree = ET.parse(manifest_path)
-application = tree.getroot().find("application")
+manifest = tree.getroot()
+permission_name = "com.termux.permission.RUN_COMMAND"
+permission_tag = "uses-permission"
+if not any(
+    element.tag == permission_tag
+    and element.get(f"{{{android_ns}}}name") == permission_name
+    for element in manifest
+):
+    permission = ET.Element(permission_tag)
+    permission.set(f"{{{android_ns}}}name", permission_name)
+    application_index = next(
+        (index for index, element in enumerate(manifest) if element.tag == "application"),
+        len(manifest),
+    )
+    manifest.insert(application_index, permission)
+
+# Android 11+ package visibility is required to detect the Termux app.
+queries = manifest.find("queries")
+if queries is None:
+    queries = ET.Element("queries")
+    application_index = next(
+        (index for index, element in enumerate(manifest) if element.tag == "application"),
+        len(manifest),
+    )
+    manifest.insert(application_index, queries)
+if not any(
+    element.tag == "package"
+    and element.get(f"{{{android_ns}}}name") == "com.termux"
+    for element in queries
+):
+    termux_package = ET.SubElement(queries, "package")
+    termux_package.set(f"{{{android_ns}}}name", "com.termux")
+
+application = manifest.find("application")
 if application is None:
     raise SystemExit("ERROR: AndroidManifest.xml has no application element.")
 
@@ -124,6 +165,20 @@ ET.parse(manifest_path)
 ET.parse(backup_rules)
 ET.parse(data_extraction_rules)
 
+if not any(
+    element.tag == permission_tag
+    and element.get(f"{{{android_ns}}}name") == permission_name
+    for element in ET.parse(manifest_path).getroot()
+):
+    raise SystemExit("ERROR: Termux RUN_COMMAND permission verification failed.")
+if not any(
+    element.tag == "package"
+    and element.get(f"{{{android_ns}}}name") == "com.termux"
+    for element in ET.parse(manifest_path).getroot().find("queries") or []
+):
+    raise SystemExit("ERROR: Termux package visibility query verification failed.")
+if not (android_dir / "app/src/main/kotlin/com/qxstudio/qx_studio/MainActivity.kt").is_file():
+    raise SystemExit("ERROR: Native Termux bridge MainActivity was not installed.")
 if application.get(f"{{{android_ns}}}allowBackup") != "true":
     raise SystemExit("ERROR: Android backup setting verification failed.")
 if "@xml/backup_rules" not in application.attrib.values():
@@ -133,7 +188,7 @@ if "@xml/data_extraction_rules" not in application.attrib.values():
 if not re.search(r"^[ \t]*minSdk(?:Version)?[ \t]*(?:=[ \t]*)?23\b", gradle_text, re.MULTILINE):
     raise SystemExit("ERROR: Android minSdk verification failed.")
 
-print("Android platform generated and secure-storage backup rules verified.")
+print("Android platform generated; Termux RUN_COMMAND permission and secure-storage backup rules verified.")
 print(f"  Manifest: {manifest_path}")
 print(f"  Gradle:   {gradle_path} (minSdk 23)")
 print(f"  Rules:    {backup_rules}")
