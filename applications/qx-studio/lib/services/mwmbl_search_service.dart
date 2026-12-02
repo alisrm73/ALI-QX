@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 
 import 'qx_network_client.dart';
@@ -44,8 +46,10 @@ class MwmblSearchService {
     if (normalized.isEmpty) {
       throw const MwmblSearchException('اكتب عبارة البحث أولاً.');
     }
-    if (_endpoint.scheme != 'https' && _endpoint.scheme != 'http') {
-      throw const MwmblSearchException('عنوان خدمة البحث غير صالح.');
+    if (!_isAllowedEndpoint(_endpoint)) {
+      throw const MwmblSearchException(
+        'خدمة البحث يجب أن تستخدم HTTPS.',
+      );
     }
 
     final uri = _endpoint.replace(
@@ -92,7 +96,8 @@ class MwmblSearchService {
       final parsedUrl = Uri.tryParse(rawUrl);
       if (title.isEmpty ||
           parsedUrl == null ||
-          (parsedUrl.scheme != 'https' && parsedUrl.scheme != 'http') ||
+          parsedUrl.scheme != 'https' ||
+          !parsedUrl.hasAuthority ||
           parsedUrl.host.isEmpty ||
           parsedUrl.userInfo.isNotEmpty) {
         continue;
@@ -105,6 +110,17 @@ class MwmblSearchService {
       if (results.length >= maxResults) break;
     }
     return List.unmodifiable(results);
+  }
+
+  bool _isAllowedEndpoint(Uri uri) {
+    if (!uri.hasAuthority || uri.host.isEmpty || uri.userInfo.isNotEmpty) {
+      return false;
+    }
+    if (uri.scheme == 'https') return true;
+    if (uri.scheme != 'http') return false;
+    // Loopback HTTP is allowed only for isolated local test servers.
+    final address = InternetAddress.tryParse(uri.host);
+    return uri.host == 'localhost' || (address?.isLoopback ?? false);
   }
 
   static String _text(Object? value) {
