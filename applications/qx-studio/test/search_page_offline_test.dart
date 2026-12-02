@@ -33,6 +33,7 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'ALI offline');
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.text('ALI offline project'), findsOneWidget);
     expect(find.text('General'), findsOneWidget);
