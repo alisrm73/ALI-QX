@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../services/web_browser_policy.dart';
+import '../services/web_browser_navigation.dart';
 
 class WebBrowserPage extends StatefulWidget {
   const WebBrowserPage({
@@ -49,7 +50,7 @@ class _WebBrowserPageState extends State<WebBrowserPage> {
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = 'رابط غير صالح. المتصفح يقبل روابط HTTP وHTTPS فقط.';
+          _error = 'رابط غير صالح. المتصفح يقبل روابط HTTPS الآمنة فقط.';
         });
       }
       return;
@@ -85,6 +86,13 @@ class _WebBrowserPageState extends State<WebBrowserPage> {
             if (mounted) setState(() => _progress = progress);
           },
           onPageFinished: (url) async {
+            try {
+              await _controller.runJavaScript(
+                webBrowserSameWindowNavigationScript,
+              );
+            } catch (_) {
+              // NavigationDelegate still enforces HTTPS if injection is unavailable.
+            }
             if (!mounted) return;
             setState(() {
               _loading = false;
@@ -138,7 +146,7 @@ class _WebBrowserPageState extends State<WebBrowserPage> {
     final uri = parseWebBrowserAddress(value);
     if (uri == null) {
       setState(() {
-        _error = 'اكتب عنوان موقع صحيحاً يبدأ بـ HTTP أو HTTPS.';
+        _error = 'اكتب عنوان موقع صحيحاً يبدأ بـ HTTPS.';
       });
       return;
     }
