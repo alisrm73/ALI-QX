@@ -22,6 +22,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Test QX Core MCP bridge
+        run: npm test --prefix ../../integrations/mcp-server
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
