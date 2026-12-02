@@ -68,6 +68,29 @@ void main() {
     expect(find.text('Mobile App'), findsNothing);
   });
 
+  testWidgets('Settings restores default MCP paths when app settings are absent',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: SettingsPage(
+        store: _MemoryProfileStore(),
+        telegramStore: _MemoryTelegramSettingsStore(),
+        mcpSettingsStore: _MemoryTermuxMcpSettingsStore(),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final scriptField = tester.widget<TextField>(find.byType(TextField).at(3));
+    final directoryField = tester.widget<TextField>(find.byType(TextField).at(4));
+    expect(
+      scriptField.controller?.text,
+      TermuxMcpSettingsStore.defaultServerScriptPath,
+    );
+    expect(
+      directoryField.controller?.text,
+      TermuxMcpSettingsStore.defaultWorkingDirectory,
+    );
+  });
+
   testWidgets('Settings loads and persists the local display name', (tester) async {
     final store = _MemoryProfileStore();
 
