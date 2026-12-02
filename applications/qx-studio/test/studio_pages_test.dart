@@ -68,6 +68,30 @@ void main() {
     expect(find.text('Mobile App'), findsNothing);
   });
 
+  testWidgets('Settings restores default MCP paths when app settings are absent',
+      (tester) async {
+    final mcpStore = _MemoryTermuxMcpSettingsStore();
+    await tester.pumpWidget(MaterialApp(
+      home: SettingsPage(
+        store: _MemoryProfileStore(),
+        telegramStore: _MemoryTelegramSettingsStore(),
+        mcpSettingsStore: mcpStore,
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(mcpStore.saved, isNotNull);
+    expect(
+      mcpStore.saved!.serverScriptPath,
+      TermuxMcpSettingsStore.defaultServerScriptPath,
+    );
+    expect(
+      mcpStore.saved!.workingDirectory,
+      TermuxMcpSettingsStore.defaultWorkingDirectory,
+    );
+    expect(mcpStore.saveCount, 1);
+  });
+
   testWidgets('Settings loads and persists the local display name', (tester) async {
     final store = _MemoryProfileStore();
 
@@ -141,6 +165,9 @@ class _MemoryTelegramSettingsStore extends TelegramSettingsStore {
 }
 
 class _MemoryTermuxMcpSettingsStore extends TermuxMcpSettingsStore {
+  TermuxMcpSettings? saved;
+  int saveCount = 0;
+
   @override
   Future<TermuxMcpSettings?> read() async => null;
 
@@ -148,5 +175,11 @@ class _MemoryTermuxMcpSettingsStore extends TermuxMcpSettingsStore {
   Future<void> save({
     required String serverScriptPath,
     required String workingDirectory,
-  }) async {}
+  }) async {
+    saved = TermuxMcpSettings(
+      serverScriptPath: serverScriptPath,
+      workingDirectory: workingDirectory,
+    );
+    saveCount++;
+  }
 }

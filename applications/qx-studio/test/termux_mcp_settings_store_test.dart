@@ -16,6 +16,17 @@ void main() {
     if (await directory.exists()) await directory.delete(recursive: true);
   });
 
+  test('provides the stable shared-storage MCP defaults', () {
+    expect(
+      TermuxMcpSettingsStore.defaultServerScriptPath,
+      '/storage/emulated/0/Download/ALI-QX/integrations/mcp-server/src/mobile-stdio.js',
+    );
+    expect(
+      TermuxMcpSettingsStore.defaultWorkingDirectory,
+      '/storage/emulated/0/Download/ALI-QX/integrations/mcp-server',
+    );
+  });
+
   test('saves and reloads only local absolute MCP paths', () async {
     const script =
         '/data/data/com.termux/files/home/ALI-QX/integrations/mcp-server/src/mobile-stdio.js';

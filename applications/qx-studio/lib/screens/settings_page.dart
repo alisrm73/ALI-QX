@@ -79,9 +79,19 @@ class _SettingsPageState extends State<SettingsPage> {
     try {
       final mcpSettings = await _mcpSettingsStore.read();
       if (!mounted) return;
-      if (mcpSettings != null) {
-        _mcpScriptPathController.text = mcpSettings.serverScriptPath;
-        _mcpWorkingDirectoryController.text = mcpSettings.workingDirectory;
+      final effectiveSettings = mcpSettings ?? const TermuxMcpSettings(
+        serverScriptPath: TermuxMcpSettingsStore.defaultServerScriptPath,
+        workingDirectory: TermuxMcpSettingsStore.defaultWorkingDirectory,
+      );
+      _mcpScriptPathController.text = effectiveSettings.serverScriptPath;
+      _mcpWorkingDirectoryController.text = effectiveSettings.workingDirectory;
+      if (mcpSettings == null) {
+        // App-private settings are removed on uninstall. Re-seed them from
+        // the stable Termux shared-storage location on the next installation.
+        await _mcpSettingsStore.save(
+          serverScriptPath: effectiveSettings.serverScriptPath,
+          workingDirectory: effectiveSettings.workingDirectory,
+        );
       }
     } catch (_) {
       if (!mounted) return;
@@ -455,7 +465,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'أدخل المسار المحلي لخادم ALI-QX MCP داخل Termux. لا يتم تشغيل أوامر عامة؛ هذا الاتصال مخصص لملف خادم MCP المحدد.',
+                    'تُملأ مسارات MCP تلقائياً من موقع ALI-QX الثابت في مجلد Download. يمكنك تعديلها عند الحاجة؛ لا يتم تشغيل أوامر عامة.',
                     style: TextStyle(color: Color(0xFF9DA2B4)),
                   ),
                   SwitchListTile(

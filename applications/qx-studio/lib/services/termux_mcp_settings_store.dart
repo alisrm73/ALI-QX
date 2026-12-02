@@ -22,6 +22,13 @@ class TermuxMcpSettingsStore {
   final Future<Directory> Function() _directoryProvider;
   static const _fileName = 'qx_termux_mcp_settings.json';
 
+  // Stable shared-storage location used by the existing Termux installation.
+  // If QX Studio is reinstalled, SettingsPage can repopulate these paths.
+  static const defaultServerScriptPath =
+      '/storage/emulated/0/Download/ALI-QX/integrations/mcp-server/src/mobile-stdio.js';
+  static const defaultWorkingDirectory =
+      '/storage/emulated/0/Download/ALI-QX/integrations/mcp-server';
+
   Future<TermuxMcpSettings?> read() async {
     final file = await _settingsFile();
     if (!await file.exists()) return null;
