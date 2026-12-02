@@ -79,11 +79,16 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
+    final scriptLabel = find.text('المسار الكامل لملف mobile-stdio.js');
+    await tester.scrollUntilVisible(scriptLabel, 250);
     final scriptField = tester.widget<TextField>(find.byWidgetPredicate(
       (widget) =>
           widget is TextField &&
           widget.decoration?.labelText == 'المسار الكامل لملف mobile-stdio.js',
     ));
+
+    final directoryLabel = find.text('مجلد integrations/mcp-server');
+    await tester.scrollUntilVisible(directoryLabel, 250);
     final directoryField = tester.widget<TextField>(find.byWidgetPredicate(
       (widget) =>
           widget is TextField &&
