@@ -110,7 +110,7 @@ class WebReaderService {
         document.querySelector('main') ??
         document.querySelector('[role="main"]') ??
         document.body ??
-        document.documentElement;
+        document.createElement('body');
     final headings = root
         .querySelectorAll('h1,h2,h3')
         .map((element) => _normalize(element.text))
