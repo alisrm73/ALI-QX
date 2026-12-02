@@ -296,7 +296,7 @@ test("QX project lifecycle tools revise existing manifests and reject stale appr
 test("QX language execution runs parsed source through semantic analysis, QIR, and VM", async () => {
   const server = createQXMCPServer();
   const response = await server.callTool("qx_language_execute", {
-    source: 'DATA.CREATE(total, 2 + 3)\\nUI.TEXT("Executed")'
+    source: 'DATA.CREATE(total, 2 + 3)\nUI.TEXT("Executed")'
   });
   assert.equal(response.isError, false);
   assert.equal(response.structuredContent.ok, true);
