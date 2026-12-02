@@ -121,7 +121,7 @@ class TermuxMcpBridge {
   Future<TermuxMcpResult> sendRequest(String requestJson) async {
     final stdinPayload = '${jsonEncode(<String, Object?>{
       'workspaceBridge': workspaceBridgeConfig,
-    })}\\n$requestJson\\n';
+    })}\n$requestJson\n';
     final result = await _channel.invokeMapMethod<String, dynamic>(
       'sendMcpRequest',
       <String, Object?>{
