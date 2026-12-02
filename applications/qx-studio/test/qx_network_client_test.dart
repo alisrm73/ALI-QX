@@ -119,4 +119,34 @@ void main() {
     );
     limitedClient.close(force: true);
   });
+
+  test('a new request succeeds after a connection failure and recovery',
+      () async {
+    final port = server.port;
+    final uri = Uri.parse('http://127.0.0.1:$port/recovered');
+
+    await server.close(force: true);
+
+    await expectLater(
+      client.get(uri),
+      throwsA(
+        isA<QxNetworkException>().having(
+          (error) => error.error,
+          'error',
+          QxNetworkError.connection,
+        ),
+      ),
+    );
+
+    server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
+    server.listen((request) async {
+      request.response.write('connection restored');
+      await request.response.close();
+    });
+
+    final response = await client.get(uri);
+
+    expect(response.statusCode, HttpStatus.ok);
+    expect(response.body, 'connection restored');
+  });
 }

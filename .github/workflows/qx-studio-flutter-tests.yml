@@ -8,6 +8,7 @@ on:
       - feat/qx-mwmbl-web-search
       - feat/qx-web-reader
       - feat/qx-web-browser
+      - feat/qx-network-reconnect-resilience
   pull_request:
     branches:
       - main
