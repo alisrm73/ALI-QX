@@ -34,6 +34,7 @@ class TermuxMcpSettingsStore {
     if (script is! String || directory is! String ||
         script.trim().isEmpty || directory.trim().isEmpty ||
         !script.startsWith('/') || !directory.startsWith('/') ||
+        script.split('/').contains('..') || directory.split('/').contains('..') ||
         !script.endsWith('/integrations/mcp-server/src/mobile-stdio.js')) {
       throw const FormatException('Termux MCP settings are incomplete or invalid.');
     }
