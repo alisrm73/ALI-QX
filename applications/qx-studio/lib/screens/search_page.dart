@@ -7,6 +7,7 @@ import '../services/qx_network_client.dart';
 import '../services/workspace_store.dart';
 import 'workspace_page.dart';
 import 'web_reader_page.dart';
+import 'web_browser_page.dart';
 
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key, this.store});
@@ -209,6 +210,15 @@ class _SearchPageState extends State<SearchPage> {
             MaterialPageRoute<void>(
               builder: (_) => WebReaderPage(
                 url: result.url,
+              ),
+            ),
+          ),
+          trailing: IconButton(
+            tooltip: 'فتح في المتصفح / Open in browser',
+            icon: const Icon(Icons.open_in_browser_rounded),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => WebBrowserPage(initialUrl: result.url),
               ),
             ),
           ),
