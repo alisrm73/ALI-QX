@@ -4,12 +4,14 @@ import '../services/local_profile_store.dart';
 import '../services/telegram_notification_service.dart';
 import '../services/telegram_settings_store.dart';
 import '../services/termux_mcp_bridge.dart';
+import '../services/termux_mcp_settings_store.dart';
 
 class SettingsPage extends StatefulWidget {
-  const SettingsPage({super.key, this.store, this.telegramStore});
+  const SettingsPage({super.key, this.store, this.telegramStore, this.mcpSettingsStore});
 
   final LocalProfileStore? store;
   final TelegramSettingsStore? telegramStore;
+  final TermuxMcpSettingsStore? mcpSettingsStore;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -18,6 +20,7 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   late final LocalProfileStore _store;
   late final TelegramSettingsStore _telegramStore;
+  late final TermuxMcpSettingsStore _mcpSettingsStore;
   late final TelegramNotificationService _telegramService;
 
   final _nameController = TextEditingController();
@@ -42,6 +45,7 @@ class _SettingsPageState extends State<SettingsPage> {
     super.initState();
     _store = widget.store ?? LocalProfileStore();
     _telegramStore = widget.telegramStore ?? TelegramSettingsStore();
+    _mcpSettingsStore = widget.mcpSettingsStore ?? TermuxMcpSettingsStore();
     _telegramService = TelegramNotificationService(
       settingsStore: _telegramStore,
     );
@@ -69,7 +73,39 @@ class _SettingsPageState extends State<SettingsPage> {
       _telegramMessage = 'تعذّر قراءة إعدادات Telegram المحفوظة';
     }
 
+    try {
+      final mcpSettings = await _mcpSettingsStore.read();
+      if (!mounted) return;
+      if (mcpSettings != null) {
+        _mcpScriptPathController.text = mcpSettings.serverScriptPath;
+        _mcpWorkingDirectoryController.text = mcpSettings.workingDirectory;
+      }
+    } catch (_) {
+      if (!mounted) return;
+      _mcpMessage = 'تعذّرت قراءة إعدادات MCP المحفوظة';
+    }
+
     if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _saveMcpSettings() async {
+    setState(() {
+      _mcpBusy = true;
+      _mcpMessage = null;
+    });
+    try {
+      await _mcpSettingsStore.save(
+        serverScriptPath: _mcpScriptPathController.text,
+        workingDirectory: _mcpWorkingDirectoryController.text,
+      );
+      if (!mounted) return;
+      setState(() => _mcpMessage = 'تم حفظ إعدادات جسر Termux محلياً');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _mcpMessage = 'تعذّر حفظ إعدادات MCP: $error');
+    } finally {
+      if (mounted) setState(() => _mcpBusy = false);
+    }
   }
 
   Future<void> _save() async {
@@ -411,6 +447,11 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   ),
                   const SizedBox(height: 14),
+                  FilledButton.icon(
+                    onPressed: _mcpBusy ? null : _saveMcpSettings,
+                    icon: const Icon(Icons.save_outlined),
+                    label: const Text('حفظ مسارات MCP على الهاتف'),
+                  ),
                   OutlinedButton.icon(
                     onPressed: _mcpBusy ? null : _checkTermuxBridge,
                     icon: const Icon(Icons.link_outlined),
