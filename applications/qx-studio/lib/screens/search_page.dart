@@ -59,7 +59,6 @@ class _SearchPageState extends State<SearchPage> {
     }
     setState(() {
       _suggestions = const [];
-      _suggestionQuery = query;
     });
     // Debounce typing so we do not send a request for every keystroke.
     _suggestionDebounce = Timer(const Duration(milliseconds: 1200), () {
@@ -71,7 +70,7 @@ class _SearchPageState extends State<SearchPage> {
     if (!mounted || !_searchWeb || _isSearching) return;
     try {
       final suggestions = await _webSearch.suggest(query);
-      if (!mounted || _controller.text.trim() != query || !_searchWeb) return;
+      if (!mounted || _controller.text.trim() != query || !_searchWeb || _isSearching) return;
       setState(() {
         _suggestions = suggestions;
       });
