@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -25,24 +26,56 @@ class MwmblSearchException implements Exception {
   String toString() => message;
 }
 
-/// Anonymous Mwmbl v2 search integration. No API key or account is required.
+/// Anonymous Mwmbl v2 integration. No API key or account is required.
 class MwmblSearchService {
   MwmblSearchService({
     required QxNetworkClient client,
     Uri? endpoint,
+    Uri? suggestionsEndpoint,
     this.maxResults = 10,
+    this.maxSuggestions = 5,
     bool allowHttpForTesting = false,
   })  : _client = client,
         _allowHttpForTesting = allowHttpForTesting,
         _endpoint = endpoint ?? Uri.https(
           'api.mwmbl.org',
           '/api/v2/search/',
+        ),
+        _suggestionsEndpoint = suggestionsEndpoint ?? Uri.https(
+          'api.mwmbl.org',
+          '/api/v2/search/complete',
         );
 
   final QxNetworkClient _client;
   final bool _allowHttpForTesting;
   final Uri _endpoint;
+  final Uri _suggestionsEndpoint;
   final int maxResults;
+  final int maxSuggestions;
+
+  // Mwmbl's anonymous API is rate-limited. Serialize search and autocomplete
+  // requests and keep at least one second between request starts.
+  Future<void> _requestGate = Future<void>.value();
+  DateTime? _lastRequestStarted;
+
+  Future<T> _runRateLimited<T>(Future<T> Function() action) async {
+    final previous = _requestGate;
+    final release = Completer<void>();
+    _requestGate = release.future;
+    await previous;
+    try {
+      final lastStarted = _lastRequestStarted;
+      if (lastStarted != null) {
+        final remaining =
+            const Duration(seconds: 1) - DateTime.now().difference(lastStarted);
+        if (remaining > Duration.zero) await Future<void>.delayed(remaining);
+      }
+      _lastRequestStarted = DateTime.now();
+      return await action();
+    } finally {
+      release.complete();
+    }
+  }
 
   Future<List<MwmblSearchResult>> search(String query) async {
     final normalized = query.trim();
@@ -58,10 +91,10 @@ class MwmblSearchService {
     final uri = _endpoint.replace(
       queryParameters: {..._endpoint.queryParameters, 'q': normalized},
     );
-    final response = await _client.get(uri, headers: const {
-      'Accept': 'application/json',
-      'User-Agent': 'ALI-QX/1.0 (QX Studio web search)',
-    });
+    final response = await _runRateLimited(() => _client.get(uri, headers: const {
+          'Accept': 'application/json',
+          'User-Agent': 'ALI-QX/1.0 (QX Studio web search)',
+        }));
 
     if (response.statusCode == 429) {
       throw const MwmblSearchException(
@@ -113,6 +146,70 @@ class MwmblSearchService {
       if (results.length >= maxResults) break;
     }
     return List.unmodifiable(results);
+  }
+
+  /// Returns Mwmbl's query-completion suggestions for the supplied text.
+  Future<List<String>> suggest(String query) async {
+    final normalized = query.trim();
+    if (normalized.length < 2) return const [];
+    if (!_isAllowedEndpoint(_suggestionsEndpoint)) {
+      throw const MwmblSearchException(
+        'خدمة اقتراحات البحث يجب أن تستخدم HTTPS.',
+      );
+    }
+
+    final uri = _suggestionsEndpoint.replace(
+      queryParameters: {
+        ..._suggestionsEndpoint.queryParameters,
+        'q': normalized,
+      },
+    );
+    final response = await _runRateLimited(() => _client.get(uri, headers: const {
+          'Accept': 'application/json',
+          'User-Agent': 'ALI-QX/1.0 (QX Studio search suggestions)',
+        }));
+
+    if (response.statusCode == 429) {
+      throw const MwmblSearchException(
+        'تم بلوغ حد طلبات البحث المؤقت. حاول لاحقاً.',
+      );
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw MwmblSearchException(
+        'خدمة اقتراحات البحث أعادت رمز HTTP ${response.statusCode}.',
+      );
+    }
+
+    final Object? decoded;
+    try {
+      decoded = response.jsonBody;
+    } on FormatException {
+      throw const MwmblSearchException(
+        'استجابة اقتراحات البحث ليست JSON صالحاً.',
+      );
+    }
+
+    final rawSuggestions = decoded is List && decoded.length > 1
+        ? decoded[1]
+        : decoded is Map<String, dynamic>
+            ? decoded['suggestions']
+            : null;
+    if (rawSuggestions is! List) {
+      throw const MwmblSearchException(
+        'صيغة اقتراحات البحث غير معروفة.',
+      );
+    }
+
+    final suggestions = <String>[];
+    final seen = <String>{normalized.toLowerCase()};
+    for (final item in rawSuggestions) {
+      final suggestion = _text(item);
+      final key = suggestion.toLowerCase();
+      if (suggestion.isEmpty || !seen.add(key)) continue;
+      suggestions.add(suggestion);
+      if (suggestions.length >= maxSuggestions) break;
+    }
+    return List.unmodifiable(suggestions);
   }
 
   bool _isAllowedEndpoint(Uri uri) {
