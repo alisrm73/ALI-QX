@@ -10,6 +10,7 @@ on:
       - feat/qx-web-browser
       - feat/qx-network-reconnect-resilience
       - fix/qx-https-only-web-policy
+      - fix/qx-web-browser-popup-navigation
   pull_request:
     branches:
       - main
