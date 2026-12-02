@@ -16,6 +16,8 @@ void main() {
     service = MwmblSearchService(
       client: client,
       endpoint: Uri.parse('http://127.0.0.1:${server.port}/api/v2/search/'),
+      suggestionsEndpoint:
+          Uri.parse('http://127.0.0.1:${server.port}/api/v2/search/complete'),
       allowHttpForTesting: true,
     );
   });
@@ -48,6 +50,45 @@ void main() {
     expect(results.single.title, 'QX result');
     expect(results.single.url, Uri.parse('https://example.org/qx'));
     expect(results.single.snippet, 'A useful result');
+  });
+
+  test('fetches Mwmbl autocomplete suggestions and removes duplicates', () async {
+    server.listen((request) async {
+      expect(request.uri.path, '/api/v2/search/complete');
+      expect(request.uri.queryParameters['q'], 'QX Studio');
+      request.response.headers.contentType = ContentType.json;
+      request.response.write(jsonEncode([
+        'QX Studio',
+        [
+          'QX Studio docs',
+          'QX Studio download',
+          'QX Studio docs',
+        ],
+      ]));
+      await request.response.close();
+    });
+
+    final suggestions = await service.suggest(' QX Studio ');
+
+    expect(suggestions, ['QX Studio docs', 'QX Studio download']);
+  });
+
+  test('does not request autocomplete for fewer than two characters', () async {
+    final suggestions = await service.suggest(' ');
+
+    expect(suggestions, isEmpty);
+  });
+
+  test('rejects non-HTTPS external autocomplete endpoints', () async {
+    final insecureService = MwmblSearchService(
+      client: client,
+      suggestionsEndpoint: Uri.parse('http://suggest.example.org/api/complete'),
+    );
+
+    await expectLater(
+      insecureService.suggest('QX'),
+      throwsA(isA<MwmblSearchException>()),
+    );
   });
 
   test('accepts legacy list responses and structured text fields', () async {
