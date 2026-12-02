@@ -77,6 +77,45 @@ class TermuxMcpBridge {
     ));
   }
 
+  Future<Map<String, dynamic>> callToolStructured({
+    required String id,
+    required String name,
+    Map<String, Object?> arguments = const <String, Object?>{},
+  }) async {
+    final response = await callTool(
+      id: id,
+      name: name,
+      arguments: arguments,
+    );
+    if (!response.succeeded) {
+      throw TermuxMcpException(
+        response.stderr.isNotEmpty
+            ? response.stderr
+            : response.errorMessage.isNotEmpty
+                ? response.errorMessage
+                : 'فشل تنفيذ أداة QX Core: $name',
+      );
+    }
+    final decoded = jsonDecode(response.stdout);
+    if (decoded is! Map<String, dynamic> || decoded['error'] is Map) {
+      throw TermuxMcpException('استجابة MCP غير صالحة للأداة $name');
+    }
+    final result = decoded['result'];
+    if (result is! Map<String, dynamic> || result['isError'] == true) {
+      final content = result is Map ? result['content'] : null;
+      final message = content is List && content.isNotEmpty &&
+              content.first is Map
+          ? (content.first as Map)['text']?.toString()
+          : null;
+      throw TermuxMcpException(message ?? 'رفضت أداة QX Core الطلب: $name');
+    }
+    final structured = result['structuredContent'];
+    if (structured is! Map<String, dynamic>) {
+      throw TermuxMcpException('لم تُرجع أداة QX Core بيانات منظمة: $name');
+    }
+    return structured;
+  }
+
   Future<TermuxMcpResult> sendRequest(String requestJson) async {
     final result = await _channel.invokeMapMethod<String, dynamic>(
       'sendMcpRequest',
