@@ -66,18 +66,23 @@ tree = ET.parse(manifest_path)
 manifest = tree.getroot()
 permission_name = "com.termux.permission.RUN_COMMAND"
 permission_tag = "uses-permission"
-if not any(
-    element.tag == permission_tag
-    and element.get(f"{{{android_ns}}}name") == permission_name
-    for element in manifest
-):
-    permission = ET.Element(permission_tag)
-    permission.set(f"{{{android_ns}}}name", permission_name)
-    application_index = next(
-        (index for index, element in enumerate(manifest) if element.tag == "application"),
-        len(manifest),
-    )
-    manifest.insert(application_index, permission)
+required_permissions = (
+    permission_name,
+    "android.permission.INTERNET",
+)
+for required_permission in required_permissions:
+    if not any(
+        element.tag == permission_tag
+        and element.get(f"{{{android_ns}}}name") == required_permission
+        for element in manifest
+    ):
+        permission = ET.Element(permission_tag)
+        permission.set(f"{{{android_ns}}}name", required_permission)
+        application_index = next(
+            (index for index, element in enumerate(manifest) if element.tag == "application"),
+            len(manifest),
+        )
+        manifest.insert(application_index, permission)
 
 # Android 11+ package visibility is required to detect the Termux app.
 queries = manifest.find("queries")
@@ -172,6 +177,12 @@ if not any(
 ):
     raise SystemExit("ERROR: Termux RUN_COMMAND permission verification failed.")
 if not any(
+    element.tag == permission_tag
+    and element.get(f"{{{android_ns}}}name") == "android.permission.INTERNET"
+    for element in ET.parse(manifest_path).getroot()
+):
+    raise SystemExit("ERROR: Android INTERNET permission verification failed.")
+if not any(
     element.tag == "package"
     and element.get(f"{{{android_ns}}}name") == "com.termux"
     for element in ET.parse(manifest_path).getroot().find("queries") or []
@@ -188,7 +199,7 @@ if "@xml/data_extraction_rules" not in application.attrib.values():
 if not re.search(r"^[ \t]*minSdk(?:Version)?[ \t]*(?:=[ \t]*)?23\b", gradle_text, re.MULTILINE):
     raise SystemExit("ERROR: Android minSdk verification failed.")
 
-print("Android platform generated; Termux RUN_COMMAND permission and secure-storage backup rules verified.")
+print("Android platform generated; Termux RUN_COMMAND, INTERNET permission, and secure-storage backup rules verified.")
 print(f"  Manifest: {manifest_path}")
 print(f"  Gradle:   {gradle_path} (minSdk 23)")
 print(f"  Rules:    {backup_rules}")
