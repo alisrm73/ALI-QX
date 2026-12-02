@@ -48,7 +48,10 @@ class QxProjectManifestStore {
       throw ArgumentError.value(target, 'target', 'Target must be web or android.');
     }
     final cleanDescription = description.trim();
-    if (cleanDescription.isEmpty) {
+    if (project.name.trim().isEmpty || project.name.trim().length > 120) {
+      throw ArgumentError.value(project.name, 'title', 'Project title must be 1–120 characters.');
+    }
+    if (cleanDescription.isEmpty || cleanDescription.length > 4000) {
       throw ArgumentError.value(description, 'description', 'Description is required.');
     }
     final cleanRequirements = requirements
@@ -191,13 +194,14 @@ class QxProjectManifestStore {
       return <String, Object?>{
         'id': id,
         'title': title,
-        if (pageDescription.isNotEmpty) 'description': pageDescription,
+        'description': pageDescription,
       };
     }).toList();
+    final previous = await load(project);
     final content = <String, Object?>{
       'schemaVersion': '1.0.0',
       'projectId': project.id,
-      'revision': 1,
+      'revision': (previous?['revision'] as int? ?? 0) + 1,
       'title': project.name.trim(),
       'description': cleanDescription,
       'requirements': cleanRequirements,
