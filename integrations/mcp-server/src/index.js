@@ -7,7 +7,11 @@ import {
   executeProjectRepair,
   runProjectSmartTestRunner,
   serializeProjectRepairApprovalChallenge,
-  assertProjectApproved
+  assertProjectApproved,
+  createProjectDraft,
+  reviseProjectDraft,
+  submitProjectForReview,
+  approveProjectDraft
 } from "../../../engine/qx-core/src/index.js";
 
 const SERVER_NAME = "ali-qx-mcp-bridge";
@@ -19,6 +23,69 @@ const MAX_CHANGES = 20;
 const MAX_CHANGE_BYTES = 10 * 1024 * 1024;
 
 const TOOL_DEFINITIONS = Object.freeze([
+  {
+    name: "qx_project_draft_create",
+    description: "Create a new QX Core project draft or revise an existing manifest. Returns the authoritative QX Core manifest; does not write files.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        projectId: { type: "string", minLength: 1, maxLength: 128 },
+        target: { type: "string", enum: ["web","android"] },
+        title: { type: "string", minLength: 1, maxLength: 120 },
+        description: { type: "string", minLength: 1, maxLength: 4000 },
+        requirements: { type: "array", maxItems: 200, items: { type: "string", minLength: 1, maxLength: 4000 } },
+        pages: {
+          type: "array", maxItems: 100,
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string", minLength: 1, maxLength: 64 },
+              title: { type: "string", minLength: 1, maxLength: 120 },
+              description: { type: "string", maxLength: 4000 }
+            },
+            required: ["id","title"],
+            additionalProperties: false
+          }
+        },
+        existingProject: { type: "object" }
+      },
+      required: ["projectId","target","title","description","requirements","pages"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "qx_project_review_submit",
+    description: "Submit a QX Core project draft for review and return the authoritative reviewed manifest and diagnostics. Does not write files.",
+    inputSchema: {
+      type: "object",
+      properties: { project: { type: "object" } },
+      required: ["project"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "qx_project_approve",
+    description: "Approve the exact QX Core project revision after the app has obtained explicit user confirmation for its digest. Does not write files.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: { type: "object" },
+        approvedDigest: { type: "string", minLength: 1, maxLength: 80 }
+      },
+      required: ["project","approvedDigest"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "qx_project_manifest_validate",
+    description: "Validate a stored QX Core project manifest and its digest using the authoritative QX Core transition checks. Does not write files.",
+    inputSchema: {
+      type: "object",
+      properties: { project: { type: "object" } },
+      required: ["project"],
+      additionalProperties: false
+    }
+  },
   {
     name: "qx_environment_list",
     description: "List registered optional environment providers and their declared capabilities.",
@@ -331,6 +398,69 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
         capabilities: provider.capabilities,
         contextPersistence: "stateless; include providerId and projectId in each subsequent tool call"
       });
+    }
+
+    if (name === "qx_project_draft_create") {
+      const projectId = boundedText(args.projectId, "projectId", 128);
+      const target = args.target;
+      const title = boundedText(args.title, "title", 120);
+      const description = boundedText(args.description, "description", 4000);
+      if (!["web", "android"].includes(target) ||
+          !Array.isArray(args.requirements) || !Array.isArray(args.pages)) {
+        fail("QX_MCP_INPUT_INVALID", "A target, requirements array, and pages array are required");
+      }
+      const input = {
+        projectId, target, title, description,
+        requirements: args.requirements,
+        pages: args.pages
+      };
+      const project = args.existingProject === undefined
+        ? createProjectDraft(input)
+        : reviseProjectDraft(args.existingProject, {
+            target, title, description,
+            requirements: args.requirements,
+            pages: args.pages
+          });
+      if (project.projectId !== projectId) {
+        fail("QX_MCP_PROJECT_MISMATCH", "Revised project ID does not match the requested project");
+      }
+      return result(project);
+    }
+
+    if (name === "qx_project_review_submit") {
+      if (!isPlainObject(args.project)) {
+        fail("QX_MCP_INPUT_INVALID", "A QX Core project manifest is required");
+      }
+      return result(submitProjectForReview(args.project));
+    }
+
+    if (name === "qx_project_approve") {
+      if (!isPlainObject(args.project)) {
+        fail("QX_MCP_INPUT_INVALID", "A QX Core project manifest is required");
+      }
+      const approved = approveProjectDraft(args.project, {
+        approvedDigest: args.approvedDigest
+      });
+      return result(assertProjectApproved(approved, {
+        expectedDigest: args.approvedDigest
+      }));
+    }
+
+    if (name === "qx_project_manifest_validate") {
+      const project = args.project;
+      if (!isPlainObject(project)) {
+        fail("QX_MCP_INPUT_INVALID", "A QX Core project manifest is required");
+      }
+      if (project.status === "approved") {
+        assertProjectApproved(project, { expectedDigest: project.digest });
+      } else if (project.status === "ready_for_review") {
+        approveProjectDraft(project, { approvedDigest: project.digest });
+      } else if (project.status === "draft" || project.status === "needs_clarification") {
+        submitProjectForReview(project);
+      } else {
+        fail("QX_MCP_PROJECT_STATUS_INVALID", "Stored project manifest has an unsupported status");
+      }
+      return result({ valid: true, projectId: project.projectId, digest: project.digest, status: project.status });
     }
 
     if (name === "qx_project_diagnose") {
