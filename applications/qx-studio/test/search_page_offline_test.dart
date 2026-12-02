@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -46,28 +47,29 @@ void main() {
       });
     });
 
-    final store = ProjectStore(
+    final writer = ProjectStore(
       directoryProvider: () async => projectDirectory,
     );
     await tester.runAsync(() async {
-      await store.createProject(
+      await writer.createProject(
         name: 'ALI persisted project',
         type: 'General',
         description: 'Loaded from the real local project file',
       );
     });
 
+    final store = _DiskBackedProjectStore(
+      directoryProvider: () async => projectDirectory,
+    );
     await tester.pumpWidget(
       MaterialApp(home: SearchPage(store: store)),
     );
 
-    // Allow the real filesystem Future used by SearchPage's FutureBuilder
-    // to complete outside the widget test's fake async clock.
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 100)),
-    );
+    // Complete the exact Future observed by SearchPage's FutureBuilder.
+    // The disk read runs in the real async zone; the completer then notifies
+    // FutureBuilder, and the next pump renders the loaded project.
+    await tester.runAsync(store.loadFromDisk);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
 
     await tester.enterText(find.byType(TextField), 'ALI persisted');
     await tester.pump();
@@ -84,4 +86,18 @@ class _FakeProjectStore extends ProjectStore {
 
   @override
   Future<List<QxProject>> getProjects() async => projects;
+}
+
+class _DiskBackedProjectStore extends ProjectStore {
+  _DiskBackedProjectStore({required super.directoryProvider});
+
+  final Completer<List<QxProject>> _projects = Completer<List<QxProject>>();
+
+  @override
+  Future<List<QxProject>> getProjects() => _projects.future;
+
+  Future<void> loadFromDisk() async {
+    final projects = await super.getProjects();
+    _projects.complete(projects);
+  }
 }
