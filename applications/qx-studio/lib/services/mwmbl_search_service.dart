@@ -114,7 +114,7 @@ class MwmblSearchService {
         if (part is String) return part;
         if (part is Map) return _text(part['value']);
         return '';
-      }).where((part) => part.isNotEmpty).join();
+      }).where((part) => part.isNotEmpty).join(' ');
     }
     if (value is Map) return _text(value['value']);
     return '';
