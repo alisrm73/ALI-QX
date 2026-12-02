@@ -5,10 +5,10 @@ on:
     branches:
       - main
       - feat/qx-workspace-provider
+      - feat/qx-mwmbl-web-search
   pull_request:
     branches:
       - main
-      - feat/qx-workspace-provider
 
 permissions:
   contents: read
