@@ -27,6 +27,8 @@
 - **applications/qx-studio/lib/services/termux_mcp_bridge.dart**: عميل Flutter الذي ينشئ طلبات JSON-RPC ويتعامل مع نتائج STDIO.
 - **applications/qx-studio/tool/android/MainActivity.kt**: تنفيذ Android الأصلي لقناة MethodChannel واستدعاء Termux.
 - **applications/qx-studio/lib/screens/settings_page.dart**: واجهة إعداد مسار الخادم ومجلد العمل، وفحص Termux والصلاحية، والاتصال بخادم MCP وعرض الأدوات.
+- **applications/qx-studio/lib/services/termux_mcp_settings_store.dart**: حفظ مسار ملف تشغيل MCP ومجلد العمل داخل التخزين الخاص بالتطبيق.
+- **applications/qx-studio/lib/services/qx_project_manifest_store.dart**: حفظ ملف المشروع في مساحة QX Studio، مع استدعاء أدوات دورة حياة المشروع في QX Core عبر MCP بدلاً من حساب البصمة أو تنفيذ الاعتماد محلياً في Dart.
 - **.github/workflows/qx-studio-build-android.yml**: سير عمل بناء APK وفحص MCP وFlutter على فرع الجسر.
 
 ## 4. مسار الاتصال
@@ -67,14 +69,20 @@
 التنفيذ الحالي يستخدم MCP stateless بالإصدار 2026-07-28، ويعتمد على server/discover وtools/list وtools/call وبيانات _meta المطلوبة في كل طلب.
 
 الأدوات الموجودة في الخادم:
-1. qx_environment_list
-2. qx_project_list
-3. qx_project_select
-4. qx_project_diagnose
-5. qx_repair_propose
-6. qx_repair_preview
-7. qx_repair_execute
-8. qx_smart_test
+1. qx_project_draft_create — إنشاء مسودة أو تعديل نسخة عبر QX Core.
+2. qx_project_review_submit — مراجعة المسودة عبر QX Core.
+3. qx_project_approve — اعتماد البصمة الدقيقة بعد تأكيد المستخدم داخل QX Studio.
+4. qx_project_manifest_validate — التحقق من ملف المشروع عبر QX Core.
+5. qx_environment_list
+6. qx_project_list
+7. qx_project_select
+8. qx_project_diagnose
+9. qx_repair_propose
+10. qx_repair_preview
+11. qx_repair_execute
+12. qx_smart_test
+
+تُنفّذ أدوات دورة حياة المشروع عبر جسر Termux الموجود. تحفظ Flutter نتيجة QX Core في ملف `.qx-project.json` داخل مساحة التطبيق الخاصة. إعدادات مسار الجسر تُحفظ محلياً في ملف `qx_termux_mcp_settings.json` داخل مجلد بيانات التطبيق. هذا لا ينقل مساحة العمل إلى Termux ولا يتيح لموفّر Termux قراءة ملفاتها؛ موفّر Workspace الفعلي ما زال غير منفذ.
 
 وجود الأداة في قائمة الخادم لا يعني أن موفّر Termux يملك كل قدراتها. الأدوات التي تتطلب مشروعاً تحتاج تحديد providerId وprojectId صراحةً في الاستدعاء؛ لا يوجد اختيار مشروع محفوظ بين الطلبات.
 
