@@ -11,7 +11,12 @@ import {
   createProjectDraft,
   reviseProjectDraft,
   submitProjectForReview,
-  approveProjectDraft
+  approveProjectDraft,
+  parse,
+  analyze,
+  lowerToQIR,
+  runQIR,
+  createDefaultUILock
 } from "../../../engine/qx-core/src/index.js";
 
 const SERVER_NAME = "ali-qx-mcp-bridge";
@@ -23,6 +28,18 @@ const MAX_CHANGES = 20;
 const MAX_CHANGE_BYTES = 10 * 1024 * 1024;
 
 const TOOL_DEFINITIONS = Object.freeze([
+  {
+    name: "qx_language_execute",
+    description: "Parse, semantically analyze, lower, and execute bounded QX source locally in the QX VM. No external providers, network access, or file writes are supplied.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        source: { type: "string", minLength: 1, maxLength: 100000 }
+      },
+      required: ["source"],
+      additionalProperties: false
+    }
+  },
   {
     name: "qx_project_draft_create",
     description: "Create a new QX Core project draft or revise an existing manifest. Returns the authoritative QX Core manifest; does not write files.",
@@ -363,6 +380,60 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
   async function callTool(name, args = {}) {
     if (!isPlainObject(args)) fail("QX_MCP_INPUT_INVALID", "Tool arguments must be a JSON object");
     safeJsonSize(args);
+
+    if (name === "qx_language_execute") {
+      if (typeof args.source !== "string" || args.source.trim().length === 0 || args.source.length > 100000) {
+        fail("QX_LANGUAGE_INPUT_INVALID", "source must be a non-empty QX program of at most 100000 characters");
+      }
+      try {
+        const ast = parse(args.source);
+        const semantic = analyze(ast);
+        if (!semantic.valid) {
+          return result({
+            ok: false,
+            phase: "semantic",
+            diagnostics: semantic.diagnostics,
+            sourceLength: args.source.length
+          });
+        }
+        const module = lowerToQIR(ast, semantic);
+        const execution = runQIR(module, {
+          uiLock: createDefaultUILock(),
+          limits: {
+            maxInstructions: 10000,
+            maxCallDepth: 64,
+            maxListLength: 1000,
+            maxStringLength: 100000
+          }
+        });
+        const instructionCount = [module.initializer, ...(module.functions ?? [])]
+          .flatMap(fn => fn.blocks ?? [])
+          .reduce((count, block) => count + (block.instructions?.length ?? 0), 0);
+        return result({
+          ok: true,
+          phase: "executed",
+          qirVersion: module.version,
+          instructionCount,
+          execution,
+          writesFiles: false,
+          usesExternalProviders: false
+        });
+      } catch (error) {
+        return result({
+          ok: false,
+          phase: error?.name === "QXParseError" || error?.name === "QXLexError"
+            ? "parser"
+            : error?.name === "QIRValidationError"
+              ? "qir"
+              : "runtime",
+          error: {
+            code: typeof error?.code === "string" ? error.code : "QX_LANGUAGE_EXECUTION_FAILED",
+            message: typeof error?.message === "string" ? error.message.slice(0, 1000) : "QX execution failed",
+            location: error?.location ?? null
+          }
+        });
+      }
+    }
 
     if (name === "qx_environment_list") {
       return result(normalized.map(({ id, name, capabilities }) => ({ id, name, capabilities })));
