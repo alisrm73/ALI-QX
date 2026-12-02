@@ -28,12 +28,16 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: SearchPage(store: store)),
     );
+
+    // ProjectStore uses real filesystem I/O. Let the test binding process it
+    // outside fake async time before asserting the FutureBuilder's contents.
+    await tester.runAsync(() async {
+      await store.getProjects();
+    });
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
 
     await tester.enterText(find.byType(TextField), 'ALI offline');
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.text('ALI offline project'), findsOneWidget);
     expect(find.text('General'), findsOneWidget);
