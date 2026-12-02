@@ -28,10 +28,31 @@ class TermuxMcpBridge {
         method: 'server/discover',
       ));
 
-  Future<TermuxMcpResult> listTools() => sendRequest(_request(
-        id: 'tools-1',
-        method: 'tools/list',
-      ));
+  Future<TermuxMcpResult> listTools() async {
+    final tools = await sendRequest(_request(
+      id: 'tools-1',
+      method: 'tools/list',
+    ));
+    if (!tools.succeeded) return tools;
+
+    final environments = await callTool(
+      id: 'environment-list-1',
+      name: 'qx_environment_list',
+    );
+    if (!environments.succeeded) {
+      return _combineResults(<String, TermuxMcpResult>{
+        'قائمة الأدوات': tools,
+        'بيئات العمل': environments,
+      });
+    }
+
+    final projects = await listProjects(providerId: 'termux-local');
+    return _combineResults(<String, TermuxMcpResult>{
+      'قائمة الأدوات': tools,
+      'بيئات العمل': environments,
+      'المشاريع المسجلة': projects,
+    });
+  }
 
   Future<TermuxMcpResult> listEnvironments() => callTool(
         id: 'environment-list-1',
@@ -76,6 +97,41 @@ class TermuxMcpBridge {
       errorCode: result['errorCode'] as int? ?? -1,
       errorMessage: result['errorMessage'] as String? ?? '',
       truncated: result['truncated'] == true,
+    );
+  }
+
+  TermuxMcpResult _combineResults(Map<String, TermuxMcpResult> results) {
+    final output = StringBuffer();
+    var succeeded = true;
+    var exitCode = 0;
+    var errorCode = -1;
+    var errorMessage = '';
+    var truncated = false;
+
+    for (final entry in results.entries) {
+      output.writeln('=== \${entry.key} ===');
+      output.writeln(entry.value.stdout.isNotEmpty
+          ? entry.value.stdout
+          : entry.value.stderr);
+      if (entry.value.errorMessage.isNotEmpty) {
+        output.writeln(entry.value.errorMessage);
+      }
+      if (!entry.value.succeeded) {
+        succeeded = false;
+        exitCode = entry.value.exitCode;
+        errorCode = entry.value.errorCode;
+        errorMessage = entry.value.errorMessage;
+        truncated = truncated || entry.value.truncated;
+      }
+    }
+
+    return TermuxMcpResult(
+      stdout: output.toString().trim(),
+      stderr: '',
+      exitCode: succeeded ? 0 : exitCode,
+      errorCode: succeeded ? -1 : errorCode,
+      errorMessage: errorMessage,
+      truncated: truncated,
     );
   }
 
