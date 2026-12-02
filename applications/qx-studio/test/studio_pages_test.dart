@@ -70,40 +70,26 @@ void main() {
 
   testWidgets('Settings restores default MCP paths when app settings are absent',
       (tester) async {
+    final mcpStore = _MemoryTermuxMcpSettingsStore();
     await tester.pumpWidget(MaterialApp(
       home: SettingsPage(
         store: _MemoryProfileStore(),
         telegramStore: _MemoryTelegramSettingsStore(),
-        mcpSettingsStore: _MemoryTermuxMcpSettingsStore(),
+        mcpSettingsStore: mcpStore,
       ),
     ));
     await tester.pumpAndSettle();
 
-    final scriptFieldFinder = find.byWidgetPredicate(
-      (widget) =>
-          widget is TextField &&
-          widget.decoration?.labelText == 'المسار الكامل لملف mobile-stdio.js',
-    );
-    await tester.ensureVisible(scriptFieldFinder);
-    await tester.pumpAndSettle();
-    final scriptField = tester.widget<TextField>(scriptFieldFinder);
-
-    final directoryFieldFinder = find.byWidgetPredicate(
-      (widget) =>
-          widget is TextField &&
-          widget.decoration?.labelText == 'مجلد integrations/mcp-server',
-    );
-    await tester.ensureVisible(directoryFieldFinder);
-    await tester.pumpAndSettle();
-    final directoryField = tester.widget<TextField>(directoryFieldFinder);
+    expect(mcpStore.saved, isNotNull);
     expect(
-      scriptField.controller?.text,
+      mcpStore.saved!.serverScriptPath,
       TermuxMcpSettingsStore.defaultServerScriptPath,
     );
     expect(
-      directoryField.controller?.text,
+      mcpStore.saved!.workingDirectory,
       TermuxMcpSettingsStore.defaultWorkingDirectory,
     );
+    expect(mcpStore.saveCount, 1);
   });
 
   testWidgets('Settings loads and persists the local display name', (tester) async {
@@ -179,6 +165,9 @@ class _MemoryTelegramSettingsStore extends TelegramSettingsStore {
 }
 
 class _MemoryTermuxMcpSettingsStore extends TermuxMcpSettingsStore {
+  TermuxMcpSettings? saved;
+  int saveCount = 0;
+
   @override
   Future<TermuxMcpSettings?> read() async => null;
 
@@ -186,5 +175,11 @@ class _MemoryTermuxMcpSettingsStore extends TermuxMcpSettingsStore {
   Future<void> save({
     required String serverScriptPath,
     required String workingDirectory,
-  }) async {}
+  }) async {
+    saved = TermuxMcpSettings(
+      serverScriptPath: serverScriptPath,
+      workingDirectory: workingDirectory,
+    );
+    saveCount++;
+  }
 }
