@@ -324,7 +324,105 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   String _formatMcpToolResults(String output) {
-    final matches = RegExp(r'^=== (.+) ===\\s*
+    final matches = RegExp(r'^=== (.+) ===\s*$', multiLine: true)
+        .allMatches(output)
+        .toList();
+    if (matches.isEmpty) return output;
+
+    final formatted = StringBuffer();
+    for (var index = 0; index < matches.length; index++) {
+      final match = matches[index];
+      final nextStart = index + 1 < matches.length
+          ? matches[index + 1].start
+          : output.length;
+      final sectionName = match.group(1) ?? 'نتيجة';
+      final sectionText = output.substring(match.end, nextStart).trim();
+      if (sectionText.isEmpty) continue;
+
+      try {
+        final decoded = jsonDecode(sectionText);
+        final rpcResult = decoded is Map ? decoded['result'] : null;
+        if (sectionName == 'قائمة الأدوات') {
+          final tools = rpcResult is Map ? rpcResult['tools'] : null;
+          if (tools is List) {
+            formatted.writeln('أدوات MCP المتاحة (${tools.length}):');
+            for (final tool in tools) {
+              if (tool is! Map) continue;
+              formatted.writeln('• ${tool['name'] ?? 'أداة غير معروفة'}');
+              final description = tool['description'];
+              if (description is String && description.isNotEmpty) {
+                formatted.writeln('  $description');
+              }
+            }
+            formatted.writeln();
+            continue;
+          }
+        }
+
+        final structured = rpcResult is Map
+            ? rpcResult['structuredContent']
+            : null;
+        if (structured is List) {
+          formatted.writeln('$sectionName (${structured.length}):');
+          for (final item in structured) {
+            if (item is Map) {
+              formatted.writeln(
+                '• ${item['name'] ?? item['title'] ?? item['projectId'] ?? item['id'] ?? item}',
+              );
+            } else {
+              formatted.writeln('• $item');
+            }
+          }
+        } else {
+          formatted.writeln('$sectionName:');
+          formatted.writeln(const JsonEncoder.withIndent('  ').convert(decoded));
+        }
+      } catch (_) {
+        formatted.writeln('$sectionName:');
+        formatted.writeln(sectionText);
+      }
+      formatted.writeln();
+    }
+    return formatted.toString().trim();
+  }
+
+  Future<void> _discoverMcpTools() async {
+    if (_mcpScriptPathController.text.trim().isEmpty ||
+        _mcpWorkingDirectoryController.text.trim().isEmpty) {
+      setState(() {
+        _mcpMessage = 'أدخل مسار خادم MCP ومجلده أولاً';
+        _mcpToolsOutput = null;
+      });
+      return;
+    }
+    setState(() {
+      _mcpBusy = true;
+      _mcpMessage = null;
+      _mcpToolsOutput = null;
+    });
+    try {
+      final bridge = await _createMcpBridge();
+      final result = await bridge.listTools();
+      if (!mounted) return;
+      final output = result.stdout.isNotEmpty ? result.stdout : result.stderr;
+      setState(() {
+        _mcpMessage = result.succeeded
+            ? 'تم الاتصال بخادم MCP بنجاح — قائمة الأدوات أدناه'
+            : 'تعذّر إكمال فحص MCP؛ تفاصيل الاستجابة أدناه';
+        _mcpToolsOutput = output.isEmpty
+            ? result.errorMessage
+            : _formatMcpToolResults(output);
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _mcpMessage = 'فشل الاتصال بخادم MCP';
+        _mcpToolsOutput = error.toString();
+      });
+    } finally {
+      if (mounted) setState(() => _mcpBusy = false);
+    }
+  }
 
   @override
   void dispose() {
