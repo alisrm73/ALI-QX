@@ -8,6 +8,7 @@ import '../models/qx_project.dart';
 import '../services/project_store.dart';
 import '../services/workspace_store.dart';
 import '../services/tool_engine.dart';
+import '../services/qx_workspace_tools_service.dart';
 import 'project_preview_page.dart';
 
 class ToolsPage extends StatefulWidget {
@@ -117,11 +118,13 @@ class ProjectToolsPage extends StatefulWidget {
     required this.project,
     required this.store,
     this.toolRegistry,
+    this.workspaceMcpService,
   });
 
   final QxProject project;
   final WorkspaceStore store;
   final QxToolRegistry? toolRegistry;
+  final QxWorkspaceToolsService? workspaceMcpService;
 
   @override
   State<ProjectToolsPage> createState() => _ProjectToolsPageState();
@@ -133,6 +136,13 @@ class _ProjectToolsPageState extends State<ProjectToolsPage> {
       widget.toolRegistry ?? QxToolRegistry.standard();
   QxToolResult? _lastToolResult;
   bool _isRunningTool = false;
+  late final QxWorkspaceToolsService _workspaceMcpService =
+      widget.workspaceMcpService ?? TermuxQxWorkspaceToolsService();
+  bool _isWorkspaceMcpBusy = false;
+  String? _workspaceMcpMessage;
+  List<Map<String, dynamic>> _workspaceMcpProjects = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> _workspaceMcpEntries = <Map<String, dynamic>>[];
+  Map<String, dynamic>? _workspaceMcpAnalysis;
   late final TelegramSettingsStore _telegramSettings;
   late final TelegramNotificationManager _telegramManager;
 
@@ -166,6 +176,106 @@ class _ProjectToolsPageState extends State<ProjectToolsPage> {
       });
     } finally {
       if (mounted) setState(() => _isRunningTool = false);
+    }
+  }
+
+  Future<void> _loadWorkspaceMcpProjects() async {
+    setState(() {
+      _isWorkspaceMcpBusy = true;
+      _workspaceMcpMessage = null;
+    });
+    try {
+      final projects = await _workspaceMcpService.listProjects();
+      final selected = projects.any((item) => item['id'] == widget.project.id);
+      if (!mounted) return;
+      setState(() {
+        _workspaceMcpProjects = projects;
+        _workspaceMcpMessage = selected
+            ? 'المشروع الحالي متاح عبر MCP / Current project is available through MCP'
+            : 'المشروع الحالي غير موجود في وسيط Workspace / Current project is not exposed by the Workspace bridge';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _workspaceMcpMessage = error.toString());
+    } finally {
+      if (mounted) setState(() => _isWorkspaceMcpBusy = false);
+    }
+  }
+
+  Future<void> _loadWorkspaceMcpEntries() async {
+    setState(() {
+      _isWorkspaceMcpBusy = true;
+      _workspaceMcpMessage = null;
+    });
+    try {
+      final entries = await _workspaceMcpService.listEntries(widget.project.id);
+      if (!mounted) return;
+      setState(() {
+        _workspaceMcpEntries = entries;
+        _workspaceMcpMessage = 'تم جلب عناصر المشروع عبر MCP / Workspace entries loaded through MCP';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _workspaceMcpMessage = error.toString());
+    } finally {
+      if (mounted) setState(() => _isWorkspaceMcpBusy = false);
+    }
+  }
+
+  Future<void> _analyzeWorkspaceMcp() async {
+    setState(() {
+      _isWorkspaceMcpBusy = true;
+      _workspaceMcpMessage = null;
+    });
+    try {
+      final result = await _workspaceMcpService.analyze(widget.project.id);
+      if (!mounted) return;
+      setState(() {
+        _workspaceMcpAnalysis = Map<String, dynamic>.from(
+          (result['analysis'] as Map?) ?? const <String, dynamic>{},
+        );
+        _workspaceMcpMessage = 'اكتمل تحليل Workspace عبر MCP / MCP workspace analysis completed';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _workspaceMcpMessage = error.toString());
+    } finally {
+      if (mounted) setState(() => _isWorkspaceMcpBusy = false);
+    }
+  }
+
+  Future<void> _readWorkspaceMcpFile(String path) async {
+    setState(() {
+      _isWorkspaceMcpBusy = true;
+      _workspaceMcpMessage = null;
+    });
+    try {
+      final result = await _workspaceMcpService.readFile(widget.project.id, path);
+      if (!mounted) return;
+      final content = result['content']?.toString() ?? '';
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('قراءة ملف / Read file · $path'),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 480, maxWidth: 640),
+            child: SingleChildScrollView(
+              child: SelectableText(content.isEmpty ? '(ملف فارغ / Empty file)' : content),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('إغلاق / Close'),
+            ),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _workspaceMcpMessage = error.toString());
+    } finally {
+      if (mounted) setState(() => _isWorkspaceMcpBusy = false);
     }
   }
 
@@ -351,9 +461,118 @@ class _ProjectToolsPageState extends State<ProjectToolsPage> {
                   const Padding(
                     padding: EdgeInsets.only(top: 10),
                     child: Text(
-                      'هذه الأدوات تفحص ملفات المشروع محلياً فقط، ولا تشغّل أوامر نظام أو تتصل بالشبكة.',
+                      'الأدوات المحلية لا تعدّل الملفات. أدوات Workspace عبر MCP تستخدم وسيطاً محلياً موثّقاً للقراءة فقط، ولا تتصل بخدمات خارجية.',
                       style: TextStyle(color: Color(0xFF858B9D), fontSize: 12),
                       textAlign: TextAlign.center,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Card(
+                    color: const Color(0xFF14202A),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'أدوات Workspace عبر MCP / MCP Workspace tools',
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 6),
+                          const Text(
+                            'أدوات قراءة فقط: قائمة المشاريع، ملفات المشروع، قراءة ملف، وتحليل مساحة العمل. فعّل وسيط Workspace من إعدادات Termux وMCP أولاً.',
+                            style: TextStyle(color: Color(0xFF9DA2B4)),
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: _isWorkspaceMcpBusy ? null : _loadWorkspaceMcpProjects,
+                                icon: const Icon(Icons.folder_open_outlined),
+                                label: const Text('قائمة المشاريع / Projects'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: _isWorkspaceMcpBusy ? null : _loadWorkspaceMcpEntries,
+                                icon: const Icon(Icons.list_alt_rounded),
+                                label: const Text('ملفات المشروع / Entries'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: _isWorkspaceMcpBusy ? null : _analyzeWorkspaceMcp,
+                                icon: const Icon(Icons.analytics_outlined),
+                                label: const Text('تحليل / Analyze'),
+                              ),
+                            ],
+                          ),
+                          if (_isWorkspaceMcpBusy) ...[
+                            const SizedBox(height: 10),
+                            const LinearProgressIndicator(),
+                          ],
+                          if (_workspaceMcpMessage != null) ...[
+                            const SizedBox(height: 10),
+                            SelectableText(
+                              _workspaceMcpMessage!,
+                              style: const TextStyle(color: Color(0xFFB8C6D8)),
+                            ),
+                          ],
+                          if (_workspaceMcpProjects.isNotEmpty) ...[
+                            const Divider(height: 20),
+                            Text(
+                              'المشاريع المكتشفة: ${_workspaceMcpProjects.length} / Discovered projects',
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            for (final item in _workspaceMcpProjects)
+                              ListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                leading: Icon(
+                                  item['id'] == widget.project.id
+                                      ? Icons.check_circle_outline
+                                      : Icons.folder_outlined,
+                                  color: const Color(0xFF55C99A),
+                                ),
+                                title: Text(item['name']?.toString() ?? item['id']?.toString() ?? 'Project'),
+                                subtitle: Text(item['id']?.toString() ?? ''),
+                              ),
+                          ],
+                          if (_workspaceMcpAnalysis != null) ...[
+                            const Divider(height: 20),
+                            const Text('نتيجة التحليل / Analysis result',
+                                style: TextStyle(fontWeight: FontWeight.w700)),
+                            Text('الملفات: ${_workspaceMcpAnalysis!['fileCount'] ?? 0}'),
+                            Text('المجلدات: ${_workspaceMcpAnalysis!['directoryCount'] ?? 0}'),
+                            Text('الحجم: ${_workspaceMcpAnalysis!['totalBytes'] ?? 0} bytes'),
+                            Text('index.html: ${_workspaceMcpAnalysis!['hasIndexHtml'] == true ? 'موجود / Found' : 'غير موجود / Missing'}'),
+                          ],
+                          if (_workspaceMcpEntries.isNotEmpty) ...[
+                            const Divider(height: 20),
+                            const Text('عناصر مساحة العمل / Workspace entries',
+                                style: TextStyle(fontWeight: FontWeight.w700)),
+                            for (final entry in _workspaceMcpEntries)
+                              ListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                leading: Icon(
+                                  entry['directory'] == true
+                                      ? Icons.folder_outlined
+                                      : Icons.insert_drive_file_outlined,
+                                ),
+                                title: Text(entry['name']?.toString() ?? ''),
+                                subtitle: Text(entry['path']?.toString() ?? ''),
+                                trailing: entry['directory'] == true
+                                    ? null
+                                    : IconButton(
+                                        tooltip: 'قراءة الملف / Read file',
+                                        onPressed: _isWorkspaceMcpBusy
+                                            ? null
+                                            : () => _readWorkspaceMcpFile(entry['path'].toString()),
+                                        icon: const Icon(Icons.visibility_outlined),
+                                      ),
+                              ),
+                          ],
+                        ],
+                      ),
                     ),
                   ),
                 ],
