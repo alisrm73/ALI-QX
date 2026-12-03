@@ -11,6 +11,16 @@ abstract interface class QxEnvironmentToolsService {
     required String providerId,
     required String projectId,
   });
+  Future<Map<String, dynamic>> diagnose({
+    required String message,
+    required String phase,
+    required String source,
+    required String certainty,
+    String? errorName,
+    String? code,
+    String severity = 'warning',
+    String? filePath,
+  });
 }
 
 class TermuxQxEnvironmentToolsService implements QxEnvironmentToolsService {
@@ -111,6 +121,34 @@ class TermuxQxEnvironmentToolsService implements QxEnvironmentToolsService {
         ),
         'قائمة المشاريع',
       );
+
+  @override
+  Future<Map<String, dynamic>> diagnose({
+    required String message,
+    required String phase,
+    required String source,
+    required String certainty,
+    String? errorName,
+    String? code,
+    String severity = 'warning',
+    String? filePath,
+  }) async {
+    final arguments = <String, Object?>{
+      'message': message,
+      'phase': phase,
+      'source': source,
+      'certainty': certainty,
+      'severity': severity,
+      if (errorName != null) 'errorName': errorName,
+      if (code != null) 'code': code,
+      if (filePath != null) 'filePath': filePath,
+    };
+    final value = await _call('qx_project_diagnose', arguments: arguments);
+    if (value is! Map) {
+      throw const TermuxMcpException('استجابة تشخيص المشروع غير صالحة.');
+    }
+    return Map<String, dynamic>.from(value);
+  }
 
   @override
   Future<Map<String, dynamic>> selectProject({
