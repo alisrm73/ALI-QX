@@ -90,7 +90,7 @@ void main() {
     final pageScrollable = find.descendant(
       of: find.byType(ListView),
       matching: find.byType(Scrollable),
-    );
+    ).first;
     final projectsButton = find.text('قائمة المشاريع / Projects');
     await tester.scrollUntilVisible(
       projectsButton,
