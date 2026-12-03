@@ -87,12 +87,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final pageList = find.byType(ListView);
+    final pageScrollable = find.descendant(
+      of: find.byType(ListView),
+      matching: find.byType(Scrollable),
+    );
     final projectsButton = find.text('قائمة المشاريع / Projects');
     await tester.scrollUntilVisible(
       projectsButton,
       250,
-      scrollable: pageList,
+      scrollable: pageScrollable,
     );
     await tester.tap(projectsButton);
     await tester.pumpAndSettle();
@@ -103,7 +106,7 @@ void main() {
     await tester.scrollUntilVisible(
       entriesButton,
       250,
-      scrollable: pageList,
+      scrollable: pageScrollable,
     );
     await tester.tap(entriesButton);
     await tester.pumpAndSettle();
@@ -114,7 +117,7 @@ void main() {
     await tester.scrollUntilVisible(
       analyzeButton,
       250,
-      scrollable: pageList,
+      scrollable: pageScrollable,
     );
     await tester.tap(analyzeButton);
     await tester.pumpAndSettle();
@@ -125,7 +128,7 @@ void main() {
     await tester.scrollUntilVisible(
       readButton,
       250,
-      scrollable: pageList,
+      scrollable: pageScrollable,
     );
     await tester.tap(readButton);
     await tester.pumpAndSettle();
