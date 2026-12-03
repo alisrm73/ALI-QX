@@ -130,6 +130,8 @@ void main() {
       250,
       scrollable: pageScrollable,
     );
+    await tester.ensureVisible(readButton);
+    await tester.pumpAndSettle();
     await tester.tap(readButton);
     await tester.pumpAndSettle();
     expect(find.text('قراءة ملف / Read file · index.html'), findsOneWidget);
