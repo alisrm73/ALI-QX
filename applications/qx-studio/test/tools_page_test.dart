@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qx_studio/models/qx_project.dart';
 import 'package:qx_studio/screens/tools_page.dart';
+import 'package:qx_studio/services/qx_workspace_tools_service.dart';
 import 'package:qx_studio/services/project_store.dart';
 import 'package:qx_studio/services/workspace_store.dart';
 
@@ -64,6 +65,49 @@ void main() {
     );
     expect(previewButton.onPressed, isNotNull);
   });
+  testWidgets('Workspace MCP tools list projects, entries, analysis and file content',
+      (tester) async {
+    final service = _FakeWorkspaceToolsService();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProjectToolsPage(
+          project: project,
+          store: _FakeWorkspaceStore(const [
+            WorkspaceEntry(
+              name: 'index.html',
+              relativePath: 'index.html',
+              isDirectory: false,
+              size: 12,
+            ),
+          ]),
+          workspaceMcpService: service,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('قائمة المشاريع / Projects'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tools demo'), findsWidgets);
+    expect(find.textContaining('Current project is available'), findsOneWidget);
+
+    await tester.tap(find.text('ملفات المشروع / Entries'));
+    await tester.pumpAndSettle();
+    expect(find.text('index.html'), findsWidgets);
+    expect(service.lastEntriesProjectId, project.id);
+
+    await tester.tap(find.text('تحليل / Analyze'));
+    await tester.pumpAndSettle();
+    expect(find.text('الملفات: 1'), findsOneWidget);
+    expect(service.lastAnalysisProjectId, project.id);
+
+    await tester.tap(find.byTooltip('قراءة الملف / Read file'));
+    await tester.pumpAndSettle();
+    expect(find.text('قراءة ملف / Read file · index.html'), findsOneWidget);
+    expect(find.text('<h1>QX</h1>'), findsOneWidget);
+    expect(service.lastReadPath, 'index.html');
+  });
 }
 
 class _FakeProjectStore extends ProjectStore {
@@ -94,4 +138,52 @@ class _FakeWorkspaceStore extends WorkspaceStore {
         hasStyleCss: entries.any((entry) => entry.relativePath == 'style.css'),
         hasScriptJs: entries.any((entry) => entry.relativePath == 'script.js'),
       );
+}
+
+class _FakeWorkspaceToolsService implements QxWorkspaceToolsService {
+  String? lastEntriesProjectId;
+  String? lastAnalysisProjectId;
+  String? lastReadPath;
+
+  @override
+  Future<List<Map<String, dynamic>>> listProjects() async => [
+        {'id': 'tools-1', 'name': 'Tools demo'},
+      ];
+
+  @override
+  Future<List<Map<String, dynamic>>> listEntries(String projectId) async {
+    lastEntriesProjectId = projectId;
+    return [
+      {
+        'name': 'index.html',
+        'path': 'index.html',
+        'directory': false,
+        'size': 12,
+      },
+    ];
+  }
+
+  @override
+  Future<Map<String, dynamic>> analyze(String projectId) async {
+    lastAnalysisProjectId = projectId;
+    return {
+      'project': {'id': projectId},
+      'analysis': {
+        'fileCount': 1,
+        'directoryCount': 0,
+        'totalBytes': 12,
+        'hasIndexHtml': true,
+      },
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> readFile(String projectId, String path) async {
+    lastReadPath = path;
+    return {
+      'project': {'id': projectId},
+      'path': path,
+      'content': '<h1>QX</h1>',
+    };
+  }
 }
