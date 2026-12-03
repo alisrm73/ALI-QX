@@ -133,7 +133,7 @@ void main() {
     await tester.ensureVisible(readButton);
     await tester.pumpAndSettle();
     await tester.tap(readButton);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('قراءة ملف / Read file · index.html'), findsOneWidget);
     expect(find.text('<h1>QX</h1>'), findsOneWidget);
     expect(service.lastReadPath, 'index.html');
