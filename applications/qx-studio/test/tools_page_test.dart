@@ -87,29 +87,46 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    final pageList = find.byType(ListView);
     final projectsButton = find.text('قائمة المشاريع / Projects');
-    await tester.ensureVisible(projectsButton);
+    await tester.scrollUntilVisible(
+      projectsButton,
+      250,
+      scrollable: pageList,
+    );
     await tester.tap(projectsButton);
     await tester.pumpAndSettle();
     expect(find.text('Tools demo'), findsWidgets);
     expect(find.textContaining('Current project is available'), findsOneWidget);
 
     final entriesButton = find.text('ملفات المشروع / Entries');
-    await tester.ensureVisible(entriesButton);
+    await tester.scrollUntilVisible(
+      entriesButton,
+      250,
+      scrollable: pageList,
+    );
     await tester.tap(entriesButton);
     await tester.pumpAndSettle();
     expect(find.text('index.html'), findsWidgets);
     expect(service.lastEntriesProjectId, project.id);
 
     final analyzeButton = find.text('تحليل / Analyze');
-    await tester.ensureVisible(analyzeButton);
+    await tester.scrollUntilVisible(
+      analyzeButton,
+      250,
+      scrollable: pageList,
+    );
     await tester.tap(analyzeButton);
     await tester.pumpAndSettle();
     expect(find.text('الملفات: 1'), findsOneWidget);
     expect(service.lastAnalysisProjectId, project.id);
 
     final readButton = find.byTooltip('قراءة الملف / Read file');
-    await tester.ensureVisible(readButton);
+    await tester.scrollUntilVisible(
+      readButton,
+      250,
+      scrollable: pageList,
+    );
     await tester.tap(readButton);
     await tester.pumpAndSettle();
     expect(find.text('قراءة ملف / Read file · index.html'), findsOneWidget);
