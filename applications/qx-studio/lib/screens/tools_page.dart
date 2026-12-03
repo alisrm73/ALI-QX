@@ -396,6 +396,78 @@ class _ProjectToolsPageState extends State<ProjectToolsPage> {
                     ),
                   const SizedBox(height: 12),
                   Card(
+                    color: const Color(0xFF151923),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'جاهزية معاينة الويب / Web preview readiness',
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 10),
+                          _ToolStatus(
+                            label: 'index.html',
+                            ready: hasIndex,
+                            readyText: 'موجود / Found',
+                            missingText: 'مفقود / Missing',
+                          ),
+                          _ToolStatus(
+                            label: 'style.css',
+                            ready: hasCss,
+                            readyText: 'اختياري وموجود / Optional · Found',
+                            missingText: 'اختياري / Optional',
+                          ),
+                          _ToolStatus(
+                            label: 'script.js',
+                            ready: hasJs,
+                            readyText: 'اختياري وموجود / Optional · Found',
+                            missingText: 'اختياري / Optional',
+                          ),
+                          const SizedBox(height: 12),
+                          FilledButton.icon(
+                            onPressed: hasIndex
+                                ? () => Navigator.of(context).push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => ProjectPreviewPage(
+                                          project: widget.project,
+                                          store: widget.store,
+                                        ),
+                                      ),
+                                    )
+                                : null,
+                            icon: const Icon(Icons.play_arrow_rounded),
+                            label: const Text('فتح المعاينة / Open preview'),
+                          ),
+                          if (!hasIndex)
+                            const Padding(
+                              padding: EdgeInsets.only(top: 8),
+                              child: Text(
+                                'أنشئ index.html لتفعيل المعاينة / Create index.html to enable preview',
+                                style: TextStyle(color: Color(0xFF9DA2B4)),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: _reload,
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('إعادة الفحص / Run check again'),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.only(top: 10),
+                    child: Text(
+                      'الأدوات المحلية لا تعدّل الملفات. أدوات Workspace عبر MCP تستخدم وسيطاً محلياً موثّقاً للقراءة فقط، ولا تتصل بخدمات خارجية.',
+                      style: TextStyle(color: Color(0xFF858B9D), fontSize: 12),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Card(
                     color: const Color(0xFF14202A),
                     child: Padding(
                       padding: const EdgeInsets.all(16),
@@ -501,78 +573,6 @@ class _ProjectToolsPageState extends State<ProjectToolsPage> {
                           ],
                         ],
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Card(
-                    color: const Color(0xFF151923),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'جاهزية معاينة الويب / Web preview readiness',
-                            style: TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                          const SizedBox(height: 10),
-                          _ToolStatus(
-                            label: 'index.html',
-                            ready: hasIndex,
-                            readyText: 'موجود / Found',
-                            missingText: 'مفقود / Missing',
-                          ),
-                          _ToolStatus(
-                            label: 'style.css',
-                            ready: hasCss,
-                            readyText: 'اختياري وموجود / Optional · Found',
-                            missingText: 'اختياري / Optional',
-                          ),
-                          _ToolStatus(
-                            label: 'script.js',
-                            ready: hasJs,
-                            readyText: 'اختياري وموجود / Optional · Found',
-                            missingText: 'اختياري / Optional',
-                          ),
-                          const SizedBox(height: 12),
-                          FilledButton.icon(
-                            onPressed: hasIndex
-                                ? () => Navigator.of(context).push(
-                                      MaterialPageRoute<void>(
-                                        builder: (_) => ProjectPreviewPage(
-                                          project: widget.project,
-                                          store: widget.store,
-                                        ),
-                                      ),
-                                    )
-                                : null,
-                            icon: const Icon(Icons.play_arrow_rounded),
-                            label: const Text('فتح المعاينة / Open preview'),
-                          ),
-                          if (!hasIndex)
-                            const Padding(
-                              padding: EdgeInsets.only(top: 8),
-                              child: Text(
-                                'أنشئ index.html لتفعيل المعاينة / Create index.html to enable preview',
-                                style: TextStyle(color: Color(0xFF9DA2B4)),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    onPressed: _reload,
-                    icon: const Icon(Icons.refresh_rounded),
-                    label: const Text('إعادة الفحص / Run check again'),
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.only(top: 10),
-                    child: Text(
-                      'الأدوات المحلية لا تعدّل الملفات. أدوات Workspace عبر MCP تستخدم وسيطاً محلياً موثّقاً للقراءة فقط، ولا تتصل بخدمات خارجية.',
-                      style: TextStyle(color: Color(0xFF858B9D), fontSize: 12),
-                      textAlign: TextAlign.center,
                     ),
                   ),
                 ],
