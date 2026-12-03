@@ -87,21 +87,21 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final projectsButton = find.widgetWithText(OutlinedButton, 'قائمة المشاريع / Projects');
+    final projectsButton = find.text('قائمة المشاريع / Projects');
     await tester.ensureVisible(projectsButton);
     await tester.tap(projectsButton);
     await tester.pumpAndSettle();
     expect(find.text('Tools demo'), findsWidgets);
     expect(find.textContaining('Current project is available'), findsOneWidget);
 
-    final entriesButton = find.widgetWithText(OutlinedButton, 'ملفات المشروع / Entries');
+    final entriesButton = find.text('ملفات المشروع / Entries');
     await tester.ensureVisible(entriesButton);
     await tester.tap(entriesButton);
     await tester.pumpAndSettle();
     expect(find.text('index.html'), findsWidgets);
     expect(service.lastEntriesProjectId, project.id);
 
-    final analyzeButton = find.widgetWithText(OutlinedButton, 'تحليل / Analyze');
+    final analyzeButton = find.text('تحليل / Analyze');
     await tester.ensureVisible(analyzeButton);
     await tester.tap(analyzeButton);
     await tester.pumpAndSettle();
