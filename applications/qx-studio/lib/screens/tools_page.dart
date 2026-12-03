@@ -156,6 +156,7 @@ class _ProjectToolsPageState extends State<ProjectToolsPage> {
       <Map<String, dynamic>>[];
   String? _selectedEnvironmentProviderId;
   Map<String, dynamic>? _selectedEnvironmentProject;
+  Map<String, dynamic>? _workspaceMcpDiagnostic;
   late final TelegramSettingsStore _telegramSettings;
   late final TelegramNotificationManager _telegramManager;
 
@@ -289,6 +290,37 @@ class _ProjectToolsPageState extends State<ProjectToolsPage> {
       setState(() => _workspaceMcpMessage = error.toString());
     } finally {
       if (mounted) setState(() => _isWorkspaceMcpBusy = false);
+    }
+  }
+
+  Future<void> _diagnoseMissingIndex() async {
+    setState(() {
+      _isEnvironmentMcpBusy = true;
+      _environmentMcpMessage = null;
+      _workspaceMcpDiagnostic = null;
+    });
+    try {
+      final diagnostic = await _environmentMcpService.diagnose(
+        message: 'index.html is not present in the current local workspace listing.',
+        errorName: 'MissingWorkspaceEntry',
+        code: 'QX_WORKSPACE_ENTRY_MISSING',
+        phase: 'workspace',
+        source: 'qx-studio-tools-page',
+        certainty: 'confirmed',
+        severity: 'warning',
+        filePath: 'index.html',
+      );
+      if (!mounted) return;
+      setState(() {
+        _workspaceMcpDiagnostic = diagnostic;
+        _environmentMcpMessage =
+            'تم إنشاء سجل تشخيص من حالة مساحة العمل الحالية فقط؛ لم يتم فحص سبب آخر أو تعديل أي ملف.';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _environmentMcpMessage = error.toString());
+    } finally {
+      if (mounted) setState(() => _isEnvironmentMcpBusy = false);
     }
   }
 
@@ -547,6 +579,44 @@ class _ProjectToolsPageState extends State<ProjectToolsPage> {
                                 style: TextStyle(color: Color(0xFF9DA2B4)),
                               ),
                             ),
+                          if (!hasIndex) ...[
+                            const SizedBox(height: 8),
+                            OutlinedButton.icon(
+                              onPressed: _isEnvironmentMcpBusy
+                                  ? null
+                                  : _diagnoseMissingIndex,
+                              icon: const Icon(Icons.manage_search_outlined),
+                              label: const Text(
+                                'إنشاء تشخيص / Create diagnostic',
+                              ),
+                            ),
+                          ],
+                          if (_workspaceMcpDiagnostic != null) ...[
+                            const SizedBox(height: 10),
+                            Card(
+                              color: const Color(0xFF20232D),
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'سجل التشخيص / Diagnostic record',
+                                      style: TextStyle(fontWeight: FontWeight.w700),
+                                    ),
+                                    Text('ID: ${_workspaceMcpDiagnostic!['id'] ?? ''}'),
+                                    Text('Severity: ${_workspaceMcpDiagnostic!['severity'] ?? ''}'),
+                                    Text('Certainty: ${_workspaceMcpDiagnostic!['certainty'] ?? ''}'),
+                                    Text('Phase: ${_workspaceMcpDiagnostic!['phase'] ?? ''}'),
+                                    Text('File: ${_workspaceMcpDiagnostic!['filePath'] ?? ''}'),
+                                    Text(
+                                      _workspaceMcpDiagnostic!['message']?.toString() ?? '',
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
