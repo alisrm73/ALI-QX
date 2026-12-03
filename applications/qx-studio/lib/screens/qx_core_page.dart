@@ -1,19 +1,28 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
+import '../services/qx_core_engine_service.dart';
 import '../services/telegram_settings_store.dart';
 import '../services/telegram_notification_service.dart';
 import '../services/telegram_notification_manager.dart';
-import 'dart:async';
 import '../models/qx_project.dart';
 import '../services/project_store.dart';
 import '../services/workspace_store.dart';
 import 'tools_page.dart';
 
 class QxCorePage extends StatefulWidget {
-  const QxCorePage({super.key, this.store, this.workspaceStore});
+  const QxCorePage({
+    super.key,
+    this.store,
+    this.workspaceStore,
+    this.engineService,
+  });
 
   final ProjectStore? store;
   final WorkspaceStore? workspaceStore;
+  final QxCoreEngineService? engineService;
 
   @override
   State<QxCorePage> createState() => _QxCorePageState();
@@ -24,13 +33,19 @@ class _QxCorePageState extends State<QxCorePage> {
   late final WorkspaceStore _workspaceStore;
   late final TelegramSettingsStore _telegramSettings;
   late final TelegramNotificationManager _telegramManager;
+  late final QxCoreEngineService _engineService;
   late Future<List<({QxProject project, WorkspaceAnalysis analysis})>> _report;
+  final TextEditingController _sourceController = TextEditingController();
+  bool _isExecuting = false;
+  Map<String, dynamic>? _execution;
+  String? _executionError;
 
   @override
   void initState() {
     super.initState();
     _store = widget.store ?? ProjectStore();
     _workspaceStore = widget.workspaceStore ?? WorkspaceStore();
+    _engineService = widget.engineService ?? QxCoreEngineService();
     _telegramSettings = TelegramSettingsStore();
     _telegramManager = TelegramNotificationManager(
       settingsStore: _telegramSettings,
@@ -61,6 +76,31 @@ class _QxCorePageState extends State<QxCorePage> {
   Future<void> _refresh() async {
     setState(() => _report = _loadReport());
     await _report;
+  }
+
+  Future<void> _executeSource() async {
+    if (_isExecuting) return;
+    setState(() {
+      _isExecuting = true;
+      _execution = null;
+      _executionError = null;
+    });
+    try {
+      final result = await _engineService.execute(_sourceController.text);
+      if (!mounted) return;
+      setState(() => _execution = result);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _executionError = error.toString());
+    } finally {
+      if (mounted) setState(() => _isExecuting = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _sourceController.dispose();
+    super.dispose();
   }
 
   @override
@@ -172,6 +212,79 @@ class _QxCorePageState extends State<QxCorePage> {
                       ),
                     ),
                   ),
+                const SizedBox(height: 16),
+                Card(
+                  color: const Color(0xFF151923),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text(
+                          'تشغيل لغة QX عبر المحرك / Execute QX language',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: _sourceController,
+                          minLines: 3,
+                          maxLines: 7,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          decoration: const InputDecoration(
+                            hintText: 'DATA.CREATE(total, 2 + 3)\nUI.TEXT("Hello")',
+                            border: OutlineInputBorder(),
+                            alignLabelWithHint: true,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        FilledButton.icon(
+                          onPressed: _isExecuting ? null : _executeSource,
+                          icon: _isExecuting
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Icons.play_arrow_rounded),
+                          label: Text(_isExecuting
+                              ? 'جارٍ التنفيذ / Executing'
+                              : 'تحليل وتنفيذ / Analyze and execute'),
+                        ),
+                        if (_executionError != null) ...[
+                          const SizedBox(height: 10),
+                          SelectableText(
+                            _executionError!,
+                            style: const TextStyle(color: Colors.redAccent),
+                          ),
+                        ],
+                        if (_execution != null) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                            _execution!['ok'] == true
+                                ? 'اكتمل التنفيذ / Execution completed'
+                                : 'لم يكتمل التنفيذ / Execution did not complete',
+                            style: TextStyle(
+                              color: _execution!['ok'] == true
+                                  ? const Color(0xFF25B99A)
+                                  : Colors.orangeAccent,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          SelectableText(
+                            const JsonEncoder.withIndent('  ').convert(_execution),
+                            style: const TextStyle(
+                              color: Color(0xFFB8C0D4),
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
                 const SizedBox(height: 12),
                 FilledButton.icon(
                   onPressed: () => Navigator.of(context).push(
