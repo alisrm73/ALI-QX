@@ -9,6 +9,7 @@ import '../services/project_store.dart';
 import '../services/workspace_store.dart';
 import '../services/tool_engine.dart';
 import '../services/qx_workspace_tools_service.dart';
+import '../services/qx_environment_tools_service.dart';
 import 'project_preview_page.dart';
 
 class ToolsPage extends StatefulWidget {
@@ -119,12 +120,14 @@ class ProjectToolsPage extends StatefulWidget {
     required this.store,
     this.toolRegistry,
     this.workspaceMcpService,
+    this.environmentMcpService,
   });
 
   final QxProject project;
   final WorkspaceStore store;
   final QxToolRegistry? toolRegistry;
   final QxWorkspaceToolsService? workspaceMcpService;
+  final QxEnvironmentToolsService? environmentMcpService;
 
   @override
   State<ProjectToolsPage> createState() => _ProjectToolsPageState();
@@ -143,6 +146,16 @@ class _ProjectToolsPageState extends State<ProjectToolsPage> {
   List<Map<String, dynamic>> _workspaceMcpProjects = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> _workspaceMcpEntries = <Map<String, dynamic>>[];
   Map<String, dynamic>? _workspaceMcpAnalysis;
+  late final QxEnvironmentToolsService _environmentMcpService =
+      widget.environmentMcpService ?? TermuxQxEnvironmentToolsService();
+  bool _isEnvironmentMcpBusy = false;
+  String? _environmentMcpMessage;
+  List<Map<String, dynamic>> _environmentMcpEnvironments =
+      <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> _environmentMcpProjects =
+      <Map<String, dynamic>>[];
+  String? _selectedEnvironmentProviderId;
+  Map<String, dynamic>? _selectedEnvironmentProject;
   late final TelegramSettingsStore _telegramSettings;
   late final TelegramNotificationManager _telegramManager;
 
@@ -276,6 +289,92 @@ class _ProjectToolsPageState extends State<ProjectToolsPage> {
       setState(() => _workspaceMcpMessage = error.toString());
     } finally {
       if (mounted) setState(() => _isWorkspaceMcpBusy = false);
+    }
+  }
+
+  Future<void> _loadMcpEnvironments() async {
+    setState(() {
+      _isEnvironmentMcpBusy = true;
+      _environmentMcpMessage = null;
+    });
+    try {
+      final environments = await _environmentMcpService.listEnvironments();
+      final capable = environments.where((environment) {
+        final capabilities = environment['capabilities'];
+        return capabilities is List && capabilities.contains('project.list');
+      }).toList();
+      final current = capable.any(
+        (item) => item['id'] == _selectedEnvironmentProviderId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _environmentMcpEnvironments = environments;
+        _selectedEnvironmentProviderId = current
+            ? _selectedEnvironmentProviderId
+            : capable.isEmpty
+                ? null
+                : capable.first['id']?.toString();
+        _environmentMcpProjects = <Map<String, dynamic>>[];
+        _selectedEnvironmentProject = null;
+        _environmentMcpMessage = environments.isEmpty
+            ? 'لا توجد بيئات MCP مسجّلة / No MCP environments are registered'
+            : 'تم جلب بيئات MCP / MCP environments loaded';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _environmentMcpMessage = error.toString());
+    } finally {
+      if (mounted) setState(() => _isEnvironmentMcpBusy = false);
+    }
+  }
+
+  Future<void> _loadMcpEnvironmentProjects(String providerId) async {
+    setState(() {
+      _isEnvironmentMcpBusy = true;
+      _selectedEnvironmentProviderId = providerId;
+      _environmentMcpMessage = null;
+      _selectedEnvironmentProject = null;
+    });
+    try {
+      final projects = await _environmentMcpService.listProjects(providerId);
+      if (!mounted) return;
+      setState(() {
+        _environmentMcpProjects = projects;
+        _environmentMcpMessage = projects.isEmpty
+            ? 'لا توجد مشاريع معتمدة في هذه البيئة / No approved projects in this environment'
+            : 'تم جلب المشاريع المسجّلة / Registered projects loaded';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _environmentMcpMessage = error.toString());
+    } finally {
+      if (mounted) setState(() => _isEnvironmentMcpBusy = false);
+    }
+  }
+
+  Future<void> _selectMcpEnvironmentProject(String projectId) async {
+    final providerId = _selectedEnvironmentProviderId;
+    if (providerId == null) return;
+    setState(() {
+      _isEnvironmentMcpBusy = true;
+      _environmentMcpMessage = null;
+    });
+    try {
+      final selected = await _environmentMcpService.selectProject(
+        providerId: providerId,
+        projectId: projectId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _selectedEnvironmentProject = selected;
+        _environmentMcpMessage =
+            'تم التحقق من المشروع. الاختيار خاص بهذا الطلب ولا يُحفظ بين طلبات MCP. / Project validated; selection is request-scoped and is not persisted between MCP calls.';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _environmentMcpMessage = error.toString());
+    } finally {
+      if (mounted) setState(() => _isEnvironmentMcpBusy = false);
     }
   }
 
@@ -570,6 +669,143 @@ class _ProjectToolsPageState extends State<ProjectToolsPage> {
                                         icon: const Icon(Icons.visibility_outlined),
                                       ),
                               ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Card(
+                    color: const Color(0xFF14202A),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'بيئات ومشاريع MCP / MCP environments and projects',
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 6),
+                          const Text(
+                            'عرض موفّرات البيئة والمشاريع المعتمدة المسجّلة في Termux، ثم التحقق من مشروع محدد. هذه العمليات لا تكتب الملفات ولا تحفظ اختياراً دائماً.',
+                            style: TextStyle(color: Color(0xFF9DA2B4)),
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: _isEnvironmentMcpBusy
+                                    ? null
+                                    : _loadMcpEnvironments,
+                                icon: const Icon(Icons.hub_outlined),
+                                label: const Text('عرض البيئات / Environments'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: _isEnvironmentMcpBusy ||
+                                        _selectedEnvironmentProviderId == null
+                                    ? null
+                                    : () => _loadMcpEnvironmentProjects(
+                                          _selectedEnvironmentProviderId!,
+                                        ),
+                                icon: const Icon(Icons.folder_open_outlined),
+                                label: const Text('عرض المشاريع / Projects'),
+                              ),
+                            ],
+                          ),
+                          if (_isEnvironmentMcpBusy) ...[
+                            const SizedBox(height: 10),
+                            const LinearProgressIndicator(),
+                          ],
+                          if (_environmentMcpMessage != null) ...[
+                            const SizedBox(height: 10),
+                            SelectableText(
+                              _environmentMcpMessage!,
+                              style: const TextStyle(color: Color(0xFFB8C6D8)),
+                            ),
+                          ],
+                          if (_environmentMcpEnvironments.isNotEmpty) ...[
+                            const Divider(height: 20),
+                            const Text(
+                              'البيئات المتاحة / Available environments',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            for (final environment in _environmentMcpEnvironments)
+                              ListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                leading: const Icon(Icons.dns_outlined),
+                                title: Text(
+                                  environment['name']?.toString() ??
+                                      environment['id']?.toString() ??
+                                      'Environment',
+                                ),
+                                subtitle: Text(
+                                  '${environment['id'] ?? ''} · ${(environment['capabilities'] is List ? (environment['capabilities'] as List).join(', ') : '')}',
+                                ),
+                                trailing: (environment['capabilities'] is List &&
+                                        (environment['capabilities'] as List)
+                                            .contains('project.list'))
+                                    ? TextButton(
+                                        onPressed: _isEnvironmentMcpBusy
+                                            ? null
+                                            : () => _loadMcpEnvironmentProjects(
+                                                  environment['id'].toString(),
+                                                ),
+                                        child: const Text('مشاريع'),
+                                      )
+                                    : null,
+                              ),
+                          ],
+                          if (_environmentMcpProjects.isNotEmpty) ...[
+                            const Divider(height: 20),
+                            Text(
+                              'المشاريع المسجّلة: ${_environmentMcpProjects.length} / Registered projects',
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            for (final project in _environmentMcpProjects)
+                              ListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                leading: const Icon(Icons.folder_outlined),
+                                title: Text(
+                                  project['title']?.toString() ??
+                                      project['projectId']?.toString() ??
+                                      'Project',
+                                ),
+                                subtitle: Text(
+                                  project['projectId']?.toString() ?? '',
+                                ),
+                                trailing: OutlinedButton(
+                                  onPressed: _isEnvironmentMcpBusy
+                                      ? null
+                                      : () => _selectMcpEnvironmentProject(
+                                            project['projectId'].toString(),
+                                          ),
+                                  child: const Text('اختيار / Select'),
+                                ),
+                              ),
+                          ],
+                          if (_selectedEnvironmentProject != null) ...[
+                            const Divider(height: 20),
+                            const Text(
+                              'المشروع المحدد / Selected project',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            Text(
+                              'ID: ${_selectedEnvironmentProject!['projectId'] ?? ''}',
+                            ),
+                            Text(
+                              'Revision: ${_selectedEnvironmentProject!['revision'] ?? ''}',
+                            ),
+                            Text(
+                              'Target: ${_selectedEnvironmentProject!['target'] ?? ''}',
+                            ),
+                            Text(
+                              'Digest: ${_selectedEnvironmentProject!['projectDigest'] ?? ''}',
+                            ),
                           ],
                         ],
                       ),
