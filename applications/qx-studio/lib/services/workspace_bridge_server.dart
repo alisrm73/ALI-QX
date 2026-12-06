@@ -460,6 +460,8 @@ class WorkspaceBridgeServer {
     await request.response.close();
   }
 
+}
+
 class _ApprovedRepairChange {
   const _ApprovedRepairChange({
     required this.mode,
@@ -488,4 +490,3 @@ class _PendingRepairApproval {
   final Map<String, _ApprovedRepairChange> changes;
 }
 
-}
