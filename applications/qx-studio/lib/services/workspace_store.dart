@@ -1,5 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
+
+import 'package:crypto/crypto.dart';
 
 import 'package:path_provider/path_provider.dart';
 
@@ -167,6 +170,260 @@ class WorkspaceStore {
       throw FileSystemException('The selected item is not a regular file.', file.path);
     }
     await file.writeAsString(content, flush: true);
+  }
+
+  Future<Map<String, Object?>> applyApprovedRepairChange(
+    QxProject project, {
+    required String relativePath,
+    required String mode,
+    required String content,
+    required String? expectedContentDigest,
+  }) async {
+    if (!RegExp(r'^[A-Za-z0-9_@+.-]+(?:/[A-Za-z0-9_@+.-]+)*      File(await _pathFor(project, relativePath));
+
+  Future<String> _pathFor(QxProject project, String relativePath) async {
+    _validateRelativePath(relativePath);
+    final workspace = await ensureWorkspace(project);
+    final segments = relativePath.split('/');
+    var parent = workspace.path;
+    for (final segment in segments.take(segments.length - 1)) {
+      parent = '$parent/$segment';
+      final type = await FileSystemEntity.type(parent, followLinks: false);
+      if (type == FileSystemEntityType.link) {
+        throw FileSystemException('Symbolic links are not allowed in workspace paths.', parent);
+      }
+      if (type != FileSystemEntityType.directory && type != FileSystemEntityType.notFound) {
+        throw FileSystemException('A path segment is not a directory.', parent);
+      }
+    }
+    final target = '$parent/${segments.last}';
+    if (await FileSystemEntity.type(target, followLinks: false) == FileSystemEntityType.link) {
+      throw FileSystemException('Symbolic links are not allowed in workspace paths.', target);
+    }
+    return target;
+  }
+
+  void _validateRelativePath(String path) {
+    if (path.isEmpty || path != path.trim() ||
+        path.contains(String.fromCharCode(92)) || path.contains('\u0000')) {
+      throw ArgumentError.value(path, 'path', 'Invalid relative path.');
+    }
+    final segments = path.split('/');
+    if (segments.any((part) => part.isEmpty || part == '.' || part == '..' || part != part.trim())) {
+      throw ArgumentError.value(path, 'path', 'Invalid relative path.');
+    }
+  }
+
+  void _validateContent(String content) {
+    if (utf8.encode(content).length > maxTextFileBytes) {
+      throw ArgumentError.value(content, 'content', 'Text file is too large.');
+    }
+  }
+}
+)
+            .hasMatch(relativePath) ||
+        relativePath.split('/').first == '.qx-workspace') {
+      throw ArgumentError.value(relativePath, 'relativePath', 'Invalid repair path.');
+    }
+    if (mode != 'create' && mode != 'replace') {
+      throw ArgumentError.value(mode, 'mode', 'Invalid repair operation.');
+    }
+    _validateContent(content);
+    if (mode == 'create' && expectedContentDigest != null) {
+      throw ArgumentError('Create operations must expect an absent file.');
+    }
+    if (mode == 'replace' &&
+        (expectedContentDigest == null ||
+            !RegExp(r'^sha256:[a-f0-9]{64}      File(await _pathFor(project, relativePath));
+
+  Future<String> _pathFor(QxProject project, String relativePath) async {
+    _validateRelativePath(relativePath);
+    final workspace = await ensureWorkspace(project);
+    final segments = relativePath.split('/');
+    var parent = workspace.path;
+    for (final segment in segments.take(segments.length - 1)) {
+      parent = '$parent/$segment';
+      final type = await FileSystemEntity.type(parent, followLinks: false);
+      if (type == FileSystemEntityType.link) {
+        throw FileSystemException('Symbolic links are not allowed in workspace paths.', parent);
+      }
+      if (type != FileSystemEntityType.directory && type != FileSystemEntityType.notFound) {
+        throw FileSystemException('A path segment is not a directory.', parent);
+      }
+    }
+    final target = '$parent/${segments.last}';
+    if (await FileSystemEntity.type(target, followLinks: false) == FileSystemEntityType.link) {
+      throw FileSystemException('Symbolic links are not allowed in workspace paths.', target);
+    }
+    return target;
+  }
+
+  void _validateRelativePath(String path) {
+    if (path.isEmpty || path != path.trim() ||
+        path.contains(String.fromCharCode(92)) || path.contains('\u0000')) {
+      throw ArgumentError.value(path, 'path', 'Invalid relative path.');
+    }
+    final segments = path.split('/');
+    if (segments.any((part) => part.isEmpty || part == '.' || part == '..' || part != part.trim())) {
+      throw ArgumentError.value(path, 'path', 'Invalid relative path.');
+    }
+  }
+
+  void _validateContent(String content) {
+    if (utf8.encode(content).length > maxTextFileBytes) {
+      throw ArgumentError.value(content, 'content', 'Text file is too large.');
+    }
+  }
+}
+).hasMatch(expectedContentDigest))) {
+      throw ArgumentError('Replace operations require the approved current-file digest.');
+    }
+
+    final workspace = await ensureWorkspace(project);
+    final target = await _fileFor(project, relativePath);
+    final segments = relativePath.split('/');
+    var parent = workspace.path;
+    for (final segment in segments.take(segments.length - 1)) {
+      parent = '$parent/$segment';
+      if (await FileSystemEntity.type(parent, followLinks: false) !=
+          FileSystemEntityType.directory) {
+        throw FileSystemException('Repair parent directories must already exist.', parent);
+      }
+    }
+
+    final lockDirectory = await _ensureSafeDirectory(
+      workspace,
+      const ['.qx-workspace', 'locks'],
+    );
+    final lockName = '\${sha256.convert(utf8.encode(relativePath))}.lock';
+    final lockFile = File('\${lockDirectory.path}/$lockName');
+    try {
+      await lockFile.create(exclusive: true);
+    } on FileSystemException {
+      throw FileSystemException('Another Workspace mutation holds this file lock.', lockFile.path);
+    }
+
+    try {
+      final targetType = await FileSystemEntity.type(target.path, followLinks: false);
+      if (targetType == FileSystemEntityType.link ||
+          (targetType != FileSystemEntityType.notFound &&
+              targetType != FileSystemEntityType.file)) {
+        throw FileSystemException('Repair target must be a regular file.', target.path);
+      }
+      if (mode == 'create' && targetType != FileSystemEntityType.notFound) {
+        throw FileSystemException('Create cannot replace an existing file.', target.path);
+      }
+      if (mode == 'replace' && targetType != FileSystemEntityType.file) {
+        throw FileSystemException('Replace requires an existing regular file.', target.path);
+      }
+
+      String? backupId;
+      if (targetType == FileSystemEntityType.file) {
+        final file = File(target.path);
+        if (await file.length() > maxTextFileBytes) {
+          throw FileSystemException('Existing file exceeds the 1 MiB workspace limit.', target.path);
+        }
+        final previousBytes = await file.readAsBytes();
+        final currentDigest = 'sha256:\${sha256.convert(previousBytes)}';
+        if (currentDigest != expectedContentDigest) {
+          throw FileSystemException('Current file content no longer matches the approved digest.', target.path);
+        }
+        backupId = _newRepairId();
+        final projectKey = sha256.convert(utf8.encode(project.id)).toString().substring(0, 32);
+        final backupDirectory = await _ensureSafeDirectory(
+          workspace,
+          ['.qx-workspace', projectKey, 'backups'],
+        );
+        final backup = <String, Object?>{
+          'schemaVersion': '1.0.0',
+          'backupId': backupId,
+          'projectId': project.id,
+          'relativePath': relativePath,
+          'reason': 'before_replace',
+          'createdAt': DateTime.now().toUtc().toIso8601String(),
+          'contentDigest': currentDigest,
+          'contentBase64': base64Encode(previousBytes),
+        };
+        await _writeAtomicFile(
+          File('\${backupDirectory.path}/$backupId.json'),
+          utf8.encode(jsonEncode(backup)),
+        );
+      }
+
+      final latestType = await FileSystemEntity.type(target.path, followLinks: false);
+      if (mode == 'create' && latestType != FileSystemEntityType.notFound) {
+        throw FileSystemException('Create target appeared during repair preparation.', target.path);
+      }
+      if (mode == 'replace') {
+        if (latestType != FileSystemEntityType.file) {
+          throw FileSystemException('Replace target changed during repair preparation.', target.path);
+        }
+        final latestBytes = await File(target.path).readAsBytes();
+        if ('sha256:\${sha256.convert(latestBytes)}' != expectedContentDigest) {
+          throw FileSystemException('Current file changed after the approved digest check.', target.path);
+        }
+      }
+
+      final newBytes = utf8.encode(content);
+      var publicationMode = 'atomic-rename';
+      if (mode == 'create') {
+        final created = File(target.path);
+        await created.create(exclusive: true);
+        try {
+          await created.writeAsBytes(newBytes, flush: true);
+        } catch (_) {
+          await created.delete().catchError((_) => created);
+          rethrow;
+        }
+        publicationMode = 'exclusive-create';
+      } else {
+        await _writeAtomicFile(target, newBytes);
+      }
+
+      return <String, Object?>{
+        'relativePath': relativePath,
+        'contentDigest': 'sha256:\${sha256.convert(newBytes)}',
+        'backupId': backupId,
+        'publicationMode': publicationMode,
+      };
+    } finally {
+      await lockFile.delete();
+    }
+  }
+
+  Future<Directory> _ensureSafeDirectory(
+    Directory workspace,
+    List<String> segments,
+  ) async {
+    var current = workspace.path;
+    for (final segment in segments) {
+      current = '$current/$segment';
+      final type = await FileSystemEntity.type(current, followLinks: false);
+      if (type == FileSystemEntityType.notFound) {
+        await Directory(current).create();
+      } else if (type != FileSystemEntityType.directory) {
+        throw FileSystemException('Workspace metadata path is not a safe directory.', current);
+      }
+    }
+    return Directory(current);
+  }
+
+  Future<void> _writeAtomicFile(File target, List<int> bytes) async {
+    final temporary = File('\${target.path}.qx-tmp-\${_newRepairId()}');
+    await temporary.create(exclusive: true);
+    try {
+      await temporary.writeAsBytes(bytes, flush: true);
+      await temporary.rename(target.path);
+    } catch (_) {
+      await temporary.delete().catchError((_) => temporary);
+      rethrow;
+    }
+  }
+
+  String _newRepairId() {
+    final bytes = List<int>.generate(16, (_) => Random.secure().nextInt(256));
+    final hex = bytes.map((value) => value.toRadixString(16).padLeft(2, '0')).join();
+    return '\${hex.substring(0, 8)}-\${hex.substring(8, 12)}-\${hex.substring(12, 16)}-\${hex.substring(16, 20)}-\${hex.substring(20)}';
   }
 
   Future<File> _fileFor(QxProject project, String relativePath) async =>
