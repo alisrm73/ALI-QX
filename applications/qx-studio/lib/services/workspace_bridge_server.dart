@@ -220,6 +220,7 @@ class WorkspaceBridgeServer {
           mode: mode,
           content: fileContent,
           expectedContentDigest: expectedContentDigest as String?,
+          projectDigest: projectDigest,
         );
         pending.changes.remove(relativePath);
         if (pending.changes.isEmpty) _pendingRepairApprovals.remove(challengeId);
