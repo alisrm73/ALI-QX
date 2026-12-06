@@ -561,8 +561,12 @@ async function writeBridgedProjectFile(workspace, options = {}) {
       timeoutMs: 30000
     }
   );
+  const expectedPublicationMode =
+    permission.mode === "create" ? "exclusive-create" : "atomic-rename";
   if (value.relativePath !== normalized ||
       value.contentDigest !== hash(bytes) ||
+      value.publicationMode !== expectedPublicationMode ||
+      (permission.mode === "create" && value.backupId !== null) ||
       (permission.mode === "replace" &&
         (typeof value.backupId !== "string" ||
          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.backupId)))) {
