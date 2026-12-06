@@ -5,6 +5,10 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qx_studio/models/qx_project.dart';
 import 'package:qx_studio/services/workspace_store.dart';
+import 'package:qx_studio/services/qx_workspace_tools_service.dart';
+import 'package:qx_studio/services/termux_mcp_bridge.dart';
+import 'package:qx_studio/services/termux_mcp_settings_store.dart';
+import 'package:qx_studio/services/workspace_bridge_server.dart';
 
 void main() {
   late Directory directory;
@@ -136,6 +140,57 @@ void main() {
     await expectLater(store.createDirectory(project, directoryPath: 'lib/../../outside'), throwsArgumentError);
   });
 
+
+  test('previewRepair forwards the exact non-writing MCP preview request', () async {
+    final settings = TermuxMcpSettingsStore(directoryProvider: () async => directory);
+    await settings.save(
+      serverScriptPath: '/tmp/ALI-QX/integrations/mcp-server/src/mobile-stdio.js',
+      workingDirectory: '/tmp/ALI-QX/integrations/mcp-server',
+    );
+    final workspaceBridge = WorkspaceBridgeServer.instance;
+    await workspaceBridge.start();
+    try {
+      final fake = _PreviewCapturingBridge();
+      final service = TermuxQxWorkspaceToolsService(
+        settingsStore: settings,
+        workspaceBridge: workspaceBridge,
+        bridgeFactory: ({
+          required String serverScriptPath,
+          required String workingDirectory,
+          required Map<String, String> workspaceBridgeConfig,
+        }) => fake,
+      );
+      final proposal = <String, Object?>{'id': 'qxrepair:test', 'status': 'proposed'};
+      final changes = <Map<String, Object?>>[
+        <String, Object?>{
+          'relativePath': 'notes.txt',
+          'mode': 'create',
+          'content': 'preview only',
+          'expectedContentDigest': null,
+        },
+      ];
+
+      final result = await service.previewRepair(
+        providerId: 'termux-local',
+        projectId: 'project-123',
+        proposal: proposal,
+        changes: changes,
+      );
+
+      expect(fake.lastName, 'qx_repair_preview');
+      expect(fake.lastArguments, {
+        'providerId': 'termux-local',
+        'projectId': 'project-123',
+        'proposal': proposal,
+        'changes': changes,
+      });
+      expect(result['writesFiles'], isFalse);
+      expect(result['approvalRequested'], isFalse);
+    } finally {
+      await workspaceBridge.stop();
+    }
+  });
+
   test('rejects project identifiers that could escape workspace storage', () async {
     final invalid = QxProject(
       id: '../outside',
@@ -146,4 +201,27 @@ void main() {
     );
     expect(store.ensureWorkspace(invalid), throwsArgumentError);
   });
+}
+
+
+class _PreviewCapturingBridge extends TermuxMcpBridge {
+  _PreviewCapturingBridge()
+      : super(serverScriptPath: '/tmp/mobile-stdio.js', workingDirectory: '/tmp');
+
+  String? lastName;
+  Map<String, Object?>? lastArguments;
+
+  @override
+  Future<Map<String, dynamic>> callToolStructured({
+    required String id,
+    required String name,
+    Map<String, Object?> arguments = const <String, Object?>{},
+  }) async {
+    lastName = name;
+    lastArguments = arguments;
+    return <String, dynamic>{
+      'writesFiles': false,
+      'approvalRequested': false,
+    };
+  }
 }
