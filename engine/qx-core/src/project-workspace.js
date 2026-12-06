@@ -8,6 +8,7 @@ const METADATA_DIR = ".qx-workspace";
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_BACKUP_RECORD_BYTES = Math.ceil(MAX_FILE_BYTES / 3) * 4 + 16 * 1024;
 const OPEN_WORKSPACES = new WeakSet();
+const BRIDGED_WORKSPACES = new WeakMap();
 
 function assertWorkspace(workspace) {
   if (!workspace || typeof workspace !== "object" || !OPEN_WORKSPACES.has(workspace)) {
@@ -392,6 +393,189 @@ async function readBackup(workspace, backupId) {
   return { record, bytes };
 }
 
+async function requestWorkspaceBridge(workspace, requestPath, {
+  method = "GET", body, timeoutMs = 15000
+} = {}) {
+  const bridge = BRIDGED_WORKSPACES.get(workspace);
+  if (!bridge) fail("QX_WORKSPACE_CONFIG_INVALID", "Workspace bridge is not configured");
+  const response = await fetch(new URL(requestPath, bridge.endpoint), {
+    method,
+    headers: {
+      authorization: "Bearer " + bridge.token,
+      accept: "application/json",
+      ...(body === undefined ? {} : { "content-type": "application/json" })
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    signal: AbortSignal.timeout(timeoutMs),
+    redirect: "error"
+  });
+  const value = await response.json().catch(() => null);
+  if (!response.ok || !value || typeof value !== "object" || Array.isArray(value)) {
+    const code = typeof value?.error === "string" &&
+      /^[A-Z0-9_]{1,96}$/.test(value.error)
+      ? value.error : "QX_WORKSPACE_BRIDGE_FAILED";
+    fail(code, "QX Studio workspace bridge rejected the operation");
+  }
+  return value;
+}
+
+export async function openProjectWorkspaceBridge({
+  endpoint, token, projectId
+} = {}) {
+  let base;
+  try { base = new URL(endpoint); } catch {
+    fail("QX_WORKSPACE_CONFIG_INVALID", "Workspace bridge endpoint is invalid");
+  }
+  if (base.protocol !== "http:" || base.hostname !== "127.0.0.1" ||
+      !Number.isInteger(Number(base.port)) || Number(base.port) < 1 ||
+      Number(base.port) > 65535 || base.pathname !== "/" ||
+      base.username || base.password || base.search || base.hash ||
+      typeof token !== "string" || !/^[A-Za-z0-9_-]{40,64}$/.test(token) ||
+      typeof projectId !== "string" ||
+      !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(projectId)) {
+    fail("QX_WORKSPACE_CONFIG_INVALID", "A valid authenticated IPv4 loopback bridge and project ID are required");
+  }
+  const workspace = Object.freeze({ projectId });
+  BRIDGED_WORKSPACES.set(workspace, {
+    endpoint: base,
+    token,
+    approval: null
+  });
+  OPEN_WORKSPACES.add(workspace);
+  return workspace;
+}
+
+export function setProjectWorkspaceApproval(workspace, {
+  challengeId, signature, changes
+} = {}) {
+  assertWorkspace(workspace);
+  const bridge = BRIDGED_WORKSPACES.get(workspace);
+  if (!bridge || typeof challengeId !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(challengeId) ||
+      typeof signature !== "string" || signature.length < 80 ||
+      signature.length > 128 || !Array.isArray(changes) ||
+      changes.length < 1 || changes.length > 20) {
+    fail("QX_WORKSPACE_APPROVAL_INVALID", "A valid one-time repair approval is required");
+  }
+  const approvedChanges = new Map();
+  for (const change of changes) {
+    if (!change || typeof change !== "object" || Array.isArray(change) ||
+        typeof change.relativePath !== "string" ||
+        typeof change.content !== "string" ||
+        (change.mode !== "create" && change.mode !== "replace") ||
+        approvedChanges.has(change.relativePath)) {
+      fail("QX_WORKSPACE_APPROVAL_INVALID", "Approved repair changes are malformed");
+    }
+    approvedChanges.set(change.relativePath, Object.freeze({
+      mode: change.mode,
+      content: change.content,
+      expectedContentDigest: change.expectedContentDigest
+    }));
+  }
+  bridge.approval = { challengeId, signature, approvedChanges };
+}
+
+async function readBridgedProjectFile(workspace, {
+  project, expectedProjectDigest, relativePath
+} = {}) {
+  assertWorkspace(workspace);
+  assertProjectApproved(project, { expectedDigest: expectedProjectDigest });
+  if (project.projectId !== workspace.projectId) {
+    fail("QX_WORKSPACE_PROJECT_MISMATCH", "Approved project ID does not match the selected workspace");
+  }
+  const normalized = normalizeRelativePath(relativePath);
+  const value = await requestWorkspaceBridge(
+    workspace,
+    "/v1/projects/" + encodeURIComponent(workspace.projectId) +
+      "/file?path=" + encodeURIComponent(normalized)
+  );
+  if (value.path !== normalized || typeof value.content !== "string") {
+    fail("QX_WORKSPACE_BRIDGE_RESPONSE_INVALID", "Workspace bridge returned an invalid file");
+  }
+  const bytes = Buffer.from(value.content, "utf8");
+  if (bytes.length > 1024 * 1024) {
+    fail("QX_WORKSPACE_CONTENT_INVALID", "QX Studio text files are limited to 1 MiB");
+  }
+  return Object.freeze({
+    relativePath: normalized,
+    content: bytes,
+    contentDigest: hash(bytes),
+    size: bytes.length
+  });
+}
+
+async function writeBridgedProjectFile(workspace, options = {}) {
+  const {
+    project, expectedProjectDigest, relativePath, content, permission,
+    expectedContentDigest
+  } = options;
+  assertWorkspace(workspace);
+  assertProjectApproved(project, { expectedDigest: expectedProjectDigest });
+  if (project.projectId !== workspace.projectId) {
+    fail("QX_WORKSPACE_PROJECT_MISMATCH", "Approved project ID does not match the selected workspace");
+  }
+  const normalized = normalizeRelativePath(relativePath);
+  assertPermission(permission, { operation: "write", relativePath: normalized, project });
+  const text = typeof content === "string" ? content :
+    Buffer.isBuffer(content) ? content.toString("utf8") :
+      fail("QX_WORKSPACE_CONTENT_INVALID", "File content must be UTF-8 text");
+  const bytes = Buffer.from(text, "utf8");
+  if (bytes.length > 1024 * 1024) {
+    fail("QX_WORKSPACE_CONTENT_INVALID", "QX Studio text files are limited to 1 MiB");
+  }
+  if (permission.mode !== "create" && permission.mode !== "replace") {
+    fail("QX_WORKSPACE_PERMISSION_REQUIRED", "Write permission mode must be create or replace");
+  }
+  if (permission.mode === "create" && expectedContentDigest !== null) {
+    fail("QX_WORKSPACE_CONTENT_PRECONDITION_INVALID", "Create operations must expect an absent target");
+  }
+  if (permission.mode === "replace" &&
+      (typeof expectedContentDigest !== "string" || !/^sha256:[0-9a-f]{64}$/.test(expectedContentDigest))) {
+    fail("QX_WORKSPACE_CONTENT_PRECONDITION_INVALID", "Replace operations require the expected SHA-256 digest");
+  }
+
+  const bridge = BRIDGED_WORKSPACES.get(workspace);
+  const approval = bridge?.approval;
+  const approvedChange = approval?.approvedChanges.get(normalized);
+  if (!approval || !approvedChange || approvedChange.mode !== permission.mode ||
+      approvedChange.content !== text ||
+      approvedChange.expectedContentDigest !== expectedContentDigest) {
+    fail("QX_WORKSPACE_APPROVAL_INVALID",
+      "The exact file change is not covered by the current one-time host approval");
+  }
+
+  const value = await requestWorkspaceBridge(
+    workspace,
+    "/v1/projects/" + encodeURIComponent(workspace.projectId) + "/repair-file",
+    {
+      method: "POST",
+      body: {
+        challengeId: approval.challengeId,
+        signature: approval.signature,
+        projectDigest: project.digest,
+        relativePath: normalized,
+        mode: permission.mode,
+        content: text,
+        expectedContentDigest
+      },
+      timeoutMs: 30000
+    }
+  );
+  if (value.relativePath !== normalized ||
+      typeof value.contentDigest !== "string" ||
+      !/^sha256:[0-9a-f]{64}$/.test(value.contentDigest)) {
+    fail("QX_WORKSPACE_BRIDGE_RESPONSE_INVALID", "Workspace bridge returned an invalid write receipt");
+  }
+  approval.approvedChanges.delete(normalized);
+  if (approval.approvedChanges.size === 0) bridge.approval = null;
+  return Object.freeze({
+    relativePath: normalized,
+    contentDigest: value.contentDigest,
+    backupId: value.backupId ?? null,
+    publicationMode: value.publicationMode ?? "workspace-bridge"
+  });
+}
+
 export async function openProjectWorkspace({ root, projectId } = {}) {
   if (typeof root !== "string" || root.length === 0 || !path.isAbsolute(root) ||
       typeof projectId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(projectId)) {
@@ -415,6 +599,9 @@ export async function openProjectWorkspace({ root, projectId } = {}) {
 
 export async function readProjectFile(workspace, { project, expectedProjectDigest, relativePath } = {}) {
   assertWorkspace(workspace);
+  if (BRIDGED_WORKSPACES.has(workspace)) {
+    return readBridgedProjectFile(workspace, { project, expectedProjectDigest, relativePath });
+  }
   assertProjectApproved(project, { expectedDigest: expectedProjectDigest });
   if (project.projectId !== workspace.projectId) {
     fail("QX_WORKSPACE_PROJECT_MISMATCH", "Approved project ID does not match the selected workspace");
@@ -631,6 +818,9 @@ function writeFailureCode(error) {
 export async function writeProjectFile(workspace, options = {}) {
   const { project, expectedProjectDigest, relativePath, permission } = options;
   assertWorkspace(workspace);
+  if (BRIDGED_WORKSPACES.has(workspace)) {
+    return writeBridgedProjectFile(workspace, options);
+  }
   assertProjectApproved(project, { expectedDigest: expectedProjectDigest });
   if (project.projectId !== workspace.projectId) {
     fail("QX_WORKSPACE_PROJECT_MISMATCH", "Approved project ID does not match the selected workspace");
