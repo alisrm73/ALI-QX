@@ -14,6 +14,7 @@ on:
       - feat/qx-mwmbl-search-suggestions
       - feat/qx-search-follow-up-exploration
       - feat/qx-termux-mcp-path-recovery
+      - feat/qx-android-ed25519-approval-host
   pull_request:
     branches:
       - main
