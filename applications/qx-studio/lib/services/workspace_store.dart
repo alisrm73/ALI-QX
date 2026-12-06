@@ -173,10 +173,13 @@ class WorkspaceStore {
   }) async {
     _validateRelativePath(fileName);
     _validateContent(content);
+    final workspace = await ensureWorkspace(project);
     final file = await _fileFor(project, fileName);
-    await file.parent.create(recursive: true);
-    await file.create(exclusive: true);
-    await file.writeAsString(content, flush: true);
+    await _withFileMutationLock(workspace, fileName, () async {
+      await file.parent.create(recursive: true);
+      await file.create(exclusive: true);
+      await file.writeAsString(content, flush: true);
+    });
   }
 
   Future<void> writeTextFile(QxProject project, {
@@ -185,11 +188,14 @@ class WorkspaceStore {
   }) async {
     _validateRelativePath(fileName);
     _validateContent(content);
+    final workspace = await ensureWorkspace(project);
     final file = await _fileFor(project, fileName);
-    if (await FileSystemEntity.type(file.path, followLinks: false) != FileSystemEntityType.file) {
-      throw FileSystemException('The selected item is not a regular file.', file.path);
-    }
-    await file.writeAsString(content, flush: true);
+    await _withFileMutationLock(workspace, fileName, () async {
+      if (await FileSystemEntity.type(file.path, followLinks: false) != FileSystemEntityType.file) {
+        throw FileSystemException('The selected item is not a regular file.', file.path);
+      }
+      await file.writeAsString(content, flush: true);
+    });
   }
 
   Future<Map<String, Object?>> applyApprovedRepairChange(
@@ -362,6 +368,30 @@ class WorkspaceStore {
         'publicationMode': publicationMode,
         if (changeLogWarning != null) 'changeLogWarning': changeLogWarning,
       };
+    } finally {
+      await lockFile.delete();
+    }
+  }
+
+  Future<T> _withFileMutationLock<T>(
+    Directory workspace,
+    String relativePath,
+    Future<T> Function() action,
+  ) async {
+    final lockDirectory = await _ensureSafeDirectory(
+      workspace,
+      const ['.qx-workspace', 'locks'],
+    );
+    final lockName = '${sha256.convert(utf8.encode(relativePath))}.lock';
+    final lockFile = File('${lockDirectory.path}/$lockName');
+    try {
+      await lockFile.create(exclusive: true);
+    } on FileSystemException {
+      throw FileSystemException('Another Workspace mutation holds this file lock.', lockFile.path);
+    }
+
+    try {
+      return await action();
     } finally {
       await lockFile.delete();
     }
