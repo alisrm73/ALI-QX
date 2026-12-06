@@ -6,7 +6,6 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import android.view.ViewGroup
-import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import java.nio.charset.StandardCharsets
@@ -143,8 +142,11 @@ class MainActivity : FlutterActivity() {
                 ?: throw IllegalArgumentException("نوع أحد التغييرات مفقود")
             val fileContent = change["content"] as? String
                 ?: throw IllegalArgumentException("محتوى أحد الملفات مفقود")
+            val pathSegments = path.split("/")
             if (path.isBlank() || path.length > 1024 || path.startsWith("/") ||
-                path.contains("\\") || path.split("/").any { it.isBlank() || it == "." || it == ".." }) {
+                path.contains("\\") || path.contains("\u0000") ||
+                pathSegments.firstOrNull() == ".qx-workspace" ||
+                pathSegments.any { !Regex("^[A-Za-z0-9_@+.-]+$").matches(it) }) {
                 throw IllegalArgumentException("مسار ملف غير آمن")
             }
             if (mode != "create" && mode != "replace") {
@@ -244,7 +246,7 @@ class MainActivity : FlutterActivity() {
         if (Build.VERSION.SDK_INT < 33) {
             throw UnsupportedOperationException("Ed25519 Android Keystore requires API 33 or newer")
         }
-        val keyStore = approvalKeyStore()
+        var keyStore = approvalKeyStore()
         if (!keyStore.containsAlias(approvalKeyAlias)) {
             val generator = KeyPairGenerator.getInstance("Ed25519", "AndroidKeyStore")
             generator.initialize(
@@ -257,6 +259,7 @@ class MainActivity : FlutterActivity() {
                     .build()
             )
             generator.generateKeyPair()
+            keyStore = approvalKeyStore()
         }
         val publicKey = keyStore.getCertificate(approvalKeyAlias)?.publicKey
             ?: throw IllegalStateException("Android Keystore did not return the approval public key")
