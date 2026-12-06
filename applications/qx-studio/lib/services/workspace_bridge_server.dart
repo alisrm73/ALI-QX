@@ -98,6 +98,10 @@ class WorkspaceBridgeServer {
           await _respond(request, HttpStatus.notFound, {'error': 'QX_WORKSPACE_PROJECT_NOT_FOUND'});
           return;
         }
+        await _assertApprovedManifest(
+          localProject,
+          project['digest'] as String,
+        );
         final rawChanges = body['changes'];
         final serializedChallenge = body['serializedChallenge'];
         if (rawChanges is! List || rawChanges.isEmpty || rawChanges.length > 20 ||
@@ -207,6 +211,7 @@ class WorkspaceBridgeServer {
           await _respond(request, HttpStatus.notFound, {'error': 'QX_WORKSPACE_PROJECT_NOT_FOUND'});
           return;
         }
+        await _assertApprovedManifest(project, projectDigest);
         final receipt = await _workspace.applyApprovedRepairChange(
           project,
           relativePath: relativePath,
@@ -319,6 +324,22 @@ class WorkspaceBridgeServer {
       await _respond(request, HttpStatus.badRequest, {'error': 'invalid_path'});
     } catch (_) {
       await _respond(request, HttpStatus.internalServerError, {'error': 'workspace_read_failed'});
+    }
+  }
+
+  Future<void> _assertApprovedManifest(
+    QxProject project,
+    String expectedDigest,
+  ) async {
+    final raw = await _workspace.readTextFile(project, '.qx-project.json');
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map ||
+        decoded['projectId'] != project.id ||
+        decoded['digest'] != expectedDigest ||
+        decoded['status'] != 'approved' ||
+        decoded['approval'] is! Map ||
+        (decoded['approval'] as Map)['digest'] != expectedDigest) {
+      throw const FormatException('Stored QX project manifest is not approved at the expected digest.');
     }
   }
 
