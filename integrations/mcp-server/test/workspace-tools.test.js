@@ -1,20 +1,30 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { withQXWorkspaceTools } from "../src/workspace-tools.js";
+import { createQXWorkspaceBridgeClient, withQXWorkspaceTools } from "../src/workspace-tools.js";
 
 const token = "a".repeat(43);
 
 async function withWorkspaceServer(run) {
   const requests = [];
-  const httpServer = createServer((request, response) => {
+  const httpServer = createServer(async (request, response) => {
     requests.push({
       method: request.method,
       path: request.url,
       authorization: request.headers.authorization
     });
     response.setHeader("content-type", "application/json");
-    if (request.url === "/v1/projects") {
+    if (request.url === "/v1/approval/public-key") {
+      response.end(JSON.stringify({ publicKey: "-----BEGIN PUBLIC KEY-----\\ntest\\n-----END PUBLIC KEY-----" }));
+    } else if (request.url === "/v1/approval/request" && request.method === "POST") {
+      let body = "";
+      for await (const chunk of request) body += chunk;
+      response.end(JSON.stringify({
+        approved: true,
+        signature: "test-signature",
+        received: JSON.parse(body).serializedChallenge
+      }));
+    } else if (request.url === "/v1/projects") {
       response.end(JSON.stringify({ projects: [{ id: "p1", name: "Test" }] }));
     } else if (request.url === "/v1/projects/p1/entries") {
       response.end(JSON.stringify({ entries: [{ path: "index.html", directory: false }] }));
@@ -91,4 +101,32 @@ test("workspace bridge rejects non-loopback or unauthenticated configuration", (
   assert.throws(() => withQXWorkspaceTools(coreServer(), {
     endpoint: "http://127.0.0.1:4321", token: "short"
   }), /authenticated IPv4 loopback endpoint/);
+});
+
+test("approval bridge fetches the native public key and returns the signed host decision", async () => {
+  await withWorkspaceServer(async ({ endpoint, requests }) => {
+    const bridge = createQXWorkspaceBridgeClient({ endpoint, token });
+    const publicKey = await bridge.approvalPublicKey();
+    assert.match(publicKey, /BEGIN PUBLIC KEY/);
+
+    const decision = await bridge.requestApproval({
+      project: { projectId: "p1", title: "Test", digest: "sha256:" + "a".repeat(64) },
+      proposal: { id: "qxrepair:" + "b".repeat(64), risk: "low" },
+      changes: [{
+        relativePath: "index.html",
+        mode: "replace",
+        content: "<h1>Updated</h1>",
+        expectedContentDigest: "sha256:" + "c".repeat(64)
+      }],
+      serializedChallenge: "{\\"challengeId\\":\\"test\\"}"
+    });
+    assert.equal(decision.approved, true);
+    assert.equal(decision.signature, "test-signature");
+    assert.equal(decision.received, "{\\"challengeId\\":\\"test\\"}");
+    assert.deepEqual(requests.map(item => [item.method, item.path]), [
+      ["GET", "/v1/approval/public-key"],
+      ["POST", "/v1/approval/request"]
+    ]);
+    assert.ok(requests.every(item => item.authorization === "Bearer " + token));
+  });
 });
