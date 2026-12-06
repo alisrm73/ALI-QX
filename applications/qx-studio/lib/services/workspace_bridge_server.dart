@@ -167,10 +167,12 @@ class WorkspaceBridgeServer {
         await _respond(request, HttpStatus.methodNotAllowed, {'error': 'method_not_allowed'});
         return;
       }
+      String? activeChallengeId;
       try {
         final body = await _readJsonObject(request, 2 * 1024 * 1024);
         final projectId = repairSegments[2];
         final challengeId = body['challengeId'];
+        if (challengeId is String) activeChallengeId = challengeId;
         final signature = body['signature'];
         final projectDigest = body['projectDigest'];
         final relativePath = body['relativePath'];
@@ -223,12 +225,16 @@ class WorkspaceBridgeServer {
         if (pending.changes.isEmpty) _pendingRepairApprovals.remove(challengeId);
         await _respond(request, HttpStatus.ok, receipt);
       } on FormatException {
+        if (activeChallengeId != null) _pendingRepairApprovals.remove(activeChallengeId);
         await _respond(request, HttpStatus.badRequest, {'error': 'QX_WORKSPACE_WRITE_INVALID'});
       } on ArgumentError {
+        if (activeChallengeId != null) _pendingRepairApprovals.remove(activeChallengeId);
         await _respond(request, HttpStatus.badRequest, {'error': 'QX_WORKSPACE_WRITE_INVALID'});
       } on FileSystemException {
+        if (activeChallengeId != null) _pendingRepairApprovals.remove(activeChallengeId);
         await _respond(request, HttpStatus.conflict, {'error': 'QX_WORKSPACE_WRITE_CONFLICT'});
       } catch (_) {
+        if (activeChallengeId != null) _pendingRepairApprovals.remove(activeChallengeId);
         await _respond(request, HttpStatus.internalServerError, {'error': 'QX_WORKSPACE_WRITE_FAILED'});
       }
       return;
