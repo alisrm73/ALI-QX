@@ -93,11 +93,13 @@ class WorkspaceStore {
       if (type != FileSystemEntityType.file &&
           type != FileSystemEntityType.directory) continue;
       final relativePath = entity.path.substring(workspace.path.length + 1);
+      final normalizedPath = relativePath.replaceAll(Platform.pathSeparator, '/');
+      if (normalizedPath.split('/').first == '.qx-workspace') continue;
       final name = relativePath.split(Platform.pathSeparator).last;
       final isDirectory = type == FileSystemEntityType.directory;
       entries.add(WorkspaceEntry(
         name: name,
-        relativePath: relativePath.replaceAll(Platform.pathSeparator, '/'),
+        relativePath: normalizedPath,
         isDirectory: isDirectory,
         size: isDirectory ? 0 : await File(entity.path).length(),
       ));
