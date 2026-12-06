@@ -46,7 +46,7 @@ function toolError(code, message) {
   };
 }
 
-function createWorkspaceClient({ endpoint, token }) {
+export function createQXWorkspaceBridgeClient({ endpoint, token }) {
   let base;
   try { base = new URL(endpoint); } catch {
     throw new TypeError("Workspace bridge endpoint is invalid");
@@ -59,33 +59,62 @@ function createWorkspaceClient({ endpoint, token }) {
     throw new TypeError("Workspace bridge must use an authenticated IPv4 loopback endpoint");
   }
 
-  async function get(path) {
+  async function request(path, { method = "GET", body, timeoutMs = 10000 } = {}) {
     const response = await fetch(new URL(path, base), {
-      method: "GET",
-      headers: { authorization: "Bearer " + token, accept: "application/json" },
-      signal: AbortSignal.timeout(10000),
+      method,
+      headers: {
+        authorization: "Bearer " + token,
+        accept: "application/json",
+        ...(body === undefined ? {} : { "content-type": "application/json" })
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      signal: AbortSignal.timeout(timeoutMs),
       redirect: "error"
     });
-    const body = await response.json().catch(() => null);
-    if (!response.ok || !body || typeof body !== "object" || Array.isArray(body)) {
-      const code = typeof body?.error === "string" ? body.error : "workspace_bridge_failed";
-      throw Object.assign(new Error("QX Studio workspace read request failed: " + code), { code });
+    const value = await response.json().catch(() => null);
+    if (!response.ok || !value || typeof value !== "object" || Array.isArray(value)) {
+      const code = typeof value?.error === "string" ? value.error : "workspace_bridge_failed";
+      throw Object.assign(new Error("QX Studio workspace bridge request failed: " + code), { code });
     }
-    return body;
+    return value;
   }
 
   return Object.freeze({
-    listProjects: () => get("/v1/projects"),
-    entries: projectId => get("/v1/projects/" + encodeURIComponent(projectId) + "/entries"),
-    read: (projectId, filePath) => get(
+    listProjects: () => request("/v1/projects"),
+    entries: projectId => request("/v1/projects/" + encodeURIComponent(projectId) + "/entries"),
+    read: (projectId, filePath) => request(
       "/v1/projects/" + encodeURIComponent(projectId) + "/file?path=" + encodeURIComponent(filePath)
     ),
-    analyze: projectId => get("/v1/projects/" + encodeURIComponent(projectId) + "/analysis")
+    analyze: projectId => request("/v1/projects/" + encodeURIComponent(projectId) + "/analysis"),
+    async approvalPublicKey() {
+      const value = await request("/v1/approval/public-key");
+      if (typeof value.publicKey !== "string" || value.publicKey.length === 0 ||
+          value.publicKey.length > 16 * 1024) {
+        throw Object.assign(new Error("QX Studio did not provide a valid Ed25519 public key"), {
+          code: "QX_APPROVAL_PUBLIC_KEY_INVALID"
+        });
+      }
+      return value.publicKey;
+    },
+    async requestApproval(packet) {
+      const value = await request("/v1/approval/request", {
+        method: "POST",
+        body: packet,
+        timeoutMs: 115000
+      });
+      if (typeof value.approved !== "boolean" ||
+          (value.approved && typeof value.signature !== "string")) {
+        throw Object.assign(new Error("QX Studio returned an invalid approval response"), {
+          code: "QX_APPROVAL_RESPONSE_INVALID"
+        });
+      }
+      return value;
+    }
   });
 }
 
 export function withQXWorkspaceTools(server, config = null) {
-  const client = config ? createWorkspaceClient(config) : null;
+  const client = config ? createQXWorkspaceBridgeClient(config) : null;
 
   async function callWorkspaceTool(name, args) {
     if (!client) {
