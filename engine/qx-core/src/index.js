@@ -61,6 +61,8 @@ export {
 
 export {
   openProjectWorkspace,
+  openProjectWorkspaceBridge,
+  setProjectWorkspaceApproval,
   readProjectFile,
   writeProjectFile,
   restoreProjectFile,
