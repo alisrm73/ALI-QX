@@ -65,11 +65,13 @@ if (registryStat.isSymbolicLink() || !registryStat.isDirectory()) {
 await chmod(registryRoot, 0o700);
 
 let approvalHost = null;
+let repairWorkspaceBridge = null;
 if (workspaceConfig) {
   try {
     const workspaceBridge = createQXWorkspaceBridgeClient(workspaceConfig);
     const publicKey = await workspaceBridge.approvalPublicKey();
     process.env.QX_PROJECT_REPAIR_APPROVAL_PUBLIC_KEY = publicKey;
+    repairWorkspaceBridge = workspaceBridge;
     approvalHost = packet => workspaceBridge.requestApproval({
       project: packet.project,
       proposal: packet.proposal,
@@ -83,7 +85,10 @@ if (workspaceConfig) {
 }
 
 const coreServer = createQXMCPServer({
-  providers: [createTermuxProjectProvider({ registryRoot })],
+  providers: [createTermuxProjectProvider({
+    registryRoot,
+    workspaceBridge: repairWorkspaceBridge
+  })],
   approvalHost
 });
 const server = withQXWorkspaceTools(coreServer, workspaceConfig);
