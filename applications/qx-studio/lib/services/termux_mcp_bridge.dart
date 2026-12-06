@@ -15,6 +15,39 @@ class TermuxMcpBridge {
   final Map<String, String>? workspaceBridgeConfig;
   final MethodChannel _channel;
 
+  /// Returns the Android Keystore Ed25519 public key in PEM form.
+  /// Fails closed when this device does not support the required algorithm.
+  Future<String> repairApprovalPublicKey() async {
+    final value = await _channel.invokeMethod<String>('repairApprovalPublicKey');
+    if (value == null || value.isEmpty) {
+      throw const TermuxMcpException('لم يُرجع Android Keystore مفتاح الموافقة العام.');
+    }
+    return value;
+  }
+
+  /// Displays the exact repair packet in the native Android host.
+  /// The private key never leaves Android Keystore; denial returns approved=false.
+  Future<Map<String, dynamic>> requestRepairApproval({
+    required Map<String, Object?> project,
+    required Map<String, Object?> proposal,
+    required List<Map<String, Object?>> changes,
+    required String serializedChallenge,
+  }) async {
+    final value = await _channel.invokeMapMethod<String, dynamic>(
+      'requestRepairApproval',
+      <String, Object?>{
+        'project': project,
+        'proposal': proposal,
+        'changes': changes,
+        'serializedChallenge': serializedChallenge,
+      },
+    );
+    if (value == null || value['approved'] is! bool) {
+      throw const TermuxMcpException('استجابة مضيف موافقة Android غير صالحة.');
+    }
+    return value;
+  }
+
   Future<TermuxBridgeStatus> checkStatus() async {
     final result = await _channel.invokeMapMethod<String, dynamic>('termuxStatus');
     return TermuxBridgeStatus(
