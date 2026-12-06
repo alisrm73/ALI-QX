@@ -562,8 +562,10 @@ async function writeBridgedProjectFile(workspace, options = {}) {
     }
   );
   if (value.relativePath !== normalized ||
-      typeof value.contentDigest !== "string" ||
-      !/^sha256:[0-9a-f]{64}$/.test(value.contentDigest)) {
+      value.contentDigest !== hash(bytes) ||
+      (permission.mode === "replace" &&
+        (typeof value.backupId !== "string" ||
+         !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.backupId)))) {
     fail("QX_WORKSPACE_BRIDGE_RESPONSE_INVALID", "Workspace bridge returned an invalid write receipt");
   }
   approval.approvedChanges.delete(normalized);
