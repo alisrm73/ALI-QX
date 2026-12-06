@@ -205,7 +205,10 @@ class WorkspaceStore {
         relativePath.split('/').first == '.qx-workspace') {
       throw ArgumentError.value(relativePath, 'relativePath', 'Invalid repair path.');
     }
-    if (!RegExp(r'^sha256:[a-f0-9]{64}
+    if (!RegExp(r'^sha256:[a-f0-9]{64}$').hasMatch(projectDigest)) {
+      throw ArgumentError.value(projectDigest, 'projectDigest', 'Invalid approved project digest.');
+    }
+    if (mode != 'create' && mode != 'replace') {
       throw ArgumentError.value(mode, 'mode', 'Invalid repair operation.');
     }
     _validateContent(content);
