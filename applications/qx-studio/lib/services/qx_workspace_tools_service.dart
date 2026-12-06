@@ -10,6 +10,12 @@ abstract interface class QxWorkspaceToolsService {
   Future<List<Map<String, dynamic>>> listEntries(String projectId);
   Future<Map<String, dynamic>> analyze(String projectId);
   Future<Map<String, dynamic>> readFile(String projectId, String path);
+  Future<Map<String, dynamic>> previewRepair({
+    required String providerId,
+    required String projectId,
+    required Map<String, Object?> proposal,
+    required List<Map<String, Object?>> changes,
+  });
 }
 
 class TermuxQxWorkspaceToolsService implements QxWorkspaceToolsService {
@@ -105,6 +111,24 @@ class TermuxQxWorkspaceToolsService implements QxWorkspaceToolsService {
   Future<Map<String, dynamic>> analyze(String projectId) => _call(
         'qx_workspace_analyze',
         arguments: <String, Object?>{'projectId': projectId},
+      );
+
+  /// Returns an exact repair preview; this MCP operation never writes files.
+  @override
+  Future<Map<String, dynamic>> previewRepair({
+    required String providerId,
+    required String projectId,
+    required Map<String, Object?> proposal,
+    required List<Map<String, Object?>> changes,
+  }) =>
+      _call(
+        'qx_repair_preview',
+        arguments: <String, Object?>{
+          'providerId': providerId,
+          'projectId': projectId,
+          'proposal': proposal,
+          'changes': changes,
+        },
       );
 
   @override
