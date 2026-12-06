@@ -62,8 +62,26 @@ class WorkspaceStore {
       throw ArgumentError.value(project.id, 'project.id', 'Invalid project id.');
     }
     final base = await _directoryProvider();
-    final workspace = Directory('${base.path}/qx_workspaces/${project.id}');
-    if (!await workspace.exists()) await workspace.create(recursive: true);
+    final baseType = await FileSystemEntity.type(base.path, followLinks: false);
+    if (baseType != FileSystemEntityType.directory) {
+      throw FileSystemException('Application documents root is not a real directory.', base.path);
+    }
+    final projectsRoot = Directory('${base.path}/qx_workspaces');
+    final projectsRootType =
+        await FileSystemEntity.type(projectsRoot.path, followLinks: false);
+    if (projectsRootType == FileSystemEntityType.notFound) {
+      await projectsRoot.create();
+    } else if (projectsRootType != FileSystemEntityType.directory) {
+      throw FileSystemException('Workspace root must be a real directory.', projectsRoot.path);
+    }
+    final workspace = Directory('${projectsRoot.path}/${project.id}');
+    final workspaceType =
+        await FileSystemEntity.type(workspace.path, followLinks: false);
+    if (workspaceType == FileSystemEntityType.notFound) {
+      await workspace.create();
+    } else if (workspaceType != FileSystemEntityType.directory) {
+      throw FileSystemException('Project workspace must be a real directory.', workspace.path);
+    }
     return workspace;
   }
 
