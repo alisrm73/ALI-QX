@@ -146,7 +146,8 @@ class MainActivity : FlutterActivity() {
             if (path.isBlank() || path.length > 1024 || path.startsWith("/") ||
                 path.contains("\\") || path.contains("\u0000") ||
                 pathSegments.firstOrNull() == ".qx-workspace" ||
-                pathSegments.any { !Regex("^[A-Za-z0-9_@+.-]+$").matches(it) }) {
+                pathSegments.any { it == "." || it == ".." ||
+                    !Regex("^[A-Za-z0-9_@+.-]+$").matches(it) }) {
                 throw IllegalArgumentException("مسار ملف غير آمن")
             }
             if (mode != "create" && mode != "replace") {
