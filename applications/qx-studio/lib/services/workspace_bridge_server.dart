@@ -376,6 +376,7 @@ class WorkspaceBridgeServer {
       if (path is! String ||
           !RegExp(r'^[A-Za-z0-9_@+.-]+(?:/[A-Za-z0-9_@+.-]+)*$').hasMatch(path) ||
           path.split('/').first == '.qx-workspace' ||
+          path.split('/').any((segment) => segment.isEmpty || segment == '.' || segment == '..') ||
           !seen.add(path) ||
           (mode != 'create' && mode != 'replace') ||
           fileContent is! String ||
