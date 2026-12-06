@@ -572,7 +572,8 @@ async function writeBridgedProjectFile(workspace, options = {}) {
     relativePath: normalized,
     contentDigest: value.contentDigest,
     backupId: value.backupId ?? null,
-    publicationMode: value.publicationMode ?? "workspace-bridge"
+    publicationMode: value.publicationMode ?? "workspace-bridge",
+    changeLogWarning: value.changeLogWarning ?? null
   });
 }
 
