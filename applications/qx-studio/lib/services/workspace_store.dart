@@ -316,11 +316,45 @@ class WorkspaceStore {
         await _writeAtomicFile(target, newBytes);
       }
 
+      Map<String, Object?>? changeLogWarning;
+      try {
+        final projectKey = sha256.convert(utf8.encode(project.id)).toString().substring(0, 32);
+        final projectDirectory = await _ensureSafeDirectory(
+          workspace,
+          ['.qx-workspace', projectKey],
+        );
+        final changeLog = File('${projectDirectory.path}/changes.jsonl');
+        final logType = await FileSystemEntity.type(changeLog.path, followLinks: false);
+        if (logType == FileSystemEntityType.notFound) {
+          await changeLog.create(exclusive: true);
+        } else if (logType != FileSystemEntityType.file) {
+          throw FileSystemException('Workspace change log is not a regular file.', changeLog.path);
+        }
+        await changeLog.writeAsString(
+          jsonEncode({
+            'timestamp': DateTime.now().toUtc().toIso8601String(),
+            'event': 'write_completed',
+            'relativePath': relativePath,
+            'contentDigest': 'sha256:${sha256.convert(newBytes)}',
+            'backupId': backupId,
+            'projectId': project.id,
+          }) + '\\n',
+          mode: FileMode.append,
+          flush: true,
+        );
+      } catch (_) {
+        changeLogWarning = {
+          'code': 'QX_WORKSPACE_CHANGE_LOG_FAILED',
+          'message': 'File content was written, but the completion event could not be recorded.',
+        };
+      }
+
       return <String, Object?>{
         'relativePath': relativePath,
         'contentDigest': 'sha256:${sha256.convert(newBytes)}',
         'backupId': backupId,
         'publicationMode': publicationMode,
+        if (changeLogWarning != null) 'changeLogWarning': changeLogWarning,
       };
     } finally {
       await lockFile.delete();
