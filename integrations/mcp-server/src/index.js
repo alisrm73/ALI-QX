@@ -7,6 +7,7 @@ import {
   executeProjectRepair,
   runProjectSmartTestRunner,
   serializeProjectRepairApprovalChallenge,
+  setProjectWorkspaceApproval,
   assertProjectApproved,
   createProjectDraft,
   reviseProjectDraft,
@@ -674,6 +675,11 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
         proposal: args.proposal,
         changes: args.changes,
         approval: { challenge, signature: approvalResult.signature }
+      });
+      setProjectWorkspaceApproval(context.workspace, {
+        challengeId: challenge.challengeId,
+        signature: approvalResult.signature,
+        changes: args.changes
       });
       const report = await executeProjectRepair({
         authorization,
