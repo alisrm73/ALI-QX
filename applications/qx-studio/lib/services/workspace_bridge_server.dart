@@ -342,6 +342,7 @@ class WorkspaceBridgeServer {
     final decoded = jsonDecode(raw);
     if (decoded is! Map ||
         decoded['projectId'] != project.id ||
+        decoded['title'] != project.name ||
         decoded['digest'] != expectedDigest ||
         decoded['status'] != 'approved' ||
         decoded['approval'] is! Map ||
