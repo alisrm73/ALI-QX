@@ -9,8 +9,8 @@ import 'project_store.dart';
 import 'workspace_store.dart';
 import 'termux_mcp_bridge.dart';
 
-/// Optional, read-only HTTP adapter for the app-private QX Studio workspace.
-/// It binds only to IPv4 loopback and requires a fresh bearer token per session.
+/// Authenticated loopback adapter for the app-private QX Studio workspace.
+/// Reads are available to MCP; writes are limited to exact, natively approved QX repairs.
 class WorkspaceBridgeServer {
   WorkspaceBridgeServer._();
 
