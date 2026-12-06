@@ -13,6 +13,7 @@ class TermuxMcpBridge {
   TermuxMcpBridge.forApprovalHost({MethodChannel? channel})
       : serverScriptPath = '',
         workingDirectory = '',
+        workspaceBridgeConfig = null,
         _channel = channel ?? const MethodChannel('com.qxstudio/termux_mcp');
 
   final String serverScriptPath;
