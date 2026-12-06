@@ -70,13 +70,9 @@ class WorkspaceBridgeServer {
         final publicKey = await _approvalHost.repairApprovalPublicKey();
         await _respond(request, HttpStatus.ok, {'publicKey': publicKey});
       } on TermuxMcpException {
-        await _respond(request, HttpStatus.serviceUnavailable, {
-          'error': 'ed25519_unavailable',
-        });
+        await _respond(request, HttpStatus.serviceUnavailable, {'error': 'ed25519_unavailable'});
       } catch (_) {
-        await _respond(request, HttpStatus.serviceUnavailable, {
-          'error': 'approval_host_unavailable',
-        });
+        await _respond(request, HttpStatus.serviceUnavailable, {'error': 'approval_host_unavailable'});
       }
       return;
     }
@@ -87,28 +83,9 @@ class WorkspaceBridgeServer {
         return;
       }
       try {
-        if (request.headers.contentType?.mimeType != 'application/json') {
-          await _respond(request, HttpStatus.unsupportedMediaType, {
-            'error': 'application_json_required',
-          });
-          return;
-        }
-        final bodyBytes = <int>[];
-        await for (final chunk in request) {
-          if (bodyBytes.length + chunk.length > _maxApprovalBodyBytes) {
-            await _respond(request, HttpStatus.payloadTooLarge, {
-              'error': 'approval_request_too_large',
-            });
-            return;
-          }
-          bodyBytes.addAll(chunk);
-        }
-        final decoded = jsonDecode(utf8.decode(bodyBytes));
-        if (decoded is! Map) {
-          throw const FormatException('Approval request must be a JSON object.');
-        }
-        final project = _objectMap(decoded['project']);
-        final proposal = _objectMap(decoded['proposal']);
+        final body = await _readJsonObject(request, _maxApprovalBodyBytes);
+        final project = _objectMap(body['project']);
+        final proposal = _objectMap(body['proposal']);
         final projects = await _projects.getProjects();
         QxProject? localProject;
         for (final item in projects) {
@@ -118,13 +95,11 @@ class WorkspaceBridgeServer {
           }
         }
         if (localProject == null || localProject.name != project['title']) {
-          await _respond(request, HttpStatus.notFound, {
-            'error': 'QX_WORKSPACE_PROJECT_NOT_FOUND',
-          });
+          await _respond(request, HttpStatus.notFound, {'error': 'QX_WORKSPACE_PROJECT_NOT_FOUND'});
           return;
         }
-        final rawChanges = decoded['changes'];
-        final serializedChallenge = decoded['serializedChallenge'];
+        final rawChanges = body['changes'];
+        final serializedChallenge = body['serializedChallenge'];
         if (rawChanges is! List || rawChanges.isEmpty || rawChanges.length > 20 ||
             serializedChallenge is! String || serializedChallenge.isEmpty) {
           throw const FormatException('Approval request fields are invalid.');
@@ -172,13 +147,9 @@ class WorkspaceBridgeServer {
       } on ArgumentError {
         await _respond(request, HttpStatus.badRequest, {'error': 'invalid_approval_request'});
       } on TermuxMcpException {
-        await _respond(request, HttpStatus.serviceUnavailable, {
-          'error': 'approval_host_unavailable',
-        });
+        await _respond(request, HttpStatus.serviceUnavailable, {'error': 'approval_host_unavailable'});
       } catch (_) {
-        await _respond(request, HttpStatus.internalServerError, {
-          'error': 'approval_request_failed',
-        });
+        await _respond(request, HttpStatus.internalServerError, {'error': 'approval_request_failed'});
       }
       return;
     }
@@ -244,14 +215,12 @@ class WorkspaceBridgeServer {
           expectedContentDigest: expectedContentDigest as String?,
         );
         pending.changes.remove(relativePath);
-        if (pending.changes.isEmpty) {
-          _pendingRepairApprovals.remove(challengeId);
-        }
+        if (pending.changes.isEmpty) _pendingRepairApprovals.remove(challengeId);
         await _respond(request, HttpStatus.ok, receipt);
       } on FormatException {
         await _respond(request, HttpStatus.badRequest, {'error': 'QX_WORKSPACE_WRITE_INVALID'});
       } on ArgumentError {
-        await _respond(request, HttpStatus.badRequest, {'error': 'invalid_repair_write'});
+        await _respond(request, HttpStatus.badRequest, {'error': 'QX_WORKSPACE_WRITE_INVALID'});
       } on FileSystemException {
         await _respond(request, HttpStatus.conflict, {'error': 'QX_WORKSPACE_WRITE_CONFLICT'});
       } catch (_) {
@@ -367,8 +336,7 @@ class WorkspaceBridgeServer {
       }
       bytes.addAll(chunk);
     }
-    final decoded = jsonDecode(utf8.decode(bytes));
-    return _objectMap(decoded);
+    return _objectMap(jsonDecode(utf8.decode(bytes)));
   }
 
   Map<String, Object?> _validateRepairApprovalPacket({
@@ -377,8 +345,7 @@ class WorkspaceBridgeServer {
     required List<Map<String, Object?>> changes,
     required String serializedChallenge,
   }) {
-    final decoded = jsonDecode(serializedChallenge);
-    final challenge = _objectMap(decoded);
+    final challenge = _objectMap(jsonDecode(serializedChallenge));
     const requiredKeys = {
       'schemaVersion', 'challengeId', 'projectId',
       'projectDigest', 'proposalId', 'changesDigest',
@@ -390,92 +357,10 @@ class WorkspaceBridgeServer {
         challenge['projectDigest'] != project['digest'] ||
         challenge['proposalId'] != proposal['id'] ||
         challenge['challengeId'] is! String ||
-        !RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
-    if (value is! Map) {
-      throw const FormatException('Expected a JSON object.');
-    }
-    return value.map(
-      (key, item) => MapEntry(key.toString(), item as Object?),
-    );
-  }
-
-  bool _authorized(HttpRequest request) {
-    final expected = _token;
-    final header = request.headers.value(HttpHeaders.authorizationHeader);
-    if (expected == null || header == null || !header.startsWith('Bearer ')) {
-      return false;
-    }
-    final supplied = header.substring(7);
-    if (supplied.length != expected.length) return false;
-    var difference = 0;
-    for (var i = 0; i < expected.length; i++) {
-      difference |= expected.codeUnitAt(i) ^ supplied.codeUnitAt(i);
-    }
-    return difference == 0;
-  }
-
-  Map<String, Object?> _projectJson(QxProject project) => {
-    'id': project.id,
-    'name': project.name,
-    'type': project.type,
-    'description': project.description,
-  };
-
-  Future<void> _respond(
-    HttpRequest request,
-    int status,
-    Map<String, Object?> body,
-  ) async {
-    request.response.statusCode = status;
-    request.response.write(jsonEncode(body));
-    await request.response.close();
-  }
-}
-)
+        !RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
             .hasMatch(challenge['challengeId'] as String) ||
         challenge['changesDigest'] is! String ||
-        !RegExp(r'^sha256:[a-f0-9]{64}
-    if (value is! Map) {
-      throw const FormatException('Expected a JSON object.');
-    }
-    return value.map(
-      (key, item) => MapEntry(key.toString(), item as Object?),
-    );
-  }
-
-  bool _authorized(HttpRequest request) {
-    final expected = _token;
-    final header = request.headers.value(HttpHeaders.authorizationHeader);
-    if (expected == null || header == null || !header.startsWith('Bearer ')) {
-      return false;
-    }
-    final supplied = header.substring(7);
-    if (supplied.length != expected.length) return false;
-    var difference = 0;
-    for (var i = 0; i < expected.length; i++) {
-      difference |= expected.codeUnitAt(i) ^ supplied.codeUnitAt(i);
-    }
-    return difference == 0;
-  }
-
-  Map<String, Object?> _projectJson(QxProject project) => {
-    'id': project.id,
-    'name': project.name,
-    'type': project.type,
-    'description': project.description,
-  };
-
-  Future<void> _respond(
-    HttpRequest request,
-    int status,
-    Map<String, Object?> body,
-  ) async {
-    request.response.statusCode = status;
-    request.response.write(jsonEncode(body));
-    await request.response.close();
-  }
-}
-)
+        !RegExp(r'^sha256:[a-f0-9]{64}$')
             .hasMatch(challenge['changesDigest'] as String) ||
         _canonicalJson(challenge) != serializedChallenge) {
       throw const FormatException('Repair challenge does not match the reviewed project and proposal.');
@@ -489,48 +374,7 @@ class WorkspaceBridgeServer {
       final fileContent = change['content'];
       final expected = change['expectedContentDigest'];
       if (path is! String ||
-          !RegExp(r'^[A-Za-z0-9_@+.-]+(?:/[A-Za-z0-9_@+.-]+)*
-    if (value is! Map) {
-      throw const FormatException('Expected a JSON object.');
-    }
-    return value.map(
-      (key, item) => MapEntry(key.toString(), item as Object?),
-    );
-  }
-
-  bool _authorized(HttpRequest request) {
-    final expected = _token;
-    final header = request.headers.value(HttpHeaders.authorizationHeader);
-    if (expected == null || header == null || !header.startsWith('Bearer ')) {
-      return false;
-    }
-    final supplied = header.substring(7);
-    if (supplied.length != expected.length) return false;
-    var difference = 0;
-    for (var i = 0; i < expected.length; i++) {
-      difference |= expected.codeUnitAt(i) ^ supplied.codeUnitAt(i);
-    }
-    return difference == 0;
-  }
-
-  Map<String, Object?> _projectJson(QxProject project) => {
-    'id': project.id,
-    'name': project.name,
-    'type': project.type,
-    'description': project.description,
-  };
-
-  Future<void> _respond(
-    HttpRequest request,
-    int status,
-    Map<String, Object?> body,
-  ) async {
-    request.response.statusCode = status;
-    request.response.write(jsonEncode(body));
-    await request.response.close();
-  }
-}
-).hasMatch(path) ||
+          !RegExp(r'^[A-Za-z0-9_@+.-]+(?:/[A-Za-z0-9_@+.-]+)*$').hasMatch(path) ||
           path.split('/').first == '.qx-workspace' ||
           !seen.add(path) ||
           (mode != 'create' && mode != 'replace') ||
@@ -540,48 +384,7 @@ class WorkspaceBridgeServer {
           (mode == 'create' && expected != null) ||
           (mode == 'replace' &&
               (expected is! String ||
-                  !RegExp(r'^sha256:[a-f0-9]{64}
-    if (value is! Map) {
-      throw const FormatException('Expected a JSON object.');
-    }
-    return value.map(
-      (key, item) => MapEntry(key.toString(), item as Object?),
-    );
-  }
-
-  bool _authorized(HttpRequest request) {
-    final expected = _token;
-    final header = request.headers.value(HttpHeaders.authorizationHeader);
-    if (expected == null || header == null || !header.startsWith('Bearer ')) {
-      return false;
-    }
-    final supplied = header.substring(7);
-    if (supplied.length != expected.length) return false;
-    var difference = 0;
-    for (var i = 0; i < expected.length; i++) {
-      difference |= expected.codeUnitAt(i) ^ supplied.codeUnitAt(i);
-    }
-    return difference == 0;
-  }
-
-  Map<String, Object?> _projectJson(QxProject project) => {
-    'id': project.id,
-    'name': project.name,
-    'type': project.type,
-    'description': project.description,
-  };
-
-  Future<void> _respond(
-    HttpRequest request,
-    int status,
-    Map<String, Object?> body,
-  ) async {
-    request.response.statusCode = status;
-    request.response.write(jsonEncode(body));
-    await request.response.close();
-  }
-}
-).hasMatch(expected)))) {
+                  !RegExp(r'^sha256:[a-f0-9]{64}$').hasMatch(expected)))) {
         throw const FormatException('Repair change set contains an invalid file operation.');
       }
       normalized.add({
@@ -656,8 +459,6 @@ class WorkspaceBridgeServer {
     request.response.write(jsonEncode(body));
     await request.response.close();
   }
-}
-
 
 class _ApprovedRepairChange {
   const _ApprovedRepairChange({
@@ -685,4 +486,6 @@ class _PendingRepairApproval {
   final String signature;
   final DateTime expiresAt;
   final Map<String, _ApprovedRepairChange> changes;
+}
+
 }
