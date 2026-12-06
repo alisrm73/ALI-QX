@@ -635,6 +635,10 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
           args.changes.length < 1 || args.changes.length > MAX_CHANGES) {
         fail("QX_MCP_INPUT_INVALID", "A repair proposal and 1–20 exact changes are required");
       }
+      if (Buffer.byteLength(JSON.stringify(args), "utf8") > 96 * 1024) {
+        fail("QX_MCP_INPUT_TOO_LARGE",
+          "A repair request must fit the existing 128 KiB Android-to-Termux transport limit");
+      }
       let totalBytes = 0;
       for (const change of args.changes) {
         if (!isPlainObject(change) || typeof change.content !== "string") {
