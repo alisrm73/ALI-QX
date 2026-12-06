@@ -208,6 +208,18 @@ class _FakeWorkspaceToolsService implements QxWorkspaceToolsService {
   }
 
   @override
+  Future<Map<String, dynamic>> previewRepair({
+    required String providerId,
+    required String projectId,
+    required Map<String, Object?> proposal,
+    required List<Map<String, Object?>> changes,
+  }) async =>
+      {
+        'writesFiles': false,
+        'approvalRequested': false,
+      };
+
+  @override
   Future<Map<String, dynamic>> readFile(String projectId, String path) async {
     lastReadPath = path;
     return {
