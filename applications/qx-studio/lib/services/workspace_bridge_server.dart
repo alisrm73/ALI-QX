@@ -43,6 +43,7 @@ class WorkspaceBridgeServer {
     final server = _server;
     _server = null;
     _token = null;
+    _pendingRepairApprovals.clear();
     await server?.close(force: true);
   }
 
@@ -108,6 +109,16 @@ class WorkspaceBridgeServer {
         }
         final project = _objectMap(decoded['project']);
         final proposal = _objectMap(decoded['proposal']);
+        final projects = await _projects.getProjects();
+        final localProject = projects.where(
+          (item) => item.id == project['projectId'],
+        ).firstOrNull;
+        if (localProject == null || localProject.name != project['title']) {
+          await _respond(request, HttpStatus.notFound, {
+            'error': 'QX_WORKSPACE_PROJECT_NOT_FOUND',
+          });
+          return;
+        }
         final rawChanges = decoded['changes'];
         final serializedChallenge = decoded['serializedChallenge'];
         if (rawChanges is! List || rawChanges.isEmpty || rawChanges.length > 20 ||
@@ -132,6 +143,9 @@ class WorkspaceBridgeServer {
           if (signature is! String || signature.isEmpty) {
             throw const FormatException('Native approval signature is missing.');
           }
+          _pendingRepairApprovals.removeWhere(
+            (_, pending) => DateTime.now().isAfter(pending.expiresAt),
+          );
           _pendingRepairApprovals[challenge['challengeId'] as String] =
               _PendingRepairApproval(
             projectId: challenge['projectId'] as String,
@@ -195,7 +209,7 @@ class WorkspaceBridgeServer {
             pending.projectId != projectId ||
             pending.projectDigest != projectDigest ||
             pending.signature != signature) {
-          await _respond(request, HttpStatus.forbidden, {'error': 'approval_not_pending'});
+          await _respond(request, HttpStatus.forbidden, {'error': 'QX_WORKSPACE_APPROVAL_INVALID'});
           return;
         }
         final approvedChange = pending.changes[relativePath];
@@ -203,7 +217,7 @@ class WorkspaceBridgeServer {
             approvedChange.mode != mode ||
             approvedChange.content != fileContent ||
             approvedChange.expectedContentDigest != expectedContentDigest) {
-          await _respond(request, HttpStatus.forbidden, {'error': 'change_not_approved'});
+          await _respond(request, HttpStatus.forbidden, {'error': 'QX_WORKSPACE_APPROVAL_INVALID'});
           return;
         }
         final projects = await _projects.getProjects();
@@ -215,7 +229,7 @@ class WorkspaceBridgeServer {
           }
         }
         if (project == null) {
-          await _respond(request, HttpStatus.notFound, {'error': 'project_not_found'});
+          await _respond(request, HttpStatus.notFound, {'error': 'QX_WORKSPACE_PROJECT_NOT_FOUND'});
           return;
         }
         final receipt = await _workspace.applyApprovedRepairChange(
@@ -231,13 +245,13 @@ class WorkspaceBridgeServer {
         }
         await _respond(request, HttpStatus.ok, receipt);
       } on FormatException {
-        await _respond(request, HttpStatus.badRequest, {'error': 'invalid_repair_write'});
+        await _respond(request, HttpStatus.badRequest, {'error': 'QX_WORKSPACE_WRITE_INVALID'});
       } on ArgumentError {
         await _respond(request, HttpStatus.badRequest, {'error': 'invalid_repair_write'});
       } on FileSystemException {
-        await _respond(request, HttpStatus.conflict, {'error': 'workspace_write_conflict'});
+        await _respond(request, HttpStatus.conflict, {'error': 'QX_WORKSPACE_WRITE_CONFLICT'});
       } catch (_) {
-        await _respond(request, HttpStatus.internalServerError, {'error': 'workspace_write_failed'});
+        await _respond(request, HttpStatus.internalServerError, {'error': 'QX_WORKSPACE_WRITE_FAILED'});
       }
       return;
     }
