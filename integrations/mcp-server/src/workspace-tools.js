@@ -80,6 +80,7 @@ export function createQXWorkspaceBridgeClient({ endpoint, token }) {
   }
 
   return Object.freeze({
+    config: Object.freeze({ endpoint: base.href, token }),
     listProjects: () => request("/v1/projects"),
     entries: projectId => request("/v1/projects/" + encodeURIComponent(projectId) + "/entries"),
     read: (projectId, filePath) => request(
@@ -109,6 +110,21 @@ export function createQXWorkspaceBridgeClient({ endpoint, token }) {
         });
       }
       return value;
+    },
+    applyRepairFile(projectId, change, approval) {
+      return request("/v1/projects/" + encodeURIComponent(projectId) + "/repair-file", {
+        method: "POST",
+        body: {
+          challengeId: approval.challengeId,
+          signature: approval.signature,
+          projectDigest: approval.projectDigest,
+          relativePath: change.relativePath,
+          mode: change.mode,
+          content: change.content,
+          expectedContentDigest: change.expectedContentDigest
+        },
+        timeoutMs: 30000
+      });
     }
   });
 }
