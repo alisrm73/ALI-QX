@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
 import { lstat, mkdir, open, readdir, realpath, rmdir, unlink } from "node:fs/promises";
 import path from "node:path";
-import { approveProjectDraft, assertProjectApproved } from "../../../engine/qx-core/src/index.js";
+import { approveProjectDraft, assertProjectApproved, openProjectWorkspaceBridge } from "../../../engine/qx-core/src/index.js";
 
 const RECORD_SCHEMA_VERSION = "1.0.0";
 const MAX_RECORD_BYTES = 256 * 1024;
@@ -254,12 +254,15 @@ export async function approveAndRegisterTermuxProject({
   });
 }
 
-export function createTermuxProjectProvider({ registryRoot } = {}) {
+export function createTermuxProjectProvider({ registryRoot, workspaceBridge = null } = {}) {
   const configuredRoot = resolveRegistryRoot(registryRoot);
   return Object.freeze({
     id: "termux-local",
     name: "Termux local approved-project registry",
-    capabilities: Object.freeze(["project.list", "project.open"]),
+    capabilities: Object.freeze([
+      "project.list", "project.open",
+      ...(workspaceBridge ? ["workspace.write"] : [])
+    ]),
     async listProjects() {
       const root = await assertRegistryDirectory(configuredRoot);
       await cleanStaleTemporaryRecords(root);
@@ -295,7 +298,19 @@ export function createTermuxProjectProvider({ registryRoot } = {}) {
       if (project.projectId !== projectId) {
         fail("QX_TERMUX_PROJECT_MISMATCH", "Requested project does not match the registry record");
       }
-      return Object.freeze({ project });
+      if (!workspaceBridge) return Object.freeze({ project });
+
+      const workspaceSnapshot = await workspaceBridge.entries(projectId);
+      if (workspaceSnapshot?.project?.id !== projectId ||
+          !Array.isArray(workspaceSnapshot.entries)) {
+        fail("QX_TERMUX_WORKSPACE_PROJECT_MISMATCH",
+          "The approved QX project does not map to an existing QX Studio workspace with the same project ID");
+      }
+      const workspace = await openProjectWorkspaceBridge({
+        ...workspaceBridge.config,
+        projectId
+      });
+      return Object.freeze({ project, workspace });
     }
   });
 }
