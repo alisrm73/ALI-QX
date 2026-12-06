@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qx_studio/models/qx_project.dart';
 import 'package:qx_studio/services/workspace_store.dart';
@@ -62,6 +64,38 @@ void main() {
     expect(await store.readTextFile(project, 'main.dart'), 'void main() {}');
     await store.writeTextFile(project, fileName: 'main.dart', content: 'void main() { print("QX"); }');
     expect(await store.readTextFile(project, 'main.dart'), 'void main() { print("QX"); }');
+  });
+
+
+  test('createTextFile rejects a path locked by an approved repair mutation', () async {
+    final workspace = await store.ensureWorkspace(project);
+    final lockDirectory = Directory('${workspace.path}/.qx-workspace/locks');
+    await lockDirectory.create(recursive: true);
+    final lockName = '${sha256.convert(utf8.encode('new-file.txt'))}.lock';
+    final lockFile = File('${lockDirectory.path}/$lockName');
+    await lockFile.create();
+
+    await expectLater(
+      store.createTextFile(project, fileName: 'new-file.txt', content: 'editor content'),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(await File('${workspace.path}/new-file.txt').exists(), isFalse);
+  });
+
+  test('writeTextFile rejects a path locked by an approved repair mutation', () async {
+    await store.createTextFile(project, fileName: 'existing.txt', content: 'original');
+    final workspace = await store.ensureWorkspace(project);
+    final lockDirectory = Directory('${workspace.path}/.qx-workspace/locks');
+    await lockDirectory.create(recursive: true);
+    final lockName = '${sha256.convert(utf8.encode('existing.txt'))}.lock';
+    final lockFile = File('${lockDirectory.path}/$lockName');
+    await lockFile.create();
+
+    await expectLater(
+      store.writeTextFile(project, fileName: 'existing.txt', content: 'editor overwrite'),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(await store.readTextFile(project, 'existing.txt'), 'original');
   });
 
   test('analyzes project files, folders, extensions, and web entry points', () async {
