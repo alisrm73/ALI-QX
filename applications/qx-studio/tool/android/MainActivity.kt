@@ -13,7 +13,7 @@ import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.PrivateKey
 import java.security.Signature
-import java.security.spec.ECGenParameterSpec
+import java.security.spec.NamedParameterSpec
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import android.content.BroadcastReceiver
@@ -254,7 +254,7 @@ class MainActivity : FlutterActivity() {
                     approvalKeyAlias,
                     KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY
                 )
-                    .setAlgorithmParameterSpec(ECGenParameterSpec("Ed25519"))
+                    .setAlgorithmParameterSpec(NamedParameterSpec("Ed25519"))
                     .setDigests(KeyProperties.DIGEST_NONE)
                     .build()
             )
