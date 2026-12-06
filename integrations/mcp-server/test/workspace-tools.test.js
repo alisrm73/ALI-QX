@@ -118,11 +118,11 @@ test("approval bridge fetches the native public key and returns the signed host 
         content: "<h1>Updated</h1>",
         expectedContentDigest: "sha256:" + "c".repeat(64)
       }],
-      serializedChallenge: "{\\"challengeId\\":\\"test\\"}"
+      serializedChallenge: "{\"challengeId\":\"test\"}"
     });
     assert.equal(decision.approved, true);
     assert.equal(decision.signature, "test-signature");
-    assert.equal(decision.received, "{\\"challengeId\\":\\"test\\"}");
+    assert.equal(decision.received, "{\"challengeId\":\"test\"}");
     assert.deepEqual(requests.map(item => [item.method, item.path]), [
       ["GET", "/v1/approval/public-key"],
       ["POST", "/v1/approval/request"]
