@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:crypto/crypto.dart';
+
 import '../models/qx_project.dart';
 import 'project_store.dart';
 import 'workspace_store.dart';
@@ -18,6 +20,7 @@ class WorkspaceBridgeServer {
   final WorkspaceStore _workspace = WorkspaceStore();
   final TermuxMcpBridge _approvalHost = TermuxMcpBridge.forApprovalHost();
   static const _maxApprovalBodyBytes = 22 * 1024 * 1024;
+  final Map<String, _PendingRepairApproval> _pendingRepairApprovals = {};
   HttpServer? _server;
   String? _token;
 
@@ -112,12 +115,39 @@ class WorkspaceBridgeServer {
           throw const FormatException('Approval request fields are invalid.');
         }
         final changes = rawChanges.map(_objectMap).toList(growable: false);
+        final challenge = _validateRepairApprovalPacket(
+          project: project,
+          proposal: proposal,
+          changes: changes,
+          serializedChallenge: serializedChallenge,
+        );
         final decision = await _approvalHost.requestRepairApproval(
           project: project,
           proposal: proposal,
           changes: changes,
           serializedChallenge: serializedChallenge,
         );
+        if (decision['approved'] == true) {
+          final signature = decision['signature'];
+          if (signature is! String || signature.isEmpty) {
+            throw const FormatException('Native approval signature is missing.');
+          }
+          _pendingRepairApprovals[challenge['challengeId'] as String] =
+              _PendingRepairApproval(
+            projectId: challenge['projectId'] as String,
+            projectDigest: challenge['projectDigest'] as String,
+            signature: signature,
+            expiresAt: DateTime.now().add(const Duration(minutes: 2)),
+            changes: {
+              for (final change in changes)
+                change['relativePath'] as String: _ApprovedRepairChange(
+                  mode: change['mode'] as String,
+                  content: change['content'] as String,
+                  expectedContentDigest: change['expectedContentDigest'] as String?,
+                ),
+            },
+          );
+        }
         await _respond(request, HttpStatus.ok, decision);
       } on FormatException {
         await _respond(request, HttpStatus.badRequest, {'error': 'invalid_approval_request'});
@@ -131,6 +161,83 @@ class WorkspaceBridgeServer {
         await _respond(request, HttpStatus.internalServerError, {
           'error': 'approval_request_failed',
         });
+      }
+      return;
+    }
+
+    final repairSegments = request.uri.pathSegments;
+    if (repairSegments.length == 4 &&
+        repairSegments[0] == 'v1' &&
+        repairSegments[1] == 'projects' &&
+        repairSegments[3] == 'repair-file') {
+      if (request.method != 'POST') {
+        await _respond(request, HttpStatus.methodNotAllowed, {'error': 'method_not_allowed'});
+        return;
+      }
+      try {
+        final body = await _readJsonObject(request, 2 * 1024 * 1024);
+        final projectId = repairSegments[2];
+        final challengeId = body['challengeId'];
+        final signature = body['signature'];
+        final projectDigest = body['projectDigest'];
+        final relativePath = body['relativePath'];
+        final mode = body['mode'];
+        final fileContent = body['content'];
+        final expectedContentDigest = body['expectedContentDigest'];
+        if (challengeId is! String || signature is! String ||
+            projectDigest is! String || relativePath is! String ||
+            mode is! String || fileContent is! String ||
+            (expectedContentDigest != null && expectedContentDigest is! String)) {
+          throw const FormatException('Repair write fields are invalid.');
+        }
+        final pending = _pendingRepairApprovals[challengeId];
+        if (pending == null || DateTime.now().isAfter(pending.expiresAt) ||
+            pending.projectId != projectId ||
+            pending.projectDigest != projectDigest ||
+            pending.signature != signature) {
+          await _respond(request, HttpStatus.forbidden, {'error': 'approval_not_pending'});
+          return;
+        }
+        final approvedChange = pending.changes[relativePath];
+        if (approvedChange == null ||
+            approvedChange.mode != mode ||
+            approvedChange.content != fileContent ||
+            approvedChange.expectedContentDigest != expectedContentDigest) {
+          await _respond(request, HttpStatus.forbidden, {'error': 'change_not_approved'});
+          return;
+        }
+        final projects = await _projects.getProjects();
+        QxProject? project;
+        for (final item in projects) {
+          if (item.id == projectId) {
+            project = item;
+            break;
+          }
+        }
+        if (project == null) {
+          await _respond(request, HttpStatus.notFound, {'error': 'project_not_found'});
+          return;
+        }
+        final receipt = await _workspace.applyApprovedRepairChange(
+          project,
+          relativePath: relativePath,
+          mode: mode,
+          content: fileContent,
+          expectedContentDigest: expectedContentDigest as String?,
+        );
+        pending.changes.remove(relativePath);
+        if (pending.changes.isEmpty) {
+          _pendingRepairApprovals.remove(challengeId);
+        }
+        await _respond(request, HttpStatus.ok, receipt);
+      } on FormatException {
+        await _respond(request, HttpStatus.badRequest, {'error': 'invalid_repair_write'});
+      } on ArgumentError {
+        await _respond(request, HttpStatus.badRequest, {'error': 'invalid_repair_write'});
+      } on FileSystemException {
+        await _respond(request, HttpStatus.conflict, {'error': 'workspace_write_conflict'});
+      } catch (_) {
+        await _respond(request, HttpStatus.internalServerError, {'error': 'workspace_write_failed'});
       }
       return;
     }
@@ -228,6 +335,269 @@ class WorkspaceBridgeServer {
     }
   }
 
+  Future<Map<String, Object?>> _readJsonObject(
+    HttpRequest request,
+    int maxBytes,
+  ) async {
+    if (request.headers.contentType?.mimeType != 'application/json') {
+      throw const FormatException('application/json is required.');
+    }
+    final bytes = <int>[];
+    await for (final chunk in request) {
+      if (bytes.length + chunk.length > maxBytes) {
+        throw const FormatException('Request body is too large.');
+      }
+      bytes.addAll(chunk);
+    }
+    final decoded = jsonDecode(utf8.decode(bytes));
+    return _objectMap(decoded);
+  }
+
+  Map<String, Object?> _validateRepairApprovalPacket({
+    required Map<String, Object?> project,
+    required Map<String, Object?> proposal,
+    required List<Map<String, Object?>> changes,
+    required String serializedChallenge,
+  }) {
+    final decoded = jsonDecode(serializedChallenge);
+    final challenge = _objectMap(decoded);
+    const requiredKeys = {
+      'schemaVersion', 'challengeId', 'projectId',
+      'projectDigest', 'proposalId', 'changesDigest',
+    };
+    if (challenge.keys.toSet().difference(requiredKeys).isNotEmpty ||
+        challenge.keys.toSet().length != requiredKeys.length ||
+        challenge['schemaVersion'] != '1.0.0' ||
+        challenge['projectId'] != project['projectId'] ||
+        challenge['projectDigest'] != project['digest'] ||
+        challenge['proposalId'] != proposal['id'] ||
+        challenge['challengeId'] is! String ||
+        !RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+    if (value is! Map) {
+      throw const FormatException('Expected a JSON object.');
+    }
+    return value.map(
+      (key, item) => MapEntry(key.toString(), item as Object?),
+    );
+  }
+
+  bool _authorized(HttpRequest request) {
+    final expected = _token;
+    final header = request.headers.value(HttpHeaders.authorizationHeader);
+    if (expected == null || header == null || !header.startsWith('Bearer ')) {
+      return false;
+    }
+    final supplied = header.substring(7);
+    if (supplied.length != expected.length) return false;
+    var difference = 0;
+    for (var i = 0; i < expected.length; i++) {
+      difference |= expected.codeUnitAt(i) ^ supplied.codeUnitAt(i);
+    }
+    return difference == 0;
+  }
+
+  Map<String, Object?> _projectJson(QxProject project) => {
+    'id': project.id,
+    'name': project.name,
+    'type': project.type,
+    'description': project.description,
+  };
+
+  Future<void> _respond(
+    HttpRequest request,
+    int status,
+    Map<String, Object?> body,
+  ) async {
+    request.response.statusCode = status;
+    request.response.write(jsonEncode(body));
+    await request.response.close();
+  }
+}
+)
+            .hasMatch(challenge['challengeId'] as String) ||
+        challenge['changesDigest'] is! String ||
+        !RegExp(r'^sha256:[a-f0-9]{64}
+    if (value is! Map) {
+      throw const FormatException('Expected a JSON object.');
+    }
+    return value.map(
+      (key, item) => MapEntry(key.toString(), item as Object?),
+    );
+  }
+
+  bool _authorized(HttpRequest request) {
+    final expected = _token;
+    final header = request.headers.value(HttpHeaders.authorizationHeader);
+    if (expected == null || header == null || !header.startsWith('Bearer ')) {
+      return false;
+    }
+    final supplied = header.substring(7);
+    if (supplied.length != expected.length) return false;
+    var difference = 0;
+    for (var i = 0; i < expected.length; i++) {
+      difference |= expected.codeUnitAt(i) ^ supplied.codeUnitAt(i);
+    }
+    return difference == 0;
+  }
+
+  Map<String, Object?> _projectJson(QxProject project) => {
+    'id': project.id,
+    'name': project.name,
+    'type': project.type,
+    'description': project.description,
+  };
+
+  Future<void> _respond(
+    HttpRequest request,
+    int status,
+    Map<String, Object?> body,
+  ) async {
+    request.response.statusCode = status;
+    request.response.write(jsonEncode(body));
+    await request.response.close();
+  }
+}
+)
+            .hasMatch(challenge['changesDigest'] as String) ||
+        _canonicalJson(challenge) != serializedChallenge) {
+      throw const FormatException('Repair challenge does not match the reviewed project and proposal.');
+    }
+
+    final normalized = <Map<String, Object?>>[];
+    final seen = <String>{};
+    for (final change in changes) {
+      final path = change['relativePath'];
+      final mode = change['mode'];
+      final fileContent = change['content'];
+      final expected = change['expectedContentDigest'];
+      if (path is! String ||
+          !RegExp(r'^[A-Za-z0-9_@+.-]+(?:/[A-Za-z0-9_@+.-]+)*
+    if (value is! Map) {
+      throw const FormatException('Expected a JSON object.');
+    }
+    return value.map(
+      (key, item) => MapEntry(key.toString(), item as Object?),
+    );
+  }
+
+  bool _authorized(HttpRequest request) {
+    final expected = _token;
+    final header = request.headers.value(HttpHeaders.authorizationHeader);
+    if (expected == null || header == null || !header.startsWith('Bearer ')) {
+      return false;
+    }
+    final supplied = header.substring(7);
+    if (supplied.length != expected.length) return false;
+    var difference = 0;
+    for (var i = 0; i < expected.length; i++) {
+      difference |= expected.codeUnitAt(i) ^ supplied.codeUnitAt(i);
+    }
+    return difference == 0;
+  }
+
+  Map<String, Object?> _projectJson(QxProject project) => {
+    'id': project.id,
+    'name': project.name,
+    'type': project.type,
+    'description': project.description,
+  };
+
+  Future<void> _respond(
+    HttpRequest request,
+    int status,
+    Map<String, Object?> body,
+  ) async {
+    request.response.statusCode = status;
+    request.response.write(jsonEncode(body));
+    await request.response.close();
+  }
+}
+).hasMatch(path) ||
+          path.split('/').first == '.qx-workspace' ||
+          !seen.add(path) ||
+          (mode != 'create' && mode != 'replace') ||
+          fileContent is! String ||
+          utf8.encode(fileContent).length > WorkspaceStore.maxTextFileBytes ||
+          (expected != null && expected is! String) ||
+          (mode == 'create' && expected != null) ||
+          (mode == 'replace' &&
+              (expected is! String ||
+                  !RegExp(r'^sha256:[a-f0-9]{64}
+    if (value is! Map) {
+      throw const FormatException('Expected a JSON object.');
+    }
+    return value.map(
+      (key, item) => MapEntry(key.toString(), item as Object?),
+    );
+  }
+
+  bool _authorized(HttpRequest request) {
+    final expected = _token;
+    final header = request.headers.value(HttpHeaders.authorizationHeader);
+    if (expected == null || header == null || !header.startsWith('Bearer ')) {
+      return false;
+    }
+    final supplied = header.substring(7);
+    if (supplied.length != expected.length) return false;
+    var difference = 0;
+    for (var i = 0; i < expected.length; i++) {
+      difference |= expected.codeUnitAt(i) ^ supplied.codeUnitAt(i);
+    }
+    return difference == 0;
+  }
+
+  Map<String, Object?> _projectJson(QxProject project) => {
+    'id': project.id,
+    'name': project.name,
+    'type': project.type,
+    'description': project.description,
+  };
+
+  Future<void> _respond(
+    HttpRequest request,
+    int status,
+    Map<String, Object?> body,
+  ) async {
+    request.response.statusCode = status;
+    request.response.write(jsonEncode(body));
+    await request.response.close();
+  }
+}
+).hasMatch(expected)))) {
+        throw const FormatException('Repair change set contains an invalid file operation.');
+      }
+      normalized.add({
+        'relativePath': path,
+        'mode': mode,
+        'expectedContentDigest': expected,
+        'contentDigest': 'sha256:${sha256.convert(utf8.encode(fileContent))}',
+      });
+    }
+    if (normalized.isEmpty || normalized.length > 20) {
+      throw const FormatException('Repair change count is outside the permitted range.');
+    }
+    final actualDigest =
+        'sha256:${sha256.convert(utf8.encode(_canonicalJson(normalized)))}';
+    if (actualDigest != challenge['changesDigest']) {
+      throw const FormatException('Repair challenge digest does not match the exact file changes.');
+    }
+    return challenge;
+  }
+
+  String _canonicalJson(Object? value) {
+    if (value == null || value is String || value is num || value is bool) {
+      return jsonEncode(value);
+    }
+    if (value is List) {
+      return '[${value.map(_canonicalJson).join(',')}]';
+    }
+    if (value is Map) {
+      final keys = value.keys.map((key) => key.toString()).toList()..sort();
+      return '{${keys.map((key) => '${jsonEncode(key)}:${_canonicalJson(value[key])}').join(',')}}';
+    }
+    throw const FormatException('Unsupported canonical JSON value.');
+  }
+
   Map<String, Object?> _objectMap(Object? value) {
     if (value is! Map) {
       throw const FormatException('Expected a JSON object.');
@@ -268,4 +638,33 @@ class WorkspaceBridgeServer {
     request.response.write(jsonEncode(body));
     await request.response.close();
   }
+}
+
+
+class _ApprovedRepairChange {
+  const _ApprovedRepairChange({
+    required this.mode,
+    required this.content,
+    required this.expectedContentDigest,
+  });
+
+  final String mode;
+  final String content;
+  final String? expectedContentDigest;
+}
+
+class _PendingRepairApproval {
+  _PendingRepairApproval({
+    required this.projectId,
+    required this.projectDigest,
+    required this.signature,
+    required this.expiresAt,
+    required this.changes,
+  });
+
+  final String projectId;
+  final String projectDigest;
+  final String signature;
+  final DateTime expiresAt;
+  final Map<String, _ApprovedRepairChange> changes;
 }
