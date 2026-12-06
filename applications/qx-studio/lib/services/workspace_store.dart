@@ -338,7 +338,7 @@ class WorkspaceStore {
             'contentDigest': 'sha256:${sha256.convert(newBytes)}',
             'backupId': backupId,
             'projectId': project.id,
-          }) + '\\n',
+          }) + '\n',
           mode: FileMode.append,
           flush: true,
         );
