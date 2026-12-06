@@ -285,7 +285,7 @@ class _SettingsPageState extends State<SettingsPage> {
       setState(() {
         _workspaceBridgeEnabled = _workspaceBridge.isRunning;
         _workspaceBridgeMessage = _workspaceBridgeEnabled
-            ? 'وسيط Workspace مفعّل محلياً — قراءة فقط'
+            ? 'وسيط Workspace مفعّل محلياً — قراءة وإصلاحات معتمدة فقط'
             : 'وسيط Workspace متوقف؛ اتصال Termux الأساسي مستقل';
       });
     } catch (_) {
@@ -482,9 +482,9 @@ class _SettingsPageState extends State<SettingsPage> {
                     contentPadding: EdgeInsets.zero,
                     value: _workspaceBridgeEnabled,
                     onChanged: _mcpBusy ? null : _toggleWorkspaceBridge,
-                    title: const Text('وسيط Workspace الاختياري (قراءة فقط)'),
+                    title: const Text('وسيط Workspace الاختياري'),
                     subtitle: const Text(
-                      'يتيح لـ MCP قراءة مشاريع وملفات QX Studio عبر 127.0.0.1 فقط. لا يكتب الملفات، ولا يلزم لتشغيل Termux.',
+                      'يتيح لـ MCP قراءة ملفات QX Studio وتنفيذ إصلاحات QX المعتمدة فقط بعد موافقة صريحة وتوقيع محلي، عبر 127.0.0.1. لا يتيح كتابة عامة، ولا يلزم لتشغيل Termux.',
                     ),
                   ),
                   if (_workspaceBridgeMessage != null) ...[

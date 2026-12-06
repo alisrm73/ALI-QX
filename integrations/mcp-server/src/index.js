@@ -7,6 +7,7 @@ import {
   executeProjectRepair,
   runProjectSmartTestRunner,
   serializeProjectRepairApprovalChallenge,
+  setProjectWorkspaceApproval,
   assertProjectApproved,
   createProjectDraft,
   reviseProjectDraft,
@@ -328,9 +329,52 @@ function requireCapability(provider, capability) {
   }
 }
 
-function result(value) {
+export function formatRepairExecutionReport(report) {
+  const statusLabels = {
+    applied: "اكتمل / Applied",
+    partial: "جزئي / Partial",
+    failed: "فشل / Failed",
+    cancelled: "أُلغي / Cancelled"
+  };
+  const fileStatusLabels = {
+    applied: "طُبّق / Applied",
+    failed: "فشل / Failed",
+    cancelled: "أُلغي / Cancelled",
+    not_run: "لم يُنفّذ / Not run"
+  };
+  const evidence = Array.isArray(report?.fileEvidence) ? report.fileEvidence : [];
+  const writes = Array.isArray(report?.writes) ? report.writes : [];
+  const lines = [
+    "نتيجة تنفيذ إصلاح QX / QX repair execution result",
+    "الحالة / Status: " + (statusLabels[report?.status] ?? String(report?.status ?? "غير معروف / Unknown")),
+    "الملفات المطبّقة / Applied files: " + writes.length,
+    "إجمالي الملفات / Total files: " + evidence.length
+  ];
+
+  for (const item of evidence) {
+    const path = typeof item?.relativePath === "string" ? item.relativePath : "(unknown path)";
+    const label = fileStatusLabels[item?.status] ?? String(item?.status ?? "unknown");
+    lines.push("- " + path + ": " + label);
+  }
+
+  if (report?.failure) {
+    const code = typeof report.failure.code === "string" ? report.failure.code : "QX_REPAIR_FAILED";
+    const message = typeof report.failure.message === "string"
+      ? report.failure.message.slice(0, 1000) : "Repair execution stopped";
+    lines.push("سبب التوقف / Failure: " + code + " — " + message);
+  }
+
+  if (Array.isArray(report?.remainingPaths) && report.remainingPaths.length > 0) {
+    lines.push("المسارات المتبقية / Remaining paths:");
+    for (const path of report.remainingPaths) lines.push("- " + String(path));
+  }
+
+  return lines.join("\\n");
+}
+
+function result(value, displayText = JSON.stringify(value)) {
   return {
-    content: [{ type: "text", text: JSON.stringify(value) }],
+    content: [{ type: "text", text: displayText }],
     structuredContent: value,
     isError: false
   };
@@ -634,6 +678,10 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
           args.changes.length < 1 || args.changes.length > MAX_CHANGES) {
         fail("QX_MCP_INPUT_INVALID", "A repair proposal and 1–20 exact changes are required");
       }
+      if (Buffer.byteLength(JSON.stringify(args), "utf8") > 96 * 1024) {
+        fail("QX_MCP_INPUT_TOO_LARGE",
+          "A repair request must fit the existing 128 KiB Android-to-Termux transport limit");
+      }
       let totalBytes = 0;
       for (const change of args.changes) {
         if (!isPlainObject(change) || typeof change.content !== "string") {
@@ -675,13 +723,18 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
         changes: args.changes,
         approval: { challenge, signature: approvalResult.signature }
       });
+      setProjectWorkspaceApproval(context.workspace, {
+        challengeId: challenge.challengeId,
+        signature: approvalResult.signature,
+        changes: args.changes
+      });
       const report = await executeProjectRepair({
         authorization,
         workspace: context.workspace,
         project: context.project,
         expectedProjectDigest: context.project.digest
       });
-      return result(report);
+      return result(report, formatRepairExecutionReport(report));
     }
 
     fail("QX_MCP_TOOL_NOT_FOUND", "Unknown QX MCP tool: " + String(name).slice(0, 120));

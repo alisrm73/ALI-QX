@@ -5,7 +5,29 @@ import {
   createProjectDraft,
   submitProjectForReview
 } from "../../../engine/qx-core/src/index.js";
-import { createQXMCPServer } from "../src/index.js";
+import { createQXMCPServer, formatRepairExecutionReport } from "../src/index.js";
+
+test("repair execution report renders partial outcomes and remaining paths for humans", () => {
+  const report = {
+    status: "partial",
+    writes: [{ relativePath: "lib/first.dart" }],
+    fileEvidence: [
+      { relativePath: "lib/first.dart", status: "applied" },
+      { relativePath: "lib/second.dart", status: "failed" },
+      { relativePath: "lib/third.dart", status: "not_run" }
+    ],
+    failure: { code: "QX_WORKSPACE_WRITE_FAILED", message: "Disk write failed" },
+    remainingPaths: ["lib/third.dart"]
+  };
+
+  const text = formatRepairExecutionReport(report);
+  assert.match(text, /الحالة \/ Status: جزئي \/ Partial/);
+  assert.match(text, /lib\/first\.dart: طُبّق \/ Applied/);
+  assert.match(text, /lib\/second\.dart: فشل \/ Failed/);
+  assert.match(text, /lib\/third\.dart: لم يُنفّذ \/ Not run/);
+  assert.match(text, /QX_WORKSPACE_WRITE_FAILED/);
+  assert.match(text, /المسارات المتبقية \/ Remaining paths/);
+});
 
 function approvedProject(projectId = "mcp-test-project") {
   const draft = createProjectDraft({

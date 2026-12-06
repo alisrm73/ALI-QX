@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
 import { lstat, mkdir, open, readdir, realpath, rmdir, unlink } from "node:fs/promises";
 import path from "node:path";
-import { approveProjectDraft, assertProjectApproved } from "../../../engine/qx-core/src/index.js";
+import { approveProjectDraft, assertProjectApproved, openProjectWorkspaceBridge } from "../../../engine/qx-core/src/index.js";
 
 const RECORD_SCHEMA_VERSION = "1.0.0";
 const MAX_RECORD_BYTES = 256 * 1024;
@@ -254,13 +254,54 @@ export async function approveAndRegisterTermuxProject({
   });
 }
 
-export function createTermuxProjectProvider({ registryRoot } = {}) {
+export function createTermuxProjectProvider({ registryRoot, workspaceBridge = null } = {}) {
   const configuredRoot = resolveRegistryRoot(registryRoot);
   return Object.freeze({
     id: "termux-local",
     name: "Termux local approved-project registry",
-    capabilities: Object.freeze(["project.list", "project.open"]),
+    capabilities: Object.freeze([
+      "project.list", "project.open",
+      ...(workspaceBridge ? ["workspace.write"] : [])
+    ]),
     async listProjects() {
+      if (workspaceBridge) {
+        const response = await workspaceBridge.listProjects();
+        if (!Array.isArray(response?.projects)) {
+          fail("QX_TERMUX_WORKSPACE_RESPONSE_INVALID",
+            "QX Studio did not return a valid local project list");
+        }
+        const approvedProjects = [];
+        for (const item of response.projects) {
+          if (!item || typeof item.id !== "string" ||
+              typeof item.name !== "string") {
+            fail("QX_TERMUX_WORKSPACE_RESPONSE_INVALID",
+              "QX Studio returned malformed project metadata");
+          }
+          let snapshot;
+          try {
+            snapshot = await workspaceBridge.read(item.id, ".qx-project.json");
+          } catch (error) {
+            if (error?.code === "file_not_found_or_unreadable") continue;
+            throw error;
+          }
+          let project;
+          try {
+            project = JSON.parse(snapshot.content);
+          } catch {
+            fail("QX_TERMUX_PROJECT_INVALID",
+              "Stored QX Studio project manifest contains invalid JSON");
+          }
+          if (project?.status !== "approved") continue;
+          validateApprovedProject(project);
+          if (project.projectId !== item.id || project.title !== item.name) {
+            fail("QX_TERMUX_WORKSPACE_PROJECT_MISMATCH",
+              "Stored QX manifest does not match its QX Studio project");
+          }
+          approvedProjects.push({ projectId: project.projectId, title: project.title });
+        }
+        return approvedProjects;
+      }
+
       const root = await assertRegistryDirectory(configuredRoot);
       await cleanStaleTemporaryRecords(root);
       const entries = await readdir(root, { withFileTypes: true });
@@ -290,6 +331,34 @@ export function createTermuxProjectProvider({ registryRoot } = {}) {
       if (typeof projectId !== "string" || projectId.length < 1 || projectId.length > 128) {
         fail("QX_TERMUX_PROJECT_ID_INVALID", "projectId is invalid");
       }
+      if (workspaceBridge) {
+        const manifestSnapshot = await workspaceBridge.read(projectId, ".qx-project.json");
+        let project;
+        try {
+          project = JSON.parse(manifestSnapshot.content);
+        } catch {
+          fail("QX_TERMUX_PROJECT_INVALID",
+            "Stored QX Studio project manifest contains invalid JSON");
+        }
+        validateApprovedProject(project);
+        if (project.projectId !== projectId ||
+            project.title !== manifestSnapshot.project?.name) {
+          fail("QX_TERMUX_WORKSPACE_PROJECT_MISMATCH",
+            "Approved QX manifest does not match the selected QX Studio project");
+        }
+        const workspaceSnapshot = await workspaceBridge.entries(projectId);
+        if (workspaceSnapshot?.project?.id !== projectId ||
+            !Array.isArray(workspaceSnapshot.entries)) {
+          fail("QX_TERMUX_WORKSPACE_PROJECT_MISMATCH",
+            "QX Studio did not return the selected workspace");
+        }
+        const workspace = await openProjectWorkspaceBridge({
+          ...workspaceBridge.config,
+          projectId
+        });
+        return Object.freeze({ project, workspace });
+      }
+
       const root = await assertRegistryDirectory(configuredRoot);
       const project = await readRecord(root, recordName(projectId));
       if (project.projectId !== projectId) {
