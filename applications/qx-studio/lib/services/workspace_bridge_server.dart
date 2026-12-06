@@ -110,9 +110,13 @@ class WorkspaceBridgeServer {
         final project = _objectMap(decoded['project']);
         final proposal = _objectMap(decoded['proposal']);
         final projects = await _projects.getProjects();
-        final localProject = projects.where(
-          (item) => item.id == project['projectId'],
-        ).firstOrNull;
+        QxProject? localProject;
+        for (final item in projects) {
+          if (item.id == project['projectId']) {
+            localProject = item;
+            break;
+          }
+        }
         if (localProject == null || localProject.name != project['title']) {
           await _respond(request, HttpStatus.notFound, {
             'error': 'QX_WORKSPACE_PROJECT_NOT_FOUND',
