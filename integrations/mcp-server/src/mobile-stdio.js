@@ -5,7 +5,7 @@ import { chmod, lstat, mkdir } from "node:fs/promises";
 
 import { createQXMCPServer } from "./index.js";
 import { createTermuxProjectProvider } from "./termux-provider.js";
-import { withQXWorkspaceTools } from "./workspace-tools.js";
+import { createQXWorkspaceBridgeClient, withQXWorkspaceTools } from "./workspace-tools.js";
 import { createQXStdioTransport } from "./stdio-transport.js";
 
 // Android sends a private one-request envelope. The first line contains only
@@ -64,8 +64,27 @@ if (registryStat.isSymbolicLink() || !registryStat.isDirectory()) {
 }
 await chmod(registryRoot, 0o700);
 
+let approvalHost = null;
+if (workspaceConfig) {
+  try {
+    const workspaceBridge = createQXWorkspaceBridgeClient(workspaceConfig);
+    const publicKey = await workspaceBridge.approvalPublicKey();
+    process.env.QX_PROJECT_REPAIR_APPROVAL_PUBLIC_KEY = publicKey;
+    approvalHost = packet => workspaceBridge.requestApproval({
+      project: packet.project,
+      proposal: packet.proposal,
+      changes: packet.changes,
+      serializedChallenge: packet.serializedChallenge
+    });
+  } catch {
+    // Keep repair execution disabled when the Android signer is unavailable.
+    delete process.env.QX_PROJECT_REPAIR_APPROVAL_PUBLIC_KEY;
+  }
+}
+
 const coreServer = createQXMCPServer({
-  providers: [createTermuxProjectProvider({ registryRoot })]
+  providers: [createTermuxProjectProvider({ registryRoot })],
+  approvalHost
 });
 const server = withQXWorkspaceTools(coreServer, workspaceConfig);
 
