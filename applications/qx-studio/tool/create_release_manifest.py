@@ -47,6 +47,7 @@ def create_manifest(args: argparse.Namespace) -> dict:
         "buildToolchain": {
             "flutter": args.flutter_version,
             "java": args.java_version,
+            "androidBuildTools": args.android_build_tools_version,
         },
         "artifacts": artifacts,
     }
@@ -63,6 +64,7 @@ def main() -> int:
     parser.add_argument("--version-code", required=True)
     parser.add_argument("--flutter-version", required=True)
     parser.add_argument("--java-version", required=True)
+    parser.add_argument("--android-build-tools-version", required=True)
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
     manifest = create_manifest(args)
