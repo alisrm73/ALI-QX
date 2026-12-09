@@ -84,6 +84,88 @@ test("creates a deterministic package only after files and required tests are ve
   assert.equal(assertProjectDeliveryPackage(project, plan, testReport, result.package), result.package);
 });
 
+test("keeps Web and Android APK as distinct versioned artifacts with file-level provenance", async t => {
+  const { project, plan, workspace, files } = await fixture(t);
+  const apkPath = "dist/app.apk";
+  const apkBytes = Buffer.from("APK-BYTES-FIXTURE", "utf8");
+  await writeProjectFile(workspace, {
+    project, expectedProjectDigest: project.digest, relativePath: apkPath,
+    content: apkBytes,
+    permission: {
+      operation: "write", relativePath: apkPath,
+      approvedProjectDigest: project.digest, mode: "create"
+    }
+  });
+  const testReport = await runProjectTestSuite(project, plan, {
+    expectedProjectDigest: project.digest,
+    fileDigests: {
+      ...Object.fromEntries(Object.entries(files).map(([name, content]) => [name, sha(content)])),
+      [apkPath]: sha(apkBytes)
+    },
+    testCases: [{
+      id: "project.artifact-smoke", level: "project", title: "Artifact smoke test",
+      required: true, artifactIds: ["web-site", "android-apk"]
+    }],
+    executeTest: async () => ({ status: "passed", summary: "Artifacts verified" })
+  });
+  const result = await createProjectDeliveryPackage(workspace, project, plan, testReport, {
+    expectedProjectDigest: project.digest,
+    deliverables: [
+      { path: "dist/index.html", required: true, artifactId: "web-site" },
+      { path: "dist/app.js", required: true, artifactId: "web-site" },
+      { path: apkPath, required: true, artifactId: "android-apk" }
+    ],
+    artifacts: [
+      {
+        id: "web-site", type: "web", version: "web-v1",
+        sourceDigest: project.digest, files: ["dist/index.html", "dist/app.js"]
+      },
+      {
+        id: "android-apk", type: "android-apk", version: "qxv1-android-demo",
+        sourceDigest: project.digest, files: [apkPath]
+      }
+    ]
+  });
+  assert.equal(result.report.status, "ready");
+  assert.equal(result.package.schemaVersion, "1.1.0");
+  assert.deepEqual(result.package.artifacts.map(item => [item.id, item.type, item.version]), [
+    ["android-apk", "android-apk", "qxv1-android-demo"],
+    ["web-site", "web", "web-v1"]
+  ]);
+  assert.equal(result.package.files.find(file => file.path === apkPath).artifactId, "android-apk");
+  assert.equal(result.package.files.find(file => file.path === "dist/index.html").artifactId, "web-site");
+  assert.equal(assertProjectDeliveryPackage(project, plan, testReport, result.package), result.package);
+
+  const mixed = {
+    ...result.package,
+    files: result.package.files.map(file => file.path === apkPath
+      ? { ...file, artifactId: "web-site" } : file)
+  };
+  await assert.rejects(async () =>
+    assertProjectDeliveryPackage(project, plan, testReport, mixed),
+  { code: "QX_DELIVERY_PACKAGE_INVALID" });
+});
+
+test("rejects incomplete or conflicting artifact provenance", async t => {
+  const { project, plan, workspace, testReport } = await fixture(t);
+  await assert.rejects(createProjectDeliveryPackage(workspace, project, plan, testReport, {
+    expectedProjectDigest: project.digest,
+    deliverables: [{ path: "dist/index.html", required: true, artifactId: "android-apk" }],
+    artifacts: [{
+      id: "web-site", type: "web", version: "1",
+      sourceDigest: project.digest, files: ["dist/index.html"]
+    }]
+  }), { code: "QX_DELIVERY_ARTIFACT_INVALID" });
+  await assert.rejects(createProjectDeliveryPackage(workspace, project, plan, testReport, {
+    expectedProjectDigest: project.digest,
+    deliverables: [{ path: "dist/index.html", required: true }],
+    artifacts: [{
+      id: "web-site", type: "web", version: "1",
+      sourceDigest: "sha256:bad", files: ["dist/index.html"]
+    }]
+  }), { code: "QX_DELIVERY_ARTIFACT_INVALID" });
+});
+
 test("blocks delivery when a required file is missing but permits missing optional files", async t => {
   const { project, plan, workspace, testReport } = await fixture(t);
   const blocked = await createProjectDeliveryPackage(workspace, project, plan, testReport, {
