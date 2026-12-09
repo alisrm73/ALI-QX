@@ -106,6 +106,12 @@ test("private Streamable HTTP serves OAuth metadata, challenges unauthenticated 
   assert.match(challengeResponse.headers.get("www-authenticate"), new RegExp(String(address.port)));
 
   const token = await accessToken();
+  const discoverResponse = await postMcp(baseUrl, token, {
+    jsonrpc: "2.0", id: 0, method: "server/discover",
+    params: { _meta: requestMeta() }
+  });
+  assert.equal(discoverResponse.status, 200, await discoverResponse.text());
+
   const listResponse = await postMcp(baseUrl, token, {
     jsonrpc: "2.0", id: 1, method: "tools/list",
     params: { _meta: requestMeta() }
