@@ -4,11 +4,16 @@
   "private": true,
   "type": "module",
   "description": "Optional-environment MCP bridge for existing QX Core project APIs",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "exports": "./src/index.js",
   "scripts": {
     "start": "node src/stdio.js",
     "audit:verify": "node scripts/verify-audit-log.mjs",
     "test": "node --test"
+  },
+  "dependencies": {
+    "jose": "6.3.1"
   }
 }
