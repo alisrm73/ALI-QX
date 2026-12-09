@@ -122,3 +122,23 @@ The owner has approved the private-tunnel architecture but has not yet supplied/
 - Target product path: ChatGPT Business/Enterprise/Edu connector or separate Responses API client.
 
 No relay was provisioned, no SSH key generated, no tunnel created, and no credentials were accessed while producing this design.
+
+
+## 9. Local implementation CI evidence
+
+At source head dafe54bfca6f601f2cba497f7353f74b9f2d05c5:
+- Private HTTP OAuth metadata/challenge, server discovery, tool listing, and allowlisted tool call tests passed.
+- Invalid remote tool access and non-loopback bind attempts were rejected.
+- Private HTTP cancellation and request-deadline tests passed.
+- SSH reverse-forward script syntax check passed.
+- Relay tunnel-client environment validation tests passed.
+- MCP package: 66/66 passed, 0 failed.
+- Independent custom STDIO client: PASS.
+- Durable audit verification: valid=true, sequence=2, bytes=891.
+- QX Core: 690/690 passed.
+
+These are local adapter/launcher tests. The official tunnel-client has not yet been run against an actual relay, no SSH host has been selected, and no real OIDC issuer has been configured. Therefore the private tunnel remains NOT CONNECTED / NOT END-TO-END VERIFIED.
+
+## 10. Current product integration limitation
+
+The current ChatGPT Help Center lists custom MCP connections for Business and Enterprise/Edu workspaces on web. A private tunnel and local server can be built independently, but the ChatGPT UI connector cannot be claimed available unless the target workspace exposes the custom MCP/Tunnel controls. The Responses API is a separate integration path and uses API platform credentials/billing.
