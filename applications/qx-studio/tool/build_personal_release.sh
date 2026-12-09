@@ -130,25 +130,11 @@ if [[ ! -s "$APK_PATH" ]]; then
   exit 2
 fi
 
-VERIFY_LOG="$(mktemp "${TMPDIR:-/tmp}/qx-apk-verify.XXXXXX")"
-trap 'rm -f "$VERIFY_LOG"' EXIT
-"$APKSIGNER" verify --verbose --print-certs "$APK_PATH" >"$VERIFY_LOG" 2>&1 || {
-  cat "$VERIFY_LOG" >&2
-  echo "ERROR: APK signature verification failed." >&2
-  exit 2
-}
-CERT_SHA256="$(sed -nE 's/.*certificate SHA-256 digest: *([0-9A-Fa-f: ]+).*/\1/p' "$VERIFY_LOG" | head -n 1 | tr -d ' :' | tr '[:lower:]' '[:upper:]')"
-if [[ ! "$CERT_SHA256" =~ ^[0-9A-F]{64}$ ]]; then
-  echo "ERROR: Could not read the APK signing certificate fingerprint." >&2
-  cat "$VERIFY_LOG" >&2
-  exit 2
-fi
-
 VERSION="$(python3 - <<'PY'
 import re
 from pathlib import Path
 text = Path("pubspec.yaml").read_text(encoding="utf-8")
-match = re.search(r"^version:\s*([^\s]+)", text, re.MULTILINE)
+match = re.search(r"^version:\\s*([^\\s]+)", text, re.MULTILINE)
 if not match:
     raise SystemExit("ERROR: pubspec.yaml version is missing.")
 print(match.group(1))
@@ -156,12 +142,38 @@ PY
 )"
 
 DELIVERY_DIR="${QX_PERSONAL_RELEASE_DIR:-$HOME/ALI-QX-Delivery}"
+if [[ -L "$DELIVERY_DIR" ]]; then
+  echo "ERROR: Personal release output directory must not be a symbolic link." >&2
+  exit 2
+fi
 mkdir -p "$DELIVERY_DIR"
 chmod 700 "$DELIVERY_DIR"
 APK_NAME="QX-Studio-${VERSION}-personal.apk"
-cp "$APK_PATH" "$DELIVERY_DIR/$APK_NAME"
-chmod 600 "$DELIVERY_DIR/$APK_NAME"
-APK_SHA256="$(sha256sum "$DELIVERY_DIR/$APK_NAME" | awk '{print $1}')"
+DELIVERED_APK="$DELIVERY_DIR/$APK_NAME"
+cp "$APK_PATH" "$DELIVERED_APK"
+chmod 600 "$DELIVERED_APK"
+
+VERIFY_LOG="$(mktemp "${TMPDIR:-/tmp}/qx-apk-verify.XXXXXX")"
+trap 'rm -f "$VERIFY_LOG"' EXIT
+"$APKSIGNER" verify --verbose --print-certs "$DELIVERED_APK" >"$VERIFY_LOG" 2>&1 || {
+  cat "$VERIFY_LOG" >&2
+  echo "ERROR: Delivered APK signature verification failed." >&2
+  exit 2
+}
+CERT_SHA256="$(sed -nE 's/.*certificate SHA-256 digest: *([0-9A-Fa-f: ]+).*/\\1/p' "$VERIFY_LOG" | head -n 1 | tr -d ' :' | tr '[:lower:]' '[:upper:]')"
+if [[ ! "$CERT_SHA256" =~ ^[0-9A-F]{64}$ ]]; then
+  echo "ERROR: Could not read the delivered APK signing certificate fingerprint." >&2
+  cat "$VERIFY_LOG" >&2
+  exit 2
+fi
+
+(
+  cd "$DELIVERY_DIR"
+  sha256sum "$APK_NAME" > "$APK_NAME.sha256"
+  sha256sum --check "$APK_NAME.sha256"
+)
+chmod 600 "$DELIVERED_APK.sha256"
+APK_SHA256="$(awk '{print $1}' "$DELIVERED_APK.sha256")"
 
 cat > "$DELIVERY_DIR/release-info.txt" <<EOF
 Product: QX Studio
@@ -172,9 +184,9 @@ APK SHA-256: $APK_SHA256
 Signing certificate SHA-256: $CERT_SHA256
 Automatic Android backup: disabled
 APK signature verification: PASSED
+SHA-256 read-back verification: PASSED
 EOF
 chmod 600 "$DELIVERY_DIR/release-info.txt"
-
 unset QX_ANDROID_STORE_PASSWORD QX_ANDROID_KEY_PASSWORD
 echo "PERSONAL APK SIGNING AND VERIFICATION: PASSED"
 echo "APK: $DELIVERY_DIR/$APK_NAME"
