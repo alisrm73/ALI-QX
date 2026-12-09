@@ -60,6 +60,15 @@ jobs:
       - name: Resolve packages
         run: flutter pub get
 
+      - name: Preserve resolved Flutter lockfile for owner review
+        if: hashFiles('applications/qx-studio/pubspec.lock') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: qx-studio-pubspec-lock-bootstrap
+          path: applications/qx-studio/pubspec.lock
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Test release engineering helpers
         run: python3 -m unittest discover -s tool -p 'test_*.py' -v
 
