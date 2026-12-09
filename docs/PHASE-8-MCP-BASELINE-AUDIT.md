@@ -114,7 +114,7 @@ qx_workspace_project_list, qx_workspace_entries, qx_workspace_read, qx_workspace
 - لا تُسجل arguments أو محتويات الملفات أو الأسرار. ويُعرّف actor باسم stdio-client فقط، ولا يدّعي إثبات هوية بشرية.
 - أضيفت اختبارات تغطي حد التزامن، وحد المعدل، وعدم تسريب معاملات الطلب إلى سجل التدقيق.
 
-**حالة التحقق:** أُنشئت الاختبارات على الفرع، لكن لم تُعلن PASS قبل نتائج CI الفعلية. لا تزال مهلة/إلغاء العمليات الجارية غير مكتملة؛ فالنقل لا يمرر AbortSignal إلى الأدوات أو موفّرات البيئة. كما أن سجل STDERR الافتراضي ليس مخزناً دائماً أو tamper-evident ما لم يوفّر المضيف ذلك.
+**حالة التحقق:** أُنشئت الاختبارات على الفرع، لكن لم تُعلن PASS قبل نتائج CI الفعلية. أضيف تمرير AbortSignal إلى qx_smart_test فقط عبر إشعار notifications/cancelled؛ ويستطيع QX smart-test runner إبلاغ executor بالإلغاء تعاونياً. لا يشمل ذلك بقية الأدوات أو عمليات الموفّرات أو مضيف الموافقة، ولا يمكن إنهاء executor يتجاهل الإشارة قسرياً. كما أن سجل STDERR الافتراضي ليس مخزناً دائماً أو tamper-evident ما لم يوفّر المضيف ذلك.
 
 ### تحديث تصنيف الفجوات
 
@@ -123,7 +123,7 @@ qx_workspace_project_list, qx_workspace_entries, qx_workspace_read, qx_workspace
 | حد تزامن موحد على نقل STDIO | IMPLEMENTED — TEST PENDING |
 | حد معدل استدعاء على نقل STDIO | IMPLEMENTED — TEST PENDING |
 | أحداث تدقيق metadata-only | IMPLEMENTED — TEST PENDING؛ الحفظ الدائم مسؤولية المضيف |
-| إلغاء العمليات الجارية | OPEN — NOT IMPLEMENTED |
+| إلغاء العمليات الجارية | PARTIAL — qx_smart_test فقط؛ بقية الأدوات والموفّرات OPEN |
 | مهلة شاملة لكل الموفّرات والأدوات | OPEN — NOT VERIFIED |
 | هوية بشرية موثقة للفاعل | OPEN — غير متاحة من STDIO الحالي |
 | Android ميداني / عميل ChatGPT / موفّر ثالث | OPEN — لم تتغير |
