@@ -68,3 +68,16 @@ A stronger anti-rollback guarantee requires an independent trust anchor, such as
 ## 6. Status boundaries
 
 This record describes code added in the W2 branch. It does not claim that CI passed until a workflow run for the exact source SHA completes. It does not close W3 identity, W4 general cancellation, W5 device field validation, W1 live tunnel operation, or W6 release engineering.
+
+
+## 7. CI evidence update — source head `abd0b0a8e15a482129c2b57c27dd6de0e36ce42f`
+
+- MCP package workflow run `48417797387`: **46/46 PASS**, zero failures, zero skipped.
+- Independent custom STDIO client smoke: PASS — `server/discover`, 13-tool listing, and `qx_environment_list`.
+- The new CI verification step ran `npm run audit:verify` after the independent client session and returned:
+  `{"valid":true,"empty":false,"sequence":2,"bytes":891}`.
+  The two records correspond to the required start and finish audit events for the smoke tool call.
+- QX phase 3 QIR and phase 4 VM workflows: success on this source head.
+- Browser and Flutter workflows were still in progress when this evidence note was prepared; their status is not inferred here.
+
+The subsequent lock-race fix is included in source head `abd0b0a8...`; this run is the validation for that fix. The branch has not been merged.
