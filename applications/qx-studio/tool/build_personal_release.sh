@@ -160,7 +160,7 @@ trap 'rm -f "$VERIFY_LOG"' EXIT
   echo "ERROR: Delivered APK signature verification failed." >&2
   exit 2
 }
-CERT_SHA256="$(sed -nE 's/.*certificate SHA-256 digest: *([0-9A-Fa-f: ]+).*/\\1/p' "$VERIFY_LOG" | head -n 1 | tr -d ' :' | tr '[:lower:]' '[:upper:]')"
+CERT_SHA256="$(sed -nE 's/.*certificate SHA-256 digest: *([0-9A-Fa-f: ]+).*/\1/p' "$VERIFY_LOG" | head -n 1 | tr -d ' :' | tr '[:lower:]' '[:upper:]')"
 if [[ ! "$CERT_SHA256" =~ ^[0-9A-F]{64}$ ]]; then
   echo "ERROR: Could not read the delivered APK signing certificate fingerprint." >&2
   cat "$VERIFY_LOG" >&2
