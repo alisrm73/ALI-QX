@@ -214,3 +214,8 @@ npm test
 **الإلغاء الجزئي:** يدعم نقل STDIO إشعار MCP باسم notifications/cancelled لطلبات qx_smart_test فقط، ويمرر AbortSignal إلى QX smart-test runner ثم إلى منفذ الاختبار. يستطيع المنفذ التوقف تعاونياً؛ لا يمكن إجباره على الإنهاء إذا تجاهل الإشارة. بقية الأدوات وعمليات الموفّرات ومضيف الموافقة غير قابلة للإلغاء عبر النقل حالياً، ولا توجد مهلة شاملة لكل العمليات. لا تعتبر حدود التزامن ومعدل الاستدعاء بديلاً عن الإلغاء أو المهلة الشاملة.
 
 أضيفت اختبارات مباشرة لرفض التزامن الزائد، وحد المعدل، والتحقق من أن سجل التدقيق لا يحتوي معاملات الطلب، وإلغاء qx_smart_test عبر notifications/cancelled. تبقى هذه الاختبارات **NOT RUN** حتى اكتمال تشغيل CI على فرع التغيير.
+
+
+### STDIO request identifier and limit scope
+
+The transport rejects empty string request IDs and duplicate IDs while an earlier request with that ID is still active. Rate-limit and concurrency counters are scoped to one transport instance; the standard launcher creates one instance per process. They are not shared across multiple independently constructed transport instances.
