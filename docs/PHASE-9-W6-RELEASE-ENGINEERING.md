@@ -15,9 +15,21 @@ The initial release candidate contains:
 - SHA-256 checksum list and a detached Cosign signature over that list.
 - Android APK/AAB signing-verification transcripts and the Cosign public key.
 
-The workflow supports **GitHub Releases as a draft-only repository distribution channel**. Because this repository is private, published GitHub Release assets are not a public anonymous download channel; access remains subject to repository permissions. It does not publish to Google Play, another app store, an external download host, or a public website. A GitHub draft release remains unpublished until the owner explicitly publishes it in GitHub.
+The repository is currently **public**. Source code is therefore visible to everyone. The GitHub Actions workflow can create a draft release only; published releases and their assets are publicly viewable. No public release will be created or published for the personal-use target. GitHub documents that draft releases are listed only to users with push access, while published releases are public.
 
 The AAB is a prepared store-upload artifact only. Google Play registration, Play App Signing enrollment, listing metadata, policy declarations, internal testing track, staged rollout, and Play Console upload remain outside the implemented workflow.
+
+## 1.1 Personal-use release path (default)
+
+The owner has clarified that QX Studio is for one user only. The recommended path is a **locally signed APK installed manually on the owner's Android device**, not Google Play or a public GitHub release.
+
+- One-command entrypoint: \`tool/build_personal_release.sh\`.
+- It creates a persistent PKCS#12 Android signing key once, outside the repository, under \`$HOME/.config/qx-studio/release-signing\` (or \`$XDG_CONFIG_HOME\`).
+- A random keystore password is generated automatically and stored in a mode-0600 file inside a mode-0700 directory. It is not printed, not committed, not uploaded, and not requested from the owner.
+- This is a build-time signing credential, **not an app login password**. The app has no user login, OTP, or password gate.
+- The same local key is reused for later APK updates. Do not delete the signing directory; losing the key prevents an in-place update signed with the same identity.
+- Output is a signed APK plus SHA-256 and certificate fingerprint under \`$HOME/ALI-QX-Delivery\`.
+- This personal path does not use GitHub Actions secrets, Cosign, AAB, Play Console, or public publication. The existing GitHub Actions release workflow remains an optional advanced path for a future externally distributed release and is not needed for personal installation.
 
 ## 2. Implemented release pipeline
 
@@ -76,13 +88,13 @@ Instead, the candidate pipeline signs its release checksum manifest with an owne
 | Item | Status | Reason |
 |---|---|---|
 | Flutter dependency lockfile | **PASS** | CI generated and committed the lockfile from the current \`pubspec.yaml\`; \`flutter pub get --enforce-lockfile\` passed in run \`48427037731\`. |
-| Android signing identity | **NOT CONFIGURED** | No owner-provided keystore, alias, passwords, or verified certificate fingerprint. |
-| Cosign release signature | **NOT CONFIGURED** | No owner-controlled Cosign keypair/public-key variable or passphrase configured. |
-| Signed APK/AAB build | **NOT RUN** | Requires the lockfile and owner-managed signing configuration. |
-| SBOM and release manifest | **NOT RUN** | Generated only after dependency resolution and a successful signed build. SBOM completeness for Gradle/Maven transitive dependencies remains to be validated. |
-| GitHub Release draft | **NOT RUN** | Requires successful signed bundle, explicit dispatch input, and release gate variable. |
-| Public GitHub publication | **NOT AVAILABLE THROUGH THIS PRIVATE REPOSITORY** | GitHub Releases in a private repository are permission-restricted; a public distribution target must be selected and configured separately. |
-| Google Play publishing | **NOT IMPLEMENTED / NOT RUN** | No Play Console account, app registration, signing enrollment, listing, or rollout configuration. |
+| Personal Android signing key | **LOCAL PATH READY — OWNER KEY NOT CREATED** | The helper generates and verifies a persistent key locally; CI tests used temporary test keys only. No owner key or production APK has been created. |
+| Personal signed APK | **NOT RUN** | Run \`tool/build_personal_release.sh\` on the owner's Termux checkout to build and verify the actual APK. |
+| Cosign release signature | **NOT USED FOR PERSONAL APK** | Applies only to the optional GitHub Actions external-release path. |
+| SBOM and release manifest | **NOT RUN** | Belongs to the optional GitHub Actions release bundle; Gradle/Maven dependency catalog coverage still needs review. |
+| GitHub Release draft | **NOT RUN / NOT REQUIRED** | No draft has been created. Personal installation uses the local APK output. |
+| Public GitHub publication | **NOT PLANNED** | Repository is public; publishing a release would make it available to everyone. No publication is authorized. |
+| Google Play publishing | **OUT OF SCOPE FOR PERSONAL INSTALL** | No Play Console or store upload is required for a manually installed APK. |
 | Post-publication read-back | **NOT RUN** | No release has been published. |
 | Rollback/revocation rehearsal | **NOT RUN** | Requires a release identity and distribution channel. |
 
@@ -116,7 +128,7 @@ W6 is **not closed** by adding this workflow. It can move to:
 - **DRAFT DISTRIBUTION VERIFIED** only after a GitHub draft is created and its assets are read back.
 - **PUBLISHED DISTRIBUTION VERIFIED** only after the owner publishes the selected channel and the downloaded artifacts pass independent verification.
 
-No key generation, signing, release creation, public publication, store upload, or account setting change was performed by this branch implementation.
+No persistent owner signing key has been generated and no production APK has been signed. CI tests create disposable temporary test keys only. No release, public publication, store upload, or account setting change was performed.
 
 
 ## 9. Independent verification commands
