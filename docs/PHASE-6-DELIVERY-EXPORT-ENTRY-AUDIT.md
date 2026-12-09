@@ -99,7 +99,7 @@ The exporter returned `status: exported` for:
 
 Detailed evidence and all associated report digests are recorded in `docs/PHASE-6-REAL-WEB-EXPORT-VERIFICATION.md`.
 
-**Updated gap decision:** PH6-GAP-02 is closed for both demonstrated real-destination paths: Web and Android/APK. The Android/APK export evidence is recorded in `docs/PHASE-6-REAL-ANDROID-APK-EXPORT-VERIFICATION.md`. Phase 6 overall remains **IN PROGRESS** pending the remaining acceptance-matrix review, focused/full repository test execution, and any other applicable exit-gate checks.
+**Interim gap decision at the time this section was first recorded:** PH6-GAP-02 was closed for both demonstrated real-destination paths: Web and Android/APK. The remaining acceptance-matrix and test gates were still open at that point. They were subsequently completed; see Section 9 for the final Phase 6 closure record.
 
 
 ## 8. Real Android/APK export verification — 2026-12-09
