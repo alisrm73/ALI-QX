@@ -254,7 +254,8 @@ At source head `dafe54bfca6f601f2cba497f7353f74b9f2d05c5`:
 - Durable audit verification: valid=true, sequence=2, bytes=891.
 - QX Core: 690/690 passed.
 - Group 6, Phase 6 Core, Phase 4 VM, and Phase 3 QIR workflows: success.
-- Browser and Flutter checks were still in progress when this update was authored; consult the exact PR-head check status before upgrading the aggregate validation claim.
+- Browser validation: success.
+- Flutter: analyze completed and 97 tests passed; two deprecation info notices remain (not failures).
 
 Later commits after this tested source head are package-script/documentation-only. The consolidated PR remains Draft and unmerged.
 
