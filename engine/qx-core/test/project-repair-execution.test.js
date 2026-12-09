@@ -511,8 +511,8 @@ test("stops between file writes after cooperative cancellation and reports parti
   const signal = {
     get aborted() {
       reads += 1;
-      // The executor validates the signal once before entering the write loop.
-      return reads >= 3;
+      // Keep the signal active through the first workspace write; cancel before the next file.
+      return reads >= 8;
     }
   };
 
