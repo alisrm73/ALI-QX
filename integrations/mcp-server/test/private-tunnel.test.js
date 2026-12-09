@@ -10,6 +10,7 @@ import {
   PRIVATE_TUNNEL_TOOL_ALLOWLIST
 } from "../src/private-tunnel-stdio.js";
 import {
+  buildPrivateMcpCommand,
   buildPrivateTunnelEnvironment,
   privateTunnelArgs
 } from "../scripts/private-mcp-tunnel.mjs";
@@ -68,6 +69,9 @@ test("private tunnel environment validates identifiers and keeps runtime key out
     CONTROL_PLANE_API_KEY: secret,
     OPENAI_API_KEY: "unrelated-key",
     OPENAI_ADMIN_KEY: "admin-key",
+    GITHUB_TOKEN: "unrelated-github-secret",
+    PATH: "/usr/bin",
+    HOME: "/tmp/test-home",
     MCP_SERVER_URL: "https://must-not-be-used.invalid"
   }, {
     nodeExecutable: "/data/data/com.termux/files/usr/bin/node",
@@ -79,6 +83,12 @@ test("private tunnel environment validates identifiers and keeps runtime key out
   assert.equal("OPENAI_API_KEY" in env, false);
   assert.equal("OPENAI_ADMIN_KEY" in env, false);
   assert.equal("MCP_SERVER_URL" in env, false);
+  assert.equal("GITHUB_TOKEN" in env, false);
+  assert.equal(env.PATH, "/usr/bin");
+  assert.match(env.MCP_COMMAND, /unset CONTROL_PLANE_API_KEY/);
+  assert.match(env.MCP_COMMAND, /OPENAI_ADMIN_KEY/);
+  assert.equal(env.MCP_COMMAND.includes(secret), false);
+  assert.equal(buildPrivateMcpCommand("/node", "/entry.js").includes(secret), false);
   assert.deepEqual(privateTunnelArgs("run"), ["run"]);
   assert.equal(privateTunnelArgs("run").includes(secret), false);
   assert.throws(() => buildPrivateTunnelEnvironment({
