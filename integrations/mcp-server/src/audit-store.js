@@ -128,41 +128,42 @@ async function assertRegularFile(path, code) {
 }
 
 async function loadOrCreateKey(directory) {
-  const keyPath = join(directory, KEY_FILE);
-  const logExists = await pathExists(join(directory, LOG_FILE));
-  const headExists = await pathExists(join(directory, HEAD_FILE));
-
-  if (await pathExists(keyPath)) {
-    await assertRegularFile(keyPath, "QX_AUDIT_KEY_UNSAFE");
-    await chmod(keyPath, 0o600);
-    const key = await readFile(keyPath);
-    if (key.length !== KEY_BYTES) {
-      fail("QX_AUDIT_KEY_INVALID", "Audit key has an invalid length; refusing to rotate it automatically");
-    }
-    return key;
-  }
-
-  if (logExists || headExists) {
-    fail("QX_AUDIT_KEY_MISSING", "Audit key is missing while audit history exists; refusing to create a replacement key");
-  }
-
-  const key = randomBytes(KEY_BYTES);
-  let handle;
+  const release = await acquireLock(directory);
   try {
-    handle = await open(
+    const keyPath = join(directory, KEY_FILE);
+    const logExists = await pathExists(join(directory, LOG_FILE));
+    const headExists = await pathExists(join(directory, HEAD_FILE));
+
+    if (await pathExists(keyPath)) {
+      await assertRegularFile(keyPath, "QX_AUDIT_KEY_UNSAFE");
+      await chmod(keyPath, 0o600);
+      const key = await readFile(keyPath);
+      if (key.length !== KEY_BYTES) {
+        fail("QX_AUDIT_KEY_INVALID", "Audit key has an invalid length; refusing to rotate it automatically");
+      }
+      return key;
+    }
+
+    if (logExists || headExists) {
+      fail("QX_AUDIT_KEY_MISSING", "Audit key is missing while audit history exists; refusing to create a replacement key");
+    }
+
+    const key = randomBytes(KEY_BYTES);
+    const handle = await open(
       keyPath,
       fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL | NOFOLLOW,
       0o600
     );
-    await handle.writeFile(key);
-    await handle.sync();
-  } catch (error) {
-    if (error?.code !== "EEXIST") throw error;
-    return loadOrCreateKey(directory);
+    try {
+      await handle.writeFile(key);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    return key;
   } finally {
-    await handle?.close();
+    await release();
   }
-  return key;
 }
 
 function parseJsonLine(line, lineNumber) {
@@ -306,17 +307,20 @@ async function acquireLock(directory) {
 
   while (Date.now() - startedAt < LOCK_WAIT_MS) {
     let handle;
+    let createdLock = false;
     try {
       handle = await open(
         lockPath,
         fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL | NOFOLLOW,
         0o600
       );
+      createdLock = true;
       await handle.writeFile(JSON.stringify({ pid: process.pid, createdAt: Date.now() }), "utf8");
       await handle.sync();
       const lockStat = await handle.stat();
       return async () => {
-        await handle.close();
+        let closeError = null;
+        try { await handle.close(); } catch (error) { closeError = error; }
         try {
           const current = await lstat(lockPath);
           if (current.dev === lockStat.dev && current.ino === lockStat.ino) {
@@ -325,9 +329,15 @@ async function acquireLock(directory) {
         } catch (error) {
           if (error?.code !== "ENOENT") throw error;
         }
+        if (closeError) throw closeError;
       };
     } catch (error) {
       await handle?.close();
+      if (createdLock) {
+        await unlink(lockPath).catch(unlinkError => {
+          if (unlinkError?.code !== "ENOENT") throw unlinkError;
+        });
+      }
       if (error?.code !== "EEXIST") throw error;
       const info = await assertRegularFile(lockPath, "QX_AUDIT_LOCK_UNSAFE");
       let lock;
