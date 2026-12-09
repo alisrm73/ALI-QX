@@ -5,6 +5,7 @@ const MAX_MESSAGE_BYTES = 2 * 1024 * 1024;
 const DEFAULT_MAX_CONCURRENT_REQUESTS = 8;
 const DEFAULT_MAX_REQUESTS_PER_WINDOW = 60;
 const DEFAULT_RATE_WINDOW_MS = 60_000;
+const DEFAULT_MAX_TOOL_EXECUTION_MS = 120_000;
 
 function writeMessage(output, message) {
   output.write(JSON.stringify(message) + "\n");
@@ -72,6 +73,7 @@ export function createQXStdioTransport(server, {
   maxRequestsPerWindow = DEFAULT_MAX_REQUESTS_PER_WINDOW,
   rateWindowMs = DEFAULT_RATE_WINDOW_MS,
   clock = () => Date.now(),
+  maxToolExecutionMs = DEFAULT_MAX_TOOL_EXECUTION_MS,
   requireAudit = false
 } = {}) {
   if (!server || typeof server.callTool !== "function" ||
@@ -86,6 +88,7 @@ export function createQXStdioTransport(server, {
   boundedOption(maxConcurrentRequests, "maxConcurrentRequests", 1, 64);
   boundedOption(maxRequestsPerWindow, "maxRequestsPerWindow", 1, 10000);
   boundedOption(rateWindowMs, "rateWindowMs", 1000, 3600000);
+  boundedOption(maxToolExecutionMs, "maxToolExecutionMs", 100, 300000);
 
   const serverInfo = { name: server.name, version: server.version };
   let activeRequests = 0;
@@ -164,22 +167,13 @@ export function createQXStdioTransport(server, {
       if (message.method === "notifications/cancelled") {
         const requestId = message.params?.requestId;
         const active = activeRequestsById.get(requestId);
-        if (active?.cancellable) {
-          active.controller.abort(
-            typeof message.params?.reason === "string"
-              ? new Error(message.params.reason.slice(0, 500))
-              : undefined
-          );
-        } else if (active) {
-          await auditRecord(onAudit, onError, {
-            timestamp: new Date(clock()).toISOString(),
-            actor: "stdio-client",
-            requestId,
-            method: "notifications/cancelled",
-            toolName: active.toolName,
-            outcome: "not_cancellable",
-            errorCode: "QX_MCP_OPERATION_NOT_CANCELLABLE"
-          });
+        if (active && !active.controller.signal.aborted) {
+          active.controller.abort(Object.assign(
+            new Error(typeof message.params?.reason === "string"
+              ? message.params.reason.slice(0, 500)
+              : "MCP client requested cancellation"),
+            { code: "QX_MCP_REQUEST_CANCELLED" }
+          ));
         }
       }
       return;
@@ -270,21 +264,40 @@ export function createQXStdioTransport(server, {
 
         activeRequests += 1;
         const controller = new AbortController();
+        const controller = new AbortController();
+        const deadlineTimer = setTimeout(() => {
+          if (!controller.signal.aborted) {
+            controller.abort(Object.assign(
+              new Error("MCP tool request exceeded its configured execution deadline"),
+              { code: "QX_MCP_REQUEST_DEADLINE_EXCEEDED" }
+            ));
+          }
+        }, maxToolExecutionMs);
         activeRequestsById.set(id, {
           controller,
           toolName: name,
-          cancellable: name === "qx_smart_test"
+          deadlineAt: startedAt + maxToolExecutionMs
         });
         try {
           const toolResult = await server.callTool(name, rawArgs, {
-            signal: name === "qx_smart_test" ? controller.signal : undefined,
-            requestId: id
+            signal: controller.signal,
+            requestId: id,
+            deadlineAt: startedAt + maxToolExecutionMs
           });
           const isError = toolResult?.isError === true;
+          const abortCode = controller.signal.reason?.code;
+          const toolCode = toolResult?.structuredContent?.code;
+          const toolCancelled = toolResult?.structuredContent?.status === "cancelled" ||
+            toolCode === "QX_MCP_REQUEST_CANCELLED";
+          const outcome = abortCode === "QX_MCP_REQUEST_DEADLINE_EXCEEDED"
+            ? "deadline_exceeded"
+            : toolCancelled ? "cancelled"
+              : controller.signal.aborted ? "completed_after_abort"
+                : isError ? "tool_error" : "success";
           const audited = await auditToolCall({
             id, name, args, requestBytes, startedAt,
-            outcome: toolResult?.structuredContent?.status === "cancelled" ? "cancelled" : isError ? "tool_error" : "success",
-            errorCode: isError ? "QX_MCP_TOOL_ERROR" : null
+            outcome,
+            errorCode: abortCode ?? (isError ? toolCode ?? "QX_MCP_TOOL_ERROR" : null)
           });
           if (!audited) {
             writeMessage(output, auditFailureResponse(id, "finish"));
@@ -311,6 +324,7 @@ export function createQXStdioTransport(server, {
           }
           throw error;
         } finally {
+          clearTimeout(deadlineTimer);
           activeRequestsById.delete(id);
           activeRequests -= 1;
         }
