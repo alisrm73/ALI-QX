@@ -390,6 +390,8 @@ export function createQXStreamableHttpServer({
     const mcpServer = new McpServer({
       name: server.name ?? "ALI-QX",
       version: server.version ?? "1.0.0"
+    }, {
+      supportedProtocolVersions: ["2026-07-28"]
     });
 
     for (const tool of server.listTools().filter(item => allowed.has(item.name))) {
