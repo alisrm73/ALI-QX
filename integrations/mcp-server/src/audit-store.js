@@ -67,11 +67,15 @@ function normalizeAuditPayload(record) {
   const requestBytes = Number.isSafeInteger(record.requestBytes) && record.requestBytes >= 0
     ? Math.min(record.requestBytes, MAX_LOG_BYTES)
     : null;
+  const verifiedHuman = record.identityStatus === "verified_human";
+  if (verifiedHuman && (typeof record.actor !== "string" || record.actor.length === 0 || record.actor.length > 256)) {
+    fail("QX_AUDIT_ACTOR_INVALID", "Verified human audit events require a bounded authenticated actor identifier");
+  }
 
   return Object.freeze({
     timestamp: normalizeText(record.timestamp, 40, new Date().toISOString()),
-    actor: normalizeText(record.actor, 128, "stdio-client"),
-    identityStatus: "unverified",
+    actor: normalizeText(record.actor, 256, "stdio-client"),
+    identityStatus: verifiedHuman ? "verified_human" : "unverified",
     requestId,
     method: normalizeText(record.method, 80),
     toolName: normalizeText(record.toolName, 120),
