@@ -129,3 +129,12 @@ jarsigner -verify QX-Studio-vX.Y.Z.aab
 ```
 
 The Cosign public key shipped in the same bundle is convenient for verification but is not, by itself, a trust anchor. Compare its fingerprint with the owner's independently distributed trusted fingerprint before relying on the signature.
+
+
+## 10. Branch CI evidence
+
+At source commit `770f95e8f3059260ed6add57aacffe8809d2fc26`:
+- Release Engineering helper workflow run `48424404480`: **7/7 unit tests PASS**.
+- Python compilation of all four release helper/test files: PASS.
+- Ruby YAML parser loaded `.github/workflows/qx-studio-signed-release.yml`: PASS.
+- The full PR check set for this exact commit was still running when this entry was added. These helper checks do not execute the release workflow, build APK/AAB, or use real signing keys.
