@@ -15,6 +15,7 @@ on:
       - feat/qx-search-follow-up-exploration
       - feat/qx-termux-mcp-path-recovery
       - feat/qx-android-ed25519-approval-host
+      - feat/phase-9-mcp-deadlines-cancellation
   pull_request:
     branches:
       - main
