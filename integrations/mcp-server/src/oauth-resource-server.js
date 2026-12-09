@@ -201,7 +201,16 @@ export function createProtectedResourceMetadata({
 }
 
 export function createBearerChallenge({ resourceMetadataUrl, scopes = ["qx:read"] } = {}) {
-  const metadataUrl = secureUrl(resourceMetadataUrl, "resourceMetadataUrl");
+  let metadataUrl;
+  try { metadataUrl = new URL(resourceMetadataUrl); } catch {
+    fail("QX_MCP_OIDC_CONFIG_INVALID", "resourceMetadataUrl must be an absolute HTTPS or loopback HTTP URL");
+  }
+  const loopbackHttp = metadataUrl.protocol === "http:" &&
+    ["127.0.0.1", "::1", "[::1]", "localhost"].includes(metadataUrl.hostname);
+  if ((!loopbackHttp && metadataUrl.protocol !== "https:") ||
+      metadataUrl.username || metadataUrl.password || metadataUrl.search || metadataUrl.hash) {
+    fail("QX_MCP_OIDC_CONFIG_INVALID", "resourceMetadataUrl must use HTTPS or a loopback-only HTTP URL");
+  }
   if (!Array.isArray(scopes) || scopes.length === 0 ||
       scopes.some(scope => typeof scope !== "string" || !/^[a-z][a-z0-9:_-]{0,63}$/.test(scope))) {
     fail("QX_MCP_OIDC_CONFIG_INVALID", "Bearer challenge scopes are invalid");
