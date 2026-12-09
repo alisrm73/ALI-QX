@@ -88,7 +88,7 @@ Instead, the candidate pipeline signs its release checksum manifest with an owne
 
 ## 6. Existing release-policy issue requiring review
 
-The current Android preparation script sets \`android:allowBackup="true"\` and excludes the Flutter secure-storage shared-preferences file from backup. This does not establish that all project/workspace metadata is safe to back up. Before public distribution, the owner must decide whether application backup should remain enabled with a complete data-classification/backup policy or be disabled. This pipeline does not silently change that product behavior.
+For the single-user, personal-installation target, the Android preparation script now sets \`android:allowBackup="false"\`. This disables automatic Android cloud/device backup of the app's project and workspace files, and avoids restoring secure-storage ciphertext without its device-bound key material. The app already provides explicit \`.qxbackup\` export/import, so backup remains user-initiated. Important: \`.qxbackup\` currently uses Base64 plus per-file SHA-256 integrity checks; it is **not encrypted**. Treat exported backups as private project files and do not place them in public or untrusted storage. The manual backup is separate from Android Auto Backup.
 
 ## 7. Verification and publication procedure
 
