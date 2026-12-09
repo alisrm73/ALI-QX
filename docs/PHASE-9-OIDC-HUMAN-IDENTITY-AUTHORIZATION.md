@@ -86,3 +86,16 @@ Before the tunnel can be enabled:
 3. Bind the HTTP transport to a Unix-domain socket or strict loopback-only endpoint; keep public listeners disabled.
 4. Pass the verified principal to tool authorization and durable audit before dispatch; reject unauthorized calls before execution.
 5. Run interoperability tests using the official tunnel-client and an actual issuer.
+
+
+## 7. CI evidence — exact PR head
+
+Validated source head: abd255b3f0e0567d92836a18fb97798490650f69  
+Workflow: MCP package tests, run 48419766276 — completed success.
+
+- MCP package tests: 54 passed, 0 failed.
+- Independent custom STDIO client: PASS — discovery, 13-tool listing, and qx_environment_list call.
+- Durable audit verification after the independent client: valid=true, sequence=2, bytes=891.
+- Dependency installation for the exact pinned jose version completed successfully.
+
+This run validates the OIDC verifier unit tests and the W2 audit/STDIO package path on this exact PR head. No QIR, VM, browser, Flutter, real identity-provider, Streamable HTTP, tunnel, Android field, or release workflow was triggered by this PR's path filters. Those remain separately unverified.
