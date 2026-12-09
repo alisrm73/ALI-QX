@@ -20,6 +20,16 @@ function fail(code, message) {
   throw new QXProjectError(code, message);
 }
 
+function throwIfAborted(signal) {
+  if (signal?.aborted) {
+    throw new QXProjectError(
+      signal.reason?.code === "QX_MCP_REQUEST_DEADLINE_EXCEEDED"
+        ? "QX_MCP_REQUEST_DEADLINE_EXCEEDED" : "QX_MCP_REQUEST_CANCELLED",
+      "Workspace operation was cancelled before the next filesystem or bridge step"
+    );
+  }
+}
+
 function hash(data) {
   return "sha256:" + createHash("sha256").update(data).digest("hex");
 }
@@ -394,10 +404,13 @@ async function readBackup(workspace, backupId) {
 }
 
 async function requestWorkspaceBridge(workspace, requestPath, {
-  method = "GET", body, timeoutMs = 15000
+  method = "GET", body, timeoutMs = 15000, signal
 } = {}) {
+  throwIfAborted(signal);
   const bridge = BRIDGED_WORKSPACES.get(workspace);
   if (!bridge) fail("QX_WORKSPACE_CONFIG_INVALID", "Workspace bridge is not configured");
+  const signals = [AbortSignal.timeout(timeoutMs)];
+  if (signal) signals.push(signal);
   const response = await fetch(new URL(requestPath, bridge.endpoint), {
     method,
     headers: {
@@ -406,9 +419,10 @@ async function requestWorkspaceBridge(workspace, requestPath, {
       ...(body === undefined ? {} : { "content-type": "application/json" })
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    signal: AbortSignal.timeout(timeoutMs),
+    signal: AbortSignal.any(signals),
     redirect: "error"
   });
+  throwIfAborted(signal);
   const value = await response.json().catch(() => null);
   if (!response.ok || !value || typeof value !== "object" || Array.isArray(value)) {
     const code = typeof value?.error === "string" &&
@@ -476,8 +490,9 @@ export function setProjectWorkspaceApproval(workspace, {
 }
 
 async function readBridgedProjectFile(workspace, {
-  project, expectedProjectDigest, relativePath
+  project, expectedProjectDigest, relativePath, signal
 } = {}) {
+  throwIfAborted(signal);
   assertWorkspace(workspace);
   assertProjectApproved(project, { expectedDigest: expectedProjectDigest });
   if (project.projectId !== workspace.projectId) {
@@ -507,8 +522,9 @@ async function readBridgedProjectFile(workspace, {
 async function writeBridgedProjectFile(workspace, options = {}) {
   const {
     project, expectedProjectDigest, relativePath, content, permission,
-    expectedContentDigest
+    expectedContentDigest, signal
   } = options;
+  throwIfAborted(signal);
   assertWorkspace(workspace);
   assertProjectApproved(project, { expectedDigest: expectedProjectDigest });
   if (project.projectId !== workspace.projectId) {
@@ -558,7 +574,8 @@ async function writeBridgedProjectFile(workspace, options = {}) {
         content: text,
         expectedContentDigest
       },
-      timeoutMs: 30000
+      timeoutMs: 30000,
+      signal
     }
   );
   const expectedPublicationMode =
@@ -604,16 +621,18 @@ export async function openProjectWorkspace({ root, projectId } = {}) {
   return workspace;
 }
 
-export async function readProjectFile(workspace, { project, expectedProjectDigest, relativePath } = {}) {
+export async function readProjectFile(workspace, { project, expectedProjectDigest, relativePath, signal } = {}) {
+  throwIfAborted(signal);
   assertWorkspace(workspace);
   if (BRIDGED_WORKSPACES.has(workspace)) {
-    return readBridgedProjectFile(workspace, { project, expectedProjectDigest, relativePath });
+    return readBridgedProjectFile(workspace, { project, expectedProjectDigest, relativePath, signal });
   }
   assertProjectApproved(project, { expectedDigest: expectedProjectDigest });
   if (project.projectId !== workspace.projectId) {
     fail("QX_WORKSPACE_PROJECT_MISMATCH", "Approved project ID does not match the selected workspace");
   }
   const resolved = await resolveTarget(workspace, relativePath);
+  throwIfAborted(signal);
   const initial = await inspectRegularTarget(resolved.target);
   if (!initial) fail("QX_WORKSPACE_FILE_MISSING", "Requested project file does not exist");
   if (initial.size > MAX_FILE_BYTES) {
@@ -625,6 +644,7 @@ export async function readProjectFile(workspace, { project, expectedProjectDiges
     sizeErrorCode: "QX_WORKSPACE_CONTENT_INVALID",
     sizeErrorMessage: "File exceeds the 10 MiB workspace read limit"
   });
+  throwIfAborted(signal);
   return Object.freeze({
     relativePath: resolved.relativePath,
     content,
@@ -823,7 +843,8 @@ function writeFailureCode(error) {
 }
 
 export async function writeProjectFile(workspace, options = {}) {
-  const { project, expectedProjectDigest, relativePath, permission } = options;
+  const { project, expectedProjectDigest, relativePath, permission, signal } = options;
+  throwIfAborted(signal);
   assertWorkspace(workspace);
   if (BRIDGED_WORKSPACES.has(workspace)) {
     return writeBridgedProjectFile(workspace, options);
@@ -833,6 +854,7 @@ export async function writeProjectFile(workspace, options = {}) {
     fail("QX_WORKSPACE_PROJECT_MISMATCH", "Approved project ID does not match the selected workspace");
   }
   const resolved = await preflightProjectFileWrite(workspace, options);
+  throwIfAborted(signal);
   await appendChangeLog(workspace, {
     event: "write_started", relativePath: resolved.relativePath,
     projectDigest: project.digest, operation: permission.mode
@@ -842,9 +864,12 @@ export async function writeProjectFile(workspace, options = {}) {
   let stage = "lock";
   let result;
   try {
+    throwIfAborted(signal);
     releaseLock = await acquireWriteLock(workspace, resolved.relativePath, permission.mode);
+    throwIfAborted(signal);
     stage = "write";
     result = await writeProjectFileUnlocked(workspace, options);
+    throwIfAborted(signal);
   } catch (error) {
     if (releaseLock) {
       try {
