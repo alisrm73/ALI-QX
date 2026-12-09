@@ -50,7 +50,7 @@ function isAllowedOrigin(origin, expectedPort) {
     const url = new URL(origin);
     return url.protocol === "http:" &&
       LOOPBACK_HOSTS.has(url.hostname) &&
-      (url.port === "" || url.port === String(expectedPort));
+      (url.port === String(expectedPort) || (url.port === "" && expectedPort === 80));
   } catch {
     return false;
   }
@@ -138,6 +138,9 @@ export function createQXStreamableHttpServer({
   if (!oidcVerifier || typeof oidcVerifier.verifyAuthorizationHeader !== "function") {
     fail("QX_MCP_HTTP_CONFIG_INVALID", "An OIDC access-token verifier is required");
   }
+  if (typeof requireAudit !== "boolean") {
+    fail("QX_MCP_HTTP_CONFIG_INVALID", "requireAudit must be a boolean");
+  }
   if (requireAudit && typeof auditSink !== "function") {
     fail("QX_MCP_AUDIT_REQUIRED", "A durable audit sink is required before HTTP MCP can start");
   }
@@ -153,8 +156,9 @@ export function createQXStreamableHttpServer({
   if (typeof endpointPath !== "string" || !endpointPath.startsWith("/") || endpointPath.includes("?") || endpointPath.includes("#")) {
     fail("QX_MCP_HTTP_CONFIG_INVALID", "endpointPath must be an absolute path");
   }
-  if (typeof metadataPath !== "string" || !metadataPath.startsWith("/") || metadataPath.includes("?") || metadataPath.includes("#")) {
-    fail("QX_MCP_HTTP_CONFIG_INVALID", "metadataPath must be an absolute path");
+  if (typeof metadataPath !== "string" || !metadataPath.startsWith("/") || metadataPath.includes("?") || metadataPath.includes("#") ||
+      metadataPath === endpointPath) {
+    fail("QX_MCP_HTTP_CONFIG_INVALID", "metadataPath must be an absolute path distinct from the MCP endpoint");
   }
   if (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes < 1024 || maxBodyBytes > MAX_BODY_BYTES) {
     fail("QX_MCP_HTTP_CONFIG_INVALID", "maxBodyBytes is outside the supported bound");
