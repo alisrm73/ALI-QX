@@ -57,8 +57,8 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Resolve packages
-        run: flutter pub get
+      - name: Resolve packages from the committed lockfile
+        run: flutter pub get --enforce-lockfile
 
       - name: Preserve resolved Flutter lockfile for owner review
         if: hashFiles('applications/qx-studio/pubspec.lock') != ''
