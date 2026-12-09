@@ -8,6 +8,7 @@
   "exports": "./src/index.js",
   "scripts": {
     "start": "node src/stdio.js",
+    "audit:verify": "node scripts/verify-audit-log.mjs",
     "test": "node --test"
   }
 }
