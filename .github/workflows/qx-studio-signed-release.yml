@@ -328,6 +328,7 @@ jobs:
         run: |
           set -euo pipefail
           gh release create "$RELEASE_TAG" release-bundle/* \
+            --repo "$GITHUB_REPOSITORY" \
             --draft \
             --target "$SOURCE_COMMIT" \
             --title "ALI-QX $VERSION_NAME" \
