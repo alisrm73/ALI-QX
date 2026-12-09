@@ -205,7 +205,7 @@ jobs:
       - name: Generate SPDX SBOM
         uses: anchore/sbom-action@v0.24.3
         with:
-          path: applications/qx-studio
+          file: applications/qx-studio/pubspec.lock
           format: spdx-json
           output-file: ${{ runner.temp }}/qx-studio.spdx.json
           upload-artifact: false
