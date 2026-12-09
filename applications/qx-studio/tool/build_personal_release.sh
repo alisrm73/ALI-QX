@@ -55,6 +55,26 @@ application = manifest.find("application")
 if application is None:
     raise SystemExit("ERROR: Android manifest has no application element.")
 application.set(ns + "allowBackup", "false")
+if application.get(ns + "name") == "io.flutter.app.FlutterApplication":
+    application.attrib.pop(ns + "name", None)
+for child in list(application):
+    if (
+        child.tag == "meta-data"
+        and child.get(ns + "name") == "io.flutter.app.android.SplashScreenUntilFirstFrame"
+    ):
+        application.remove(child)
+embedding = next(
+    (
+        child
+        for child in application
+        if child.tag == "meta-data" and child.get(ns + "name") == "flutterEmbedding"
+    ),
+    None,
+)
+if embedding is None:
+    embedding = ET.SubElement(application, "meta-data")
+embedding.set(ns + "name", "flutterEmbedding")
+embedding.set(ns + "value", "2")
 tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
 
 min_sdk_pattern = re.compile(
