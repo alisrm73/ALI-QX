@@ -19,7 +19,7 @@ function rpcError(id, code, message, data) {
 }
 
 function validRequestId(id) {
-  return typeof id === "string" ||
+  return (typeof id === "string" && id.length > 0) ||
     Number.isSafeInteger(id);
 }
 
@@ -131,6 +131,11 @@ export function createQXStdioTransport(server, {
     const id = hasId ? message.id : undefined;
     if (hasId && !validRequestId(id)) {
       writeMessage(output, rpcError(undefined, -32600, "Request id must be a non-empty string or integer"));
+      return;
+    }
+
+    if (hasId && activeRequestsById.has(id)) {
+      writeMessage(output, rpcError(id, -32600, "Duplicate active JSON-RPC request id"));
       return;
     }
 
