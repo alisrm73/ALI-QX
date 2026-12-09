@@ -18,6 +18,15 @@ function fail(code, message) {
   throw error;
 }
 
+function throwIfAborted(signal) {
+  if (signal?.aborted) {
+    throw Object.assign(new Error("Termux provider operation was cancelled"), {
+      code: signal.reason?.code === "QX_MCP_REQUEST_DEADLINE_EXCEEDED"
+        ? "QX_MCP_REQUEST_DEADLINE_EXCEEDED" : "QX_MCP_REQUEST_CANCELLED"
+    });
+  }
+}
+
 function resolveRegistryRoot(value) {
   if (typeof value !== "string" || value.length === 0 || !path.isAbsolute(value)) {
     fail("QX_TERMUX_REGISTRY_PATH_INVALID", "registryRoot must be an absolute directory path");
@@ -47,10 +56,12 @@ function validateApprovedProject(project) {
   return project;
 }
 
-async function cleanStaleTemporaryRecords(registryRoot) {
+async function cleanStaleTemporaryRecords(registryRoot, signal) {
+  throwIfAborted(signal);
   const entries = await readdir(registryRoot, { withFileTypes: true });
   const now = Date.now();
   for (const entry of entries) {
+    throwIfAborted(signal);
     if (!TEMP_PATTERN.test(entry.name)) continue;
     if (entry.isSymbolicLink() || !entry.isFile()) {
       fail("QX_TERMUX_REGISTRY_UNSAFE", "Temporary registry entries must be regular files");
@@ -77,7 +88,8 @@ async function acquireRegistrationLock(registryRoot) {
   return async () => rmdir(lockPath);
 }
 
-async function readRecord(registryRoot, fileName) {
+async function readRecord(registryRoot, fileName, { signal } = {}) {
+  throwIfAborted(signal);
   if (!RECORD_PATTERN.test(fileName)) {
     fail("QX_TERMUX_RECORD_INVALID", "Registry contains an unexpected record filename");
   }
@@ -94,7 +106,9 @@ async function readRecord(registryRoot, fileName) {
         opened.size > MAX_RECORD_BYTES) {
       fail("QX_TERMUX_RECORD_CHANGED", "Registry record changed while it was being opened");
     }
+    throwIfAborted(signal);
     const bytes = await handle.readFile();
+    throwIfAborted(signal);
     const after = await handle.stat();
     if (bytes.length !== after.size || bytes.length > MAX_RECORD_BYTES) {
       fail("QX_TERMUX_RECORD_CHANGED", "Registry record changed while it was being read");
@@ -263,15 +277,18 @@ export function createTermuxProjectProvider({ registryRoot, workspaceBridge = nu
       "project.list", "project.open",
       ...(workspaceBridge ? ["workspace.write"] : [])
     ]),
-    async listProjects() {
+    async listProjects({ signal } = {}) {
+      throwIfAborted(signal);
       if (workspaceBridge) {
-        const response = await workspaceBridge.listProjects();
+        const response = await workspaceBridge.listProjects({ signal });
+        throwIfAborted(signal);
         if (!Array.isArray(response?.projects)) {
           fail("QX_TERMUX_WORKSPACE_RESPONSE_INVALID",
             "QX Studio did not return a valid local project list");
         }
         const approvedProjects = [];
         for (const item of response.projects) {
+          throwIfAborted(signal);
           if (!item || typeof item.id !== "string" ||
               typeof item.name !== "string") {
             fail("QX_TERMUX_WORKSPACE_RESPONSE_INVALID",
@@ -279,7 +296,7 @@ export function createTermuxProjectProvider({ registryRoot, workspaceBridge = nu
           }
           let snapshot;
           try {
-            snapshot = await workspaceBridge.read(item.id, ".qx-project.json");
+            snapshot = await workspaceBridge.read(item.id, ".qx-project.json", { signal });
           } catch (error) {
             if (error?.code === "file_not_found_or_unreadable") continue;
             throw error;
@@ -303,8 +320,10 @@ export function createTermuxProjectProvider({ registryRoot, workspaceBridge = nu
       }
 
       const root = await assertRegistryDirectory(configuredRoot);
-      await cleanStaleTemporaryRecords(root);
+      throwIfAborted(signal);
+      await cleanStaleTemporaryRecords(root, signal);
       const entries = await readdir(root, { withFileTypes: true });
+      throwIfAborted(signal);
       const names = entries.filter(entry => !TEMP_PATTERN.test(entry.name)).map(entry => {
         if (entry.name === REGISTRATION_LOCK_NAME) {
           if (entry.isSymbolicLink() || !entry.isDirectory()) {
@@ -322,17 +341,20 @@ export function createTermuxProjectProvider({ registryRoot, workspaceBridge = nu
       }
       const projects = [];
       for (const name of names) {
-        const project = await readRecord(root, name);
+        throwIfAborted(signal);
+        const project = await readRecord(root, name, { signal });
         projects.push({ projectId: project.projectId, title: project.title });
       }
       return projects;
     },
-    async openProject(projectId) {
+    async openProject(projectId, { signal } = {}) {
+      throwIfAborted(signal);
       if (typeof projectId !== "string" || projectId.length < 1 || projectId.length > 128) {
         fail("QX_TERMUX_PROJECT_ID_INVALID", "projectId is invalid");
       }
       if (workspaceBridge) {
-        const manifestSnapshot = await workspaceBridge.read(projectId, ".qx-project.json");
+        const manifestSnapshot = await workspaceBridge.read(projectId, ".qx-project.json", { signal });
+        throwIfAborted(signal);
         let project;
         try {
           project = JSON.parse(manifestSnapshot.content);
@@ -346,7 +368,8 @@ export function createTermuxProjectProvider({ registryRoot, workspaceBridge = nu
           fail("QX_TERMUX_WORKSPACE_PROJECT_MISMATCH",
             "Approved QX manifest does not match the selected QX Studio project");
         }
-        const workspaceSnapshot = await workspaceBridge.entries(projectId);
+        const workspaceSnapshot = await workspaceBridge.entries(projectId, { signal });
+        throwIfAborted(signal);
         if (workspaceSnapshot?.project?.id !== projectId ||
             !Array.isArray(workspaceSnapshot.entries)) {
           fail("QX_TERMUX_WORKSPACE_PROJECT_MISMATCH",
@@ -360,7 +383,7 @@ export function createTermuxProjectProvider({ registryRoot, workspaceBridge = nu
       }
 
       const root = await assertRegistryDirectory(configuredRoot);
-      const project = await readRecord(root, recordName(projectId));
+      const project = await readRecord(root, recordName(projectId), { signal });
       if (project.projectId !== projectId) {
         fail("QX_TERMUX_PROJECT_MISMATCH", "Requested project does not match the registry record");
       }
