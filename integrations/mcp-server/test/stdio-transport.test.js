@@ -18,6 +18,33 @@ function nextMessage(stream) {
   });
 }
 
+function nextMessageWithId(stream, expectedId) {
+  return new Promise((resolve, reject) => {
+    let buffer = "";
+    const onData = chunk => {
+      buffer += chunk.toString("utf8");
+      let newline;
+      while ((newline = buffer.indexOf("\n")) >= 0) {
+        const line = buffer.slice(0, newline);
+        buffer = buffer.slice(newline + 1);
+        try {
+          const message = JSON.parse(line);
+          if (message.id === expectedId) {
+            stream.off("data", onData);
+            resolve(message);
+            return;
+          }
+        } catch (error) {
+          stream.off("data", onData);
+          reject(error);
+          return;
+        }
+      }
+    };
+    stream.on("data", onData);
+  });
+}
+
 function meta(protocolVersion = "2026-07-28") {
   return {
     "io.modelcontextprotocol/protocolVersion": protocolVersion,
@@ -104,6 +131,185 @@ test("stdio transport rejects unsupported protocol versions with supported versi
   const rejected = await response;
   assert.equal(rejected.error.code, -32022);
   assert.deepEqual(rejected.error.data.supportedVersions, ["2026-07-28"]);
+
+  transport.close();
+  input.destroy();
+  output.destroy();
+});
+
+
+test("stdio transport enforces a global concurrent tool-call limit and emits metadata-only audit records", async () => {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const audit = [];
+  let releaseFirst;
+  let calls = 0;
+  const server = {
+    name: "test-mcp",
+    version: "1.0.0",
+    listTools: () => [],
+    async callTool() {
+      calls += 1;
+      if (calls === 1) {
+        return await new Promise(resolve => { releaseFirst = resolve; });
+      }
+      return { isError: false, structuredContent: { ok: true } };
+    }
+  };
+  const transport = createQXStdioTransport(server, {
+    input, output, onError: () => {}, onAudit: record => audit.push(record),
+    maxConcurrentRequests: 1, maxRequestsPerWindow: 10
+  });
+  const request = (id, projectId) => JSON.stringify({
+    jsonrpc: "2.0", id, method: "tools/call",
+    params: { _meta: meta(), name: "qx_project_list", arguments: { providerId: "test-provider", projectId, secret: "must-not-be-logged" } }
+  }) + "\n";
+
+  const firstResponse = nextMessageWithId(output, 10);
+  input.write(request(10, "project-one"));
+  await Promise.resolve();
+  const secondResponse = nextMessageWithId(output, 11);
+  input.write(request(11, "project-two"));
+
+  const limited = await secondResponse;
+  assert.equal(limited.error.code, -32028);
+  assert.equal(calls, 1);
+
+  releaseFirst({ isError: false, structuredContent: { ok: true } });
+  const completed = await firstResponse;
+  assert.equal(completed.result.structuredContent.ok, true);
+  assert.deepEqual(audit.map(item => item.outcome), ["concurrency_limited", "success"]);
+  assert.equal(audit[0].projectId, "project-two");
+  assert.equal(audit[1].projectId, "project-one");
+  assert.ok(audit.every(item => item.actor === "stdio-client" && item.method === "tools/call"));
+  assert.ok(audit.every(item => !Object.hasOwn(item, "secret") && !Object.hasOwn(item, "arguments")));
+
+  transport.close();
+  input.destroy();
+  output.destroy();
+});
+
+test("stdio transport enforces a per-process request rate limit", async () => {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const audit = [];
+  const server = {
+    name: "test-mcp",
+    version: "1.0.0",
+    listTools: () => [],
+    async callTool() { return { isError: false, structuredContent: { ok: true } }; }
+  };
+  const transport = createQXStdioTransport(server, {
+    input, output, onError: () => {}, onAudit: record => audit.push(record),
+    maxRequestsPerWindow: 1, rateWindowMs: 60000
+  });
+  const request = id => JSON.stringify({
+    jsonrpc: "2.0", id, method: "tools/call",
+    params: { _meta: meta(), name: "qx_environment_list", arguments: {} }
+  }) + "\n";
+
+  let response = nextMessage(output);
+  input.write(request(20));
+  assert.equal((await response).result.structuredContent.ok, true);
+
+  response = nextMessage(output);
+  input.write(request(21));
+  const limited = await response;
+  assert.equal(limited.error.code, -32029);
+  assert.deepEqual(audit.map(item => item.outcome), ["success", "rate_limited"]);
+
+  transport.close();
+  input.destroy();
+  output.destroy();
+});
+
+
+test("stdio cancellation notification aborts an active smart-test tool call", async () => {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const audit = [];
+  let receivedSignal;
+  const server = {
+    name: "test-mcp",
+    version: "1.0.0",
+    listTools: () => [],
+    async callTool(name, args, { signal }) {
+      receivedSignal = signal;
+      return await new Promise(resolve => {
+        if (signal.aborted) {
+          resolve({ isError: false, structuredContent: { status: "cancelled" } });
+          return;
+        }
+        signal.addEventListener("abort", () => {
+          resolve({ isError: false, structuredContent: { status: "cancelled" } });
+        }, { once: true });
+      });
+    }
+  };
+  const transport = createQXStdioTransport(server, {
+    input, output, onError: () => {}, onAudit: record => audit.push(record)
+  });
+  const response = nextMessageWithId(output, 30);
+  input.write(JSON.stringify({
+    jsonrpc: "2.0", id: 30, method: "tools/call",
+    params: { _meta: meta(), name: "qx_smart_test", arguments: { providerId: "test", projectId: "project" } }
+  }) + "\n");
+  await new Promise(resolve => setImmediate(resolve));
+  input.write(JSON.stringify({
+    jsonrpc: "2.0", method: "notifications/cancelled",
+    params: { requestId: 30, reason: "test cancellation" }
+  }) + "\n");
+
+  const completed = await response;
+  assert.equal(receivedSignal.aborted, true);
+  assert.equal(completed.result.structuredContent.status, "cancelled");
+  assert.equal(audit[0].outcome, "cancelled");
+
+  transport.close();
+  input.destroy();
+  output.destroy();
+});
+
+
+test("stdio transport rejects empty and duplicate active request ids without replacing the active request", async () => {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  let releaseFirst;
+  let calls = 0;
+  const server = {
+    name: "test-mcp",
+    version: "1.0.0",
+    listTools: () => [],
+    async callTool() {
+      calls += 1;
+      return await new Promise(resolve => { releaseFirst = resolve; });
+    }
+  };
+  const transport = createQXStdioTransport(server, { input, output, onError: () => {} });
+  const request = id => JSON.stringify({
+    jsonrpc: "2.0", id, method: "tools/call",
+    params: { _meta: meta(), name: "qx_environment_list", arguments: {} }
+  }) + "\n";
+
+  const emptyResponse = nextMessage(output);
+  input.write(request(""));
+  assert.equal((await emptyResponse).error.code, -32600);
+  assert.equal(calls, 0);
+
+  input.write(request(40));
+  await new Promise(resolve => setImmediate(resolve));
+  const duplicateResponse = nextMessage(output);
+  input.write(request(40));
+  const duplicate = await duplicateResponse;
+  assert.equal(duplicate.id, 40);
+  assert.equal(duplicate.error.code, -32600);
+  assert.equal(calls, 1);
+
+  const firstResponse = nextMessage(output);
+  releaseFirst({ isError: false, structuredContent: { ok: true } });
+  const completed = await firstResponse;
+  assert.equal(completed.id, 40);
+  assert.equal(completed.result.structuredContent.ok, true);
 
   transport.close();
   input.destroy();

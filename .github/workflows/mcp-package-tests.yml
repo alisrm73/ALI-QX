@@ -1,0 +1,31 @@
+name: MCP package tests
+
+on:
+  push:
+    branches: [feat/phase-8-mcp-runtime-guards]
+    paths:
+      - "integrations/mcp-server/**"
+      - ".github/workflows/mcp-package-tests.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "integrations/mcp-server/**"
+      - ".github/workflows/mcp-package-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mcp-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run MCP package tests
+        working-directory: integrations/mcp-server
+        run: npm test

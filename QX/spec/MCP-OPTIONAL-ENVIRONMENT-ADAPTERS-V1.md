@@ -191,7 +191,7 @@
 - README يسجل أن اختبار Workspace والإصلاح المحمي على جهاز Android فعلي لم يُثبت ميدانياً.
 - لا تُعد المواصفة أو وجود callbacks وحدهما دليلاً على وجود مضيف موافقة موثوق في كل بيئة؛ يجب أن يحقن المضيف الفعلي واجهة الموافقة ويحفظ المفتاح الخاص خارج خادم MCP.
 - توجد حدود حجم صريحة في الخادم والنقل، وحدود للموفّرات والمشاريع والتغييرات، ومهلات في Workspace وSmart Test. لكن لا يظهر في المصدر الذي تمت مراجعته حد موحد لمعدل الاستدعاء أو منظم تزامن عام لكل الأدوات، ولا سجل تدقيق موحد كامل لكل عملية. تبقى هذه عناصر مراجعة/استكمال، ولا تُعتبر منجزة.
-- نقل STDIO الحالي لا يطبق إلغاءً عاماً للعمليات الطويلة؛ إشعارات JSON-RPC أحادية الاتجاه لا تُستخدم كآلية إلغاء. يجب حسم هذه النقطة قبل ادعاء استيفاء سياسة المهلة والإلغاء الشاملة.
+- يدعم نقل STDIO إشعار notifications/cancelled لطلبات qx_smart_test فقط، ويربطه بـAbortController ثم يمرر AbortSignal إلى runProjectSmartTestRunner ومنفذ الاختبار. الإلغاء تعاوني؛ لا يمكن إنهاء executor يتجاهل الإشارة قسرياً. لا يشمل الدعم بقية أدوات QX أو عمليات الموفّرات أو مضيف الموافقة، ولا توجد مهلة شاملة لكل العمليات.
 
 ### 11.3 أدلة الاختبار المرتبطة بإصدار محدد
 
@@ -211,3 +211,53 @@
 5. توثيق حالة أي عملية كتابة جزئية أو فشل غير محسوم، ومنع إعادة المحاولة التلقائية.
 
 **الحالة:** MCP المحلي **IMPLEMENTED PARTIALLY — CI VERIFIED على SHA المحدد**. اتصال ChatGPT الفعلي، والتحقق الميداني على Android، وبعض ضوابط التشغيل الشاملة **NOT VERIFIED / OPEN**. لا تُعلن المرحلة 15/المرحلة الثامنة مكتملة قبل إغلاق بوابة الخروج في الخطة الرئيسية.
+
+
+## 12. ضوابط تشغيل نقل STDIO — متابعة المرحلة الثامنة
+
+يطبق createQXStdioTransport حدوداً افتراضية على مستوى عملية النقل:
+
+- **التزامن:** 8 طلبات أدوات نشطة كحد أقصى. الطلب التالي يُرفض فوراً بالرمز -32028، دون طابور انتظار.
+- **معدل الاستدعاء:** 60 طلب tools/call خلال نافذة ثابتة مدتها 60 ثانية لكل عملية نقل؛ الزيادة تُرفض بالرمز -32029.
+- يمكن للمضيف ضبط الحدود ضمن النطاقات التي يتحقق منها المُنشئ: التزامن 1–64، والمعدل 1–10000، والنافذة 1000–3600000 مللي ثانية.
+- لا تُطبق هذه الحدود على server/discover وtools/list؛ نطاقها استدعاءات الأدوات فقط.
+
+### 12.1 سجل الأحداث
+
+يسجل النقل metadata-only لكل tools/call: وقت الحدث، ووسم جهة النقل stdio-client، ومعرّف الطلب، واسم الأداة، ومعرّفات الموفّر/المشروع إن وجدت، والنتيجة، والمدة، وحجم الطلب، ورمز الخطأ. لا تسجل معاملات الأداة أو محتويات الملفات أو الأسرار.
+
+يذهب السجل الافتراضي إلى STDERR، ويستطيع المضيف تمرير onAudit لاستلام الأحداث. لا يمثل STDERR تخزيناً دائماً أو دليلاً غير قابل للتلاعب. كما أن stdio-client لا يثبت هوية المستخدم البشري؛ أي هوية موثقة يجب أن يوفرها المضيف خارج طبقة النقل.
+
+### 12.2 الإلغاء والمهل
+
+يدعم النقل إشعار notifications/cancelled لطلبات qx_smart_test فقط، ويربطه بـAbortController ثم يمرر AbortSignal إلى runProjectSmartTestRunner ومنفذ الاختبار. الإلغاء تعاوني؛ لا يمكن إنهاء executor يتجاهل الإشارة قسرياً. لا يشمل الدعم بقية أدوات QX أو عمليات الموفّرات أو مضيف الموافقة، ولا توجد مهلة شاملة لكل العمليات. تبقى هذه الحدود مفتوحة، ويجب اختبار عدم تنفيذ آثار جانبية بعد الإلغاء.
+
+**حالة التنفيذ:** الشيفرة والاختبارات الأولية موجودة على فرع عمل المرحلة الثامنة؛ لا تتحول إلى PASS إلا بعد نجاح CI على commit محدد.
+
+
+## CI verification update — 2026-12-10
+
+On branch head `009c11138a592a9cfdb7adbe959db2ea3cf70a68`:
+
+- MCP package workflow run `48412020195`: **35/35 PASS**, 0 failed, 0 cancelled, 0 skipped.
+- The run includes the STDIO concurrency, rate-limit, metadata-only audit, smart-test cancellation, and empty/duplicate active request-ID tests.
+- The earlier run `48411904802` had 34 pass / 1 fail because the new test listener consumed the first response sharing the same JSON-RPC ID. The test harness ordering was corrected; the later run passed.
+- QX Core test workflow run `48412020526`: job completed successfully.
+- QIR workflow run `48412020676`: job completed successfully.
+- The QX Core MCP bridge step in Flutter workflow run `48412020293` completed successfully; Flutter setup/analyze/test had not yet completed at the time of this record.
+- Browser workflow run `48412020226` was still running at the time of this record.
+
+These results verify the MCP package and the listed CI jobs on the stated SHA only. They do **not** establish Android field validation, a third independent provider, a real MCP client session, or ChatGPT connectivity. Smart-test cancellation coverage is a transport-level test and does not prove end-to-end cancellation of every executor. Phase 8 remains **IN PROGRESS — NOT CLOSED**.
+
+
+### Final CI completion update
+
+The previously running checks subsequently completed successfully on the same PR validation head:
+
+- QX Studio / Flutter run `48412020293`: **success**; MCP bridge test, Flutter dependency resolution, Analyze, and Flutter tests all completed successfully.
+- QX phase 4 VM run `48412020526`: **success**.
+- QX phase 3 QIR run `48412020676`: **success**.
+- QX phase 5 browser run `48412020226`: **success**.
+- MCP package run `48412020195`: **35/35 PASS**.
+
+This supersedes the earlier interim note that Flutter and browser jobs were still running. The CI evidence remains tied to commit `009c11138a592a9cfdb7adbe959db2ea3cf70a68`; documentation-only commits after that SHA do not change the tested source. Physical Android Workspace validation, a third provider, a real MCP client session, general cancellation/deadlines, and durable host-side audit storage remain OPEN.

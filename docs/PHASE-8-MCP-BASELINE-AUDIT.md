@@ -93,3 +93,72 @@ qx_workspace_project_list, qx_workspace_entries, qx_workspace_read, qx_workspace
 - اتصال حقيقي بعميل MCP متوافق، أو قرار مالك صريح بتأجيل هذا الجزء مع إبقائه مفتوحاً وعدم الادعاء بالاتصال.
 
 **الحالة الحالية:** MCP المحلي مدمج ومختبر CI على SHA محدد، لكن المرحلة الثامنة **IN PROGRESS — NOT CLOSED**.
+
+
+## 9. متابعة التنفيذ — ضوابط النقل المحلية
+
+**فرع العمل:** feat/phase-8-mcp-runtime-guards  
+**المرجع الأساسي:** main عند 4ef11f6d96d0b412382b7b01d4886995cd50788d  
+**النطاق:** طبقة STDIO فقط؛ لا تغيير في صلاحيات QX أو موفّرات البيئة أو مسار الإصلاح.
+
+أضيفت إلى integrations/mcp-server/src/stdio-transport.js ضوابط تشغيلية:
+
+| الضابط | القيمة الافتراضية | سلوك الرفض |
+|---|---:|---|
+| الطلبات المتزامنة | 8 | JSON-RPC -32028 |
+| معدل استدعاء الأدوات | 60 لكل 60 ثانية لكل عملية | JSON-RPC -32029 |
+| حجم رسالة STDIO | 2 MiB (قائم سابقاً) | Parse error |
+
+- لا توجد قائمة انتظار؛ الطلب الزائد يُرفض مباشرةً.
+- أضيفت سجلات أحداث metadata-only لكل tools/call، افتراضياً إلى STDERR، مع واجهة onAudit لتمريرها إلى مضيف يحفظها.
+- لا تُسجل arguments أو محتويات الملفات أو الأسرار. ويُعرّف actor باسم stdio-client فقط، ولا يدّعي إثبات هوية بشرية.
+- أضيفت اختبارات تغطي حد التزامن، وحد المعدل، وعدم تسريب معاملات الطلب إلى سجل التدقيق.
+
+**حالة التحقق:** أُنشئت الاختبارات على الفرع، لكن لم تُعلن PASS قبل نتائج CI الفعلية. أضيف تمرير AbortSignal إلى qx_smart_test فقط عبر إشعار notifications/cancelled؛ ويستطيع QX smart-test runner إبلاغ executor بالإلغاء تعاونياً. لا يشمل ذلك بقية الأدوات أو عمليات الموفّرات أو مضيف الموافقة، ولا يمكن إنهاء executor يتجاهل الإشارة قسرياً. كما أن سجل STDERR الافتراضي ليس مخزناً دائماً أو tamper-evident ما لم يوفّر المضيف ذلك.
+
+### تحديث تصنيف الفجوات
+
+| الفجوة | الحالة بعد التغيير |
+|---|---|
+| حد تزامن موحد على نقل STDIO | IMPLEMENTED — TEST PENDING |
+| حد معدل استدعاء على نقل STDIO | IMPLEMENTED — TEST PENDING |
+| أحداث تدقيق metadata-only | IMPLEMENTED — TEST PENDING؛ الحفظ الدائم مسؤولية المضيف |
+| إلغاء العمليات الجارية | PARTIAL — qx_smart_test فقط؛ بقية الأدوات والموفّرات OPEN |
+| مهلة شاملة لكل الموفّرات والأدوات | OPEN — NOT VERIFIED |
+| هوية بشرية موثقة للفاعل | OPEN — غير متاحة من STDIO الحالي |
+| Android ميداني / عميل ChatGPT / موفّر ثالث | OPEN — لم تتغير |
+
+تبقى المرحلة الثامنة **IN PROGRESS — NOT CLOSED**. لا تُغلق أي فجوة بناءً على وجود الشيفرة وحده؛ يلزم تشغيل الاختبارات ومراجعة نتائجها.
+
+
+### STDIO request identifier and limit scope
+
+The transport rejects empty string request IDs and duplicate IDs while an earlier request with that ID is still active. Rate-limit and concurrency counters are scoped to one transport instance; the standard launcher creates one instance per process. They are not shared across multiple independently constructed transport instances.
+
+
+## CI verification update — 2026-12-10
+
+On branch head `009c11138a592a9cfdb7adbe959db2ea3cf70a68`:
+
+- MCP package workflow run `48412020195`: **35/35 PASS**, 0 failed, 0 cancelled, 0 skipped.
+- The run includes the STDIO concurrency, rate-limit, metadata-only audit, smart-test cancellation, and empty/duplicate active request-ID tests.
+- The earlier run `48411904802` had 34 pass / 1 fail because the new test listener consumed the first response sharing the same JSON-RPC ID. The test harness ordering was corrected; the later run passed.
+- QX Core test workflow run `48412020526`: job completed successfully.
+- QIR workflow run `48412020676`: job completed successfully.
+- The QX Core MCP bridge step in Flutter workflow run `48412020293` completed successfully; Flutter setup/analyze/test had not yet completed at the time of this record.
+- Browser workflow run `48412020226` was still running at the time of this record.
+
+These results verify the MCP package and the listed CI jobs on the stated SHA only. They do **not** establish Android field validation, a third independent provider, a real MCP client session, or ChatGPT connectivity. Smart-test cancellation coverage is a transport-level test and does not prove end-to-end cancellation of every executor. Phase 8 remains **IN PROGRESS — NOT CLOSED**.
+
+
+### Final CI completion update
+
+The previously running checks subsequently completed successfully on the same PR validation head:
+
+- QX Studio / Flutter run `48412020293`: **success**; MCP bridge test, Flutter dependency resolution, Analyze, and Flutter tests all completed successfully.
+- QX phase 4 VM run `48412020526`: **success**.
+- QX phase 3 QIR run `48412020676`: **success**.
+- QX phase 5 browser run `48412020226`: **success**.
+- MCP package run `48412020195`: **35/35 PASS**.
+
+This supersedes the earlier interim note that Flutter and browser jobs were still running. The CI evidence remains tied to commit `009c11138a592a9cfdb7adbe959db2ea3cf70a68`; documentation-only commits after that SHA do not change the tested source. Physical Android Workspace validation, a third provider, a real MCP client session, general cancellation/deadlines, and durable host-side audit storage remain OPEN.

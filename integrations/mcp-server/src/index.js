@@ -421,7 +421,7 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
     return Object.freeze({ provider, context });
   }
 
-  async function callTool(name, args = {}) {
+  async function callTool(name, args = {}, { signal } = {}) {
     if (!isPlainObject(args)) fail("QX_MCP_INPUT_INVALID", "Tool arguments must be a JSON object");
     safeJsonSize(args);
 
@@ -659,7 +659,8 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
         executors: context.testExecutors,
         fileDigests: args.fileDigests ?? {},
         scope: args.scope ?? "all",
-        timeoutMs: args.timeoutMs ?? 30000
+        timeoutMs: args.timeoutMs ?? 30000,
+        signal
       });
       return result(report);
     }
@@ -744,8 +745,8 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
     name: SERVER_NAME,
     version: SERVER_VERSION,
     tools: TOOL_DEFINITIONS,
-    async callTool(name, args) {
-      try { return await callTool(name, args); }
+    async callTool(name, args, options) {
+      try { return await callTool(name, args, options); }
       catch (error) { return toolError(error); }
     },
     listTools() { return TOOL_DEFINITIONS; },

@@ -198,3 +198,24 @@ npm test
 - تكامل ChatGPT الرسمي مع مضيف بيئة Android/Termux؛ ما زال غير منفذ.
 
 هذه حدود تنفيذية صريحة، ولا تعتبر وظائف مكتملة بمجرد وجود عقد الموفّر.
+
+
+## حدود تشغيل STDIO وسجل أحداث التدقيق
+
+أضيفت طبقة حماية على مستوى عملية نقل MCP عبر STDIO:
+
+- الحد الافتراضي للطلبات المتزامنة هو **8**. عند بلوغ الحد يُرفض الطلب الجديد فوراً برمز JSON-RPC -32028؛ لا ينشأ طابور انتظار غير محدود.
+- الحد الافتراضي لمعدل استدعاء الأدوات هو **60 استدعاءً خلال نافذة ثابتة مدتها 60 ثانية لكل عملية نقل**. عند تجاوزه يُرفض الطلب برمز -32029.
+- يمكن للمضيف الموثوق ضبط maxConcurrentRequests (من 1 إلى 64)، وmaxRequestsPerWindow (من 1 إلى 10000)، وrateWindowMs (من 1000 إلى 3600000) عند إنشاء createQXStdioTransport.
+- يصدر النقل سجل حدث لكل طلب tools/call إلى STDERR بالبادئة [QX-MCP-AUDIT]. ويمكن للمضيف تمرير onAudit متزامن لاستقبال السجل وتوجيهه إلى نظام حفظ مركزي.
+- حقول السجل: timestamp، وrequestId، واسم الأداة، وproviderId/projectId عند توفرهما، والنتيجة، والمدة، وحجم الطلب، ورمز الخطأ. لا يسجل معاملات الأداة أو محتوى الملفات أو الأسرار.
+- قيمة actor: "stdio-client" تعرّف جهة النقل المحلية فقط؛ لا تثبت هوية الشخص الذي أرسل الطلب. سجل STDERR الافتراضي ليس تخزيناً دائماً أو سجلاً غير قابل للتلاعب؛ على المضيف حفظ السجلات وحمايتها إذا تطلب التشغيل ذلك.
+
+**الإلغاء الجزئي:** يدعم نقل STDIO إشعار MCP باسم notifications/cancelled لطلبات qx_smart_test فقط، ويمرر AbortSignal إلى QX smart-test runner ثم إلى منفذ الاختبار. يستطيع المنفذ التوقف تعاونياً؛ لا يمكن إجباره على الإنهاء إذا تجاهل الإشارة. بقية الأدوات وعمليات الموفّرات ومضيف الموافقة غير قابلة للإلغاء عبر النقل حالياً، ولا توجد مهلة شاملة لكل العمليات. لا تعتبر حدود التزامن ومعدل الاستدعاء بديلاً عن الإلغاء أو المهلة الشاملة.
+
+أضيفت اختبارات مباشرة لرفض التزامن الزائد، وحد المعدل، والتحقق من أن سجل التدقيق لا يحتوي معاملات الطلب، وإلغاء qx_smart_test عبر notifications/cancelled. تبقى هذه الاختبارات **NOT RUN** حتى اكتمال تشغيل CI على فرع التغيير.
+
+
+### STDIO request identifier and limit scope
+
+The transport rejects empty string request IDs and duplicate IDs while an earlier request with that ID is still active. Rate-limit and concurrency counters are scoped to one transport instance; the standard launcher creates one instance per process. They are not shared across multiple independently constructed transport instances.
