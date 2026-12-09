@@ -120,3 +120,20 @@ Consequently, a private tunnel can be implemented and validated independently of
 - No official tunnel interoperability test has been executed.
 
 **Next action:** Build a provider-neutral launch/configuration boundary and an isolated compatibility test harness; validate the official tunnel client against the existing STDIO server before adding credentials or changing the Android bridge.
+
+
+## 10. Implementation update — 2026-12-10
+
+The first local implementation slice now exists:
+- `private-tunnel-stdio.js` starts a persistent STDIO MCP process and creates the Termux approved-project registry under the private home directory.
+- The entrypoint rejects symlink path components and publishes only the six-tool initial allowlist: language execution (bounded local VM), manifest validation, environment list, project list, project select, and project diagnostics.
+- Repair execution and other write/state-transition tools are denied by this entrypoint until durable audit and trusted identity controls are implemented.
+- `private-mcp-tunnel.mjs` validates the tunnel ID format, requires a runtime key from the local environment, passes a minimal inherited environment, and removes tunnel/API/admin credentials before starting the MCP child.
+- No credentials or tunnel identifiers are committed.
+
+**CI evidence on source head `1959a8cf4a27ae3e23f4fb9ffbd0a09f4dbd5039`:**
+- MCP package tests: 40/40 PASS.
+- Independent custom STDIO smoke: PASS (discovery, 13 core tools, `qx_environment_list`).
+- QIR, VM, browser, and Flutter workflows: success; Flutter reports 97 tests passed.
+
+**G1 status:** local launcher and safe STDIO entrypoint implemented and CI-verified. Official Secure MCP Tunnel interoperability, tunnel provisioning, runtime key provisioning, ChatGPT workspace association, Android/Termux support, and field operation remain NOT RUN / NOT VERIFIED. No tunnel is reported as connected.
