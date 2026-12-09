@@ -12,6 +12,7 @@ import {
 import {
   buildPrivateMcpCommand,
   buildPrivateTunnelEnvironment,
+  main,
   privateTunnelArgs
 } from "../scripts/private-mcp-tunnel.mjs";
 
@@ -103,4 +104,14 @@ test("private tunnel environment validates identifiers and keeps runtime key out
 
 test("private tunnel launcher rejects unsupported modes", () => {
   assert.throws(() => privateTunnelArgs("publish"), /Mode must be/);
+});
+
+
+test("private tunnel remote execution remains disabled until OAuth and audit gates pass", async () => {
+  const env = {
+    CONTROL_PLANE_TUNNEL_ID: "tunnel_0123456789abcdef0123456789abcdef",
+    CONTROL_PLANE_API_KEY: "runtime-key-not-used"
+  };
+  assert.equal(await main(["--run"], env), 3);
+  assert.equal(await main(["--doctor"], env), 3);
 });
