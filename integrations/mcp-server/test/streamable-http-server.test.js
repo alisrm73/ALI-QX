@@ -110,8 +110,9 @@ test("private Streamable HTTP serves OAuth metadata, challenges unauthenticated 
     jsonrpc: "2.0", id: 1, method: "tools/list",
     params: { _meta: requestMeta() }
   });
-  assert.equal(listResponse.status, 200);
-  const list = await listResponse.json();
+  const listText = await listResponse.text();
+  assert.equal(listResponse.status, 200, listText);
+  const list = JSON.parse(listText);
   assert.ok(list.result.tools.some(tool => tool.name === "qx_environment_list"));
   assert.equal(list.result.tools.some(tool => tool.name === "qx_repair_execute"), false);
 
@@ -123,8 +124,9 @@ test("private Streamable HTTP serves OAuth metadata, challenges unauthenticated 
       _meta: requestMeta()
     }
   });
-  assert.equal(callResponse.status, 200);
-  const call = await callResponse.json();
+  const callText = await callResponse.text();
+  assert.equal(callResponse.status, 200, callText);
+  const call = JSON.parse(callText);
   assert.equal(call.result.isError, undefined);
   const verify = await audit.verify();
   assert.equal(verify.valid, true);
@@ -198,6 +200,7 @@ test("private Streamable HTTP propagates authenticated cancellation to an active
     resourceUrl: audience,
     authorizationServerUrl: issuer,
     auditSink: audit,
+    allowedTools: ["qx_environment_list"],
     port: 0
   });
   await http.listen();
@@ -251,6 +254,7 @@ test("private Streamable HTTP applies a request-wide deadline", async t => {
     resourceUrl: audience,
     authorizationServerUrl: issuer,
     auditSink: audit,
+    allowedTools: ["qx_environment_list"],
     port: 0,
     maxToolExecutionMs: 100
   });
