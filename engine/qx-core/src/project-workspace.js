@@ -870,7 +870,6 @@ export async function writeProjectFile(workspace, options = {}) {
     throwIfAborted(signal);
     stage = "write";
     result = await writeProjectFileUnlocked(workspace, options);
-    throwIfAborted(signal);
   } catch (error) {
     if (releaseLock) {
       try {
