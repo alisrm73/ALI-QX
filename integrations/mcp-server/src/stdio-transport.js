@@ -187,7 +187,8 @@ export function createQXStdioTransport(server, {
           return;
         }
 
-        const args = isPlainObject(params.arguments) ? params.arguments : {};
+        const rawArgs = params.arguments ?? {};
+        const args = isPlainObject(rawArgs) ? rawArgs : {};
         const requestBytes = Buffer.byteLength(JSON.stringify(message), "utf8");
         const startedAt = clock();
 
@@ -205,7 +206,7 @@ export function createQXStdioTransport(server, {
 
         activeRequests += 1;
         try {
-          const toolResult = await server.callTool(name, args);
+          const toolResult = await server.callTool(name, rawArgs);
           const isError = toolResult?.isError === true;
           auditToolCall({
             id, name, args, requestBytes, startedAt,
