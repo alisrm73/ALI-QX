@@ -282,6 +282,15 @@ function fail(code, message) {
   throw error;
 }
 
+function throwIfAborted(signal) {
+  if (signal?.aborted) {
+    const reason = signal.reason;
+    fail(reason?.code === "QX_MCP_REQUEST_DEADLINE_EXCEEDED"
+      ? "QX_MCP_REQUEST_DEADLINE_EXCEEDED" : "QX_MCP_REQUEST_CANCELLED",
+    reason?.message ?? "MCP tool request was cancelled");
+  }
+}
+
 function isPlainObject(value) {
   return value !== null && typeof value === "object" &&
     !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype;
@@ -381,11 +390,13 @@ function result(value, displayText = JSON.stringify(value)) {
 }
 
 function toolError(error) {
+  const value = {
+    code: typeof error?.code === "string" ? error.code : "QX_MCP_TOOL_FAILED",
+    message: typeof error?.message === "string" ? error.message.slice(0, 1000) : "MCP tool failed"
+  };
   return {
-    content: [{ type: "text", text: JSON.stringify({
-      code: typeof error?.code === "string" ? error.code : "QX_MCP_TOOL_FAILED",
-      message: typeof error?.message === "string" ? error.message.slice(0, 1000) : "MCP tool failed"
-    }) }],
+    content: [{ type: "text", text: JSON.stringify(value) }],
+    structuredContent: value,
     isError: true
   };
 }
@@ -404,13 +415,15 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
 
   const providerMap = new Map(normalized.map(provider => [provider.id, provider]));
 
-  async function resolveProjectContext(providerIdValue, projectIdValue) {
+  async function resolveProjectContext(providerIdValue, projectIdValue, { signal } = {}) {
+    throwIfAborted(signal);
     const providerId = boundedText(providerIdValue, "providerId", 80);
     const projectId = boundedText(projectIdValue, "projectId", 128);
     const provider = providerMap.get(providerId);
     if (!provider) fail("QX_MCP_PROVIDER_NOT_FOUND", "The requested environment provider is not registered");
     requireCapability(provider, "project.open");
-    const context = await provider.openProject(projectId);
+    const context = await provider.openProject(projectId, { signal });
+    throwIfAborted(signal);
     if (!isPlainObject(context) || !context.project) {
       fail("QX_MCP_PROVIDER_RESULT_INVALID", "Environment provider did not return a QX project context");
     }
@@ -424,6 +437,7 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
   async function callTool(name, args = {}, { signal } = {}) {
     if (!isPlainObject(args)) fail("QX_MCP_INPUT_INVALID", "Tool arguments must be a JSON object");
     safeJsonSize(args);
+    throwIfAborted(signal);
 
     if (name === "qx_language_execute") {
       if (typeof args.source !== "string" || args.source.trim().length === 0 || args.source.length > 100000) {
@@ -487,7 +501,8 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
       const provider = providerMap.get(boundedText(args.providerId, "providerId", 80));
       if (!provider) fail("QX_MCP_PROVIDER_NOT_FOUND", "The requested environment provider is not registered");
       requireCapability(provider, "project.list");
-      const projects = await provider.listProjects();
+      const projects = await provider.listProjects({ signal });
+      throwIfAborted(signal);
       if (!Array.isArray(projects) || projects.length > MAX_PROJECTS) {
         fail("QX_MCP_PROVIDER_RESULT_INVALID", "Environment provider returned an invalid project list");
       }
@@ -503,7 +518,7 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
     }
 
     if (name === "qx_project_select") {
-      const { provider, context } = await resolveProjectContext(args.providerId, args.projectId);
+      const { provider, context } = await resolveProjectContext(args.providerId, args.projectId, { signal });
       return result({
         providerId: provider.id,
         projectId: context.project.projectId,
@@ -597,7 +612,7 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
     }
 
     if (name === "qx_repair_propose") {
-      const { context } = await resolveProjectContext(args.providerId, args.projectId);
+      const { context } = await resolveProjectContext(args.providerId, args.projectId, { signal });
       const proposal = createProjectRepairProposal({
         diagnostic: args.diagnostic,
         projectDigest: context.project.digest,
@@ -610,7 +625,7 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
     }
 
     if (name === "qx_repair_preview") {
-      const { context } = await resolveProjectContext(args.providerId, args.projectId);
+      const { context } = await resolveProjectContext(args.providerId, args.projectId, { signal });
       if (!isPlainObject(args.proposal) || !Array.isArray(args.changes) ||
           args.changes.length < 1 || args.changes.length > MAX_CHANGES) {
         fail("QX_MCP_INPUT_INVALID", "A repair proposal and 1–20 exact changes are required");
@@ -645,7 +660,7 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
     }
 
     if (name === "qx_smart_test") {
-      const { provider, context } = await resolveProjectContext(args.providerId, args.projectId);
+      const { provider, context } = await resolveProjectContext(args.providerId, args.projectId, { signal });
       requireCapability(provider, "test.run");
       if (!context.buildPlan || !Array.isArray(context.testCases) ||
           !Array.isArray(context.testCapabilities) || !isPlainObject(context.testExecutors)) {
@@ -666,7 +681,7 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
     }
 
     if (name === "qx_repair_execute") {
-      const { provider, context } = await resolveProjectContext(args.providerId, args.projectId);
+      const { provider, context } = await resolveProjectContext(args.providerId, args.projectId, { signal });
       if (typeof approvalHost !== "function") {
         fail("QX_MCP_TRUSTED_APPROVAL_HOST_REQUIRED",
           "Repair execution is disabled because no trusted human-approval host is connected");
@@ -702,6 +717,7 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
       });
       const serializedChallenge = serializeProjectRepairApprovalChallenge(challenge);
       const approvalResult = await approvalHost(Object.freeze({
+        signal,
         providerId: provider.id,
         project: Object.freeze({
           projectId: context.project.projectId,
@@ -733,7 +749,8 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
         authorization,
         workspace: context.workspace,
         project: context.project,
-        expectedProjectDigest: context.project.digest
+        expectedProjectDigest: context.project.digest,
+        signal
       });
       return result(report, formatRepairExecutionReport(report));
     }
