@@ -1,0 +1,149 @@
+# ALI-QX — Private MCP Tunnel and Release Completion Plan
+
+**Record date:** 2026-12-10  
+**Repository:** `alisrm73/ALI-QX`  
+**Baseline:** `main` at `c35a332b431110aa9781e01537858859c03f9155`  
+**Decision authority:** Project owner  
+**Status:** APPROVED DIRECTION — IMPLEMENTATION NOT YET VERIFIED
+
+## 1. Owner decision
+
+The owner approved the following direction:
+
+- MCP connectivity will use a **private tunnel**. Do not expose the Termux MCP process through a directly reachable public listener.
+- The execution scope includes all six completion areas listed below, including release signing, publishing, and distribution.
+- Work must be implemented in reviewed branches/PRs, with tests and evidence. No claim of completion is valid without verifiable evidence.
+
+This decision supersedes the earlier Phase 8 closeout wording that excluded private tunnelling/remote connectivity and treated Release as outside the active scope. It does not retroactively make those capabilities implemented.
+
+## 2. Baseline facts and constraints
+
+At the baseline commit:
+
+- The MCP server exposes 13 core tools over local STDIO.
+- Optional Workspace integration adds four tools through a loopback bridge.
+- The STDIO transport has per-process concurrency and rate limits, metadata-only audit callbacks, and cooperative cancellation only for `qx_smart_test`.
+- Default audit output is STDERR and is not durable or tamper-evident.
+- The current STDIO actor label (`stdio-client`) is not proof of a human identity.
+- Android/Termux live Workspace and protected-repair field validation is not established by the available evidence.
+- Release signing and publishing are not established as completed.
+
+Existing MCP V1 acceptance evidence remains valid only for the exact commits and CI runs recorded in the existing closeout documentation. This plan does not widen those claims.
+
+## 3. Six implementation workstreams
+
+### W1 — Private MCP tunnel
+
+**Goal:** Enable authenticated private access to the MCP service without opening a public inbound listener on the Android/Termux device.
+
+Required design controls:
+- Keep the MCP process bound to local STDIO/loopback; tunnel access must terminate at a controlled gateway/agent boundary.
+- Explicit peer/device identity, short-lived credentials, revocation, least-privilege tool policy, TLS-protected transport, and deny-by-default routing.
+- No secrets, tokens, private keys, or enrollment codes in Git, logs, build artifacts, or documentation.
+- Document the selected tunnel provider and deployment target before provider-specific implementation. The owner selected the private-tunnel model, not a particular vendor.
+- Negative tests: unauthorized peer, expired/revoked credential, replay, wrong audience, route escape, and attempted access to unapproved tools.
+
+**Acceptance:** authenticated private client can perform an explicitly permitted MCP operation; unauthorized and revoked clients are rejected; no public Termux listener exists; logs contain no credentials.
+
+### W2 — Durable, tamper-evident audit
+
+**Goal:** Persist security-relevant MCP events in a durable audit store with integrity verification.
+
+Required controls:
+- Structured, versioned, metadata-only event schema; never record secrets, raw arguments, file contents, or tokens.
+- Append-only persistence, cryptographic hash chaining or equivalent tamper-evidence, key separation, retention/rotation policy, and export/verification tooling.
+- Explicit failure policy: sensitive operations fail closed if required audit persistence cannot be confirmed; non-sensitive read operations must follow a documented policy.
+- Tests for restart durability, truncation, deletion/reordering/tampering detection, disk-full/write failure, and concurrent writers.
+
+**Acceptance:** persisted records survive restart and integrity verification detects deliberate modification. A STDERR line or in-memory callback alone does not satisfy this workstream.
+
+### W3 — Human actor identity and authorization
+
+**Goal:** Bind each remote/local operation to a verifiable authenticated principal and an explicit authorization decision.
+
+Required controls:
+- Separate client/device identity from human identity.
+- Use authenticated identity claims from a trusted issuer or explicit local user-presence approval; never trust a caller-supplied actor string.
+- Bind actor, session, device, tool, project, authorization scope, and approval reference to audit events.
+- Define session expiry, revocation, step-up approval for sensitive repair/release actions, and replay protection.
+- Do not infer identity from IP address, device name, or possession of an unbound token.
+
+**Acceptance:** positive and negative identity/authorization tests prove the recorded actor is derived from a trusted verification path and revoked principals cannot continue.
+
+### W4 — General deadlines, cancellation, and resource bounds
+
+**Goal:** Provide bounded execution and cooperative cancellation across every tool/provider boundary where cancellation is meaningful.
+
+Required controls:
+- One request-scoped AbortSignal/deadline propagated through transport, tool dispatch, providers, Workspace calls, and executors.
+- Per-tool timeout budgets and a bounded overall request deadline; validate client-supplied limits against server maxima.
+- Deterministic cleanup and audit outcomes for completed, timed-out, cancelled, and failed requests.
+- Clearly identify non-interruptible operations; isolate them in bounded workers/processes where safe termination is required.
+- Prevent cancellation of one request from affecting another.
+
+**Acceptance:** tests cover all tool classes, timeout races, cancellation races, cleanup, non-cooperative providers, and isolation between concurrent requests. Do not claim universal cancellation where an underlying operation cannot be interrupted.
+
+### W5 — Android/Termux and Workspace field validation
+
+**Goal:** Validate the actual local registry, Workspace bridge, protected repair approval, and MCP interaction on supported Android/Termux environments.
+
+Required controls:
+- Reproducible test procedure and device/runtime compatibility record.
+- Validate loopback binding, token lifecycle, origin/host checks, path handling, symlink rejection, registry locking, size limits, and error recovery.
+- Validate Android user approval and Ed25519-bound repair change-set flow, including denial, changed content, replay, expiry, and process restart.
+- Use a disposable test workspace and synthetic projects; do not modify real user projects without explicit project-specific approval.
+- Capture test logs and hashes while excluding secrets and personal data.
+
+**Acceptance:** field test evidence records device/Android/Termux/Node versions, commit SHA, exact commands, outcomes, and artifact hashes. Until run on a real supported device, status remains NOT RUN.
+
+### W6 — Release signing, publishing, and distribution
+
+**Goal:** Establish a reproducible, signed release pipeline and controlled distribution process for approved ALI-QX deliverables.
+
+Required controls:
+- Define release artifacts and supported channels/platforms before publishing.
+- Reproducible build inputs, pinned toolchains, source commit, artifact SHA-256, provenance, SBOM, and signature verification.
+- Release keys remain outside Git and CI logs; use protected secret/key management and documented rotation/revocation.
+- Separate debug/test artifacts from release artifacts. No debug signature may be represented as a production release signature.
+- Add staged release, approval gate, rollback/revocation plan, and post-publication verification.
+- Publishing to any external store, registry, or hosting account requires the relevant account access and explicit publication authorization at execution time.
+
+**Acceptance:** clean release build is signed with the approved release identity; signature, provenance, SBOM, checksums, installation/update path, and published artifact are independently verified. If credentials, account access, platform registration, or owner approvals are unavailable, record BLOCKED rather than simulate publication.
+
+## 4. Execution order and gates
+
+1. **G0 — Baseline and architecture:** confirm source paths, existing tests, threat model, supported deployment target, and release artifact inventory.
+2. **G1 — Shared security contracts:** define identity, authorization, audit event schema, key boundaries, deadlines, and tunnel trust boundaries.
+3. **G2 — Private tunnel vertical slice:** implement a provider-neutral interface and a private test deployment; select a concrete provider only after compatibility/security review.
+4. **G3 — Audit and identity:** implement durable integrity-protected audit and trusted principal binding; integrate with the tunnel and local execution.
+5. **G4 — Cancellation/deadlines:** propagate bounded cancellation through all supported execution paths and provider contracts.
+6. **G5 — Android/Termux field validation:** run the documented tests on a real supported device using disposable data.
+7. **G6 — Release engineering:** reproducible release builds, signing, provenance/SBOM, verification, staged publishing, and distribution evidence.
+8. **G7 — Final acceptance:** rerun impacted CI and end-to-end tests, review evidence, update the master plan and closeout record. No automatic merge or publication.
+
+Each gate requires: implementation diff, tests, CI evidence tied to the exact tested SHA, security review notes, known limitations, and an explicit status. Failed or unavailable evidence remains FAIL/BLOCKED/NOT RUN as appropriate.
+
+## 5. Initial status register
+
+| Workstream | Initial status | Evidence required to change status |
+|---|---|---|
+| W1 Private MCP tunnel | NOT IMPLEMENTED / NOT VERIFIED | Private end-to-end session and negative security tests |
+| W2 Durable tamper-evident audit | NOT IMPLEMENTED / NOT VERIFIED | Restart persistence and tamper-detection tests |
+| W3 Human identity | NOT PROVEN | Trusted identity verification and authorization tests |
+| W4 General cancellation/deadlines | PARTIAL | Cross-tool/provider propagation and coverage |
+| W5 Android/Termux field validation | NOT RUN / UNVERIFIED | Real-device test report and artifacts |
+| W6 Release signing/publishing/distribution | NOT VERIFIED | Signed release, provenance, publication and read-back evidence |
+
+## 6. Safety and change-control boundaries
+
+- Never commit secrets, signing keys, private tunnel credentials, access tokens, or production user data.
+- Never expose the Termux MCP process through an unrestricted public listener.
+- Do not run field tests against the owner's real projects or modify local device/account settings without a specific approval for that action.
+- Do not publish, distribute, or revoke a release until the relevant target, account, artifact, and final action are confirmed.
+- Keep implementation in dedicated branches and PRs. Do not push directly to `main`.
+- Preserve historical evidence and distinguish it from newly generated evidence.
+- This document records the approved direction and execution plan; it is not evidence that any of W1–W6 has passed.
+
+## 7. Immediate next action
+
+Complete G0 by mapping the existing tunnel-capable deployment surfaces, audit/storage abstractions, identity/session primitives, cancellation paths, Android field-test harness, and release build/signing workflows. Produce a path-by-path gap register before changing runtime code.
