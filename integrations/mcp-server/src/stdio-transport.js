@@ -264,7 +264,7 @@ export function createQXStdioTransport(server, {
           const audited = await auditToolCall({ id, name, args, requestBytes, startedAt, outcome: "concurrency_limited", errorCode: "QX_MCP_CONCURRENCY_LIMITED" });
           writeMessage(output, audited
             ? rpcError(id, -32028, "MCP server is at its concurrent request limit")
-            : auditFailureResponse(id, "finish"));
+            : auditFailureResponse(id, "finish", false));
           return;
         }
 
