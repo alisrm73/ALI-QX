@@ -200,3 +200,69 @@ The tunnel entrypoint deliberately exposes only the initial safe tool allowlist.
 - W6 release signing, publishing, and distribution: NOT IMPLEMENTED / NOT VERIFIED.
 
 Both PRs #157 and #158 remain open and unmerged. No changes were made directly to `main`, no tunnel credentials were provisioned, and no release was published.
+
+
+## 8. Implementation progress update — 2026-12-10
+
+This section supersedes the initial status register in Section 5 where later branch evidence is available. It does not declare any workstream fully closed.
+
+### W1 — Private MCP tunnel
+**Branch implementation present; end-to-end tunnel NOT RUN.**
+- Loopback-only Streamable HTTP MCP server using the official MCP SDK v2 adapter.
+- OAuth Protected Resource Metadata and Bearer challenge.
+- Initial four-tool remote allowlist.
+- Termux SSH reverse-forward client script with pinned host-key verification and loopback-only remote bind.
+- Linux relay tunnel-client launcher that accepts only the forwarded loopback MCP URL.
+- CI tests cover local HTTP OAuth discovery, tool listing/call, allowlist rejection, request cancellation/deadline, launcher validation, and shell syntax.
+- No Linux relay host, tunnel ID, runtime key, or official tunnel-client session has been provisioned or exercised.
+
+### W2 — Durable tamper-evident audit
+**Branch implementation and automated verification present; deployment/retention NOT RUN.**
+- Append-only local audit log with integrity chain and verification support.
+- Fail-closed start-audit behavior in the private HTTP tool dispatch path.
+- Verified human actor and identity status can be stored in audit payloads.
+- Automated tests verify integrity, serialization, and verified-actor handling.
+- No external checkpoint/anchor, remote backup, or production retention/rotation configuration is deployed.
+
+### W3 — Human identity and authorization
+**Verifier and HTTP integration implemented; real identity provider NOT RUN.**
+- JWT verification with exact issuer/audience, RS256/ES256 allowlist, expiry/issue/authentication-time checks, and trusted human-actor claim.
+- Per-tool scopes and step-up requirement for approval/repair.
+- Private HTTP path verifies Bearer access tokens before tool dispatch and records verified principal in durable audit.
+- CI uses locally generated test keys. No real OIDC issuer, client registration, browser authorization flow, or production human account has been selected or tested.
+
+### W4 — General deadlines and cancellation
+**Cooperative request-wide behavior implemented and unit-tested; Android process cancellation NOT RUN.**
+- Request-scoped deadlines and AbortSignal propagation across STDIO and private HTTP tool dispatch.
+- Propagation through Termux provider, Workspace bridge, approval wait, and repair execution.
+- Cancellation between file writes; an interrupted remote write is reported as outcome-unknown rather than falsely reported as rolled back.
+- Synchronous bounded QX operations cannot be preempted mid-call.
+- Physical Android/Termux process supervision and cancellation remain unverified.
+
+### W5 — Android/Termux field validation
+**NOT RUN.** Requires a supported physical device, disposable project, and the documented field-test procedure.
+
+### W6 — Release signing, publishing, and distribution
+**NOT IMPLEMENTED / NOT VERIFIED.** Existing manual release APK build is not a signed, provenance-backed, published release. Release identity, key custody, artifact matrix, SBOM/provenance, staged publishing, and read-back remain open.
+
+### Current source-level CI evidence
+
+At source head `dafe54bfca6f601f2cba497f7353f74b9f2d05c5`:
+- MCP package: 66/66 passed, 0 failed.
+- Private HTTP OAuth metadata, discovery, tool listing/call, allowlist, cancellation, and deadline tests passed.
+- Independent custom STDIO client: discovery, 13-tool listing, and safe environment-list call passed.
+- Durable audit verification: valid=true, sequence=2, bytes=891.
+- QX Core: 690/690 passed.
+- Group 6, Phase 6 Core, Phase 4 VM, and Phase 3 QIR workflows: success.
+- Browser and Flutter checks were still in progress when this update was authored; consult the exact PR-head check status before upgrading the aggregate validation claim.
+
+Later commits after this tested source head are package-script/documentation-only. The consolidated PR remains Draft and unmerged.
+
+## 9. Next execution gate
+
+1. Complete all CI checks on the latest consolidated PR head.
+2. Select an owner-controlled Linux relay host and verify its SSH host key through a trusted channel.
+3. Select an OIDC issuer that can issue the required audience, human actor, auth_time, amr, and scope claims.
+4. Configure the relay and identity provider locally without sharing credentials in chat or committing them.
+5. Run official tunnel-client doctor/health and end-to-end discovery/read-only call.
+6. Only after W1 is proven, continue physical Android field validation and W6 release engineering.
