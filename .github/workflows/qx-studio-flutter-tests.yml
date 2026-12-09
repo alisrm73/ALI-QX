@@ -60,6 +60,9 @@ jobs:
       - name: Resolve packages
         run: flutter pub get
 
+      - name: Test release engineering helpers
+        run: python3 -m unittest discover -s tool -p 'test_*.py' -v
+
       - name: Analyze
         run: flutter analyze --no-fatal-infos
 
