@@ -43,6 +43,7 @@ function boundedInteger(value, fallback, min, max, name) {
 async function ensurePrivateDirectory(directory) {
   const absolute = resolve(directory);
   const root = parse(absolute).root;
+  if (absolute === root) fail("QX_MCP_HTTP_PATH_UNSAFE", "A filesystem root cannot be used as the private registry directory");
   const segments = absolute.slice(root.length).split(sep).filter(Boolean);
   let current = root;
   for (const segment of segments) {
