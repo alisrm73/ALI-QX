@@ -15,6 +15,7 @@ import { createDurableAuditSink } from "../src/audit-store.js";
 import { createQXMCPServer } from "../src/index.js";
 import { createOidcAccessTokenVerifier } from "../src/oauth-resource-server.js";
 import { createQXStreamableHttpServer } from "../src/streamable-http-server.js";
+import { startPrivateMcpHttpServer } from "../src/private-http.js";
 
 const issuer = "https://identity.example.test";
 const audience = "https://mcp.example.test/ali-qx";
@@ -265,4 +266,12 @@ test("private Streamable HTTP applies a request-wide deadline", async t => {
   assert.ok(events.some(event =>
     event.payload.method === "tools/call" && event.payload.outcome === "deadline_exceeded"
   ));
+});
+
+
+test("private HTTP entrypoint fails closed when OIDC and resource configuration are missing", async () => {
+  await assert.rejects(
+    () => startPrivateMcpHttpServer({ env: {} }),
+    error => error.code === "QX_MCP_HTTP_ENV_INVALID"
+  );
 });
