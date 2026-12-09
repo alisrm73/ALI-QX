@@ -2,6 +2,9 @@ import readline from "node:readline";
 
 const PROTOCOL_VERSION = "2026-07-28";
 const MAX_MESSAGE_BYTES = 2 * 1024 * 1024;
+const DEFAULT_MAX_CONCURRENT_REQUESTS = 8;
+const DEFAULT_MAX_REQUESTS_PER_WINDOW = 60;
+const DEFAULT_RATE_WINDOW_MS = 60_000;
 
 function writeMessage(output, message) {
   output.write(JSON.stringify(message) + "\n");
@@ -43,17 +46,74 @@ function validateRequestMeta(params) {
   return { valid: true };
 }
 
+function boundedOption(value, name, min, max) {
+  if (!Number.isInteger(value) || value < min || value > max) {
+    throw new TypeError(name + " must be an integer between " + min + " and " + max);
+  }
+  return value;
+}
+
+function auditRecord(onAudit, onError, record) {
+  try {
+    onAudit(Object.freeze(record));
+  } catch (error) {
+    try { onError(error); } catch { /* Audit failure must not break MCP responses. */ }
+  }
+}
+
 export function createQXStdioTransport(server, {
   input = process.stdin,
   output = process.stdout,
-  onError = error => process.stderr.write(String(error?.stack ?? error) + "\n")
+  onError = error => process.stderr.write(String(error?.stack ?? error) + "\n"),
+  onAudit = record => process.stderr.write("[QX-MCP-AUDIT] " + JSON.stringify(record) + "\n"),
+  maxConcurrentRequests = DEFAULT_MAX_CONCURRENT_REQUESTS,
+  maxRequestsPerWindow = DEFAULT_MAX_REQUESTS_PER_WINDOW,
+  rateWindowMs = DEFAULT_RATE_WINDOW_MS,
+  clock = () => Date.now()
 } = {}) {
   if (!server || typeof server.callTool !== "function" ||
       typeof server.listTools !== "function") {
     throw new TypeError("A QX MCP server instance is required");
   }
+  if (typeof onError !== "function" || typeof onAudit !== "function" || typeof clock !== "function") {
+    throw new TypeError("onError, onAudit, and clock must be functions");
+  }
+
+  boundedOption(maxConcurrentRequests, "maxConcurrentRequests", 1, 64);
+  boundedOption(maxRequestsPerWindow, "maxRequestsPerWindow", 1, 10000);
+  boundedOption(rateWindowMs, "rateWindowMs", 1000, 3600000);
 
   const serverInfo = { name: server.name, version: server.version };
+  let activeRequests = 0;
+  let rateWindowStartedAt = clock();
+  let requestsInWindow = 0;
+
+  function consumeRateLimit(now) {
+    if (now < rateWindowStartedAt || now - rateWindowStartedAt >= rateWindowMs) {
+      rateWindowStartedAt = now;
+      requestsInWindow = 0;
+    }
+    if (requestsInWindow >= maxRequestsPerWindow) return false;
+    requestsInWindow += 1;
+    return true;
+  }
+
+  function auditToolCall({ id, name, args, requestBytes, startedAt, outcome, errorCode }) {
+    const endedAt = clock();
+    auditRecord(onAudit, onError, {
+      timestamp: new Date(endedAt).toISOString(),
+      actor: "stdio-client",
+      requestId: id,
+      method: "tools/call",
+      toolName: name,
+      providerId: typeof args?.providerId === "string" ? args.providerId : null,
+      projectId: typeof args?.projectId === "string" ? args.projectId : null,
+      outcome,
+      durationMs: Math.max(0, endedAt - startedAt),
+      requestBytes,
+      errorCode: errorCode ?? null
+    });
+  }
 
   async function handle(message) {
     if (!message || typeof message !== "object" || Array.isArray(message) ||
@@ -73,8 +133,7 @@ export function createQXStdioTransport(server, {
       return;
     }
 
-    // Notifications are one-way. This bridge does not currently expose
-    // cancellable long-running operations or server notification features.
+    // Notifications are one-way. Cancellation is not implemented by this transport.
     if (!hasId) return;
 
     const params = isPlainObject(message.params) ? message.params : {};
@@ -127,22 +186,57 @@ export function createQXStdioTransport(server, {
           writeMessage(output, rpcError(id, -32602, "tools/call requires a valid tool name"));
           return;
         }
-        const toolResult = await server.callTool(name, params.arguments ?? {});
-        writeMessage(output, {
-          jsonrpc: "2.0",
-          id,
-          result: {
-            ...toolResult,
-            resultType: "complete",
-            _meta: { "io.modelcontextprotocol/serverInfo": serverInfo }
-          }
-        });
+
+        const args = isPlainObject(params.arguments) ? params.arguments : {};
+        const requestBytes = Buffer.byteLength(JSON.stringify(message), "utf8");
+        const startedAt = clock();
+
+        if (!consumeRateLimit(startedAt)) {
+          auditToolCall({ id, name, args, requestBytes, startedAt, outcome: "rate_limited", errorCode: "QX_MCP_RATE_LIMITED" });
+          writeMessage(output, rpcError(id, -32029, "MCP tool request rate limit exceeded"));
+          return;
+        }
+
+        if (activeRequests >= maxConcurrentRequests) {
+          auditToolCall({ id, name, args, requestBytes, startedAt, outcome: "concurrency_limited", errorCode: "QX_MCP_CONCURRENCY_LIMITED" });
+          writeMessage(output, rpcError(id, -32028, "MCP server is at its concurrent request limit"));
+          return;
+        }
+
+        activeRequests += 1;
+        try {
+          const toolResult = await server.callTool(name, args);
+          const isError = toolResult?.isError === true;
+          auditToolCall({
+            id, name, args, requestBytes, startedAt,
+            outcome: isError ? "tool_error" : "success",
+            errorCode: isError ? "QX_MCP_TOOL_ERROR" : null
+          });
+          writeMessage(output, {
+            jsonrpc: "2.0",
+            id,
+            result: {
+              ...toolResult,
+              resultType: "complete",
+              _meta: { "io.modelcontextprotocol/serverInfo": serverInfo }
+            }
+          });
+        } catch (error) {
+          auditToolCall({
+            id, name, args, requestBytes, startedAt,
+            outcome: "transport_error",
+            errorCode: typeof error?.code === "string" ? error.code : "QX_MCP_TRANSPORT_ERROR"
+          });
+          throw error;
+        } finally {
+          activeRequests -= 1;
+        }
         return;
       }
 
       writeMessage(output, rpcError(id, -32601, "Method not found"));
     } catch (error) {
-      onError(error);
+      try { onError(error); } catch { /* Keep the transport alive if the error hook fails. */ }
       writeMessage(output, rpcError(id, -32603, "Internal MCP server error"));
     }
   }
@@ -150,7 +244,7 @@ export function createQXStdioTransport(server, {
   const rl = readline.createInterface({ input, crlfDelay: Infinity });
   rl.on("line", line => {
     if (Buffer.byteLength(line, "utf8") > MAX_MESSAGE_BYTES) {
-      onError(new Error("MCP message exceeded the 2 MiB limit"));
+      try { onError(new Error("MCP message exceeded the 2 MiB limit")); } catch {}
       writeMessage(output, rpcError(undefined, -32700, "Parse error"));
       return;
     }
@@ -158,7 +252,7 @@ export function createQXStdioTransport(server, {
     try {
       message = JSON.parse(line);
     } catch {
-      onError(new Error("Invalid JSON received on MCP stdio"));
+      try { onError(new Error("Invalid JSON received on MCP stdio")); } catch {}
       writeMessage(output, rpcError(undefined, -32700, "Parse error"));
       return;
     }
