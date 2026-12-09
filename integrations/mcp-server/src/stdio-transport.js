@@ -85,6 +85,7 @@ export function createQXStdioTransport(server, {
 
   const serverInfo = { name: server.name, version: server.version };
   let activeRequests = 0;
+  const activeRequestsById = new Map();
   let rateWindowStartedAt = clock();
   let requestsInWindow = 0;
 
@@ -133,8 +134,31 @@ export function createQXStdioTransport(server, {
       return;
     }
 
-    // Notifications are one-way. Cancellation is not implemented by this transport.
-    if (!hasId) return;
+    // MCP cancellation is a notification and therefore has no JSON-RPC id.
+    if (!hasId) {
+      if (message.method === "notifications/cancelled") {
+        const requestId = message.params?.requestId;
+        const active = activeRequestsById.get(requestId);
+        if (active?.cancellable) {
+          active.controller.abort(
+            typeof message.params?.reason === "string"
+              ? new Error(message.params.reason.slice(0, 500))
+              : undefined
+          );
+        } else if (active) {
+          auditRecord(onAudit, onError, {
+            timestamp: new Date(clock()).toISOString(),
+            actor: "stdio-client",
+            requestId,
+            method: "notifications/cancelled",
+            toolName: active.toolName,
+            outcome: "not_cancellable",
+            errorCode: "QX_MCP_OPERATION_NOT_CANCELLABLE"
+          });
+        }
+      }
+      return;
+    }
 
     const params = isPlainObject(message.params) ? message.params : {};
     const metaCheck = validateRequestMeta(params);
@@ -205,12 +229,21 @@ export function createQXStdioTransport(server, {
         }
 
         activeRequests += 1;
+        const controller = new AbortController();
+        activeRequestsById.set(id, {
+          controller,
+          toolName: name,
+          cancellable: name === "qx_smart_test"
+        });
         try {
-          const toolResult = await server.callTool(name, rawArgs);
+          const toolResult = await server.callTool(name, rawArgs, {
+            signal: name === "qx_smart_test" ? controller.signal : undefined,
+            requestId: id
+          });
           const isError = toolResult?.isError === true;
           auditToolCall({
             id, name, args, requestBytes, startedAt,
-            outcome: isError ? "tool_error" : "success",
+            outcome: toolResult?.structuredContent?.status === "cancelled" ? "cancelled" : isError ? "tool_error" : "success",
             errorCode: isError ? "QX_MCP_TOOL_ERROR" : null
           });
           writeMessage(output, {
@@ -230,6 +263,7 @@ export function createQXStdioTransport(server, {
           });
           throw error;
         } finally {
+          activeRequestsById.delete(id);
           activeRequests -= 1;
         }
         return;
