@@ -444,7 +444,7 @@ User / QX Studio (واجهة مستقلة)
 | `QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md` | قواعد Grammar V1. |
 | `QX/spec/ALI-QX-V1-CONTRACTS.md` | عقود المنتج وواجهات QX V1. |
 | `QX/spec/QIR-V1.md` وملحقات QIR | صيغة QIR وإصداراتها وقيود التوافق. |
-| مواصفات Group 1–10 وITEM 8/9 وPHASE 7 | العقود الفنية التفصيلية وسجلات التنفيذ والاختبارات؛ لا تغيّر ترتيب الخطة العامة. |
+| مواصفات Group 1–10 وITEM 8/9 وPHASE 6 وPHASE 7 | العقود الفنية التفصيلية وسجلات التنفيذ والاختبارات؛ لا تغيّر ترتيب الخطة العامة. |
 | `QX/spec/GEOMETRIC-SYMBOL-CONTRACTS-V1.json` | سجل آلي يحتاج تحديثاً ومطابقة قبل اعتباره مرجع حالة موثوقاً. |
 | `QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md` | مرجع التوافق الحالي. أما `GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md` فإحالة تاريخية إلى ملف غير موجود في `main`؛ لا يُعامل كمرجع نافذ أو كعقد AST معتمد. |
 | `QX/spec/PHASE-8-ANDROID-CLOSURE.md` | دليل تاريخي لإغلاق تطبيق QX Studio Flutter Android فقط، وليس Android Backend لمشاريع ALI-QX. |
