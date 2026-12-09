@@ -75,7 +75,7 @@ Instead, the candidate pipeline signs its release checksum manifest with an owne
 
 | Item | Status | Reason |
 |---|---|---|
-| Flutter dependency lockfile | **BLOCKED** | No committed \`applications/qx-studio/pubspec.lock\` exists in the inspected branch. The workflow has a bootstrap-artifact path but release remains blocked until the lockfile is reviewed and committed. |
+| Flutter dependency lockfile | **COMMITTED — STRICT CI CHECK PENDING** | \`applications/qx-studio/pubspec.lock\` is now committed (610 lines; source artifact SHA-256 \`dc327df54fc0876c0458136934c3a292b67f21c6b169c58da10263e9a3958c02\`). Current Flutter CI runs \`flutter pub get --enforce-lockfile\`; final PASS is not yet recorded. |
 | Android signing identity | **NOT CONFIGURED** | No owner-provided keystore, alias, passwords, or verified certificate fingerprint. |
 | Cosign release signature | **NOT CONFIGURED** | No owner-controlled Cosign keypair/public-key variable or passphrase configured. |
 | Signed APK/AAB build | **NOT RUN** | Requires the lockfile and owner-managed signing configuration. |
@@ -92,11 +92,11 @@ For the single-user, personal-installation target, the Android preparation scrip
 
 ## 7. Verification and publication procedure
 
-1. Review and commit the generated \`pubspec.lock\` from the bootstrap artifact.
+1. Confirm the committed \`pubspec.lock\` passes \`flutter pub get --enforce-lockfile\` in CI.
 2. Provision the Android signing keystore and Cosign keypair outside the repository; verify the public fingerprints independently.
 3. Add the named Actions secrets and repository variables.
 4. Configure the \`production-release\` Environment protections where available.
-5. Review the Android backup policy and select the intended public distribution channel.
+5. Keep automatic Android backup disabled for the personal-use installation; use the app's manual \`.qxbackup\` export only when needed. Select a distribution channel only if external distribution is later requested.
 6. Run the signed-release workflow on \`main\` with a new version/tag and \`create_draft_release=false\`; inspect APK/AAB signatures, SBOM, manifest, checksum list, and Cosign verification.
 7. Only after that review, run again with \`create_draft_release=true\` and \`QX_RELEASE_GATE_ENABLED=true\` to create a GitHub Release draft.
 8. Owner reviews and publishes the draft manually. After publication, download the assets from the release page and independently verify \`SHA256SUMS\`, \`SHA256SUMS.sig\`, APK/AAB signatures, and installation/update behavior.
@@ -140,17 +140,15 @@ At source commit `770f95e8f3059260ed6add57aacffe8809d2fc26`:
 - The full PR check set for this exact commit was still running when this entry was added. These helper checks do not execute the release workflow, build APK/AAB, or use real signing keys.
 
 
-## 11. Flutter lockfile bootstrap artifact — verified
+## 11. Flutter lockfile import and strict validation
 
-The normal Flutter CI workflow completed successfully and produced the lockfile artifact:
+The normal Flutter CI workflow produced the resolved lockfile artifact:
 
 - Workflow run: `48424933206`
-- Source commit tested: `d122a79442ef14e9c835332b308e77a5adf7809f`
 - Flutter SDK: `3.50.2`
-- Artifact: `qx-studio-pubspec-lock-bootstrap`
-- Artifact ID: `16344107490`
+- Artifact: `qx-studio-pubspec-lock-bootstrap` (ID `16344107490`)
 - ZIP SHA-256: `d62fafb0fd34e1467643c563bd27a37248236af9db3a65285dde9083fd2c1867`
-- Extracted `pubspec.lock`: 610 lines; SHA-256 `dc327df54fc0876c0458136934c3a292b67f21c6b169c58da10263e9a3958c02`
+- Extracted lockfile SHA-256: `dc327df54fc0876c0458136934c3a292b67f21c6b169c58da10263e9a3958c02`
 - Artifact expiry: 2026-12-16 22:53 UTC.
 
-The same run completed Flutter analysis and **97 Flutter tests passed**. The generated lockfile is still **not committed** to the branch; the owner should download the artifact from the Actions run, review the dependency versions, and add `applications/qx-studio/pubspec.lock`. The release workflow will continue to fail closed until the lockfile is committed and passes `flutter pub get --enforce-lockfile`.
+The exact lockfile is now committed at `applications/qx-studio/pubspec.lock`. The Flutter workflow was changed to run `flutter pub get --enforce-lockfile`. An initial strict run exposed a malformed copied package checksum; that value was corrected against the downloaded artifact. The latest strict run on the current branch is `48426826782` and remains in progress at the time of this record. Until that run completes successfully, lockfile validation remains **PENDING**, not PASS.
