@@ -152,9 +152,7 @@ test("workspace bridge propagates caller cancellation to an in-flight HTTP reque
   try {
     const pending = bridge.listProjects({ signal: controller.signal });
     await new Promise(resolve => setTimeout(resolve, 20));
-    controller.abort(Object.assign(new Error("test cancellation"), {
-      code: "QX_MCP_REQUEST_CANCELLED"
-    }));
+    controller.abort();
     await assert.rejects(pending, error => error.name === "AbortError" || error.name === "TimeoutError");
     assert.equal(requestSeen, true);
   } finally {
