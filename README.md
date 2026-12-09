@@ -75,6 +75,11 @@
 - [الخطة المعمارية التكاملية الرئيسية](QX/spec/ALI-QX-MASTER-INTEGRATED-PLAN.md).
 - [نواة QX البرمجية — Lexer/Parser](engine/qx-core/README.md).
 - [مرجع الرموز الرياضية المستقل](Mathematics/README.md).
+- [محلّل الأفكار — البند الثامن](QX/spec/ITEM-8-IDEA-ANALYZER.md).
+- [عقود التكامل الآمن — المرحلة السادسة](QX/spec/PHASE-6-INTEGRATION-CONTRACTS.md).
+- [عقود المكونات والبيانات والواجهات — المرحلة السادسة](QX/spec/PHASE-6-COMPONENT-CONTRACTS-DRAFT.md، QX/spec/PHASE-6-DATA-CONTRACTS-DRAFT.md، QX/spec/PHASE-6-UI-CONTRACTS.md).
+- [مواصفة QIR V1 وإصداراتها](QX/spec/QIR-V1.md).
+- [توثيق ربط Termux وMCP مع QX Studio](docs/توثيق ربط Termux وMCP مع QX Studio.md).
 لا توجد نسخة أرشيفية من مواصفات QX ضمن مجلد Mathematics؛ المرجع التفصيلي الحالي هو [الدستور الهندسي للغة QX — QX Geometric Language Specification](<الدستور الهندسي للغة QX — QX Geometric Language Specification.md>).
 
 ## 4. الدستور الهندسي للغة QX
