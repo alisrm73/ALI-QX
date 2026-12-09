@@ -290,6 +290,12 @@ export function createQXStreamableHttpServer({
       return;
     }
 
+    if (message.method === "notifications/initialized") {
+      response.statusCode = 202;
+      response.end();
+      return;
+    }
+
     if (message.method === "notifications/cancelled") {
       const targetId = message.params?.requestId;
       if (isJsonRpcId(targetId)) {
@@ -333,7 +339,8 @@ export function createQXStreamableHttpServer({
         sendJson(response, ok ? 403 : 503, { error: ok ? "forbidden" : "audit_unavailable" });
         return;
       }
-    } else if (message.method === "tools/list" || message.method === "server/discover") {
+    } else if (message.method === "tools/list" || message.method === "server/discover" ||
+        message.method === "initialize" || message.method === "ping") {
       try {
         checkReadScope(principal);
       } catch {
