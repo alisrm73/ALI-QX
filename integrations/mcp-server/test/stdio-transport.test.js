@@ -109,3 +109,89 @@ test("stdio transport rejects unsupported protocol versions with supported versi
   input.destroy();
   output.destroy();
 });
+
+
+test("stdio transport enforces a global concurrent tool-call limit and emits metadata-only audit records", async () => {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const audit = [];
+  let releaseFirst;
+  let calls = 0;
+  const server = {
+    name: "test-mcp",
+    version: "1.0.0",
+    listTools: () => [],
+    async callTool() {
+      calls += 1;
+      if (calls === 1) {
+        return await new Promise(resolve => { releaseFirst = resolve; });
+      }
+      return { isError: false, structuredContent: { ok: true } };
+    }
+  };
+  const transport = createQXStdioTransport(server, {
+    input, output, onError: () => {}, onAudit: record => audit.push(record),
+    maxConcurrentRequests: 1, maxRequestsPerWindow: 10
+  });
+  const request = (id, projectId) => JSON.stringify({
+    jsonrpc: "2.0", id, method: "tools/call",
+    params: { _meta: meta(), name: "qx_project_list", arguments: { providerId: "test-provider", projectId, secret: "must-not-be-logged" } }
+  }) + "\\n";
+
+  const firstResponse = nextMessage(output);
+  input.write(request(10, "project-one"));
+  await Promise.resolve();
+  const secondResponse = nextMessage(output);
+  input.write(request(11, "project-two"));
+
+  const limited = await secondResponse;
+  assert.equal(limited.error.code, -32028);
+  assert.equal(calls, 1);
+
+  releaseFirst({ isError: false, structuredContent: { ok: true } });
+  const completed = await firstResponse;
+  assert.equal(completed.result.structuredContent.ok, true);
+  assert.deepEqual(audit.map(item => item.outcome), ["concurrency_limited", "success"]);
+  assert.equal(audit[0].projectId, "project-two");
+  assert.equal(audit[1].projectId, "project-one");
+  assert.ok(audit.every(item => item.actor === "stdio-client" && item.method === "tools/call"));
+  assert.ok(audit.every(item => !Object.hasOwn(item, "secret") && !Object.hasOwn(item, "arguments")));
+
+  transport.close();
+  input.destroy();
+  output.destroy();
+});
+
+test("stdio transport enforces a per-process request rate limit", async () => {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const audit = [];
+  const server = {
+    name: "test-mcp",
+    version: "1.0.0",
+    listTools: () => [],
+    async callTool() { return { isError: false, structuredContent: { ok: true } }; }
+  };
+  const transport = createQXStdioTransport(server, {
+    input, output, onError: () => {}, onAudit: record => audit.push(record),
+    maxRequestsPerWindow: 1, rateWindowMs: 60000
+  });
+  const request = id => JSON.stringify({
+    jsonrpc: "2.0", id, method: "tools/call",
+    params: { _meta: meta(), name: "qx_environment_list", arguments: {} }
+  }) + "\\n";
+
+  let response = nextMessage(output);
+  input.write(request(20));
+  assert.equal((await response).result.structuredContent.ok, true);
+
+  response = nextMessage(output);
+  input.write(request(21));
+  const limited = await response;
+  assert.equal(limited.error.code, -32029);
+  assert.deepEqual(audit.map(item => item.outcome), ["success", "rate_limited"]);
+
+  transport.close();
+  input.destroy();
+  output.destroy();
+});
