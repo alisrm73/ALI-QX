@@ -1,6 +1,11 @@
 name: MCP package tests
 
 on:
+  push:
+    branches: [feat/phase-8-mcp-runtime-guards]
+    paths:
+      - "integrations/mcp-server/**"
+      - ".github/workflows/mcp-package-tests.yml"
   pull_request:
     branches: [main]
     paths:
