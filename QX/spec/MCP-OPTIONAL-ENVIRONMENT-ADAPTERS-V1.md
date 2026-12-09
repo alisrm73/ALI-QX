@@ -248,3 +248,16 @@ On branch head `009c11138a592a9cfdb7adbe959db2ea3cf70a68`:
 - Browser workflow run `48412020226` was still running at the time of this record.
 
 These results verify the MCP package and the listed CI jobs on the stated SHA only. They do **not** establish Android field validation, a third independent provider, a real MCP client session, or ChatGPT connectivity. Smart-test cancellation coverage is a transport-level test and does not prove end-to-end cancellation of every executor. Phase 8 remains **IN PROGRESS — NOT CLOSED**.
+
+
+### Final CI completion update
+
+The previously running checks subsequently completed successfully on the same PR validation head:
+
+- QX Studio / Flutter run `48412020293`: **success**; MCP bridge test, Flutter dependency resolution, Analyze, and Flutter tests all completed successfully.
+- QX phase 4 VM run `48412020526`: **success**.
+- QX phase 3 QIR run `48412020676`: **success**.
+- QX phase 5 browser run `48412020226`: **success**.
+- MCP package run `48412020195`: **35/35 PASS**.
+
+This supersedes the earlier interim note that Flutter and browser jobs were still running. The CI evidence remains tied to commit `009c11138a592a9cfdb7adbe959db2ea3cf70a68`; documentation-only commits after that SHA do not change the tested source. Physical Android Workspace validation, a third provider, a real MCP client session, general cancellation/deadlines, and durable host-side audit storage remain OPEN.
