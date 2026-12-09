@@ -129,3 +129,8 @@ qx_workspace_project_list, qx_workspace_entries, qx_workspace_read, qx_workspace
 | Android ميداني / عميل ChatGPT / موفّر ثالث | OPEN — لم تتغير |
 
 تبقى المرحلة الثامنة **IN PROGRESS — NOT CLOSED**. لا تُغلق أي فجوة بناءً على وجود الشيفرة وحده؛ يلزم تشغيل الاختبارات ومراجعة نتائجها.
+
+
+### STDIO request identifier and limit scope
+
+The transport rejects empty string request IDs and duplicate IDs while an earlier request with that ID is still active. Rate-limit and concurrency counters are scoped to one transport instance; the standard launcher creates one instance per process. They are not shared across multiple independently constructed transport instances.
