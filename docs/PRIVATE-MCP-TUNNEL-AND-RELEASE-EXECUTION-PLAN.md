@@ -127,7 +127,7 @@ Each gate requires: implementation diff, tests, CI evidence tied to the exact te
 
 | Workstream | Initial status | Evidence required to change status |
 |---|---|---|
-| W1 Private MCP tunnel | NOT IMPLEMENTED / NOT VERIFIED | Private end-to-end session and negative security tests |
+| W1 Private MCP tunnel | PARTIAL — local STDIO entrypoint and safe launcher added; tunnel not provisioned or connected | Official tunnel-client session, readiness, end-to-end discovery/call, and negative security tests |
 | W2 Durable tamper-evident audit | NOT IMPLEMENTED / NOT VERIFIED | Restart persistence and tamper-detection tests |
 | W3 Human identity | NOT PROVEN | Trusted identity verification and authorization tests |
 | W4 General cancellation/deadlines | PARTIAL | Cross-tool/provider propagation and coverage |
@@ -147,3 +147,25 @@ Each gate requires: implementation diff, tests, CI evidence tied to the exact te
 ## 7. Immediate next action
 
 Complete G0 by mapping the existing tunnel-capable deployment surfaces, audit/storage abstractions, identity/session primitives, cancellation paths, Android field-test harness, and release build/signing workflows. Produce a path-by-path gap register before changing runtime code.
+
+
+## 8. Implementation update — 2026-12-10
+
+Initial W1 groundwork was added on the execution branch:
+- `integrations/mcp-server/src/private-tunnel-stdio.js`: persistent STDIO entrypoint, private Termux registry preparation, symlink rejection, and an initial six-tool safe allowlist.
+- `integrations/mcp-server/scripts/private-mcp-tunnel.mjs`: local `check/doctor/run` launcher. It requires the tunnel ID and runtime key from environment variables, passes only a minimal environment, and unsets tunnel/API/admin credentials before starting the MCP child process.
+- `integrations/mcp-server/test/private-tunnel.test.js`: registry permission/symlink, safe tool exposure, configuration validation, and credential-isolation tests.
+
+**Verified on source head `1959a8cf4a27ae3e23f4fb9ffbd0a09f4dbd5039`:**
+- MCP package: **40/40 PASS**.
+- Independent custom STDIO client smoke: discovery, 13-tool listing, and `qx_environment_list` call — PASS.
+- QIR, VM, browser, and Flutter workflows: all completed successfully.
+- Flutter test output: 97 tests passed.
+
+This evidence validates the code at the stated source SHA only. It does **not** prove:
+- An OpenAI Secure MCP Tunnel was provisioned or connected.
+- The official `tunnel-client` was run against ALI-QX.
+- Android/Termux binary compatibility or field behavior.
+- Durable audit, human identity, general cancellation, or Release readiness.
+
+The tunnel entrypoint deliberately exposes only the initial safe tool allowlist. Write/repair tools remain unavailable through this entrypoint until the durable audit and trusted identity gates are implemented and accepted.
