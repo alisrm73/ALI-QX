@@ -27,19 +27,29 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
       - name: Compile release helper scripts
         run: |
           python3 -m py_compile \
             tool/configure_android_release_signing.py \
+            tool/ensure_personal_release_signing.py \
             tool/create_release_manifest.py \
             tool/test_android_release_signing.py \
+            tool/test_personal_release_signing.py \
             tool/test_release_manifest.py
 
       - name: Test release signing and manifest helpers
         run: python3 -m unittest discover -s tool -p 'test_*.py' -v
 
-      - name: Syntax-check Android preparation script
-        run: bash -n tool/prepare_android_colab.sh
+      - name: Syntax-check Android preparation and personal release scripts
+        run: |
+          bash -n tool/prepare_android_colab.sh
+          bash -n tool/build_personal_release.sh
 
       - name: Validate release workflow YAML syntax
         run: ruby -e 'require "yaml"; YAML.load_file("../../.github/workflows/qx-studio-signed-release.yml")'
