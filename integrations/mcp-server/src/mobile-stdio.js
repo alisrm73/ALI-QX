@@ -78,7 +78,7 @@ if (workspaceConfig) {
       proposal: packet.proposal,
       changes: packet.changes,
       serializedChallenge: packet.serializedChallenge
-    });
+    }, { signal: packet.signal });
   } catch {
     // Keep repair execution disabled when the Android signer is unavailable.
     delete process.env.QX_PROJECT_REPAIR_APPROVAL_PUBLIC_KEY;
