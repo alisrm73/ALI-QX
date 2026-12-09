@@ -264,7 +264,6 @@ export function createQXStdioTransport(server, {
 
         activeRequests += 1;
         const controller = new AbortController();
-        const controller = new AbortController();
         const deadlineTimer = setTimeout(() => {
           if (!controller.signal.aborted) {
             controller.abort(Object.assign(
