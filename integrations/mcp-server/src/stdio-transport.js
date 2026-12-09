@@ -358,6 +358,14 @@ export function createQXStdioTransport(server, {
   return Object.freeze({
     close() {
       rl.close();
+      for (const active of activeRequestsById.values()) {
+        if (!active.controller.signal.aborted) {
+          active.controller.abort(Object.assign(
+            new Error("MCP transport is shutting down"),
+            { code: "QX_MCP_REQUEST_CANCELLED" }
+          ));
+        }
+      }
     }
   });
 }
