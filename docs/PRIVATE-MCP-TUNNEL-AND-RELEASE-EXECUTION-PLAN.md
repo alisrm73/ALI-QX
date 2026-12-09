@@ -267,3 +267,31 @@ Later commits after this tested source head are package-script/documentation-onl
 4. Configure the relay and identity provider locally without sharing credentials in chat or committing them.
 5. Run official tunnel-client doctor/health and end-to-end discovery/read-only call.
 6. Only after W1 is proven, continue physical Android field validation and W6 release engineering.
+
+
+## 10. W6 implementation update — 2026-12-10
+
+**Status: release workflow and helper tests added; signed build and distribution remain NOT RUN.**
+
+Added:
+- `.github/workflows/qx-studio-signed-release.yml`: manual main-only pipeline for APK + AAB, Android signing verification, SPDX SBOM, release manifest, checksums, owner-managed Cosign signature, 90-day workflow artifact, and optional GitHub Release draft.
+- `.github/workflows/qx-release-engineering-tests.yml`: Python helper tests and release-workflow YAML syntax validation.
+- `applications/qx-studio/tool/configure_android_release_signing.py`: generated Gradle signing injection using environment variables only; passwords and keystore content are not written into Gradle files.
+- `applications/qx-studio/tool/create_release_manifest.py`: SHA-256 and metadata manifest for APK, AAB, SBOM, and Flutter lockfile.
+- Unit tests for Groovy/Kotlin Gradle signing configuration, missing secrets, symlink keystores, duplicate injection, artifact hashes, and invalid version codes.
+- `docs/PHASE-9-W6-RELEASE-ENGINEERING.md`: artifact/channel scope, required owner-managed configuration, blockers, and acceptance procedure.
+
+### Release gate constraints discovered
+
+1. `applications/qx-studio/pubspec.lock` is absent from the current source tree. The workflow intentionally resolves it once, uploads it as a 7-day bootstrap artifact, and stops. It must be reviewed and committed before a signed release build can proceed.
+2. No Android signing keystore, alias/password secrets, or approved certificate fingerprint have been configured.
+3. No owner-controlled Cosign keypair/public key has been configured.
+4. The repository is private. GitHub documentation states artifact attestations for private/internal repositories require GitHub Enterprise Cloud; Free/Pro/Team support them for public repositories. This workflow therefore does not claim GitHub Artifact Attestations or SLSA provenance. It uses a separate owner-managed Cosign signature over the release checksum list instead.
+5. The existing Android preparation script sets `allowBackup=true`. The app-data backup policy must be reviewed before public distribution.
+6. GitHub Releases is implemented as a draft-only candidate channel. Google Play publishing and staged rollout are not implemented; no Play Console account or app registration has been configured.
+
+### Evidence boundary
+
+The helper scripts and workflow have been added to the PR branch. Their CI run results must be checked against the exact latest PR head before claiming test PASS. No release build, real Android signing, AAB/APK certificate verification, Cosign signing, draft creation, public publication, store upload, installation/update test, or post-publication read-back has been performed.
+
+W6 remains OPEN. It must not be marked complete until the owner-provided keys are configured, a signed APK/AAB is built and independently verified, the selected channel is published, and distributed assets pass read-back verification.
