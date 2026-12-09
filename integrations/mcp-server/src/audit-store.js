@@ -419,13 +419,25 @@ export async function createDurableAuditSink({
 }
 
 export async function verifyDurableAuditLog({ homeDirectory = homedir() } = {}) {
-  const directory = resolve(homeDirectory, ...DIRECTORY_PARTS);
-  if (!(await pathExists(directory))) {
-    return { valid: true, sequence: 0, bytes: 0, empty: true };
+  let directory = resolve(homeDirectory);
+  const homeInfo = await lstat(directory);
+  if (homeInfo.isSymbolicLink() || !homeInfo.isDirectory()) {
+    fail("QX_AUDIT_HOME_UNSAFE", "Audit home must be a real directory");
   }
-  const info = await lstat(directory);
-  if (info.isSymbolicLink() || !info.isDirectory()) {
-    fail("QX_AUDIT_DIRECTORY_UNSAFE", "Audit directory is not a real directory");
+  for (const segment of DIRECTORY_PARTS) {
+    directory = join(directory, segment);
+    let info;
+    try {
+      info = await lstat(directory);
+    } catch (error) {
+      if (error?.code === "ENOENT") {
+        return { valid: true, sequence: 0, bytes: 0, empty: true };
+      }
+      throw error;
+    }
+    if (info.isSymbolicLink() || !info.isDirectory()) {
+      fail("QX_AUDIT_DIRECTORY_UNSAFE", "Audit path contains a non-directory or symbolic link");
+    }
   }
   const keyPath = join(directory, KEY_FILE);
   if (!(await pathExists(keyPath))) {
