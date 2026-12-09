@@ -100,7 +100,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -179,7 +178,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -258,7 +256,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -337,7 +334,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -416,7 +412,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -495,7 +490,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -576,7 +570,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -657,7 +650,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -732,7 +724,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -813,7 +804,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -896,7 +886,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -971,7 +960,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -1569,7 +1557,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -1635,7 +1622,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -1719,7 +1705,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -1822,7 +1807,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md",
         "QX/spec/GEOMETRIC-GROUP-4-INITIAL-EXECUTION-CONTRACTS-V1-PROPOSAL.md",
         "QX/spec/QIR-V1.md"
@@ -1887,7 +1871,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -1952,7 +1935,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -2022,7 +2004,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md",
         "QX/spec/GEOMETRIC-GROUP-5-CONDITIONS-DECISIONS-V1.md"
       ]
@@ -2093,7 +2074,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md",
         "QX/spec/GEOMETRIC-GROUP-5-CONDITIONS-DECISIONS-V1.md"
       ]
@@ -2165,7 +2145,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md",
         "QX/spec/GEOMETRIC-GROUP-5-CONDITIONS-DECISIONS-V1.md"
       ]
@@ -2236,7 +2215,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md",
         "QX/spec/GEOMETRIC-GROUP-5-CONDITIONS-DECISIONS-V1.md"
       ]
@@ -2307,7 +2285,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md",
         "QX/spec/GEOMETRIC-GROUP-5-CONDITIONS-DECISIONS-V1.md"
       ]
@@ -2378,7 +2355,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md",
         "QX/spec/GEOMETRIC-GROUP-5-CONDITIONS-DECISIONS-V1.md"
       ]
@@ -2444,7 +2420,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -2509,7 +2484,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -2574,7 +2548,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -2639,7 +2612,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -2704,7 +2676,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -2769,7 +2740,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -2835,7 +2805,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -2901,7 +2870,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -2967,7 +2935,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -3033,7 +3000,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -3099,7 +3065,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -3165,7 +3130,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -3231,7 +3195,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -3297,7 +3260,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -3363,7 +3325,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -3429,7 +3390,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -3495,7 +3455,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -3561,7 +3520,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -3632,7 +3590,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -3703,7 +3660,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -3774,7 +3730,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -3845,7 +3800,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -3916,7 +3870,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -3987,7 +3940,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -4048,7 +4000,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -4109,7 +4060,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -4170,7 +4120,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -4231,7 +4180,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -4292,7 +4240,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -4353,7 +4300,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -4421,7 +4367,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -4489,7 +4434,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -4557,7 +4501,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -4625,7 +4568,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -4696,7 +4638,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -4764,7 +4705,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ]
     },
@@ -4836,7 +4776,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ],
       "evidence": {
@@ -4919,7 +4858,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ],
       "evidence": {
@@ -5002,7 +4940,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ],
       "evidence": {
@@ -5084,7 +5021,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ],
       "evidence": {
@@ -5166,7 +5102,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ],
       "evidence": {
@@ -5249,7 +5184,6 @@
       "referenceDocuments": [
         "الدستور الهندسي للغة QX — QX Geometric Language Specification.md",
         "QX/spec/GEOMETRIC-LANGUAGE-GRAMMAR-V1.md",
-        "QX/spec/GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md",
         "QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md"
       ],
       "evidence": {
