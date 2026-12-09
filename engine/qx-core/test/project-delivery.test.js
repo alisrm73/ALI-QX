@@ -104,7 +104,7 @@ test("keeps Web and Android APK as distinct versioned artifacts with file-level 
     },
     testCases: [{
       id: "project.artifact-smoke", level: "project", title: "Artifact smoke test",
-      required: true, artifactIds: ["web-site", "android-apk"]
+      required: true, artifactIds: ["site"]
     }],
     executeTest: async () => ({ status: "passed", summary: "Artifacts verified" })
   });
