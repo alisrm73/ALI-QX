@@ -1,0 +1,66 @@
+name: QX Phase 7 browser acceptance only
+
+on:
+  push:
+    branches:
+      - docs/phase-6-real-web-export-verification
+    paths:
+      - .github/workflows/phase7-browser-acceptance-only.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qx-phase7-browser-acceptance-3330321412b3a4339de92f2ee43ba46f22cabbdd
+  cancel-in-progress: false
+
+jobs:
+  phase7-browser-acceptance:
+    name: Phase 7 browser acceptance (pinned source)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the exact verification target
+        uses: actions/checkout@v4
+        with:
+          ref: 3330321412b3a4339de92f2ee43ba46f22cabbdd
+          fetch-depth: 1
+
+      - name: Verify checked-out source SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected="3330321412b3a4339de92f2ee43ba46f22cabbdd"
+          actual="$(git rev-parse HEAD)"
+          printf 'Expected source SHA: %s\n' "$expected"
+          printf 'Actual source SHA:   %s\n' "$actual"
+          test "$actual" = "$expected"
+
+      - name: Set up Node.js 22.16.0
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.16.0"
+
+      - name: Install Playwright without changing project manifests
+        working-directory: engine/qx-core
+        run: npm install --no-save playwright
+
+      - name: Install Chromium and Linux dependencies
+        working-directory: engine/qx-core
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Phase 7 browser acceptance only
+        working-directory: engine/qx-core
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/phase7-project-browser-smoke.mjs 2>&1 | tee "$GITHUB_WORKSPACE/phase7-browser-acceptance.log"
+
+      - name: Preserve browser acceptance log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase7-browser-acceptance-3330321412b3a4339de92f2ee43ba46f22cabbdd
+          path: phase7-browser-acceptance.log
+          if-no-files-found: warn
+          retention-days: 30
