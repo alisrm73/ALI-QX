@@ -81,6 +81,7 @@ export async function executeProjectRepair({
         relativePath: change.relativePath,
         content: change.content,
         expectedContentDigest: change.expectedContentDigest,
+        signal,
         permission: {
           operation: "write",
           relativePath: change.relativePath,
