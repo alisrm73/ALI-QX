@@ -142,6 +142,13 @@ test("protected resource metadata and bearer challenge use validated HTTPS origi
   });
   assert.match(challenge, /resource_metadata=/);
   assert.match(challenge, /scope="qx:read qx:design"/);
+  const localChallenge = createBearerChallenge({
+    resourceMetadataUrl: "http://127.0.0.1:8765/.well-known/oauth-protected-resource/mcp"
+  });
+  assert.match(localChallenge, /http:\/\/127\.0\.0\.1:8765/);
+  assert.throws(() => createBearerChallenge({
+    resourceMetadataUrl: "http://192.0.2.10/.well-known/oauth-protected-resource/mcp"
+  }), error => error.code === "QX_MCP_OIDC_CONFIG_INVALID");
   assert.throws(() => createProtectedResourceMetadata({
     resource: "http://ali-qx.example.test/mcp",
     authorizationServer: issuer
