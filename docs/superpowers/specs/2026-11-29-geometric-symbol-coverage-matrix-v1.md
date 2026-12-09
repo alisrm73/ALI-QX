@@ -29,7 +29,7 @@
 | 1 | Creation & Definition | **IMPLEMENTED — VERIFIED**؛ compile-time declarations وQIR 2.2 metadata فقط؛ لا VM/Web runtime حسب التصميم. |
 | 2 | Data & Storage | Data, store, fetch, value, record and collection execution; QIR/VM/Web evidence is focused and split across runs. |
 | 3 | Interface & Design | IMPLEMENTED — all six symbols have UI implementation paths; full qx-core suite 628/628 on source commit `a97caee44d3cb7bf8e7a1178ce51dad6a72277b3`. |
-| 4 | Execution & Processing | Implemented with per-symbol focused evidence; TRANSFORM has targeted 1/1 regression after earlier 190/191. |
+| 4 | Execution & Processing | Implemented with per-symbol focused evidence; TRANSFORM has targeted Browser Runtime regression 1/1 on `88951687436208ebb37f859535e0a5698a490fa7` after earlier 190/191; the full 191/191 focused run is not claimed. |
 | 5 | Conditions & Decisions | Implemented and focused-verified; 238/238 focused tests recorded. |
 | 6 | Loops & Flow | **CLOSED — PASS**; two separately recorded focused Group 6 reports each show 15/15 (776.501 ms on Termux Node v24.22.3; 689.946769 ms with Node version absent); tested SHA not captured in either report; historical full suite 529/529 retains its staged-fixture caveat. |
 | 7 | Linking & Communication | **CLOSED — PASS** within the declarative, workspace-local metadata-only boundary; no automatic network, import resolution, or runtime linking. |
@@ -125,7 +125,7 @@ The following table mirrors each symbol's layer-specific `implementationStatus` 
 | 1 | Creation Definitions 8/8; QIR metadata integration 5/5; source HEAD `5d773ebe768803ebf7dc0e3cdb1a975c70f6dd9f`; Node v24.22.3. | Compile-time metadata only; no VM/Web runtime by design. |
 | 2 | Multiple focused runs: semantic 75/75, QIR/Web 44/44, lexer/parser/Web runtime 58/58, VALUE 71/71; separate older runs retained in JSON. | These are separate focused runs, not one aggregate run. Some older evidence lacks tested SHA/Node. |
 | 3 | Full qx-core validation passed 628/628 on source commit `a97caee44d3cb7bf8e7a1178ce51dad6a72277b3`; Group 3 validation records WINDOW/BUTTON/LAYOUT and UI Registry compatibility. | All six Group 3 symbols have implementation paths; this historical test result remains tied to its recorded source SHA and is not a new HEAD test claim. |
-| 4 | Per-symbol focused tests recorded in JSON; TRANSFORM targeted regression 1/1. | Prior TRANSFORM run 190/191 is not a full pass and remains disclosed. |
+| 4 | Per-symbol focused tests recorded in JSON; TRANSFORM targeted Browser Runtime regression 1/1 on `88951687436208ebb37f859535e0a5698a490fa7`. | Prior TRANSFORM run 190/191 is not a full pass; no 191/191 claim. |
 | 5 | Focused Termux suite 238/238. | Historical focused evidence; not a new test run in this reconciliation. |
 | 6 | Two separately documented Group 6 focused reports: 15/15 at 776.501 ms (Termux, Node v24.22.3) and 15/15 at 689.946769 ms (Node version not present in that output); historical qx-core 529/529. | Neither focused report contains a tested SHA. The 529/529 record is tied to HEAD `a59b2a12064b00cf0e3b129ab155753f3aa11b39` with the stated staged fixture correction; it is not a new HEAD result. |
 | 7 | Parser/Group 7 focused tests 15/15; Group 7 integration tests 11/11; historical full qx-core suite 569/569 (duration 9035.86884 ms). | The full-suite output omitted tested SHA and Node version; no new run is claimed. Scope is workspace-local metadata only, not runtime linking/network/import resolution. |
@@ -201,7 +201,7 @@ This matrix and the contract JSON cover exactly 72 symbols and 12 groups. The ca
 - DATA/STORE/COLLECTION: 17/17 Semantic Analyzer tests and 60/60 QIR/VM/Web focused tests; the recorded output did not capture Node.js version or tested HEAD.
 - VALUE: 71/71 focused QIR/VM/Web tests; Node.js version and tested commit were not captured.
 - RECORD: 177/177 across three focused runs (75/75 Semantic+VM, 44/44 QIR+Web asset generation, 58/58 Lexer/Parser+Web Runtime harness); Node.js version and tested HEAD were not captured. This is not the full project suite.
-- FETCH: unresolved derived public parameter regression 1/1 at `d0421d6`; the historical full qx-core suite 633/633 at `8e6fb15` predates that regression-test addition.
+- FETCH: unresolved derived public parameter regression 1/1 at `d0421d67ea804f98f20d31563866300792b24e03` (Node.js v24.22.3); the historical full qx-core suite 633/633 at `8e6fb159541b5bdc94f5eb14ec2c86b4f2899f90` predates that regression-test addition.
 - Therefore Group 2 is recorded as implemented across Semantic/QIR/VM/Web, but its historical evidence is split across runs. Do not assign the missing run HEADs to a guessed SHA or claim these runs were performed on current `main`.
 
 
