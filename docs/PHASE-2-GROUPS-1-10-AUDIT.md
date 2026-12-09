@@ -1,6 +1,6 @@
 # Phase 2 — Groups 1–10 audit baseline
 
-**Status:** IN PROGRESS — documentation reconciliation prepared; pending PR and post-merge verification. No source-code changes.
+**Status:** CLOSED — documentation reconciliation merged and verified on main. No source-code changes.
 **Repository:** `alisrm73/ALI-QX`
 **Baseline branch:** `main`
 **Baseline commit:** `7f4d4163a2a810a0c65bdce2097d0ced7407aa51`
@@ -51,13 +51,23 @@ Therefore AUD-09 is stale in the master plan; the JSON source fingerprints thems
 - `generatedFrom.registryBlobSha` matches the current registry blob SHA `52ab0f9341e5cb2105c528c157b4b7faa5c32e86`.
 - No tests were rerun: this reconciliation changes documentation/evidence attribution only.
 
-## Planned closure work
+## Completed closeout
 
-1. Correct AUD-09 in the master plan to record the verified hash match and close that audit item.
-2. Expand the two abbreviated FETCH evidence SHAs in the Group 2 JSON and master-plan summaries, preserving the historical distinction between the targeted regression and the earlier full-suite run.
-3. Add the exact TRANSFORM targeted-regression SHA to the relevant Group 4 summaries without changing the 190/191 historical result or claiming 191/191.
-4. Perform a final cross-check of the master plan, symbol-contract JSON, coverage matrix, and implementation/evidence documents for Groups 1–10.
-5. Validate JSON, inspect the complete diff, and use a PR for the documentation-only reconciliation. Close Phase 2 only after the exit gate in the master plan is satisfied.
+- PR #142 merged successfully: https://github.com/alisrm73/ALI-QX/pull/142.
+- Merge commit on `main`: `127ba6d55b2fb7ded205a702b7e025570a713aec`.
+- Post-merge verification confirmed the master plan, contract JSON, and coverage matrix contain the reconciled evidence and corrected AUD-09 status.
+- Post-merge JSON validation confirmed 72 symbols, 12 groups with six symbols each, unique IDs and glyphs, all reference documents present, and both generated source fingerprints matching their current file blobs.
+- No source-code or test files changed. No tests were rerun, and no new CI, APK, Android installation, or field-test result is claimed.
+
+## Residual evidence limitations retained
+
+- Group 2 DATA/STORE/COLLECTION, VALUE, and RECORD focused runs still lack exact tested HEAD/Node details in their source records.
+- Group 7 and Group 8 historical full-suite 569/569 results still lack tested SHA and Node version.
+- Group 9 historical full-suite 568/568 result still lacks tested SHA and Node version.
+- Group 6's two focused 15/15 reports still lack tested SHA; the historical 529/529 run retains its staged-fixture caveat.
+- These missing historical metadata are not filled by inference and do not become claims of a current-main test run.
+
+**Phase 2 documentation reconciliation is closed within the scope of Groups 1–10.** Any future source changes, newly authorized runtime capabilities, or new test executions require their own scoped work and evidence.
 
 ## Explicit non-claims
 
