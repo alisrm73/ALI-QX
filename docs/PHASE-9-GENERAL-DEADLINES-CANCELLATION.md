@@ -65,5 +65,7 @@ The private Streamable HTTP adapter uses the official MCP SDK v2 Node transport 
 - Interrupted remote repair response test: PASS with outcome-unknown reporting.
 - MCP package: 66/66 passed, 0 failed.
 - QX Core: 690/690 passed.
+- Browser validation: success.
+- Flutter analyze completed and 97 Flutter tests passed; two deprecation info notices were reported, not failures.
 
 These results are automated CI evidence only. Android Termux process-level cancellation, official tunnel-client deadline interaction, and physical-device behavior remain NOT RUN.
