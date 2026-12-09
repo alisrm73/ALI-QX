@@ -31,6 +31,14 @@ jobs:
       - name: Install pinned MCP package dependencies
         working-directory: integrations/mcp-server
         run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Syntax-check private MCP and relay launchers
+        working-directory: integrations/mcp-server
+        run: |
+          node --check src/private-http.js
+          node --check src/streamable-http-server.js
+          node --check scripts/private-http-tunnel-client.mjs
+          bash -n scripts/private-mcp-reverse-tunnel.sh
+
       - name: Run MCP package tests
         working-directory: integrations/mcp-server
         run: npm test
