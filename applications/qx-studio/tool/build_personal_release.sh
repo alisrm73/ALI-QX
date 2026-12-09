@@ -45,16 +45,30 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 
-gradle = Path(sys.argv[1]).read_text(encoding="utf-8")
-manifest = ET.parse("android/app/src/main/AndroidManifest.xml").getroot()
+gradle_path = Path(sys.argv[1])
+gradle = gradle_path.read_text(encoding="utf-8")
+manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+tree = ET.parse(manifest_path)
+manifest = tree.getroot()
 ns = "{http://schemas.android.com/apk/res/android}"
 application = manifest.find("application")
-if application is None or application.get(ns + "allowBackup") != "false":
-    raise SystemExit("ERROR: Android automatic backup must be disabled before personal signing.")
-if not re.search(r"^[ \t]*minSdk(?:Version)?[ \t]*(?:=[ \t]*)?24\b", gradle, re.MULTILINE):
-    raise SystemExit("ERROR: Android minSdk must be 24 for the locked WebView dependency.")
-PY
+if application is None:
+    raise SystemExit("ERROR: Android manifest has no application element.")
+application.set(ns + "allowBackup", "false")
+tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
 
+min_sdk_pattern = re.compile(
+    r"^([ \t]*minSdk(?:Version)?[ \t]*(?:=[ \t]*)?)(?:flutter\.minSdkVersion|\d+)([ \t]*(?://.*)?)$",
+    re.MULTILINE,
+)
+gradle, replacements = min_sdk_pattern.subn(r"\g<1>24\g<2>", gradle)
+if replacements != 1:
+    raise SystemExit(
+        "ERROR: Expected exactly one Android minSdk setting to normalize to 24; "
+        f"found {replacements}."
+    )
+gradle_path.write_text(gradle, encoding="utf-8")
+PY
 SIGNING_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/qx-studio/release-signing"
 python3 tool/ensure_personal_release_signing.py --directory "$SIGNING_DIR" >/dev/null
 
