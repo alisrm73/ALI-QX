@@ -221,7 +221,8 @@ export function assertProjectDeliveryPackage(project, plan, testReport, packageV
     artifactById.set(artifact.id, artifact);
   }
   if (artifactPaths.size !== packageValue.files.length ||
-      packageValue.files.some(file => !artifactPaths.has(file.path))) {
+      packageValue.files.some(file => !isPlainObject(file) ||
+        typeof file.path !== "string" || !artifactPaths.has(file.path))) {
     fail("QX_DELIVERY_ARTIFACT_INVALID", "Every packaged file must belong to exactly one artifact");
   }
   let totalBytes = 0;
