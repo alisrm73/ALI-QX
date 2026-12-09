@@ -172,3 +172,31 @@ test("audit key and log are created with private file permissions", async () => 
     await rm(home, { recursive: true, force: true });
   }
 });
+
+
+test("durable audit records a verified human principal only when the trusted adapter marks it", async () => {
+  const home = await makeHome();
+  try {
+    const sink = await createDurableAuditSink({ homeDirectory: home });
+    await sink(event(81, {
+      actor: "https://identity.example.test#opaque-user",
+      identityStatus: "verified_human"
+    }));
+    await sink(event(82, {
+      actor: "caller-supplied-actor",
+      identityStatus: "administrator"
+    }));
+    const records = (await readFile(sink.logPath, "utf8"))
+      .trim().split("\n").map(line => JSON.parse(line));
+    assert.equal(records[0].payload.actor, "https://identity.example.test#opaque-user");
+    assert.equal(records[0].payload.identityStatus, "verified_human");
+    assert.equal(records[1].payload.identityStatus, "unverified");
+    await assert.rejects(
+      () => sink(event(83, { actor: null, identityStatus: "verified_human" })),
+      error => error.code === "QX_AUDIT_ACTOR_INVALID"
+    );
+    await sink.close();
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
