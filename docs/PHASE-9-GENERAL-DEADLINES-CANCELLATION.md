@@ -7,10 +7,10 @@ Status: IMPLEMENTED IN BRANCH — CI AND FIELD VALIDATION PENDING
 
 ## 1. Implemented behavior
 
-- STDIO transport now creates a request-scoped AbortController for every MCP tool call, not only qx_smart_test.
+- STDIO transport and the private Streamable HTTP transport create a request-scoped AbortController for every MCP tool call, not only qx_smart_test.
 - The default tool execution deadline is 120,000 ms. Hosts may configure 100–300,000 ms.
 - The MCP notifications/cancelled notification aborts any active tool request by its JSON-RPC request ID.
-- The request signal is passed to the MCP server and propagated through:
+- The request signal is passed to the MCP server and propagated through both transports:
   - Termux provider list/open operations.
   - Workspace bridge list/read/entries/analyze HTTP calls.
   - Android native approval bridge request wait.
@@ -55,3 +55,15 @@ Environment providers may accept an optional second options argument containing 
 ## 7. Acceptance boundary
 
 W4 can be marked PASS only after the new tests and all impacted CI complete on the exact branch head, and the Android/Termux field procedure proves cancellation and cleanup behavior on a supported device. This document does not claim either result yet.
+
+
+## 8. HTTP transport evidence
+
+The private Streamable HTTP adapter uses the official MCP SDK v2 Node transport and applies the same bounded deadline/cancellation contract. At source head dafe54bfca6f601f2cba497f7353f74b9f2d05c5:
+- HTTP request-wide cancellation notification test: PASS.
+- HTTP request-wide deadline test: PASS.
+- Interrupted remote repair response test: PASS with outcome-unknown reporting.
+- MCP package: 66/66 passed, 0 failed.
+- QX Core: 690/690 passed.
+
+These results are automated CI evidence only. Android Termux process-level cancellation, official tunnel-client deadline interaction, and physical-device behavior remain NOT RUN.
