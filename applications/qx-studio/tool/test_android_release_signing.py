@@ -25,7 +25,7 @@ class AndroidReleaseSigningTests(unittest.TestCase):
 
     def test_kotlin_gradle_dsl_uses_environment_secrets_only(self):
         gradle = self.root / "build.gradle.kts"
-        gradle.write_text('android {\\n    buildTypes {\\n        getByName("release") {}\\n    }\\n}\\n', encoding="utf-8")
+        gradle.write_text('android {\n    buildTypes {\n        getByName("release") {}\n    }\n}\n', encoding="utf-8")
         configure_gradle(gradle, self.env)
         content = gradle.read_text(encoding="utf-8")
         self.assertIn('create("qxRelease")', content)
@@ -36,7 +36,7 @@ class AndroidReleaseSigningTests(unittest.TestCase):
 
     def test_groovy_gradle_dsl_uses_environment_secrets_only(self):
         gradle = self.root / "build.gradle"
-        gradle.write_text("android {\\n  buildTypes {\\n    release {}\\n  }\\n}\\n", encoding="utf-8")
+        gradle.write_text("android {\n  buildTypes {\n    release {}\n  }\n}\n", encoding="utf-8")
         configure_gradle(gradle, self.env)
         content = gradle.read_text(encoding="utf-8")
         self.assertIn("qxRelease {", content)
