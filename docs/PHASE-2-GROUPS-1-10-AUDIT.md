@@ -1,6 +1,6 @@
 # Phase 2 — Groups 1–10 audit baseline
 
-**Status:** IN PROGRESS — read-only audit baseline; no source-code changes.
+**Status:** IN PROGRESS — documentation reconciliation prepared; pending PR and post-merge verification. No source-code changes.
 **Repository:** `alisrm73/ALI-QX`
 **Baseline branch:** `main`
 **Baseline commit:** `7f4d4163a2a810a0c65bdce2097d0ced7407aa51`
@@ -34,6 +34,22 @@ The master-plan audit row AUD-09 still says the contract JSON has an old constit
 - `GEOMETRIC-SYMBOL-CONTRACTS-V1.json.generatedFrom` contains those exact two values.
 
 Therefore AUD-09 is stale in the master plan; the JSON source fingerprints themselves match the current source files. The historical `generatedFrom.branch` value is provenance and is not changed merely because this audit uses a new branch.
+
+## Reconciliation performed
+
+- Corrected master-plan AUD-09: the current contract JSON fingerprints match the current constitution and runtime registry blobs; no JSON regeneration was needed.
+- Replaced the abbreviated Group 2 FETCH evidence SHAs with their full values in the master plan, contract JSON, and coverage matrix. The two test records remain separate: the 1/1 targeted regression on `d0421d67ea804f98f20d31563866300792b24e03` and the earlier 633/633 full suite on `8e6fb159541b5bdc94f5eb14ec2c86b4f2899f90`.
+- Added the exact TRANSFORM targeted-regression SHA `88951687436208ebb37f859535e0a5698a490fa7` to the master plan and coverage matrix. The prior 190/191 result remains visible; 191/191 is not claimed.
+- Reconciled the current Group 1, 3, 7, 8, 9, and 10 contract/evidence boundaries against their implementation/evidence records. No runtime or contract redesign was indicated. Groups 5 and 6 remain protected and unchanged.
+
+## Static validation of the reconciled branch
+
+- Recursive repository tree: complete (`truncated=false`).
+- Contract JSON: parses successfully; 72 symbols total; 12 groups with six symbols each; zero duplicate symbol IDs and zero duplicate glyphs.
+- All JSON `referenceDocuments` paths resolve in the branch tree.
+- `generatedFrom.constitutionBlobSha` matches the current constitution blob SHA `430816e0efffdac383d4436eaf7e2853d972b1a4`.
+- `generatedFrom.registryBlobSha` matches the current registry blob SHA `52ab0f9341e5cb2105c528c157b4b7faa5c32e86`.
+- No tests were rerun: this reconciliation changes documentation/evidence attribution only.
 
 ## Planned closure work
 
