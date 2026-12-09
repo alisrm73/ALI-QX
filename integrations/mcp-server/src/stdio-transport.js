@@ -122,7 +122,7 @@ export function createQXStdioTransport(server, {
     return auditRecord(onAudit, onError, record, { required: requireAudit });
   }
 
-  function auditFailureResponse(id, phase) {
+  function auditFailureResponse(id, phase, operationMayHaveCompleted = phase !== "start") {
     return rpcError(
       id,
       -32050,
@@ -131,7 +131,7 @@ export function createQXStdioTransport(server, {
         : "Durable audit finalization failed; the tool outcome may be unknown",
       {
         code: "QX_MCP_AUDIT_UNAVAILABLE",
-        operationMayHaveCompleted: phase !== "start"
+        operationMayHaveCompleted
       }
     );
   }
@@ -256,7 +256,7 @@ export function createQXStdioTransport(server, {
           const audited = await auditToolCall({ id, name, args, requestBytes, startedAt, outcome: "rate_limited", errorCode: "QX_MCP_RATE_LIMITED" });
           writeMessage(output, audited
             ? rpcError(id, -32029, "MCP tool request rate limit exceeded")
-            : auditFailureResponse(id, "finish"));
+            : auditFailureResponse(id, "finish", false));
           return;
         }
 
