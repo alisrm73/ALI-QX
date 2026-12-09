@@ -1,0 +1,64 @@
+import argparse
+import hashlib
+import tempfile
+import unittest
+from pathlib import Path
+
+from create_release_manifest import create_manifest
+
+
+class ReleaseManifestTests(unittest.TestCase):
+    def test_manifest_binds_artifact_hashes_and_source(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            files = {
+                "app.apk": b"apk",
+                "app.aab": b"aab",
+                "sbom.spdx.json": b"sbom",
+                "pubspec.lock": b"lock",
+            }
+            paths = {}
+            for name, content in files.items():
+                path = root / name
+                path.write_bytes(content)
+                paths[name] = str(path)
+
+            args = argparse.Namespace(
+                apk=paths["app.apk"],
+                aab=paths["app.aab"],
+                sbom=paths["sbom.spdx.json"],
+                lockfile=paths["pubspec.lock"],
+                source_commit="a" * 40,
+                version_name="1.2.3",
+                version_code="123",
+                flutter_version="3.50.2",
+                java_version="21",
+            )
+            result = create_manifest(args)
+            self.assertEqual(result["sourceCommit"], "a" * 40)
+            self.assertEqual(result["versionCode"], 123)
+            self.assertEqual(len(result["artifacts"]), 4)
+            self.assertEqual(
+                result["artifacts"][0]["sha256"],
+                hashlib.sha256(b"apk").hexdigest(),
+            )
+
+    def test_invalid_version_code_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            paths = []
+            for name in ("app.apk", "app.aab", "sbom.json", "pubspec.lock"):
+                path = root / name
+                path.write_text("x", encoding="utf-8")
+                paths.append(str(path))
+            args = argparse.Namespace(
+                apk=paths[0], aab=paths[1], sbom=paths[2], lockfile=paths[3],
+                source_commit="a" * 40, version_name="1.2.3", version_code="0",
+                flutter_version="3.50.2", java_version="21",
+            )
+            with self.assertRaisesRegex(ValueError, "positive integer"):
+                create_manifest(args)
+
+
+if __name__ == "__main__":
+    unittest.main()
