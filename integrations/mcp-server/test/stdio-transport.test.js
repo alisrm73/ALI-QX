@@ -315,3 +315,126 @@ test("stdio transport rejects empty and duplicate active request ids without rep
   input.destroy();
   output.destroy();
 });
+
+
+test("required audit is persisted before a tool is allowed to execute", async () => {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  let calls = 0;
+  const server = {
+    name: "test-mcp",
+    version: "1.0.0",
+    listTools: () => [],
+    async callTool() {
+      calls += 1;
+      return { isError: false, structuredContent: { ok: true } };
+    }
+  };
+  const transport = createQXStdioTransport(server, {
+    input,
+    output,
+    requireAudit: true,
+    onError: () => {},
+    onAudit: async () => { throw Object.assign(new Error("disk unavailable"), { code: "EIO" }); }
+  });
+
+  const response = nextMessage(output);
+  input.write(JSON.stringify({
+    jsonrpc: "2.0",
+    id: 501,
+    method: "tools/call",
+    params: { _meta: meta(), name: "qx_environment_list", arguments: {} }
+  }) + "\n");
+  const rejected = await response;
+  assert.equal(rejected.error.code, -32050);
+  assert.equal(rejected.error.data.operationMayHaveCompleted, false);
+  assert.equal(calls, 0);
+
+  transport.close();
+  input.destroy();
+  output.destroy();
+});
+
+test("required audit records start and finish before returning a tool result", async () => {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const audit = [];
+  let calls = 0;
+  const server = {
+    name: "test-mcp",
+    version: "1.0.0",
+    listTools: () => [],
+    async callTool() {
+      calls += 1;
+      return { isError: false, structuredContent: { ok: true } };
+    }
+  };
+  const transport = createQXStdioTransport(server, {
+    input,
+    output,
+    requireAudit: true,
+    onError: () => {},
+    onAudit: async record => { audit.push(record); }
+  });
+
+  const response = nextMessage(output);
+  input.write(JSON.stringify({
+    jsonrpc: "2.0",
+    id: 502,
+    method: "tools/call",
+    params: { _meta: meta(), name: "qx_environment_list", arguments: {} }
+  }) + "\n");
+  const result = await response;
+  assert.equal(result.result.structuredContent.ok, true);
+  assert.equal(calls, 1);
+  assert.deepEqual(audit.map(record => [record.phase, record.outcome]), [
+    ["start", "started"],
+    ["finish", "success"]
+  ]);
+
+  transport.close();
+  input.destroy();
+  output.destroy();
+});
+
+test("required audit finalization failure reports that the operation may have completed", async () => {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  let auditCalls = 0;
+  let toolCalls = 0;
+  const server = {
+    name: "test-mcp",
+    version: "1.0.0",
+    listTools: () => [],
+    async callTool() {
+      toolCalls += 1;
+      return { isError: false, structuredContent: { ok: true } };
+    }
+  };
+  const transport = createQXStdioTransport(server, {
+    input,
+    output,
+    requireAudit: true,
+    onError: () => {},
+    onAudit: async () => {
+      auditCalls += 1;
+      if (auditCalls === 2) throw new Error("checkpoint write failed");
+    }
+  });
+
+  const response = nextMessage(output);
+  input.write(JSON.stringify({
+    jsonrpc: "2.0",
+    id: 503,
+    method: "tools/call",
+    params: { _meta: meta(), name: "qx_environment_list", arguments: {} }
+  }) + "\n");
+  const rejected = await response;
+  assert.equal(toolCalls, 1);
+  assert.equal(rejected.error.code, -32050);
+  assert.equal(rejected.error.data.operationMayHaveCompleted, true);
+
+  transport.close();
+  input.destroy();
+  output.destroy();
+});
