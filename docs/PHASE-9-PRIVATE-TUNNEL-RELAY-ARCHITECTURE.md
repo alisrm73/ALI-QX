@@ -137,6 +137,8 @@ At source head dafe54bfca6f601f2cba497f7353f74b9f2d05c5:
 - Durable audit verification: valid=true, sequence=2, bytes=891.
 - QX Core: 690/690 passed.
 
+The Browser validation workflow also succeeded. Flutter analysis completed and 97 Flutter tests passed (two deprecation info notices, no failures). The QX Core suite passed 690/690; QIR, VM, Group 6, and Phase 6 Core workflows succeeded.
+
 These are local adapter/launcher tests. The official tunnel-client has not yet been run against an actual relay, no SSH host has been selected, and no real OIDC issuer has been configured. Therefore the private tunnel remains NOT CONNECTED / NOT END-TO-END VERIFIED.
 
 ## 10. Current product integration limitation
