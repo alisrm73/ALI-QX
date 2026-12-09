@@ -126,6 +126,15 @@ jobs:
       - name: Run Flutter tests
         run: flutter test
 
+      - name: Generate SPDX SBOM from resolved app source tree
+        uses: anchore/sbom-action@v0.24.3
+        with:
+          path: applications/qx-studio
+          format: spdx-json
+          output-file: ${{ runner.temp }}/qx-studio.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
       - name: Build, sign, and verify Android release artifacts
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
@@ -201,15 +210,6 @@ jobs:
 
           unset QX_ANDROID_KEYSTORE_BASE64 QX_ANDROID_STORE_PASSWORD QX_ANDROID_KEY_PASSWORD
           rm -f "$KEYSTORE"
-
-      - name: Generate SPDX SBOM
-        uses: anchore/sbom-action@v0.24.3
-        with:
-          file: applications/qx-studio/pubspec.lock
-          format: spdx-json
-          output-file: ${{ runner.temp }}/qx-studio.spdx.json
-          upload-artifact: false
-          upload-release-assets: false
 
       - name: Create release manifest and checksums
         env:
