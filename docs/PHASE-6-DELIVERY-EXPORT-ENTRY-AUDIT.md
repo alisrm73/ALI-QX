@@ -1,0 +1,76 @@
+# Phase 6 — Delivery and Export: Entry Audit
+
+**Repository:** `alisrm73/ALI-QX`  
+**Audit baseline:** `ec1cc7f4f08963b81ae67f5e953ccc9d4f2556d7`  
+**Status:** IN PROGRESS — entry audit recorded; phase exit gate NOT MET  
+**Scope source:** `QX/spec/ALI-QX-MASTER-INTEGRATED-PLAN.md`, Phase 6 and Product Item 14  
+**Technical references:** `QX/spec/ITEM-14-PROJECT-EXPORT-FORMAT.md`, source and test files listed below
+
+## 1. Entry prerequisite review
+
+The owner-approved Product Item 14 deferral required the real generator to create a small project through the approved path and a successful generate/run trial before resuming delivery/export work. The current repository contains the following engineering evidence:
+
+1. `engine/qx-core/test/project-source-generator.test.js` creates an approved project fixture, generates QX source, parses and semantically analyzes it, lowers and validates QIR, executes QIR in the VM with the generated UI lock, and builds static Web assets with `buildWebProject`.
+2. `engine/qx-core/test/project-build-workflow.test.js` exercises the approved-manifest-to-static-Web workflow through protected workspace writes, test execution against written-file digests, and delivery-package creation.
+3. `QX/spec/PHASE-7.8-INTEGRATED-PROJECT-WORKFLOW.md` records the integrated workflow acceptance and historical CI evidence (258 tests passed, 0 failed on its documented historical head).
+
+**Entry decision:** The bounded static-Web generator and generate/run prerequisite is supported by merged automated evidence, so Phase 6 engineering audit may proceed. This is a test-fixture/engineering acceptance, not proof of a user's production project or an export to a user-selected real destination. The static generator's unmapped requirements remain explicit; it does not claim arbitrary project behavior.
+
+## 2. Existing local export implementation
+
+### Web delivery package
+
+- `engine/qx-core/src/project-delivery.js` creates a deterministic JSON delivery package containing project/revision and project/build-plan/test-report digests plus file entries with normalized relative paths, byte sizes, SHA-256 content digests, and Base64 content.
+- It rejects unsafe paths, stale/mismatched project or test evidence, unverified/changed files, failed tests, and package size/count violations.
+- `engine/qx-core/src/project-export.js` writes a verified package to one caller-selected absolute path.
+- Export requires exact permission matching the destination, approved project digest, package digest, operation `export`, and create-only mode.
+- Export creates the file exclusively with mode `0600`; an existing destination is never overwritten. The parent directory must already exist and must not be a symbolic link.
+- After write and sync, the exporter reopens the file, checks identity/size/bytes/hash, parses JSON, and validates the package and embedded file digests.
+- The format is canonical UTF-8 JSON with Base64 payloads, not ZIP. The documented implementation is local-only and does not upload or publish.
+
+### Existing export regression coverage
+
+`engine/qx-core/test/project-export.test.js` contains five tests covering:
+- Successful temporary-directory export and read-back/digest verification.
+- Missing or mismatched permission rejection without file creation.
+- Existing destination refusal without overwrite.
+- Blocked delivery and unsafe/symbolic-link path rejection.
+- Declared create-only limits.
+
+These are repository test definitions. No test command or export operation was executed during this entry audit.
+
+## 3. Android artifact path and separation gap
+
+- `engine/qx-core/src/android-build-adapter.js` generates the approved project's QX source, compiles it, builds the Android project, runs QIR, invokes the host-provided APK build callback, and returns APK SHA-256 plus a package digest/version record.
+- `engine/qx-core/src/android-backend.js` generates the Android project and its embedded Web assets.
+- The generic `project-delivery.js` package schema currently records project/build/test metadata and a generic `files` array; it does not declare a first-class artifact type or artifact version for each deliverable.
+- `project-export.js` exports an already-created generic delivery package and explicitly does not create an APK. The reviewed implementation does not yet establish one unified, verified export contract for distinct Web and APK artifact types.
+
+**Gap PH6-GAP-01:** Define and implement explicit artifact identity/type/version metadata so Web output and APK output remain separate artifacts, each with its own path, size, digest, provenance, and verification rules. Do not treat an APK path/hash returned by the Android adapter as proof that it is already included in the generic delivery/export package.
+
+## 4. Real-destination evidence boundary
+
+The current export tests use temporary directories created by test fixtures. They prove the exporter behavior under those fixtures, not a successful export to a user-designated destination.
+
+**Gap PH6-GAP-02:** A real authorized export and read-back record is still required for final Phase 6 acceptance. It requires an explicitly supplied destination and exact create-only authorization. No path is inferred and no filesystem export is performed by this audit.
+
+The format specification also documents that the destination parent must already exist and that direct exclusive creation is not atomic publication; a concurrent reader may observe a partially written file before write/sync completes. These limitations must remain visible unless a separately approved implementation change resolves them.
+
+## 5. Phase 6 work plan and exit criteria
+
+1. Reconcile the package/export schema with the master-plan requirement for separate Web and APK artifact types and explicit artifact versions.
+2. Trace the Web artifact from approved manifest through generation, build, tests, delivery, export, and read-back.
+3. Trace the APK artifact from approved manifest through Android compile/build/run/package/version, then define how the APK bytes are safely incorporated into a separately typed delivery artifact and exported without confusing it with Web output.
+4. Add focused regression tests for artifact typing, version/provenance binding, digest validation, tamper detection, wrong-artifact rejection, create-only permissions, and no-overwrite behavior.
+5. Run the exact focused and full test commands; record commit SHA, Node version, counts, failures/skips, and exit codes.
+6. Perform a real local export only after the destination is explicitly designated and authorized; reread it and record file identity, size, content digest, package digest, and artifact type.
+
+**Phase 6 exit gate:** successful local export whose content and hashes can be independently reverified, with Web and APK preserved as distinct artifact types and no unauthorized overwrite.
+
+## 6. Explicit exclusions
+
+- No ZIP, cloud upload, external publication, or deployment is included.
+- No release signing or APK re-build is implied by this audit.
+- No existing user files or local destinations were accessed or modified.
+- No source code or test files were changed by this entry audit.
+- No tests/builds are claimed as newly executed.
