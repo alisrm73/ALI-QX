@@ -1,0 +1,42 @@
+name: QX Release Engineering - Helper Tests
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+      - feat/phase-9-mcp-deadlines-cancellation
+
+permissions:
+  contents: read
+
+jobs:
+  release-helper-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: applications/qx-studio
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile release helper scripts
+        run: |
+          python3 -m py_compile \
+            tool/configure_android_release_signing.py \
+            tool/create_release_manifest.py \
+            tool/test_android_release_signing.py \
+            tool/test_release_manifest.py
+
+      - name: Test release signing and manifest helpers
+        run: python3 -m unittest discover -s tool -p 'test_*.py' -v
+
+      - name: Validate release workflow YAML syntax
+        run: ruby -e 'require "yaml"; YAML.load_file("../../.github/workflows/qx-studio-signed-release.yml")'
