@@ -18,6 +18,33 @@ function nextMessage(stream) {
   });
 }
 
+function nextMessageWithId(stream, expectedId) {
+  return new Promise((resolve, reject) => {
+    let buffer = "";
+    const onData = chunk => {
+      buffer += chunk.toString("utf8");
+      let newline;
+      while ((newline = buffer.indexOf("\n")) >= 0) {
+        const line = buffer.slice(0, newline);
+        buffer = buffer.slice(newline + 1);
+        try {
+          const message = JSON.parse(line);
+          if (message.id === expectedId) {
+            stream.off("data", onData);
+            resolve(message);
+            return;
+          }
+        } catch (error) {
+          stream.off("data", onData);
+          reject(error);
+          return;
+        }
+      }
+    };
+    stream.on("data", onData);
+  });
+}
+
 function meta(protocolVersion = "2026-07-28") {
   return {
     "io.modelcontextprotocol/protocolVersion": protocolVersion,
@@ -138,10 +165,10 @@ test("stdio transport enforces a global concurrent tool-call limit and emits met
     params: { _meta: meta(), name: "qx_project_list", arguments: { providerId: "test-provider", projectId, secret: "must-not-be-logged" } }
   }) + "\n";
 
-  const firstResponse = nextMessage(output);
+  const firstResponse = nextMessageWithId(output, 10);
   input.write(request(10, "project-one"));
   await Promise.resolve();
-  const secondResponse = nextMessage(output);
+  const secondResponse = nextMessageWithId(output, 11);
   input.write(request(11, "project-two"));
 
   const limited = await secondResponse;
