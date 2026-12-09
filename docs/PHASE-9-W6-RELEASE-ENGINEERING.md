@@ -143,6 +143,7 @@ The Cosign public key shipped in the same bundle is convenient for verification 
 At source commit `770f95e8f3059260ed6add57aacffe8809d2fc26`:
 - Release Engineering helper workflow run `48424404480`: **7/7 unit tests PASS**.
 - Python compilation of all four release helper/test files: PASS.
+- Release Engineering workflow run `48427304953`: helper tests **7/7 PASS**, Android preparation shell syntax `bash -n` PASS, signed-release workflow YAML parse PASS.
 - Ruby YAML parser loaded `.github/workflows/qx-studio-signed-release.yml`: PASS.
 - The full PR check set for this exact commit was still running when this entry was added. These helper checks do not execute the release workflow, build APK/AAB, or use real signing keys.
 
@@ -155,6 +156,6 @@ At source commit `770f95e8f3059260ed6add57aacffe8809d2fc26`:
 - `flutter pub get`: PASS.
 - `flutter pub get --enforce-lockfile`: PASS.
 - Flutter analysis: PASS.
-- Flutter tests: PASS (completed in the same workflow run).
+- Flutter tests: **97/97 PASS**.
 
 The earlier bootstrap artifact was not copied byte-for-byte into the branch; strict validation caught the mismatch. The workflow now resolves from the current `pubspec.yaml`, commits the generated lockfile on the Phase 9 branch, and immediately enforces it. The committed lockfile is therefore tied to the current project manifest and pinned Flutter toolchain.
