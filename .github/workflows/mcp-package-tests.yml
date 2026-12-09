@@ -29,3 +29,6 @@ jobs:
       - name: Run MCP package tests
         working-directory: integrations/mcp-server
         run: npm test
+      - name: Run independent MCP STDIO client smoke test
+        working-directory: integrations/mcp-server
+        run: node scripts/independent-stdio-client-smoke.mjs
