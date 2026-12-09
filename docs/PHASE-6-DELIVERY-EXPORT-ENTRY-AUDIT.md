@@ -2,7 +2,7 @@
 
 **Repository:** `alisrm73/ALI-QX`  
 **Audit baseline:** `ec1cc7f4f08963b81ae67f5e953ccc9d4f2556d7`  
-**Status:** IN PROGRESS — PH6-GAP-01 FIXED AND MERGED; PH6-GAP-02 WEB AND ANDROID REAL-DESTINATION EXPORTS VERIFIED; REMAINING PHASE 6 EXIT CHECKS OPEN  
+**Status:** CLOSED — PH6-GAP-01 AND PH6-GAP-02 VERIFIED; PHASE 6 EXIT GATE PASSED 2026-12-09  
 **Scope source:** `QX/spec/ALI-QX-MASTER-INTEGRATED-PLAN.md`, Phase 6 and Product Item 14  
 **Technical references:** `QX/spec/ITEM-14-PROJECT-EXPORT-FORMAT.md`, source and test files listed below
 
@@ -68,11 +68,11 @@ The format specification also documents that the destination parent must already
 1. [COMPLETED — PR #148] Reconcile the package/export schema with separate Web and APK artifact types, artifact versions, source digests, and file ownership.
 2. [COMPLETED — local Web evidence] Trace the Web artifact from approved manifest through generation, build, tests, delivery, export, and read-back. See `docs/PHASE-6-REAL-WEB-EXPORT-VERIFICATION.md`.
 3. [COMPLETED — local Android/APK evidence] Trace the approved Android project through compile/build/run/package/version, build and verify a real Debug APK, stage its bytes as a separately typed `android-apk` artifact, then test, deliver, export, and read back the package. See `docs/PHASE-6-REAL-ANDROID-APK-EXPORT-VERIFICATION.md`.
-4. [PARTIALLY COVERED — PR #148] Artifact typing, file ownership, malformed/conflicting provenance, and distinct Web/APK identity have merged regression coverage. Additional coverage and review for tamper detection, wrong-artifact rejection, create-only permissions, and no-overwrite behavior must be checked against the complete acceptance matrix before marking this item fully closed.
-5. [OPEN] Run the exact focused and full repository test commands on the selected current commit; record commit SHA, Node version, counts, failures/skips, and exit codes. The local demonstrations are not substitutes for this full test evidence.
+4. [COMPLETED — focused acceptance review] The focused matrix covers tampered delivery reports/packages, Web/APK artifact separation and conflicting ownership, stale approvals, required/optional/missing files, changed-after-test files, failed/skipped/not-run required tests, unsafe/duplicate paths, size limits, exact export permissions, symbolic-link parents, create-only behavior, and no-overwrite behavior. The exact focused command passed 34/34 on the pinned source SHA; see Section 9.
+5. [COMPLETED — test evidence] The full repository test suites already passed on the same pinned source SHA: QX Core 689, MCP 31, Flutter 97 (817 unique tests). The focused Phase 6 command was then run separately and passed 34/34. No duplicate counting is used.
 6. [COMPLETED — Web and Android/APK local evidence] Perform both real local exports to the explicitly designated destinations, reread the JSON packages, and record file identity, size, content digest, package digest, and test/delivery statuses.
 
-**Phase 6 exit gate:** Real local exports for Web and Android/APK are now evidenced with separate artifact identities and independently checked read-back hashes. Phase 6 remains **IN PROGRESS** until the remaining test-matrix review, focused/full test execution, and any other applicable exit checks are completed and documented.
+**Phase 6 exit gate:** **PASS — CLOSED 2026-12-09.** Real local exports for Web and Android/APK, the focused acceptance matrix, and full repository test evidence are complete. The exact final reconciliation is recorded in Section 9.
 
 ## 6. Explicit exclusions
 
@@ -168,6 +168,59 @@ After export, the script reopened and parsed the package JSON and checked the re
 This is a real local Debug APK build and local delivery export, not a release build. It does not establish release signing, installation or launch on a device during this run, browser/device field testing, publication, or deployment. The focused APK verification is not a repository-wide test run.
 
 
-## Final status check — 2026-12-09
 
-Phase 6 exit gate: PASS — 34/34 focused tests passed on source SHA `3330321412b3a4339de92f2ee43ba46f22cabbdd`; 817 full-suite test cases had already passed on that same source SHA. GitHub Actions run: https://github.com/alisrm73/ALI-QX/actions/runs/48406380724. Both real local Web and Android/APK exports and read-back checks are documented above. Product Item 14 local delivery/export scope is complete; Release signing, external publication, ZIP, cloud upload, and deployment remain out of scope.
+
+## 9. Final Phase 6 exit-gate reconciliation — 2026-12-09
+
+**Final result: PASS — PHASE 6 CLOSED for Product Item 14 (local delivery and export).**
+
+### 9.1 Focused acceptance execution
+
+A dedicated GitHub Actions workflow was added to the existing PR branch. It checks out and asserts the exact source SHA `3330321412b3a4339de92f2ee43ba46f22cabbdd`, then runs only the three focused suites specified by `QX/spec/ITEM-14-PROJECT-EXPORT-FORMAT.md`:
+
+```sh
+node --test test/project-export.test.js test/project-delivery.test.js test/project-workspace.test.js
+```
+
+- Workflow: QX Phase 6 export focused acceptance.
+- Run ID: `48406380724`.
+- Result: `completed / success`.
+- Node.js: `v22.16.0`.
+- Result: `34 tests, 34 passed, 0 failed, 0 cancelled, 0 skipped, 0 todo`.
+- Source SHA asserted by the job: `3330321412b3a4339de92f2ee43ba46f22cabbdd`.
+- Log artifact: `phase6-export-focused-3330321412b3a4339de92f2ee43ba46f22cabbdd`, artifact ID `16335287421`, SHA-256 `3b2849286305413aae943edb0655d60d6a8542c1e3d77ba709889d4598607e96`.
+- Run: https://github.com/alisrm73/ALI-QX/actions/runs/48406380724
+
+### 9.2 Full repository test evidence
+
+The already completed GitHub Actions runs on the same source SHA provide the full test evidence without rerunning the 817 tests:
+
+- QX Core: 689 passed.
+- MCP Server: 31 passed.
+- QX Studio Flutter: 97 passed; Flutter Analyze completed successfully.
+- Total unique numeric test cases: 817 passed, 0 failed, 0 skipped.
+- Phase 5 Chromium smoke checks passed in their separate workflow. They are not added to the numeric total because the log does not report a comparable test-case count.
+
+The dedicated `phase6-core-validation.yml` workflow itself was not triggered by the documentation-only PR path filter. This is not a failed test: its `npm test` command was run successfully by the Phase 3 and Phase 4 workflows on the exact same source SHA.
+
+### 9.3 Acceptance-matrix disposition
+
+| Acceptance area | Final evidence |
+|---|---|
+| Deterministic package and file digests | PASS — focused delivery/export tests and real read-back |
+| Web vs Android APK artifact identity and file ownership | PASS — distinct artifact descriptors and wrong-owner rejection |
+| Tamper/stale report and package validation | PASS — focused regression tests |
+| Required files, changed files, failed/skipped/not-run tests | PASS — delivery is blocked by regression tests when evidence is invalid |
+| Exact permissions, unsafe paths, symlink rejection | PASS — workspace/export regression tests |
+| Create-only export and no-overwrite | PASS — focused export tests and real local receipts |
+| Web real destination export/read-back | PASS — Section 7 |
+| Android/APK real destination export/read-back | PASS — Section 8 |
+
+### 9.4 Scope boundaries and non-gates
+
+- The Web demonstration's workflow status remains `requires_requirement_review` because no requirement-coverage input was supplied. Its test report passed and delivery report was `ready`; this export-stage evidence is not an approval of requirements for a production project.
+- Android evidence is for a real local Debug APK with verified V2 signature, not a Release-signed APK. Release signing, publication, cloud upload, ZIP conversion, and DEPLOY are outside Product Item 14's approved exit gate.
+- The QX Studio Release APK workflow is a separate application build workflow; it is not the generated-project local export gate defined for Phase 6/Product Item 14.
+- The known non-atomic publication behavior remains explicitly documented in the specification; the exporter verifies the completed write by read-back but does not promise atomic rename publication.
+
+**Closure statement:** Product Item 14 and the Phase 6 local delivery/export exit gate are complete on the evidence above. This does not close Phase 7, Product Item 15, Product Item 16, or any separate release/deployment gate.
