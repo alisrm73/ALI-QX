@@ -128,7 +128,7 @@ Each gate requires: implementation diff, tests, CI evidence tied to the exact te
 | Workstream | Initial status | Evidence required to change status |
 |---|---|---|
 | W1 Private MCP tunnel | PARTIAL — local STDIO entrypoint and safe launcher added; tunnel not provisioned or connected | Official tunnel-client session, readiness, end-to-end discovery/call, and negative security tests |
-| W2 Durable tamper-evident audit | NOT IMPLEMENTED / NOT VERIFIED | Restart persistence and tamper-detection tests |
+| W2 Durable tamper-evident audit | PARTIAL — local HMAC chain/checkpoint and fail-closed transport added in PR #158; no independent anti-rollback anchor | Local restart/tamper tests plus an independent trust anchor and field evidence |
 | W3 Human identity | NOT PROVEN | Trusted identity verification and authorization tests |
 | W4 General cancellation/deadlines | PARTIAL | Cross-tool/provider propagation and coverage |
 | W5 Android/Termux field validation | NOT RUN / UNVERIFIED | Real-device test report and artifacts |
@@ -169,3 +169,34 @@ This evidence validates the code at the stated source SHA only. It does **not** 
 - Durable audit, human identity, general cancellation, or Release readiness.
 
 The tunnel entrypoint deliberately exposes only the initial safe tool allowlist. Write/repair tools remain unavailable through this entrypoint until the durable audit and trusted identity gates are implemented and accepted.
+
+
+## 9. Cross-workstream implementation status — 2026-12-10
+
+### W1 — Private tunnel
+- PR #157: https://github.com/alisrm73/ALI-QX/pull/157
+- Source head tested: `a4cc9ebf1ecaacb5a9ce21bb81ce86245659162c`.
+- MCP package: 41/41 PASS; independent STDIO smoke PASS.
+- QIR, VM, browser, and Flutter workflows: success; Flutter reports 97 tests passed.
+- A later commit `0d3d8da0...` adds the OAuth/HTTP-UDS architecture note only.
+- No tunnel was provisioned or connected. The provisional launcher hard-disables remote `doctor` and `run` until W2 audit and W3 OAuth transport are integrated.
+
+### W2 — Durable audit
+- PR #158: https://github.com/alisrm73/ALI-QX/pull/158
+- Source head tested: `abd0b0a8e15a482129c2b57c27dd6de0e36ce42f`.
+- MCP package: 46/46 PASS; independent STDIO smoke PASS; post-smoke audit verification returned `valid=true`, `sequence=2`, `bytes=891`.
+- QIR, VM, browser, and Flutter workflows: success; Flutter reports 97 tests passed.
+- A later commit `79d4e3dc...` adds documentation only.
+- W2 remains PARTIAL: local key + HMAC chain + authenticated checkpoint detects record modification and tail truncation while the checkpoint is intact, but does not protect against a privileged attacker who can replace the key and history or replay an older valid checkpoint. Remote/Keystore anchoring and rotation/retention tooling remain open.
+
+### W3 — Human identity
+- Design correction: the final remote path should use local Streamable HTTP over a Unix-domain socket (or loopback only) so OAuth bearer authorization can be validated by the MCP server. STDIO remains a local compatibility path, not the authenticated remote production binding.
+- A trusted OIDC issuer, audience/client registration, and allowed subject policy are not yet selected/configured. The tunnel runtime key authenticates the tunnel process, not the human caller.
+- No human identity is claimed as verified.
+
+### W4–W6
+- W4 general deadlines/cancellation: not yet implemented beyond existing partial smart-test cancellation.
+- W5 Android/Termux Workspace and protected-repair field validation: NOT RUN.
+- W6 release signing, publishing, and distribution: NOT IMPLEMENTED / NOT VERIFIED.
+
+Both PRs #157 and #158 remain open and unmerged. No changes were made directly to `main`, no tunnel credentials were provisioned, and no release was published.
