@@ -155,13 +155,12 @@ For the personal local APK, the build script already runs apksigner verify --ver
 
 ## 10. Branch CI evidence
 
-At source commit `770f95e8f3059260ed6add57aacffe8809d2fc26`:
-- Release Engineering helper workflow run `48424404480`: **7/7 unit tests PASS**.
-- Python compilation of all four release helper/test files: PASS.
-- Release Engineering workflow run `48427304953`: helper tests **7/7 PASS**, Android preparation shell syntax `bash -n` PASS, signed-release workflow YAML parse PASS.
-- Ruby YAML parser loaded `.github/workflows/qx-studio-signed-release.yml`: PASS.
-- The full PR check set for this exact commit was still running when this entry was added. These helper checks do not execute the release workflow, build APK/AAB, or use real signing keys.
-
+At the current Phase 9 branch head:
+- Release Engineering workflow run `48427990399`: **14/14 helper tests PASS**.
+- The seven personal signing tests generated a real temporary PKCS#12 key with Java 21 keytool, verified restricted file permissions, confirmed key reuse, and exercised fail-closed/error paths.
+- `bash -n` passed for both Android preparation and personal APK release scripts.
+- Ruby YAML parser loaded `.github/workflows/qx-studio-signed-release.yml`: PASS, including the GitHub Artifact Attestation steps.
+- These tests use disposable temporary keys and do not create the owner's persistent signing identity or a production APK.
 
 ## 11. Flutter lockfile — committed and verified
 
