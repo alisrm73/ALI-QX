@@ -38,5 +38,8 @@ jobs:
       - name: Test release signing and manifest helpers
         run: python3 -m unittest discover -s tool -p 'test_*.py' -v
 
+      - name: Syntax-check Android preparation script
+        run: bash -n tool/prepare_android_colab.sh
+
       - name: Validate release workflow YAML syntax
         run: ruby -e 'require "yaml"; YAML.load_file("../../.github/workflows/qx-studio-signed-release.yml")'
