@@ -138,3 +138,19 @@ At source commit `770f95e8f3059260ed6add57aacffe8809d2fc26`:
 - Python compilation of all four release helper/test files: PASS.
 - Ruby YAML parser loaded `.github/workflows/qx-studio-signed-release.yml`: PASS.
 - The full PR check set for this exact commit was still running when this entry was added. These helper checks do not execute the release workflow, build APK/AAB, or use real signing keys.
+
+
+## 11. Flutter lockfile bootstrap artifact — verified
+
+The normal Flutter CI workflow completed successfully and produced the lockfile artifact:
+
+- Workflow run: `48424933206`
+- Source commit tested: `d122a79442ef14e9c835332b308e77a5adf7809f`
+- Flutter SDK: `3.50.2`
+- Artifact: `qx-studio-pubspec-lock-bootstrap`
+- Artifact ID: `16344107490`
+- ZIP SHA-256: `d62fafb0fd34e1467643c563bd27a37248236af9db3a65285dde9083fd2c1867`
+- Extracted `pubspec.lock`: 610 lines; SHA-256 `dc327df54fc0876c0458136934c3a292b67f21c6b169c58da10263e9a3958c02`
+- Artifact expiry: 2026-12-16 22:53 UTC.
+
+The same run completed Flutter analysis and **97 Flutter tests passed**. The generated lockfile is still **not committed** to the branch; the owner should download the artifact from the Actions run, review the dependency versions, and add `applications/qx-studio/pubspec.lock`. The release workflow will continue to fail closed until the lockfile is committed and passes `flutter pub get --enforce-lockfile`.
