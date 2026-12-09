@@ -124,4 +124,4 @@ All checks passed: **`readBack: PASSED`**. The temporary continuation workspace 
 
 Together with `docs/PHASE-6-REAL-WEB-EXPORT-VERIFICATION.md`, the local evidence now covers both Web and Android/APK real-destination exports with distinct artifact identities.
 
-**Phase 6 overall status remains IN PROGRESS.** The remaining acceptance-matrix review and focused/full repository test execution must be completed and recorded before declaring the overall phase closed.
+**Phase 6 exit gate: CLOSED — PASS (2026-12-09).** The remaining acceptance-matrix review passed, the three focused suites completed 34/34 on the pinned source SHA, and the full repository test evidence on that same SHA is 817/817. See `docs/PHASE-6-DELIVERY-EXPORT-ENTRY-AUDIT.md`, Section 9. This closes Product Item 14's local delivery/export gate; it does not claim Release signing, publication, or deployment.
