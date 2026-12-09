@@ -424,6 +424,7 @@ async function requestWorkspaceBridge(workspace, requestPath, {
   });
   throwIfAborted(signal);
   const value = await response.json().catch(() => null);
+  throwIfAborted(signal);
   if (!response.ok || !value || typeof value !== "object" || Array.isArray(value)) {
     const code = typeof value?.error === "string" &&
       /^[A-Z0-9_]{1,96}$/.test(value.error)
