@@ -93,3 +93,34 @@ The Android Release build is a separate workflow operation and is not equivalent
 - No source code or test files were changed as part of this verification.
 - No workflow was manually dispatched in this verification session; the available GitHub integration exposed read/log operations but no workflow-dispatch action.
 - This document records evidence for commit `3330321412b3a4339de92f2ee43ba46f22cabbdd`. Adding this document creates a later documentation commit; it does not retroactively change the commit against which the tests above ran.
+
+
+## 7. Phase 6 focused export acceptance — 2026-12-09
+
+A dedicated workflow was added to the Phase 6 evidence PR. It checked out the pinned source commit `3330321412b3a4339de92f2ee43ba46f22cabbdd` and verified that exact SHA before running the focused tests specified by `QX/spec/ITEM-14-PROJECT-EXPORT-FORMAT.md`.
+
+Command:
+
+```sh
+node --test test/project-export.test.js test/project-delivery.test.js test/project-workspace.test.js
+```
+
+| Evidence | Result |
+|---|---|
+| Workflow | QX Phase 6 export focused acceptance |
+| Run ID | `48406380724` |
+| Run result | `completed / success` |
+| Node.js | `v22.16.0` |
+| Source SHA | `3330321412b3a4339de92f2ee43ba46f22cabbdd` (checked out and asserted) |
+| Tests | 34 |
+| Passed / failed / cancelled / skipped | 34 / 0 / 0 / 0 |
+| Artifact ID | `16335287421` |
+| Artifact SHA-256 | `3b2849286305413aae943edb0655d60d6a8542c1e3d77ba709889d4598607e96` |
+
+The 34 focused cases exercise project delivery, artifact provenance, report/package integrity, create-only export, no-overwrite behavior, path and symlink rejection, and protected workspace operations.
+
+The previously recorded 817 unique full-suite test cases remain the full-repository numeric total on the same source SHA: QX Core 689 + MCP 31 + Flutter 97. The 34 focused tests are a separate focused execution of tests already included in the QX Core suite; they are **not added** to 817 as new unique test cases.
+
+Run: https://github.com/alisrm73/ALI-QX/actions/runs/48406380724
+
+The Phase 6 local Web and Android/APK export/read-back evidence is recorded separately in the Phase 6 delivery/export audit. This focused CI run verifies the regression-test gate; it does not claim that GitHub Actions performed the user's local Termux exports.
