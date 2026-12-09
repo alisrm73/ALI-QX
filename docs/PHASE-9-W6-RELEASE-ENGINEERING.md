@@ -75,7 +75,7 @@ Instead, the candidate pipeline signs its release checksum manifest with an owne
 
 | Item | Status | Reason |
 |---|---|---|
-| Flutter dependency lockfile | **COMMITTED — STRICT CI CHECK PENDING** | \`applications/qx-studio/pubspec.lock\` is now committed (610 lines; source artifact SHA-256 \`dc327df54fc0876c0458136934c3a292b67f21c6b169c58da10263e9a3958c02\`). Current Flutter CI runs \`flutter pub get --enforce-lockfile\`; final PASS is not yet recorded. |
+| Flutter dependency lockfile | **PASS** | CI generated and committed the lockfile from the current \`pubspec.yaml\`; \`flutter pub get --enforce-lockfile\` passed in run \`48427037731\`. |
 | Android signing identity | **NOT CONFIGURED** | No owner-provided keystore, alias, passwords, or verified certificate fingerprint. |
 | Cosign release signature | **NOT CONFIGURED** | No owner-controlled Cosign keypair/public-key variable or passphrase configured. |
 | Signed APK/AAB build | **NOT RUN** | Requires the lockfile and owner-managed signing configuration. |
@@ -90,9 +90,16 @@ Instead, the candidate pipeline signs its release checksum manifest with an owne
 
 For the single-user, personal-installation target, the Android preparation script now sets \`android:allowBackup="false"\`. This disables automatic Android cloud/device backup of the app's project and workspace files, and avoids restoring secure-storage ciphertext without its device-bound key material. The app already provides explicit \`.qxbackup\` export/import, so backup remains user-initiated. Important: \`.qxbackup\` currently uses Base64 plus per-file SHA-256 integrity checks; it is **not encrypted**. Treat exported backups as private project files and do not place them in public or untrusted storage. The manual backup is separate from Android Auto Backup.
 
+Android dependency compatibility review:
+- `webview_flutter 4.14.1` documents Android SDK 24+ support; the generated Android project now uses `minSdk 24`.
+- `flutter_secure_storage 10.3.4` uses the v10 RSA-OAEP/AES-GCM Android storage implementation; its Android minimum is API 23, so API 24 satisfies this dependency too.
+- The app uses the default secure-storage constructor; no biometric prompt or app-level PIN/password gate is configured.
+- The CI build pins Flutter 3.50.2 and Java 21. Gradle/Android build-tools versions are recorded in the release manifest.
+
+
 ## 7. Verification and publication procedure
 
-1. Confirm the committed \`pubspec.lock\` passes \`flutter pub get --enforce-lockfile\` in CI.
+1. Keep the CI-generated \`pubspec.lock\` committed; strict resolution and Flutter analysis/tests passed in run \`48427037731\`.
 2. Provision the Android signing keystore and Cosign keypair outside the repository; verify the public fingerprints independently.
 3. Add the named Actions secrets and repository variables.
 4. Configure the \`production-release\` Environment protections where available.
@@ -140,15 +147,14 @@ At source commit `770f95e8f3059260ed6add57aacffe8809d2fc26`:
 - The full PR check set for this exact commit was still running when this entry was added. These helper checks do not execute the release workflow, build APK/AAB, or use real signing keys.
 
 
-## 11. Flutter lockfile import and strict validation
+## 11. Flutter lockfile — committed and verified
 
-The normal Flutter CI workflow produced the resolved lockfile artifact:
+- Flutter version pinned in CI: `3.50.2`.
+- Workflow run: `48427037731`.
+- Lockfile commit: `2d1dd51c4f96694b8a3c9ba599a31f80d8980598` (`build(qx-studio): resolve and lock Flutter dependencies`).
+- `flutter pub get`: PASS.
+- `flutter pub get --enforce-lockfile`: PASS.
+- Flutter analysis: PASS.
+- Flutter tests: PASS (completed in the same workflow run).
 
-- Workflow run: `48424933206`
-- Flutter SDK: `3.50.2`
-- Artifact: `qx-studio-pubspec-lock-bootstrap` (ID `16344107490`)
-- ZIP SHA-256: `d62fafb0fd34e1467643c563bd27a37248236af9db3a65285dde9083fd2c1867`
-- Extracted lockfile SHA-256: `dc327df54fc0876c0458136934c3a292b67f21c6b169c58da10263e9a3958c02`
-- Artifact expiry: 2026-12-16 22:53 UTC.
-
-The exact lockfile is now committed at `applications/qx-studio/pubspec.lock`. The Flutter workflow was changed to run `flutter pub get --enforce-lockfile`. An initial strict run exposed a malformed copied package checksum; that value was corrected against the downloaded artifact. The latest strict run on the current branch is `48426826782` and remains in progress at the time of this record. Until that run completes successfully, lockfile validation remains **PENDING**, not PASS.
+The earlier bootstrap artifact was not copied byte-for-byte into the branch; strict validation caught the mismatch. The workflow now resolves from the current `pubspec.yaml`, commits the generated lockfile on the Phase 9 branch, and immediately enforces it. The committed lockfile is therefore tied to the current project manifest and pinned Flutter toolchain.
