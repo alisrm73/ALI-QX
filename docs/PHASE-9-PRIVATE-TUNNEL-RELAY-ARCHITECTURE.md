@@ -64,11 +64,23 @@ The relay account must be dedicated and restricted:
 - SSH host key must be pinned/verified; no `StrictHostKeyChecking=no`.
 - Private key is stored on the Termux device with restrictive permissions and never committed.
 
-## 4. Tunnel-client configuration
+## 4. Implemented HTTP service and tunnel launchers
 
-The relay host runs a supported Linux tunnel-client build. It points to the local forwarded HTTP endpoint, not to a public MCP URL. Use a protected runtime API key and a provisioned tunnel ID from the owner's Platform organization. The runtime key must be held in a secret file/environment reference, not command arguments or repository files.
+The repository now contains the first implementation candidate:
+- `integrations/mcp-server/src/streamable-http-server.js`: official MCP SDK v2 Streamable HTTP adapter; loopback-only binding; OAuth Bearer verification; Protected Resource Metadata; per-tool scope enforcement; durable audit start/finish; request deadlines and cancellation.
+- `integrations/mcp-server/src/private-http.js`: fail-closed Termux entrypoint. It requires OIDC/resource configuration, creates the private project registry and durable audit store, optionally attaches the loopback Workspace bridge, and binds only to 127.0.0.1.
+- `integrations/mcp-server/scripts/private-mcp-reverse-tunnel.sh`: Termux-side SSH reverse-forward client with pinned known_hosts, key-only auth, fixed loopback binds, and no shell/PTY request.
+- `integrations/mcp-server/scripts/private-http-tunnel-client.mjs`: relay-side tunnel-client launcher. It accepts only `MCP_SERVER_URL=http://127.0.0.1:<port>/mcp`, and keeps runtime keys out of argv.
+- `npm run start:http`: start the local HTTP service after all required environment values and the real issuer are configured.
+- `npm run start:tunnel-client`: start the tunnel-client on the supported Linux relay after the tunnel ID/runtime key are provisioned.
 
-The existing PR #157 STDIO launcher remains a local compatibility prototype only. The final remote path uses Streamable HTTP because the OAuth Authorization header and Protected Resource Metadata discovery belong to the HTTP resource-server path.
+The initial remote allowlist is intentionally limited to four tools: environment list, project list, manifest validation, and project diagnosis. Project selection, language execution, tests, approvals, repair execution, and workspace write tools are not exposed through this initial remote surface.
+
+The default request deadline is 120 seconds, the request body limit is 2 MiB, concurrency is 8, and the fixed-window limit is 60 requests per 60 seconds. The exact server defaults are configurable only within bounded values.
+
+The existing PR #157 STDIO launcher remains a local compatibility prototype only. The final remote path uses Streamable HTTP because OAuth Authorization and Protected Resource Metadata discovery are part of the HTTP resource-server path.
+
+These modules are implementation candidates only until their CI passes and the official tunnel-client has been exercised against a real relay/issuer.
 
 ## 5. OAuth and identity
 
