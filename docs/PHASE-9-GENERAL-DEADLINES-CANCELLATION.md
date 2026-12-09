@@ -23,8 +23,9 @@ Status: IMPLEMENTED IN BRANCH — CI AND FIELD VALIDATION PENDING
 
 QX repair execution checks cancellation between file writes. An in-flight file write is not forcibly interrupted:
 - If cancellation arrives before the next file write, the remaining paths are reported as not run/cancelled.
-- If cancellation arrives during a file write, that single write is allowed to complete or fail according to the existing workspace atomicity and precondition rules; the repair runner then observes cancellation before starting the next file.
-- Multi-file repair remains non-transactional. A cancellation can therefore produce a partial result, which is returned with per-file evidence.
+- If cancellation arrives during a local filesystem write, that single write is allowed to complete or fail according to the existing workspace atomicity and precondition rules; the repair runner then observes cancellation before starting the next file.
+- If cancellation aborts the HTTP response for an Android Workspace write, the remote write may already have completed. The repair report marks the current file outcome as unknown and tells the operator to inspect it before retrying.
+- Multi-file repair remains non-transactional. A cancellation can therefore produce a partial or uncertain result, which is returned with per-file evidence.
 - The code deliberately does not race a write promise against a timeout and abandon it in the background.
 
 ## 3. Synchronous bounded operations
