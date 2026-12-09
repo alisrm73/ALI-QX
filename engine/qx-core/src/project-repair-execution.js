@@ -103,8 +103,17 @@ export async function executeProjectRepair({
       evidence.contentMatch = error?.code === "QX_WORKSPACE_CONTENT_STALE"
         ? false : null;
       evidence.status = "failed";
-      failed = failure(error, change.relativePath);
-      remainingStart = index + 1;
+      if (signal?.aborted === true) {
+        failed = Object.freeze({
+          relativePath: change.relativePath,
+          code: "QX_PROJECT_REPAIR_OUTCOME_UNKNOWN",
+          message: "Cancellation interrupted the workspace response; the current file write may have completed. Inspect this file before retrying."
+        });
+        remainingStart = index;
+      } else {
+        failed = failure(error, change.relativePath);
+        remainingStart = index + 1;
+      }
       break;
     }
 
