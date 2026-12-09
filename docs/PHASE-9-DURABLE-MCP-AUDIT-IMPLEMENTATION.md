@@ -78,6 +78,9 @@ This record describes code added in the W2 branch. It does not claim that CI pas
   `{"valid":true,"empty":false,"sequence":2,"bytes":891}`.
   The two records correspond to the required start and finish audit events for the smoke tool call.
 - QX phase 3 QIR and phase 4 VM workflows: success on this source head.
-- Browser and Flutter workflows were still in progress when this evidence note was prepared; their status is not inferred here.
+- Browser and Flutter workflows: success; Flutter reports 97 tests passed.
 
 The subsequent lock-race fix is included in source head `abd0b0a8...`; this run is the validation for that fix. The branch has not been merged.
+
+
+**Complete cross-workflow result for source head `abd0b0a8...`:** all five workflows completed successfully (MCP package, QIR, VM, browser, Flutter). The exact run IDs are `48417797387`, `48417797417`, `48417797345`, `48417797191`, and `48417797371`, respectively. No source changes were made after this tested source head; the later PR head adds documentation only.
