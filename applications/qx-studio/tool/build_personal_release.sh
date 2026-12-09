@@ -48,6 +48,7 @@ import xml.etree.ElementTree as ET
 gradle_path = Path(sys.argv[1])
 gradle = gradle_path.read_text(encoding="utf-8")
 manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
 tree = ET.parse(manifest_path)
 manifest = tree.getroot()
 ns = "{http://schemas.android.com/apk/res/android}"
@@ -76,6 +77,15 @@ if embedding is None:
 embedding.set(ns + "name", "flutterEmbedding")
 embedding.set(ns + "value", "2")
 tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
+verified_manifest = ET.parse(manifest_path).getroot()
+verified_application = verified_manifest.find("application")
+if verified_application is None or not any(
+    child.tag == "meta-data"
+    and child.get(ns + "name") == "flutterEmbedding"
+    and child.get(ns + "value") == "2"
+    for child in verified_application
+):
+    raise SystemExit("ERROR: Flutter Android V2 embedding metadata did not persist.")
 
 min_sdk_pattern = re.compile(
     r"^([ \t]*minSdk(?:Version)?[ \t]*(?:=[ \t]*)?)(?:flutter\.minSdkVersion|\d+)([ \t]*(?://.*)?)$",
