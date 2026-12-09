@@ -161,7 +161,7 @@ At the current Phase 9 branch head:
 - `bash -n` passed for both Android preparation and personal APK release scripts.
 - Ruby YAML parser loaded `.github/workflows/qx-studio-signed-release.yml`: PASS, including the GitHub Artifact Attestation steps.
 - These tests use disposable temporary keys and do not create the owner's persistent signing identity or a production APK.
-- Initial end-to-end APK smoke run `48428232643` failed because the generated Android manifest lacked the explicit Flutter V2 embedding marker. The preparation and personal build scripts now add `flutterEmbedding=2` and remove legacy V1 markers; rerun `48428592473` is pending.
+- Initial end-to-end APK smoke run `48428232643` failed because the generated Android manifest lacked the explicit Flutter V2 embedding marker. The first correction added the marker, but run `48428592473` still failed because Python XML serialization changed the Android namespace prefix, so Flutter did not recognize the metadata. The personal build script now registers the Android namespace explicitly and reads the metadata back before building (commit `20bc38016b949ca1c2e2f160dd2686de50cb93c0`). New smoke run `48428820104` is queued.
 
 ## 11. Flutter lockfile — committed and verified
 
