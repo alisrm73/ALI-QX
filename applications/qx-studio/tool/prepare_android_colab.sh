@@ -108,6 +108,28 @@ if application is None:
 application.set(f"{{{android_ns}}}allowBackup", "false")
 application.set(f"{{{android_ns}}}fullBackupContent", "@xml/backup_rules")
 application.set(f"{{{android_ns}}}dataExtractionRules", "@xml/data_extraction_rules")
+if application.get(f"{{{android_ns}}}name") == "io.flutter.app.FlutterApplication":
+    application.attrib.pop(f"{{{android_ns}}}name", None)
+for child in list(application):
+    if (
+        child.tag == "meta-data"
+        and child.get(f"{{{android_ns}}}name")
+        == "io.flutter.app.android.SplashScreenUntilFirstFrame"
+    ):
+        application.remove(child)
+embedding = next(
+    (
+        child
+        for child in application
+        if child.tag == "meta-data"
+        and child.get(f"{{{android_ns}}}name") == "flutterEmbedding"
+    ),
+    None,
+)
+if embedding is None:
+    embedding = ET.SubElement(application, "meta-data")
+embedding.set(f"{{{android_ns}}}name", "flutterEmbedding")
+embedding.set(f"{{{android_ns}}}value", "2")
 tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
 
 gradle_candidates = [
@@ -192,6 +214,13 @@ if not (android_dir / "app/src/main/kotlin/com/qxstudio/qx_studio/MainActivity.k
     raise SystemExit("ERROR: Native Termux bridge MainActivity was not installed.")
 if application.get(f"{{{android_ns}}}allowBackup") != "false":
     raise SystemExit("ERROR: Android backup setting verification failed.")
+if not any(
+    element.tag == "meta-data"
+    and element.get(f"{{{android_ns}}}name") == "flutterEmbedding"
+    and element.get(f"{{{android_ns}}}value") == "2"
+    for element in application
+):
+    raise SystemExit("ERROR: Flutter Android V2 embedding metadata is missing.")
 if "@xml/backup_rules" not in application.attrib.values():
     raise SystemExit("ERROR: Legacy backup rules were not linked in the manifest.")
 if "@xml/data_extraction_rules" not in application.attrib.values():
