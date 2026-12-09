@@ -53,11 +53,13 @@ function boundedOption(value, name, min, max) {
   return value;
 }
 
-function auditRecord(onAudit, onError, record) {
+async function auditRecord(onAudit, onError, record, { required = false } = {}) {
   try {
-    onAudit(Object.freeze(record));
+    await onAudit(Object.freeze(record));
+    return true;
   } catch (error) {
-    try { onError(error); } catch { /* Audit failure must not break MCP responses. */ }
+    try { onError(error); } catch { /* Keep the transport alive if the error hook fails. */ }
+    return !required;
   }
 }
 
@@ -69,14 +71,16 @@ export function createQXStdioTransport(server, {
   maxConcurrentRequests = DEFAULT_MAX_CONCURRENT_REQUESTS,
   maxRequestsPerWindow = DEFAULT_MAX_REQUESTS_PER_WINDOW,
   rateWindowMs = DEFAULT_RATE_WINDOW_MS,
-  clock = () => Date.now()
+  clock = () => Date.now(),
+  requireAudit = false
 } = {}) {
   if (!server || typeof server.callTool !== "function" ||
       typeof server.listTools !== "function") {
     throw new TypeError("A QX MCP server instance is required");
   }
-  if (typeof onError !== "function" || typeof onAudit !== "function" || typeof clock !== "function") {
-    throw new TypeError("onError, onAudit, and clock must be functions");
+  if (typeof onError !== "function" || typeof onAudit !== "function" || typeof clock !== "function" ||
+      typeof requireAudit !== "boolean") {
+    throw new TypeError("onError, onAudit, and clock must be functions and requireAudit must be boolean");
   }
 
   boundedOption(maxConcurrentRequests, "maxConcurrentRequests", 1, 64);
@@ -99,10 +103,10 @@ export function createQXStdioTransport(server, {
     return true;
   }
 
-  function auditToolCall({ id, name, args, requestBytes, startedAt, outcome, errorCode }) {
+  function auditToolCall({ id, name, args, requestBytes, startedAt, outcome, errorCode, phase = "finish" }) {
     const endedAt = clock();
-    auditRecord(onAudit, onError, {
-      timestamp: new Date(endedAt).toISOString(),
+    const record = {
+      timestamp: new Date(phase === "start" ? startedAt : endedAt).toISOString(),
       actor: "stdio-client",
       requestId: id,
       method: "tools/call",
@@ -110,10 +114,26 @@ export function createQXStdioTransport(server, {
       providerId: typeof args?.providerId === "string" ? args.providerId : null,
       projectId: typeof args?.projectId === "string" ? args.projectId : null,
       outcome,
-      durationMs: Math.max(0, endedAt - startedAt),
+      durationMs: phase === "start" ? 0 : Math.max(0, endedAt - startedAt),
       requestBytes,
       errorCode: errorCode ?? null
-    });
+    };
+    if (requireAudit) record.phase = phase;
+    return auditRecord(onAudit, onError, record, { required: requireAudit });
+  }
+
+  function auditFailureResponse(id, phase) {
+    return rpcError(
+      id,
+      -32050,
+      phase === "start"
+        ? "Durable audit is unavailable; the tool was not executed"
+        : "Durable audit finalization failed; the tool outcome may be unknown",
+      {
+        code: "QX_MCP_AUDIT_UNAVAILABLE",
+        operationMayHaveCompleted: phase !== "start"
+      }
+    );
   }
 
   async function handle(message) {
@@ -151,7 +171,7 @@ export function createQXStdioTransport(server, {
               : undefined
           );
         } else if (active) {
-          auditRecord(onAudit, onError, {
+          await auditRecord(onAudit, onError, {
             timestamp: new Date(clock()).toISOString(),
             actor: "stdio-client",
             requestId,
@@ -221,15 +241,30 @@ export function createQXStdioTransport(server, {
         const requestBytes = Buffer.byteLength(JSON.stringify(message), "utf8");
         const startedAt = clock();
 
+        if (requireAudit) {
+          const auditStarted = await auditToolCall({
+            id, name, args, requestBytes, startedAt,
+            outcome: "started", phase: "start"
+          });
+          if (!auditStarted) {
+            writeMessage(output, auditFailureResponse(id, "start"));
+            return;
+          }
+        }
+
         if (!consumeRateLimit(startedAt)) {
-          auditToolCall({ id, name, args, requestBytes, startedAt, outcome: "rate_limited", errorCode: "QX_MCP_RATE_LIMITED" });
-          writeMessage(output, rpcError(id, -32029, "MCP tool request rate limit exceeded"));
+          const audited = await auditToolCall({ id, name, args, requestBytes, startedAt, outcome: "rate_limited", errorCode: "QX_MCP_RATE_LIMITED" });
+          writeMessage(output, audited
+            ? rpcError(id, -32029, "MCP tool request rate limit exceeded")
+            : auditFailureResponse(id, "finish"));
           return;
         }
 
         if (activeRequests >= maxConcurrentRequests) {
-          auditToolCall({ id, name, args, requestBytes, startedAt, outcome: "concurrency_limited", errorCode: "QX_MCP_CONCURRENCY_LIMITED" });
-          writeMessage(output, rpcError(id, -32028, "MCP server is at its concurrent request limit"));
+          const audited = await auditToolCall({ id, name, args, requestBytes, startedAt, outcome: "concurrency_limited", errorCode: "QX_MCP_CONCURRENCY_LIMITED" });
+          writeMessage(output, audited
+            ? rpcError(id, -32028, "MCP server is at its concurrent request limit")
+            : auditFailureResponse(id, "finish"));
           return;
         }
 
@@ -246,11 +281,15 @@ export function createQXStdioTransport(server, {
             requestId: id
           });
           const isError = toolResult?.isError === true;
-          auditToolCall({
+          const audited = await auditToolCall({
             id, name, args, requestBytes, startedAt,
             outcome: toolResult?.structuredContent?.status === "cancelled" ? "cancelled" : isError ? "tool_error" : "success",
             errorCode: isError ? "QX_MCP_TOOL_ERROR" : null
           });
+          if (!audited) {
+            writeMessage(output, auditFailureResponse(id, "finish"));
+            return;
+          }
           writeMessage(output, {
             jsonrpc: "2.0",
             id,
@@ -261,11 +300,15 @@ export function createQXStdioTransport(server, {
             }
           });
         } catch (error) {
-          auditToolCall({
+          const audited = await auditToolCall({
             id, name, args, requestBytes, startedAt,
             outcome: "transport_error",
             errorCode: typeof error?.code === "string" ? error.code : "QX_MCP_TRANSPORT_ERROR"
           });
+          if (!audited) {
+            writeMessage(output, auditFailureResponse(id, "finish"));
+            return;
+          }
           throw error;
         } finally {
           activeRequestsById.delete(id);
