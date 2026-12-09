@@ -134,3 +134,18 @@ qx_workspace_project_list, qx_workspace_entries, qx_workspace_read, qx_workspace
 ### STDIO request identifier and limit scope
 
 The transport rejects empty string request IDs and duplicate IDs while an earlier request with that ID is still active. Rate-limit and concurrency counters are scoped to one transport instance; the standard launcher creates one instance per process. They are not shared across multiple independently constructed transport instances.
+
+
+## CI verification update — 2026-12-10
+
+On branch head `009c11138a592a9cfdb7adbe959db2ea3cf70a68`:
+
+- MCP package workflow run `48412020195`: **35/35 PASS**, 0 failed, 0 cancelled, 0 skipped.
+- The run includes the STDIO concurrency, rate-limit, metadata-only audit, smart-test cancellation, and empty/duplicate active request-ID tests.
+- The earlier run `48411904802` had 34 pass / 1 fail because the new test listener consumed the first response sharing the same JSON-RPC ID. The test harness ordering was corrected; the later run passed.
+- QX Core test workflow run `48412020526`: job completed successfully.
+- QIR workflow run `48412020676`: job completed successfully.
+- The QX Core MCP bridge step in Flutter workflow run `48412020293` completed successfully; Flutter setup/analyze/test had not yet completed at the time of this record.
+- Browser workflow run `48412020226` was still running at the time of this record.
+
+These results verify the MCP package and the listed CI jobs on the stated SHA only. They do **not** establish Android field validation, a third independent provider, a real MCP client session, or ChatGPT connectivity. Smart-test cancellation coverage is a transport-level test and does not prove end-to-end cancellation of every executor. Phase 8 remains **IN PROGRESS — NOT CLOSED**.
