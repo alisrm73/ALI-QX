@@ -296,7 +296,6 @@ test("stdio transport rejects empty and duplicate active request ids without rep
   assert.equal((await emptyResponse).error.code, -32600);
   assert.equal(calls, 0);
 
-  const firstResponse = nextMessage(output);
   input.write(request(40));
   await new Promise(resolve => setImmediate(resolve));
   const duplicateResponse = nextMessage(output);
@@ -306,6 +305,7 @@ test("stdio transport rejects empty and duplicate active request ids without rep
   assert.equal(duplicate.error.code, -32600);
   assert.equal(calls, 1);
 
+  const firstResponse = nextMessage(output);
   releaseFirst({ isError: false, structuredContent: { ok: true } });
   const completed = await firstResponse;
   assert.equal(completed.id, 40);
