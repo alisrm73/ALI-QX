@@ -57,6 +57,7 @@ export function createOidcAccessTokenVerifier({
   keySet
 } = {}) {
   const issuerUrl = secureUrl(issuer, "issuer");
+  const issuerValue = issuer;
   const jwksUrl = keySet ? null : secureUrl(jwksUri, "jwksUri");
   if (typeof audience !== "string" || audience.trim() !== audience || audience.length < 1 || audience.length > 512) {
     fail("QX_MCP_OIDC_CONFIG_INVALID", "audience must be a non-empty exact resource identifier");
@@ -88,7 +89,7 @@ export function createOidcAccessTokenVerifier({
     let verified;
     try {
       verified = await jwtVerify(token, jwks, {
-        issuer: issuerUrl.href.replace(/\/$/, ""),
+        issuer: issuerValue,
         audience,
         algorithms: [...ALLOWED_ALGORITHMS],
         requiredClaims: ["sub", "iat", "exp", "auth_time"],
@@ -124,9 +125,9 @@ export function createOidcAccessTokenVerifier({
       : Object.freeze([]);
 
     return Object.freeze({
-      issuer: issuerUrl.href.replace(/\/$/, ""),
+      issuer: issuerValue,
       subject: payload.sub,
-      actor: issuerUrl.href.replace(/\/$/, "") + "#" + payload.sub,
+      actor: issuerValue + "#" + payload.sub,
       identityStatus: "verified_human",
       clientId,
       scopes: Object.freeze([...scopes].sort()),
