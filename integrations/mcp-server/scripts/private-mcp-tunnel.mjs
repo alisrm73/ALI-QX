@@ -7,9 +7,26 @@ const REPO_ROOT = resolve(SCRIPT_DIR, "../../..");
 const MCP_ENTRYPOINT = resolve(REPO_ROOT, "integrations/mcp-server/src/private-tunnel-stdio.js");
 
 const TUNNEL_ID_PATTERN = /^tunnel_(?:[a-z0-9]{32}|[a-z0-9]{4}_[a-z0-9]{32})$/;
+const SAFE_INHERITED_ENV_KEYS = Object.freeze([
+  "PATH", "HOME", "TMPDIR", "TMP", "TEMP", "LANG", "LC_ALL", "TZ",
+  "PREFIX", "TERMUX_VERSION", "ANDROID_ROOT", "ANDROID_DATA",
+  "LD_LIBRARY_PATH", "SSL_CERT_FILE", "SSL_CERT_DIR",
+  "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"
+]);
 
 function shellQuote(value) {
   return "'" + String(value).replaceAll("'", "'\\''") + "'";
+}
+
+export function buildPrivateMcpCommand(nodeExecutable, mcpEntrypoint) {
+  const unset = [
+    "CONTROL_PLANE_API_KEY", "CONTROL_PLANE_TUNNEL_ID",
+    "CONTROL_PLANE_ADMIN_KEY", "OPENAI_API_KEY", "OPENAI_ADMIN_KEY",
+    "MCP_COMMAND", "MCP_SERVER_URL"
+  ].join(" ");
+  const inner = "unset " + unset + "; exec " +
+    shellQuote(nodeExecutable) + " " + shellQuote(mcpEntrypoint);
+  return "sh -c " + shellQuote(inner);
 }
 
 export function buildPrivateTunnelEnvironment(sourceEnv, {
@@ -27,13 +44,13 @@ export function buildPrivateTunnelEnvironment(sourceEnv, {
     throw new TypeError("CONTROL_PLANE_API_KEY must be supplied through the local environment");
   }
 
-  const command = shellQuote(nodeExecutable) + " " + shellQuote(mcpEntrypoint);
-  const childEnv = { ...sourceEnv };
-  childEnv.MCP_COMMAND = command;
-  delete childEnv.MCP_SERVER_URL;
-  delete childEnv.OPENAI_API_KEY;
-  delete childEnv.OPENAI_ADMIN_KEY;
-  delete childEnv.CONTROL_PLANE_ADMIN_KEY;
+  const childEnv = {};
+  for (const key of SAFE_INHERITED_ENV_KEYS) {
+    if (typeof sourceEnv[key] === "string") childEnv[key] = sourceEnv[key];
+  }
+  childEnv.CONTROL_PLANE_TUNNEL_ID = tunnelId;
+  childEnv.CONTROL_PLANE_API_KEY = runtimeKey;
+  childEnv.MCP_COMMAND = buildPrivateMcpCommand(nodeExecutable, mcpEntrypoint);
   return childEnv;
 }
 
