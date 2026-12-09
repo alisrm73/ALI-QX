@@ -2,7 +2,7 @@
 
 **Repository:** `alisrm73/ALI-QX`  
 **Audit baseline:** `ec1cc7f4f08963b81ae67f5e953ccc9d4f2556d7`  
-**Status:** IN PROGRESS — entry audit recorded; phase exit gate NOT MET  
+**Status:** IN PROGRESS — PH6-GAP-01 FIXED AND MERGED; PH6-GAP-02 OPEN; phase exit gate NOT MET  
 **Scope source:** `QX/spec/ALI-QX-MASTER-INTEGRATED-PLAN.md`, Phase 6 and Product Item 14  
 **Technical references:** `QX/spec/ITEM-14-PROJECT-EXPORT-FORMAT.md`, source and test files listed below
 
@@ -52,7 +52,7 @@ These are repository test definitions. No test command or export operation was e
 
 The current export tests use temporary directories created by test fixtures. They prove the exporter behavior under those fixtures, not a successful export to a user-designated destination.
 
-**Gap PH6-GAP-02:** A real authorized export and read-back record is still required for final Phase 6 acceptance. It requires an explicitly supplied destination and exact create-only authorization. No path is inferred and no filesystem export is performed by this audit.
+**Gap PH6-GAP-02: OPEN.** A real authorized export and read-back record is still required for final Phase 6 acceptance. It requires an explicitly supplied destination and exact create-only authorization. No path is inferred and no filesystem export is performed by this audit.
 
 The format specification also documents that the destination parent must already exist and that direct exclusive creation is not atomic publication; a concurrent reader may observe a partially written file before write/sync completes. These limitations must remain visible unless a separately approved implementation change resolves them.
 
