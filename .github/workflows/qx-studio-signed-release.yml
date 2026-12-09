@@ -1,0 +1,328 @@
+name: QX Studio - Signed Android release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Release version, for example 1.2.3"
+        required: true
+        type: string
+      version_code:
+        description: "Positive Android version code"
+        required: true
+        type: string
+      release_tag:
+        description: "Git tag, for example v1.2.3"
+        required: true
+        type: string
+      create_draft_release:
+        description: "Create a GitHub Release draft after the protected release gate"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qx-studio-release-${{ inputs.release_tag }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-sign:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: applications/qx-studio
+    steps:
+      - name: Checkout exact source commit
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate release coordinates
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]] || {
+            echo "Invalid release tag format." >&2; exit 2;
+          }
+          [[ "${RELEASE_TAG#v}" == "$VERSION_NAME" ]] || {
+            echo "Release tag version and version_name must match." >&2; exit 2;
+          }
+          [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]] || {
+            echo "version_code must be a positive integer." >&2; exit 2;
+          }
+          if git ls-remote --exit-code --tags origin "refs/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Release tag already exists; refusing to overwrite it." >&2
+            exit 2
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up pinned Flutter toolchain
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.2"
+          cache: true
+
+      - name: Prepare generated Android platform
+        run: bash tool/prepare_android_colab.sh
+
+      - name: Require committed Flutter dependency lock
+        id: dependency-lock
+        run: |
+          set -euo pipefail
+          if [[ ! -f pubspec.lock ]]; then
+            flutter pub get
+          fi
+          if ! git ls-files --error-unmatch applications/qx-studio/pubspec.lock >/dev/null 2>&1; then
+            {
+              echo "## Release blocked: Flutter lockfile is not committed"
+              echo ""
+              echo "The workflow generated pubspec.lock as a bootstrap artifact. Review it and commit it before retrying the release."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 23
+          fi
+          flutter pub get --enforce-lockfile
+
+      - name: Preserve generated lockfile when bootstrap is required
+        if: failure() && hashFiles('applications/qx-studio/pubspec.lock') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: qx-studio-pubspec-lock-bootstrap
+          path: applications/qx-studio/pubspec.lock
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Install MCP package dependencies
+        run: npm install --prefix ../../integrations/mcp-server --ignore-scripts --no-audit --no-fund
+
+      - name: Test MCP package
+        run: npm test --prefix ../../integrations/mcp-server
+
+      - name: Test release signing and manifest tooling
+        run: python3 -m unittest discover -s tool -p 'test_*.py' -v
+
+      - name: Analyze Flutter application
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run Flutter tests
+        run: flutter test
+
+      - name: Build, sign, and verify Android release artifacts
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code }}
+          QX_ANDROID_KEYSTORE_BASE64: ${{ secrets.QX_ANDROID_KEYSTORE_BASE64 }}
+          QX_ANDROID_KEY_ALIAS: ${{ secrets.QX_ANDROID_KEY_ALIAS }}
+          QX_ANDROID_STORE_PASSWORD: ${{ secrets.QX_ANDROID_STORE_PASSWORD }}
+          QX_ANDROID_KEY_PASSWORD: ${{ secrets.QX_ANDROID_KEY_PASSWORD }}
+          QX_ANDROID_CERT_SHA256: ${{ vars.QX_ANDROID_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          for name in QX_ANDROID_KEYSTORE_BASE64 QX_ANDROID_KEY_ALIAS QX_ANDROID_STORE_PASSWORD QX_ANDROID_KEY_PASSWORD QX_ANDROID_CERT_SHA256; do
+            [[ -n "${!name:-}" ]] || { echo "Required release setting $name is missing." >&2; exit 2; }
+          done
+          EXPECTED_CERT="$(printf '%s' "$QX_ANDROID_CERT_SHA256" | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          [[ "$EXPECTED_CERT" =~ ^[0-9A-F]{64}$ ]] || {
+            echo "QX_ANDROID_CERT_SHA256 must be a SHA-256 certificate fingerprint." >&2; exit 2;
+          }
+
+          KEYSTORE="$RUNNER_TEMP/qx-android-release.jks"
+          printf '%s' "$QX_ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          chmod 600 "$KEYSTORE"
+          export QX_ANDROID_KEYSTORE_PATH="$KEYSTORE"
+
+          GRADLE_FILE=""
+          if [[ -f android/app/build.gradle.kts ]]; then
+            GRADLE_FILE="android/app/build.gradle.kts"
+          elif [[ -f android/app/build.gradle ]]; then
+            GRADLE_FILE="android/app/build.gradle"
+          else
+            echo "Generated Android app Gradle file not found." >&2
+            exit 2
+          fi
+          python3 tool/configure_android_release_signing.py "$GRADLE_FILE"
+
+          flutter build apk --release --build-name "$VERSION_NAME" --build-number "$VERSION_CODE"
+          flutter build appbundle --release --build-name "$VERSION_NAME" --build-number "$VERSION_CODE"
+
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          AAB="build/app/outputs/bundle/release/app-release.aab"
+          [[ -s "$APK" && -s "$AAB" ]] || { echo "Expected release APK/AAB is missing." >&2; exit 2; }
+
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          [[ -x "$APKSIGNER" ]] || { echo "Android apksigner was not found." >&2; exit 2; }
+          "$APKSIGNER" verify --verbose --print-certs "$APK" > "$RUNNER_TEMP/apk-signature.txt" 2>&1
+          grep -Eq 'Verified using v2 scheme.*true' "$RUNNER_TEMP/apk-signature.txt"
+          APK_CERT="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2; exit}' "$RUNNER_TEMP/apk-signature.txt" | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          [[ "$APK_CERT" == "$EXPECTED_CERT" ]] || {
+            echo "APK signing certificate does not match the approved release fingerprint." >&2; exit 2;
+          }
+
+          jarsigner -verify "$AAB" >/dev/null
+          keytool -printcert -jarfile "$AAB" > "$RUNNER_TEMP/aab-signature.txt"
+          AAB_CERT="$(awk -F': ' '/SHA256:/ {print $2; exit}' "$RUNNER_TEMP/aab-signature.txt" | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          [[ "$AAB_CERT" == "$EXPECTED_CERT" ]] || {
+            echo "AAB signing certificate does not match the approved release fingerprint." >&2; exit 2;
+          }
+
+          mkdir -p "$RUNNER_TEMP/qx-release-bundle"
+          cp "$APK" "$RUNNER_TEMP/qx-release-bundle/QX-Studio-${RELEASE_TAG}.apk"
+          cp "$AAB" "$RUNNER_TEMP/qx-release-bundle/QX-Studio-${RELEASE_TAG}.aab"
+          cp pubspec.lock "$RUNNER_TEMP/qx-release-bundle/pubspec.lock"
+          cp "$RUNNER_TEMP/apk-signature.txt" "$RUNNER_TEMP/qx-release-bundle/apk-signature-verification.txt"
+          cp "$RUNNER_TEMP/aab-signature.txt" "$RUNNER_TEMP/qx-release-bundle/aab-signature-verification.txt"
+
+          {
+            echo "APK SHA-256 certificate fingerprint: $APK_CERT"
+            echo "AAB SHA-256 certificate fingerprint: $AAB_CERT"
+            echo "APK v2 signature verification: PASS"
+            echo "AAB JAR signature verification: PASS"
+          } > "$RUNNER_TEMP/qx-release-bundle/signature-verification.txt"
+
+          unset QX_ANDROID_KEYSTORE_BASE64 QX_ANDROID_STORE_PASSWORD QX_ANDROID_KEY_PASSWORD
+          rm -f "$KEYSTORE"
+
+      - name: Generate SPDX SBOM
+        uses: anchore/sbom-action@v0.24.3
+        with:
+          path: applications/qx-studio
+          format: spdx-json
+          output-file: ${{ runner.temp }}/qx-studio.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Create release manifest and checksums
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          set -euo pipefail
+          BUNDLE="$RUNNER_TEMP/qx-release-bundle"
+          cp "$RUNNER_TEMP/qx-studio.spdx.json" "$BUNDLE/qx-studio.spdx.json"
+          python3 tool/create_release_manifest.py \
+            --apk "$BUNDLE/QX-Studio-${RELEASE_TAG}.apk" \
+            --aab "$BUNDLE/QX-Studio-${RELEASE_TAG}.aab" \
+            --sbom "$BUNDLE/qx-studio.spdx.json" \
+            --lockfile "$BUNDLE/pubspec.lock" \
+            --source-commit "$GITHUB_SHA" \
+            --version-name "$VERSION_NAME" \
+            --version-code "$VERSION_CODE" \
+            --flutter-version "3.50.2" \
+            --java-version "21" \
+            --output "$BUNDLE/release-manifest.json"
+          (
+            cd "$BUNDLE"
+            sha256sum \
+              "QX-Studio-${RELEASE_TAG}.apk" \
+              "QX-Studio-${RELEASE_TAG}.aab" \
+              qx-studio.spdx.json \
+              pubspec.lock \
+              release-manifest.json \
+              apk-signature-verification.txt \
+              aab-signature-verification.txt \
+              signature-verification.txt > SHA256SUMS
+          )
+
+      - name: Install pinned Cosign
+        uses: sigstore/cosign-installer@v4.1.4
+        with:
+          cosign-release: "v2.6.6"
+
+      - name: Sign release checksums with owner-controlled Cosign key
+        env:
+          QX_RELEASE_COSIGN_PRIVATE_KEY: ${{ secrets.QX_RELEASE_COSIGN_PRIVATE_KEY }}
+          QX_RELEASE_COSIGN_PASSWORD: ${{ secrets.QX_RELEASE_COSIGN_PASSWORD }}
+          QX_RELEASE_COSIGN_PUBLIC_KEY: ${{ vars.QX_RELEASE_COSIGN_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          for name in QX_RELEASE_COSIGN_PRIVATE_KEY QX_RELEASE_COSIGN_PASSWORD QX_RELEASE_COSIGN_PUBLIC_KEY; do
+            [[ -n "${!name:-}" ]] || { echo "Required release setting $name is missing." >&2; exit 2; }
+          done
+          KEY="$RUNNER_TEMP/qx-release-cosign.key"
+          PUB="$RUNNER_TEMP/qx-release-cosign.pub"
+          printf '%s' "$QX_RELEASE_COSIGN_PRIVATE_KEY" > "$KEY"
+          printf '%s' "$QX_RELEASE_COSIGN_PUBLIC_KEY" > "$PUB"
+          chmod 600 "$KEY"
+          chmod 644 "$PUB"
+          cp "$PUB" "$RUNNER_TEMP/qx-release-bundle/qx-release-cosign.pub"
+
+          export COSIGN_PASSWORD="$QX_RELEASE_COSIGN_PASSWORD"
+          cosign sign-blob --yes --key "$KEY" \
+            --output-signature "$RUNNER_TEMP/qx-release-bundle/SHA256SUMS.sig" \
+            "$RUNNER_TEMP/qx-release-bundle/SHA256SUMS"
+          cosign verify-blob --key "$PUB" \
+            --signature "$RUNNER_TEMP/qx-release-bundle/SHA256SUMS.sig" \
+            "$RUNNER_TEMP/qx-release-bundle/SHA256SUMS"
+
+          unset COSIGN_PASSWORD QX_RELEASE_COSIGN_PRIVATE_KEY QX_RELEASE_COSIGN_PASSWORD
+          rm -f "$KEY"
+
+      - name: Upload signed release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: QX-Studio-${{ inputs.release_tag }}-signed-release
+          path: ${{ runner.temp }}/qx-release-bundle/
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Record release gate status
+        env:
+          CREATE_DRAFT: ${{ inputs.create_draft_release }}
+          RELEASE_GATE: ${{ vars.QX_RELEASE_GATE_ENABLED }}
+        run: |
+          if [[ "$CREATE_DRAFT" == "true" && "$RELEASE_GATE" != "true" ]]; then
+            echo "Signed bundle built; draft publishing skipped because QX_RELEASE_GATE_ENABLED is not true."
+          elif [[ "$CREATE_DRAFT" == "true" ]]; then
+            echo "Signed bundle built; protected draft-release job is eligible to run."
+          else
+            echo "Signed bundle built; no GitHub Release draft was requested."
+          fi
+
+  create-draft-release:
+    if: github.ref == 'refs/heads/main' && inputs.create_draft_release == true && vars.QX_RELEASE_GATE_ENABLED == 'true'
+    needs: build-and-sign
+    runs-on: ubuntu-latest
+    environment: production-release
+    permissions:
+      contents: write
+    steps:
+      - name: Download signed release bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: QX-Studio-${{ inputs.release_tag }}-signed-release
+          path: release-bundle
+
+      - name: Create GitHub Release as draft only
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          SOURCE_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          gh release create "$RELEASE_TAG" release-bundle/* \
+            --draft \
+            --target "$SOURCE_COMMIT" \
+            --title "ALI-QX $VERSION_NAME" \
+            --notes "Signed ALI-QX QX Studio release candidate. Verify SHA256SUMS.sig with qx-release-cosign.pub before installation. This is a draft and is not publicly published."
