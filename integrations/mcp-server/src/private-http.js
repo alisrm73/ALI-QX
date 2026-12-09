@@ -1,6 +1,6 @@
 import { chmod, lstat, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, parse, resolve, sep } from "node:path";
+import { isAbsolute, join, parse, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { createQXMCPServer } from "./index.js";
@@ -76,11 +76,12 @@ export async function startPrivateMcpHttpServer({ env = process.env } = {}) {
   }
 
   const home = homedir();
-  const registryRoot = await ensurePrivateDirectory(optionalAbsolutePath(
+  const registryPath = optionalAbsolutePath(
     env,
     "ALI_QX_MCP_REGISTRY_DIR",
     join(home, ".local", "share", "ali-qx", "approved-projects")
-  ));
+  );
+  const registryRoot = await ensurePrivateDirectory(registryPath);
   const auditDirectory = optionalAbsolutePath(
     env,
     "QX_MCP_AUDIT_DIR",
@@ -89,8 +90,6 @@ export async function startPrivateMcpHttpServer({ env = process.env } = {}) {
 
   const auditSink = await createDurableAuditSink({ homeDirectory: auditDirectory });
   let workspaceBridge = null;
-  let mcpServer;
-
   try {
     const bridgeUrl = env.QX_WORKSPACE_BRIDGE_URL;
     const bridgeToken = env.QX_WORKSPACE_BRIDGE_TOKEN;
@@ -99,7 +98,7 @@ export async function startPrivateMcpHttpServer({ env = process.env } = {}) {
     }
     if (bridgeUrl) {
       workspaceBridge = createQXWorkspaceBridgeClient({
-        baseUrl: bridgeUrl,
+        endpoint: bridgeUrl,
         token: bridgeToken
       });
     }
@@ -116,8 +115,8 @@ export async function startPrivateMcpHttpServer({ env = process.env } = {}) {
       providers: [provider],
       ...(approvalHost ? { approvalHost } : {})
     });
-    mcpServer = workspaceBridge
-      ? withQXWorkspaceTools(core, { baseUrl: bridgeUrl, token: bridgeToken })
+    const mcpServer = workspaceBridge
+      ? withQXWorkspaceTools(core, { endpoint: bridgeUrl, token: bridgeToken })
       : core;
 
     const oidcVerifier = createOidcAccessTokenVerifier({
