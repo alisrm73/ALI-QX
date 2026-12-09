@@ -147,6 +147,7 @@ export function assertProjectDeliveryReport(project, plan, testReport, report) {
       report.digest !== digest(reportContent(report)) ||
       report.items.some(item => !isPlainObject(item) ||
         typeof item.path !== "string" || typeof item.required !== "boolean" ||
+        typeof item.artifactId !== "string" || !/^[a-z][a-z0-9-]{0,63}$/.test(item.artifactId) ||
         !["included", "missing", "unverified"].includes(item.status) ||
         !Number.isSafeInteger(item.size) || item.size < 0 ||
         requireRelativePath(item.path) !== item.path ||
