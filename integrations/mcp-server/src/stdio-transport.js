@@ -287,6 +287,7 @@ export function createQXStdioTransport(server, {
           const abortCode = controller.signal.reason?.code;
           const toolCode = toolResult?.structuredContent?.code;
           const toolCancelled = toolResult?.structuredContent?.status === "cancelled" ||
+            abortCode === "QX_MCP_REQUEST_CANCELLED" ||
             toolCode === "QX_MCP_REQUEST_CANCELLED";
           const outcome = abortCode === "QX_MCP_REQUEST_DEADLINE_EXCEEDED"
             ? "deadline_exceeded"
