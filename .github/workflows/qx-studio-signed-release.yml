@@ -31,7 +31,7 @@ concurrency:
 jobs:
   build-and-sign:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
       contents: read
@@ -74,7 +74,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "22.16.0"
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -184,8 +184,14 @@ jobs:
           AAB="build/app/outputs/bundle/release/app-release.aab"
           [[ -s "$APK" && -s "$AAB" ]] || { echo "Expected release APK/AAB is missing." >&2; exit 2; }
 
-          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          [[ -n "$SDK_ROOT" ]] || { echo "Android SDK root is not configured." >&2; exit 2; }
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           [[ -x "$APKSIGNER" ]] || { echo "Android apksigner was not found." >&2; exit 2; }
+          ANDROID_BUILD_TOOLS_VERSION="$(basename "$(dirname "$APKSIGNER")")"
+          JAVA_VERSION="$(java -version 2>&1 | head -n 1)"
+          echo "QX_ANDROID_BUILD_TOOLS_VERSION=$ANDROID_BUILD_TOOLS_VERSION" >> "$GITHUB_ENV"
+          echo "QX_JAVA_VERSION=$JAVA_VERSION" >> "$GITHUB_ENV"
           "$APKSIGNER" verify --verbose --print-certs "$APK" > "$RUNNER_TEMP/apk-signature.txt" 2>&1
           grep -Eq 'Verified using v2 scheme.*true' "$RUNNER_TEMP/apk-signature.txt"
           APK_CERT="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2; exit}' "$RUNNER_TEMP/apk-signature.txt" | tr -d ':' | tr '[:lower:]' '[:upper:]')"
@@ -235,7 +241,8 @@ jobs:
             --version-name "$VERSION_NAME" \
             --version-code "$VERSION_CODE" \
             --flutter-version "3.50.2" \
-            --java-version "21" \
+            --java-version "$QX_JAVA_VERSION" \
+            --android-build-tools-version "$QX_ANDROID_BUILD_TOOLS_VERSION" \
             --output "$BUNDLE/release-manifest.json"
           (
             cd "$BUNDLE"
