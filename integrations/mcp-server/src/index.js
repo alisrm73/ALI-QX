@@ -390,13 +390,11 @@ function result(value, displayText = JSON.stringify(value)) {
 }
 
 function toolError(error) {
-  const value = {
-    code: typeof error?.code === "string" ? error.code : "QX_MCP_TOOL_FAILED",
-    message: typeof error?.message === "string" ? error.message.slice(0, 1000) : "MCP tool failed"
-  };
   return {
-    content: [{ type: "text", text: JSON.stringify(value) }],
-    structuredContent: value,
+    content: [{ type: "text", text: JSON.stringify({
+      code: typeof error?.code === "string" ? error.code : "QX_MCP_TOOL_FAILED",
+      message: typeof error?.message === "string" ? error.message.slice(0, 1000) : "MCP tool failed"
+    }) }],
     isError: true
   };
 }
