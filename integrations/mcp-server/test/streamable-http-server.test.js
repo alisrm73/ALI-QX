@@ -11,7 +11,7 @@ import {
   SignJWT
 } from "jose";
 
-import { createDurableAuditSink } from "../src/audit-store.js";
+import { createDurableAuditSink, verifyDurableAuditLog } from "../src/audit-store.js";
 import { createQXMCPServer } from "../src/index.js";
 import { createOidcAccessTokenVerifier } from "../src/oauth-resource-server.js";
 import { createQXStreamableHttpServer } from "../src/streamable-http-server.js";
@@ -128,7 +128,7 @@ test("private Streamable HTTP serves OAuth metadata, challenges unauthenticated 
   assert.equal(callResponse.status, 200, callText);
   const call = JSON.parse(callText);
   assert.equal(call.result.isError, false);
-  const verify = await audit.verify();
+  const verify = await verifyDurableAuditLog({ homeDirectory: audit.directory });
   assert.equal(verify.valid, true);
   const events = (await readFile(audit.logPath, "utf8"))
     .trim().split("\n").map(line => JSON.parse(line));
