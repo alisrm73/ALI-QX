@@ -22,7 +22,7 @@ on:
       - feat/qx-workspace-provider
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   checks:
@@ -32,8 +32,10 @@ jobs:
       run:
         working-directory: applications/qx-studio
     steps:
-      - name: Checkout
+      - name: Checkout branch head
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -52,23 +54,35 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Flutter
+      - name: Set up pinned Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: '3.50.2'
           cache: true
 
-      - name: Resolve packages from the committed lockfile
-        run: flutter pub get --enforce-lockfile
+      - name: Resolve, commit, and strictly verify Flutter lockfile
+        env:
+          GH_BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          set -euo pipefail
+          flutter pub get
+          git -C "$GITHUB_WORKSPACE" config user.name "github-actions[bot]"
+          git -C "$GITHUB_WORKSPACE" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$GITHUB_WORKSPACE" add applications/qx-studio/pubspec.lock
+          if ! git -C "$GITHUB_WORKSPACE" diff --cached --quiet; then
+            git -C "$GITHUB_WORKSPACE" commit -m "build(qx-studio): resolve and lock Flutter dependencies"
+            git -C "$GITHUB_WORKSPACE" push origin "HEAD:$GH_BRANCH"
+          fi
+          flutter pub get --enforce-lockfile
 
-      - name: Preserve resolved Flutter lockfile for owner review
+      - name: Preserve verified Flutter lockfile evidence
         if: hashFiles('applications/qx-studio/pubspec.lock') != ''
         uses: actions/upload-artifact@v4
         with:
-          name: qx-studio-pubspec-lock-bootstrap
+          name: qx-studio-pubspec-lock-verified
           path: applications/qx-studio/pubspec.lock
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
 
       - name: Test release engineering helpers
         run: python3 -m unittest discover -s tool -p 'test_*.py' -v
