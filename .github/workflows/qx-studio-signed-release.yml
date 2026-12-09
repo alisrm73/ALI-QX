@@ -60,7 +60,13 @@ jobs:
           [[ "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]] || {
             echo "version_code must be a positive integer." >&2; exit 2;
           }
-          if git ls-remote --exit-code --tags origin "refs/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+          python3 - "$VERSION_CODE" <<'PY'
+          import sys
+          if int(sys.argv[1]) > 2100000000:
+              raise SystemExit("version_code exceeds the supported Android maximum.")
+          PY
+          git ls-remote --tags origin "refs/tags/$RELEASE_TAG" > "$RUNNER_TEMP/existing-release-tag.txt"
+          if [[ -s "$RUNNER_TEMP/existing-release-tag.txt" ]]; then
             echo "Release tag already exists; refusing to overwrite it." >&2
             exit 2
           fi
