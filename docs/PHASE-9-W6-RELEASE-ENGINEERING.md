@@ -156,12 +156,12 @@ For the personal local APK, the build script already runs apksigner verify --ver
 ## 10. Branch CI evidence
 
 At the current Phase 9 branch head:
-- Release Engineering workflow run `48427990399`: **14/14 helper tests PASS**.
+- Release Engineering workflow run `48428820104`: **14/14 helper tests PASS**.
 - The seven personal signing tests generated a real temporary PKCS#12 key with Java 21 keytool, verified restricted file permissions, confirmed key reuse, and exercised fail-closed/error paths.
 - `bash -n` passed for both Android preparation and personal APK release scripts.
 - Ruby YAML parser loaded `.github/workflows/qx-studio-signed-release.yml`: PASS, including the GitHub Artifact Attestation steps.
 - These tests use disposable temporary keys and do not create the owner's persistent signing identity or a production APK.
-- Initial end-to-end APK smoke run `48428232643` failed because the generated Android manifest lacked the explicit Flutter V2 embedding marker. The first correction added the marker, but run `48428592473` still failed because Python XML serialization changed the Android namespace prefix, so Flutter did not recognize the metadata. The personal build script now registers the Android namespace explicitly and reads the metadata back before building (commit `20bc38016b949ca1c2e2f160dd2686de50cb93c0`). New smoke run `48428820104` is queued.
+- Initial end-to-end APK smoke run `48428232643` failed because the generated Android manifest lacked the explicit Flutter V2 embedding marker. The first correction added the marker, but run `48428592473` still failed because Python XML serialization changed the Android namespace prefix, so Flutter did not recognize the metadata. The personal build script now registers the Android namespace explicitly and reads the metadata back before building (commit `20bc38016b949ca1c2e2f160dd2686de50cb93c0`). In run `48428820104`, the helper-test job passed; the end-to-end APK build/sign/verify job is still in progress.
 
 ## 11. Flutter lockfile — committed and verified
 
