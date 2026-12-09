@@ -32,11 +32,13 @@ class ReleaseManifestTests(unittest.TestCase):
                 version_name="1.2.3",
                 version_code="123",
                 flutter_version="3.50.2",
-                java_version="21",
+                java_version="21.0.x",
+                android_build_tools_version="36.0.0",
             )
             result = create_manifest(args)
             self.assertEqual(result["sourceCommit"], "a" * 40)
             self.assertEqual(result["versionCode"], 123)
+            self.assertEqual(result["buildToolchain"]["androidBuildTools"], "36.0.0")
             self.assertEqual(len(result["artifacts"]), 4)
             self.assertEqual(
                 result["artifacts"][0]["sha256"],
@@ -54,7 +56,8 @@ class ReleaseManifestTests(unittest.TestCase):
             args = argparse.Namespace(
                 apk=paths[0], aab=paths[1], sbom=paths[2], lockfile=paths[3],
                 source_commit="a" * 40, version_name="1.2.3", version_code="0",
-                flutter_version="3.50.2", java_version="21",
+                flutter_version="3.50.2", java_version="21.0.x",
+                android_build_tools_version="36.0.0",
             )
             with self.assertRaisesRegex(ValueError, "positive integer"):
                 create_manifest(args)
