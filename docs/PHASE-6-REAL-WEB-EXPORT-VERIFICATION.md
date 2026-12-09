@@ -70,12 +70,12 @@ After export, the script reopened the destination using `fs.readFile`, parsed th
 ## 5. Evidence boundaries and remaining Phase 6 work
 
 - **PH6-GAP-02 Web local export/read-back evidence: CLOSED.**
-- The demonstration does not prove a real Android APK was staged, typed as `android-apk`, delivered, or exported.
-- The separate Web and APK artifact identity contract introduced for PH6-GAP-01 remains covered by its merged implementation and CI evidence, but this run exercised only the Web artifact path.
+- This Web-only demonstration does not itself prove the Android APK path; the separate Android/APK real-build, artifact typing, delivery, export, and read-back evidence is recorded in `docs/PHASE-6-REAL-ANDROID-APK-EXPORT-VERIFICATION.md`.
+- The Web and APK artifact identity contract introduced for PH6-GAP-01 is covered by its merged implementation and CI evidence.
 - No repository test suite, CI workflow, browser test, Gradle build, APK field test, release signing, external publication, or deployment was run as part of this demonstration.
 - The exported package is a canonical JSON delivery package with Base64 file payloads, not a ZIP archive.
 
-**Phase 6 overall status: IN PROGRESS — Web real-destination export verified; Android/APK end-to-end delivery/export verification and any remaining exit-gate checks are not claimed complete.**
+**Phase 6 exit gate: CLOSED — PASS (2026-12-09).** The Android/APK evidence was completed separately, the acceptance-matrix review passed, the focused Phase 6 tests passed 34/34, and the full repository test evidence on the same pinned source SHA is 817/817. See `docs/PHASE-6-DELIVERY-EXPORT-ENTRY-AUDIT.md`, Section 9. This closes Product Item 14's local delivery/export gate; it does not claim Release signing, publication, or deployment.
 
 ## 6. Source evidence
 
