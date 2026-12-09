@@ -46,7 +46,9 @@ These are repository test definitions. No test command or export operation was e
 - The generic `project-delivery.js` package schema currently records project/build/test metadata and a generic `files` array; it does not declare a first-class artifact type or artifact version for each deliverable.
 - `project-export.js` exports an already-created generic delivery package and explicitly does not create an APK. The reviewed implementation does not yet establish one unified, verified export contract for distinct Web and APK artifact types.
 
-**Gap PH6-GAP-01:** Define and implement explicit artifact identity/type/version metadata so Web output and APK output remain separate artifacts, each with its own path, size, digest, provenance, and verification rules. Do not treat an APK path/hash returned by the Android adapter as proof that it is already included in the generic delivery/export package.
+**PH6-GAP-01: CLOSED — PR #148.** Delivery package schema 1.1.0 now carries explicit artifact descriptors with unique ID, type (`web`, `android-apk`, `android-project`, `generic`), version, source SHA-256, and assigned file paths. Every packaged file carries `artifactId`; validation rejects missing, duplicate, malformed, or conflicting ownership. The default artifact is derived from the approved project target, while APK identity must be declared explicitly. The format is documented in `QX/spec/ITEM-14-PROJECT-EXPORT-FORMAT.md`.
+
+Verification: PR #148 merged at `8483de776b8a98a7626be628ef994a74c63bf179`. GitHub Actions on head `52c52bbf56d58770a21cf044a8e14a5801aed4fb`: Phase 6 core 689/689 passed (0 failed, 0 skipped); QIR, VM, Group 6, browser, and Flutter checks all completed successfully. Regression tests cover distinct Web/APK manifest identities, file-to-artifact binding, and rejection of conflicting or malformed provenance. This is automated contract coverage; it does not claim that a real APK was staged into a user's delivery workspace or exported to a local destination.
 
 ## 4. Real-destination evidence boundary
 
@@ -58,7 +60,7 @@ The format specification also documents that the destination parent must already
 
 ## 5. Phase 6 work plan and exit criteria
 
-1. Reconcile the package/export schema with the master-plan requirement for separate Web and APK artifact types and explicit artifact versions.
+1. [COMPLETED — PR #148] Reconcile the package/export schema with separate Web and APK artifact types, artifact versions, source digests, and file ownership.
 2. Trace the Web artifact from approved manifest through generation, build, tests, delivery, export, and read-back.
 3. Trace the APK artifact from approved manifest through Android compile/build/run/package/version, then define how the APK bytes are safely incorporated into a separately typed delivery artifact and exported without confusing it with Web output.
 4. Add focused regression tests for artifact typing, version/provenance binding, digest validation, tamper detection, wrong-artifact rejection, create-only permissions, and no-overwrite behavior.
