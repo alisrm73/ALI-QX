@@ -136,7 +136,7 @@ test("stdio transport enforces a global concurrent tool-call limit and emits met
   const request = (id, projectId) => JSON.stringify({
     jsonrpc: "2.0", id, method: "tools/call",
     params: { _meta: meta(), name: "qx_project_list", arguments: { providerId: "test-provider", projectId, secret: "must-not-be-logged" } }
-  }) + "\\n";
+  }) + "\n";
 
   const firstResponse = nextMessage(output);
   input.write(request(10, "project-one"));
@@ -179,7 +179,7 @@ test("stdio transport enforces a per-process request rate limit", async () => {
   const request = id => JSON.stringify({
     jsonrpc: "2.0", id, method: "tools/call",
     params: { _meta: meta(), name: "qx_environment_list", arguments: {} }
-  }) + "\\n";
+  }) + "\n";
 
   let response = nextMessage(output);
   input.write(request(20));
