@@ -12,7 +12,8 @@
     "start": "node src/stdio.js",
     "audit:verify": "node scripts/verify-audit-log.mjs",
     "test": "node --test",
-    "start:http": "node src/private-http.js"
+    "start:http": "node src/private-http.js",
+    "start:tunnel-client": "node scripts/private-http-tunnel-client.mjs --run"
   },
   "dependencies": {
     "jose": "6.3.1",
