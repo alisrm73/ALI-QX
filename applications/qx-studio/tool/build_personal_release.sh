@@ -144,7 +144,7 @@ VERSION="$(python3 - <<'PY'
 import re
 from pathlib import Path
 text = Path("pubspec.yaml").read_text(encoding="utf-8")
-match = re.search(r"^version:\\s*([^\\s]+)", text, re.MULTILINE)
+match = re.search(r"^version:\s*([^\s]+)", text, re.MULTILINE)
 if not match:
     raise SystemExit("ERROR: pubspec.yaml version is missing.")
 print(match.group(1))
