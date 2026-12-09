@@ -8,12 +8,12 @@ import { createTermuxProjectProvider } from "./termux-provider.js";
 import { createQXStdioTransport } from "./stdio-transport.js";
 
 export const PRIVATE_TUNNEL_TOOL_ALLOWLIST = Object.freeze([
+  "qx_language_execute",
+  "qx_project_manifest_validate",
   "qx_environment_list",
   "qx_project_list",
   "qx_project_select",
-  "qx_project_manifest_validate",
-  "qx_project_diagnose",
-  "qx_language_execute"
+  "qx_project_diagnose"
 ]);
 
 function registryError(code, message) {
