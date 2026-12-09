@@ -250,7 +250,7 @@ packages:
     dependency: transitive
     description:
       name: jni_flutter
-      sha256: "586594ad345b403bda8a7940b8b9e34298238b86c2a7d7f15160b092fe9ef3d"
+      sha256: "586594ad345b403bda8a7940b8b9a9e34298238b86c2a7d7f15160b092fe9ef3d"
       url: "https://pub.dev"
     source: hosted
     version: "1.1.0"
