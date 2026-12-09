@@ -28,7 +28,7 @@ Workflow: \`.github/workflows/qx-studio-signed-release.yml\`
 - Refuses to reuse an existing tag.
 - Pinned Ubuntu runner image `ubuntu-24.04`, Flutter 3.50.2, Node 22.16.0, and Java 21; the exact Java runtime string and Android build-tools version are captured in the release manifest.
 - Regenerates Android platform files using the repository preparation script.
-- Requires a committed \`applications/qx-studio/pubspec.lock\`; if absent, resolves dependencies once, uploads the generated lockfile as a 7-day bootstrap artifact, and stops before signing/building. The lockfile must be reviewed and committed before a release retry.
+- Requires a committed \`applications/qx-studio/pubspec.lock\`; if absent, resolves dependencies once, uploads the generated lockfile as a 7-day bootstrap artifact, and stops before signing/building. The normal Flutter CI workflow also preserves its resolved lockfile as a 7-day artifact for owner review. The lockfile must be reviewed and committed before a release retry.
 - Runs MCP tests, Flutter analysis, Flutter tests, and release-tool unit tests.
 - Configures Gradle signing from environment variables. Keystore bytes and passwords are not written into Gradle files or source.
 - Builds both APK and AAB in release mode.
