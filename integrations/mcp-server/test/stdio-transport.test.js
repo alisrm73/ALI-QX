@@ -438,3 +438,95 @@ test("required audit finalization failure reports that the operation may have co
   input.destroy();
   output.destroy();
 });
+
+
+test("stdio cancellation applies to non-smart-test tool calls", async () => {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const audit = [];
+  let receivedSignal;
+  const server = {
+    name: "test-mcp",
+    version: "1.0.0",
+    listTools: () => [],
+    async callTool(name, args, { signal }) {
+      receivedSignal = signal;
+      return await new Promise(resolve => {
+        if (signal.aborted) {
+          resolve({ isError: false, structuredContent: { status: "cancelled" } });
+          return;
+        }
+        signal.addEventListener("abort", () => {
+          resolve({ isError: false, structuredContent: { status: "cancelled" } });
+        }, { once: true });
+      });
+    }
+  };
+  const transport = createQXStdioTransport(server, {
+    input, output, onError: () => {}, onAudit: record => audit.push(record)
+  });
+  const response = nextMessageWithId(output, 601);
+  input.write(JSON.stringify({
+    jsonrpc: "2.0", id: 601, method: "tools/call",
+    params: { _meta: meta(), name: "qx_environment_list", arguments: {} }
+  }) + "\n");
+  await new Promise(resolve => setImmediate(resolve));
+  input.write(JSON.stringify({
+    jsonrpc: "2.0", method: "notifications/cancelled",
+    params: { requestId: 601, reason: "cancel read request" }
+  }) + "\n");
+
+  const completed = await response;
+  assert.equal(receivedSignal.aborted, true);
+  assert.equal(receivedSignal.reason.code, "QX_MCP_REQUEST_CANCELLED");
+  assert.equal(completed.result.structuredContent.status, "cancelled");
+  assert.equal(audit[0].outcome, "cancelled");
+
+  transport.close();
+  input.destroy();
+  output.destroy();
+});
+
+test("stdio transport enforces a request-wide execution deadline", async () => {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const audit = [];
+  let receivedSignal;
+  const server = {
+    name: "test-mcp",
+    version: "1.0.0",
+    listTools: () => [],
+    async callTool(name, args, { signal }) {
+      receivedSignal = signal;
+      return await new Promise(resolve => {
+        if (signal.aborted) {
+          resolve({ isError: false, structuredContent: { status: "cancelled" } });
+          return;
+        }
+        signal.addEventListener("abort", () => {
+          resolve({ isError: false, structuredContent: { status: "cancelled" } });
+        }, { once: true });
+      });
+    }
+  };
+  const transport = createQXStdioTransport(server, {
+    input, output, onError: () => {}, onAudit: record => audit.push(record),
+    maxToolExecutionMs: 100
+  });
+  const response = nextMessageWithId(output, 602);
+  input.write(JSON.stringify({
+    jsonrpc: "2.0", id: 602, method: "tools/call",
+    params: { _meta: meta(), name: "qx_environment_list", arguments: {} }
+  }) + "\n");
+
+  const completed = await response;
+  assert.equal(receivedSignal.aborted, true);
+  assert.equal(receivedSignal.reason.code, "QX_MCP_REQUEST_DEADLINE_EXCEEDED");
+  assert.equal(completed.result.structuredContent.status, "cancelled");
+  assert.equal(audit[0].outcome, "deadline_exceeded");
+  assert.equal(audit[0].errorCode, "QX_MCP_REQUEST_DEADLINE_EXCEEDED");
+
+  transport.close();
+  input.destroy();
+  output.destroy();
+});
