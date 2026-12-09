@@ -2,7 +2,7 @@
 
 **Repository:** `alisrm73/ALI-QX`  
 **Audit baseline:** `ec1cc7f4f08963b81ae67f5e953ccc9d4f2556d7`  
-**Status:** IN PROGRESS — PH6-GAP-01 FIXED AND MERGED; PH6-GAP-02 OPEN; phase exit gate NOT MET  
+**Status:** IN PROGRESS — PH6-GAP-01 FIXED AND MERGED; PH6-GAP-02 WEB REAL-DESTINATION EXPORT VERIFIED; ANDROID/APK END-TO-END EXIT GATE OPEN  
 **Scope source:** `QX/spec/ALI-QX-MASTER-INTEGRATED-PLAN.md`, Phase 6 and Product Item 14  
 **Technical references:** `QX/spec/ITEM-14-PROJECT-EXPORT-FORMAT.md`, source and test files listed below
 
@@ -54,18 +54,20 @@ Verification: PR #148 merged at `8483de776b8a98a7626be628ef994a74c63bf179`. GitH
 
 The current export tests use temporary directories created by test fixtures. They prove the exporter behavior under those fixtures, not a successful export to a user-designated destination.
 
-**Gap PH6-GAP-02: OPEN.** A real authorized export and read-back record is still required for final Phase 6 acceptance. It requires an explicitly supplied destination and exact create-only authorization. No path is inferred and no filesystem export is performed by this audit.
+**PH6-GAP-02 — WEB LOCAL EXPORT/READ-BACK: CLOSED.** On 2026-12-09, the user executed the approved Web demonstration workflow in Termux and exported its ready delivery package to the explicitly designated create-only destination. The script reopened the exported JSON, parsed it, compared the embedded package digest, and independently recomputed the file SHA-256; all checks passed. Full receipt, digests, destination, size, execution statuses, and evidence boundaries are recorded in `docs/PHASE-6-REAL-WEB-EXPORT-VERIFICATION.md`.
+
+**Remaining boundary:** This closes the real-destination Web export evidence item only. It does not establish a real Android/APK artifact staged, delivered, and exported through the same end-to-end path.
 
 The format specification also documents that the destination parent must already exist and that direct exclusive creation is not atomic publication; a concurrent reader may observe a partially written file before write/sync completes. These limitations must remain visible unless a separately approved implementation change resolves them.
 
 ## 5. Phase 6 work plan and exit criteria
 
 1. [COMPLETED — PR #148] Reconcile the package/export schema with separate Web and APK artifact types, artifact versions, source digests, and file ownership.
-2. Trace the Web artifact from approved manifest through generation, build, tests, delivery, export, and read-back.
+2. [COMPLETED — user-executed evidence, recorded in `docs/PHASE-6-REAL-WEB-EXPORT-VERIFICATION.md`] Trace the Web artifact from approved manifest through generation, build, tests, delivery, export, and read-back.
 3. Trace the APK artifact from approved manifest through Android compile/build/run/package/version, then define how the APK bytes are safely incorporated into a separately typed delivery artifact and exported without confusing it with Web output.
 4. Add focused regression tests for artifact typing, version/provenance binding, digest validation, tamper detection, wrong-artifact rejection, create-only permissions, and no-overwrite behavior.
 5. Run the exact focused and full test commands; record commit SHA, Node version, counts, failures/skips, and exit codes.
-6. Perform a real local export only after the destination is explicitly designated and authorized; reread it and record file identity, size, content digest, package digest, and artifact type.
+6. [COMPLETED FOR WEB ONLY — `docs/PHASE-6-REAL-WEB-EXPORT-VERIFICATION.md`] Perform the real local Web export to the explicitly designated destination, reread it, and record file identity, size, content digest, and package digest. Android/APK export evidence remains outstanding.
 
 **Phase 6 exit gate:** successful local export whose content and hashes can be independently reverified, with Web and APK preserved as distinct artifact types and no unauthorized overwrite.
 
@@ -76,3 +78,21 @@ The format specification also documents that the destination parent must already
 - No existing user files or local destinations were accessed or modified.
 - No source code or test files were changed by this entry audit.
 - No tests/builds are claimed as newly executed.
+
+
+## 7. Real Web export verification — 2026-12-09
+
+The user executed a bounded Web demo through the local Termux checkout. The workflow reported `requires_requirement_review`; the ordinary test and smart test both reported `passed`; the delivery report reported `ready`. The workflow status is preserved without upgrading it to `ready`, because no requirement-coverage input was supplied.
+
+The exporter returned `status: exported` for:
+
+`/data/data/com.termux/files/home/ALI-QX-Delivery/package.json`
+
+- Size: 82,115 bytes.
+- Package digest: `sha256:561f980fe593e66c8c0e240fa8218a5c883b4ce92e123d3fd2cdd0e6cd75fec0`.
+- File digest: `sha256:b99bcce2bdeb39cc36c082f30de99bf2d2d37deb97c314531119a4fca16ada86`.
+- Read-back: `PASSED`; JSON parsed successfully, embedded package digest matched the in-memory package, and independently recomputed file SHA-256 matched the export receipt.
+
+Detailed evidence and all associated report digests are recorded in `docs/PHASE-6-REAL-WEB-EXPORT-VERIFICATION.md`.
+
+**Updated gap decision:** PH6-GAP-02 is closed for the real Web export/read-back requirement. Phase 6 overall remains **IN PROGRESS** because this execution did not stage, deliver, and export a real Android/APK artifact, and the complete Phase 6 exit gate must not be inferred from Web-only evidence.
