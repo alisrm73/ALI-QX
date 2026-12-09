@@ -269,3 +269,49 @@ test("stdio cancellation notification aborts an active smart-test tool call", as
   input.destroy();
   output.destroy();
 });
+
+
+test("stdio transport rejects empty and duplicate active request ids without replacing the active request", async () => {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  let releaseFirst;
+  let calls = 0;
+  const server = {
+    name: "test-mcp",
+    version: "1.0.0",
+    listTools: () => [],
+    async callTool() {
+      calls += 1;
+      return await new Promise(resolve => { releaseFirst = resolve; });
+    }
+  };
+  const transport = createQXStdioTransport(server, { input, output, onError: () => {} });
+  const request = id => JSON.stringify({
+    jsonrpc: "2.0", id, method: "tools/call",
+    params: { _meta: meta(), name: "qx_environment_list", arguments: {} }
+  }) + "\n";
+
+  const emptyResponse = nextMessage(output);
+  input.write(request(""));
+  assert.equal((await emptyResponse).error.code, -32600);
+  assert.equal(calls, 0);
+
+  const firstResponse = nextMessage(output);
+  input.write(request(40));
+  await new Promise(resolve => setImmediate(resolve));
+  const duplicateResponse = nextMessage(output);
+  input.write(request(40));
+  const duplicate = await duplicateResponse;
+  assert.equal(duplicate.id, 40);
+  assert.equal(duplicate.error.code, -32600);
+  assert.equal(calls, 1);
+
+  releaseFirst({ isError: false, structuredContent: { ok: true } });
+  const completed = await firstResponse;
+  assert.equal(completed.id, 40);
+  assert.equal(completed.result.structuredContent.ok, true);
+
+  transport.close();
+  input.destroy();
+  output.destroy();
+});
