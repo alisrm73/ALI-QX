@@ -75,9 +75,9 @@ The format specification also documents that the destination parent must already
 
 - No ZIP, cloud upload, external publication, or deployment is included.
 - No release signing or APK re-build is implied by this audit.
-- No existing user files or local destinations were accessed or modified.
-- No source code or test files were changed by this entry audit.
-- No tests/builds are claimed as newly executed.
+- No pre-existing user files were overwritten or modified. The explicitly designated destination was checked for non-existence and then created by the authorized create-only Web export.
+- No source code or test files were changed by the entry audit or the later Web demonstration.
+- The bounded Web demonstration did execute project generation/build workflow, its ordinary and smart smoke tests, delivery-package creation, export, and read-back verification. No repository-wide test suite, CI workflow, browser test, Gradle build, APK field test, release signing, external publication, or deployment is claimed.
 
 
 ## 7. Real Web export verification — 2026-12-09
