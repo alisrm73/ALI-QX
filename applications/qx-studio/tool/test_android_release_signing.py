@@ -40,7 +40,7 @@ class AndroidReleaseSigningTests(unittest.TestCase):
         configure_gradle(gradle, self.env)
         content = gradle.read_text(encoding="utf-8")
         self.assertIn("qxRelease {", content)
-        self.assertIn("System.getenv('QX_ANDROID_STORE_PASSWORD')", content)
+        self.assertIn("System.getenv("QX_ANDROID_STORE_PASSWORD")", content)
         self.assertIn("signingConfig signingConfigs.qxRelease", content)
         self.assertNotIn("test-store-secret", content)
 
