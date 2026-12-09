@@ -1,0 +1,58 @@
+name: QX Phase 6 export focused acceptance
+
+on:
+  push:
+    branches:
+      - docs/phase-6-real-web-export-verification
+    paths:
+      - .github/workflows/phase6-export-focused-acceptance-only.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qx-phase6-export-focused-3330321412b3a4339de92f2ee43ba46f22cabbdd
+  cancel-in-progress: false
+
+jobs:
+  phase6-export-focused:
+    name: Phase 6 export, delivery, and workspace acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the exact Phase 6 verification target
+        uses: actions/checkout@v4
+        with:
+          ref: 3330321412b3a4339de92f2ee43ba46f22cabbdd
+          fetch-depth: 1
+
+      - name: Verify checked-out source SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected="3330321412b3a4339de92f2ee43ba46f22cabbdd"
+          actual="$(git rev-parse HEAD)"
+          printf 'Expected source SHA: %s\n' "$expected"
+          printf 'Actual source SHA:   %s\n' "$actual"
+          test "$actual" = "$expected"
+
+      - name: Set up Node.js 22.16.0
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.16.0"
+
+      - name: Run Phase 6 focused acceptance tests
+        working-directory: engine/qx-core
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test test/project-export.test.js test/project-delivery.test.js test/project-workspace.test.js 2>&1 | tee "$GITHUB_WORKSPACE/phase6-export-focused.log"
+
+      - name: Preserve focused acceptance log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase6-export-focused-3330321412b3a4339de92f2ee43ba46f22cabbdd
+          path: phase6-export-focused.log
+          if-no-files-found: warn
+          retention-days: 30
