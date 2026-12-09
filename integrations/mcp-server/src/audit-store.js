@@ -339,11 +339,18 @@ async function acquireLock(directory) {
         });
       }
       if (error?.code !== "EEXIST") throw error;
-      const info = await assertRegularFile(lockPath, "QX_AUDIT_LOCK_UNSAFE");
+      let info;
+      try {
+        info = await assertRegularFile(lockPath, "QX_AUDIT_LOCK_UNSAFE");
+      } catch (lockError) {
+        if (lockError?.code === "ENOENT") continue;
+        throw lockError;
+      }
       let lock;
       try {
         lock = JSON.parse(await readFile(lockPath, "utf8"));
-      } catch {
+      } catch (readError) {
+        if (readError?.code === "ENOENT") continue;
         lock = null;
       }
       const stale = Date.now() - info.mtimeMs > LOCK_STALE_MS &&
