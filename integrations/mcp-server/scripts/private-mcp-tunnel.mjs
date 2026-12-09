@@ -90,6 +90,13 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
   }
 
   const mode = modeArg.slice(2);
+  if (mode !== "check") {
+    process.stderr.write(
+      "Remote tunnel execution is disabled until the OAuth-authenticated HTTP/UDS transport " +
+      "and required durable audit integration are implemented and verified.\n"
+    );
+    return 3;
+  }
   const args = privateTunnelArgs(mode);
   if (mode === "check") {
     const safeEnv = { ...childEnv };
