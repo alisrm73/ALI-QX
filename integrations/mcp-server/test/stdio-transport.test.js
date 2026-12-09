@@ -222,3 +222,50 @@ test("stdio transport enforces a per-process request rate limit", async () => {
   input.destroy();
   output.destroy();
 });
+
+
+test("stdio cancellation notification aborts an active smart-test tool call", async () => {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const audit = [];
+  let receivedSignal;
+  const server = {
+    name: "test-mcp",
+    version: "1.0.0",
+    listTools: () => [],
+    async callTool(name, args, { signal }) {
+      receivedSignal = signal;
+      return await new Promise(resolve => {
+        if (signal.aborted) {
+          resolve({ isError: false, structuredContent: { status: "cancelled" } });
+          return;
+        }
+        signal.addEventListener("abort", () => {
+          resolve({ isError: false, structuredContent: { status: "cancelled" } });
+        }, { once: true });
+      });
+    }
+  };
+  const transport = createQXStdioTransport(server, {
+    input, output, onError: () => {}, onAudit: record => audit.push(record)
+  });
+  const response = nextMessageWithId(output, 30);
+  input.write(JSON.stringify({
+    jsonrpc: "2.0", id: 30, method: "tools/call",
+    params: { _meta: meta(), name: "qx_smart_test", arguments: { providerId: "test", projectId: "project" } }
+  }) + "\n");
+  await new Promise(resolve => setImmediate(resolve));
+  input.write(JSON.stringify({
+    jsonrpc: "2.0", method: "notifications/cancelled",
+    params: { requestId: 30, reason: "test cancellation" }
+  }) + "\n");
+
+  const completed = await response;
+  assert.equal(receivedSignal.aborted, true);
+  assert.equal(completed.result.structuredContent.status, "cancelled");
+  assert.equal(audit[0].outcome, "cancelled");
+
+  transport.close();
+  input.destroy();
+  output.destroy();
+});
