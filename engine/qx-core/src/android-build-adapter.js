@@ -145,7 +145,9 @@ export function createAndroidBuildAdapter({
       }));
 
       if (!result || typeof result.apkPath !== "string" ||
-          !/^[a-f0-9]{64}$/.test(result.apkSha256 ?? "")) {
+          !/^[a-f0-9]{64}$/.test(result.apkSha256 ?? "") ||
+          (result.apkSize !== undefined &&
+            (!Number.isSafeInteger(result.apkSize) || result.apkSize <= 0))) {
         throw new Error("QX_ANDROID_APK_VERIFICATION_FAILED");
       }
 
@@ -157,7 +159,12 @@ export function createAndroidBuildAdapter({
       const artifactRef = store({
         ...executed,
         apkPath: result.apkPath,
+        apkSize: result.apkSize ?? null,
         apkSha256: result.apkSha256,
+        gradleVersion: result.gradleVersion ?? null,
+        javaMajor: result.javaMajor ?? null,
+        gradleSource: result.gradleSource ?? null,
+        gradlePluginVersion: result.gradlePluginVersion ?? null,
         packageDigest
       });
 
@@ -165,7 +172,13 @@ export function createAndroidBuildAdapter({
         artifactRef,
         status: "ready",
         projectDigest,
+        apkPath: result.apkPath,
+        apkSize: result.apkSize ?? null,
         apkSha256: result.apkSha256,
+        gradleVersion: result.gradleVersion ?? null,
+        javaMajor: result.javaMajor ?? null,
+        gradleSource: result.gradleSource ?? null,
+        gradlePluginVersion: result.gradlePluginVersion ?? null,
         packageDigest
       });
     },
