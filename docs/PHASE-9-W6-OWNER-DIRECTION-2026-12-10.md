@@ -16,11 +16,11 @@ Effective direction:
 - Do not create, upload, publish, or distribute a production APK/AAB under an assumed personal signing identity.
 - Do not interpret Android signing material as an app account, email address, or login credential.
 
-No claim is made that an owner key or owner password exists. Previous CI helper tests used disposable temporary keys only; they are not the owner's signing identity.
+No claim is made that an owner key or owner password exists. Earlier CI helper tests and a smoke build used disposable temporary keys only; they were not the owner's signing identity. That personal-path smoke job has since been removed.
 
 ## W6 handling
 
-The local personal-signing route is withdrawn from the active execution plan. Existing helper source and tests are retained in this PR as uninvoked implementation material pending a separately approved replacement or removal decision; their presence does not authorize execution.
+The local personal-signing route is withdrawn from the active execution plan. The personal key-generation helper, personal APK build script, dedicated tests, and CI smoke job that invoked them were removed from this branch after the owner's cancellation.
 
 The hosted release workflow also remains unrun. It requires an explicitly selected signing arrangement and owner-controlled signing material. No secrets, repository variables, release tags, or publishing gates are being provisioned by this decision.
 
