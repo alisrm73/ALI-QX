@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inject idempotent Gradle dependency locking into generated Android root build files."""
+"""Inject idempotent dependency locking and a non-building verifier into Android Gradle."""
 from __future__ import annotations
 
 import argparse
@@ -7,7 +7,8 @@ from pathlib import Path
 
 
 MARKER = "// QX_ANDROID_DEPENDENCY_LOCKING_V1"
-BLOCK = f"""
+BLOCKS = {
+    "build.gradle.kts": f"""
 {MARKER}
 allprojects {{
     dependencyLocking {{
@@ -18,20 +19,55 @@ allprojects {{
     }}
     buildscript.configurations.getByName("classpath").resolutionStrategy.activateDependencyLocking()
 }}
-"""
+
+tasks.register("qxVerifyAllLocks") {{
+    group = "verification"
+    description = "Resolve every locked project and buildscript configuration without building or signing an APK."
+    doLast {{
+        allprojects.forEach {{ lockedProject ->
+            lockedProject.buildscript.configurations.filter {{ it.isCanBeResolved }}.forEach {{ it.resolve() }}
+            lockedProject.configurations.filter {{ it.isCanBeResolved }}.forEach {{ it.resolve() }}
+        }}
+    }}
+}}
+""",
+    "build.gradle": f"""
+{MARKER}
+allprojects {{
+    dependencyLocking {{
+        lockAllConfigurations()
+        if (System.getenv("QX_GRADLE_LOCK_STRICT") == "true") {{
+            lockMode = org.gradle.api.artifacts.dsl.LockMode.STRICT
+        }}
+    }}
+    buildscript.configurations.getByName("classpath").resolutionStrategy.activateDependencyLocking()
+}}
+
+tasks.register("qxVerifyAllLocks") {{
+    group = "verification"
+    description = "Resolve every locked project and buildscript configuration without building or signing an APK."
+    doLast {{
+        allprojects.each {{ lockedProject ->
+            lockedProject.buildscript.configurations.findAll {{ it.canBeResolved }}.each {{ it.resolve() }}
+            lockedProject.configurations.findAll {{ it.canBeResolved }}.each {{ it.resolve() }}
+        }}
+    }}
+}}
+""",
+}
 
 
 def configure(path: Path) -> bool:
     if path.is_symlink():
         raise ValueError("refusing symlinked Android root Gradle file")
-    if not path.is_file() or path.name not in {"build.gradle", "build.gradle.kts"}:
+    if not path.is_file() or path.name not in BLOCKS:
         raise ValueError("expected an existing Android root build.gradle or build.gradle.kts")
     content = path.read_text(encoding="utf-8")
     if MARKER in content:
-        if content.count(MARKER) != 1 or "lockAllConfigurations()" not in content:
+        if content.count(MARKER) != 1 or "lockAllConfigurations()" not in content or 'tasks.register("qxVerifyAllLocks")' not in content:
             raise ValueError("existing QX Gradle locking marker is incomplete or duplicated")
         return False
-    path.write_text(content.rstrip() + "\n" + BLOCK.lstrip(), encoding="utf-8")
+    path.write_text(content.rstrip() + "\n" + BLOCKS[path.name].lstrip(), encoding="utf-8")
     return True
 
 
