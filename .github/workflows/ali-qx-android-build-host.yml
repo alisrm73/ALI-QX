@@ -2,6 +2,11 @@ name: ALI-QX - Android Build Host APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/ali-qx-android-build-host.yml
 
 permissions:
   contents: read
@@ -37,20 +42,23 @@ jobs:
           gradle-version: '9.9.2'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
 
       - name: Install required Android SDK packages
         run: |
+          set -euo pipefail
           sdkmanager --install \
             "platforms;android-37.1" \
             "build-tools;36.0.0"
-          yes | sdkmanager --licenses
+          sdkmanager --list_installed
 
       - name: Verify toolchain
         run: |
+          set -euo pipefail
           node --version
           java -version
           gradle --version
+          command -v sdkmanager
           sdkmanager --list_installed
 
       - name: Android Build Host unit tests
