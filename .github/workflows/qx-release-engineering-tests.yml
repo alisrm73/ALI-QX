@@ -84,8 +84,8 @@ jobs:
           (
             cd android
             ./gradlew -I ../tool/qx-gradle-locking.init.gradle qxResolveAndLockAll --write-locks --no-configuration-cache
-            ./gradlew -I ../tool/qx-gradle-locking.init.gradle -PqxLockStrict=true :app:assembleDebug --no-configuration-cache
           )
+          QX_GRADLE_LOCK_STRICT=true flutter build apk --debug
           python3 tool/collect_android_gradle_locks.py --android-dir android --pub-cache "${PUB_CACHE:-$HOME/.pub-cache}"
           test -s android/qx-gradle-locks/android/app/gradle.lockfile
           mapfile -d '' GRADLE_LOCKS < <(find android/qx-gradle-locks -type f -name '*gradle.lockfile' -print0 | sort -z)
