@@ -3,7 +3,7 @@
 def strictLocking = gradle.startParameter.projectProperties.get("qxLockStrict") == "true"
 
 gradle.beforeProject { project ->
-    project.buildscript.configurations.classpath.resolutionStrategy.activateDependencyLocking()
+    project.buildscript.configurations.getByName("classpath").resolutionStrategy.activateDependencyLocking()
 
     project.dependencyLocking {
         lockAllConfigurations()
