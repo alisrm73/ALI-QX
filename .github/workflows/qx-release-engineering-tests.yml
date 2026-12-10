@@ -35,7 +35,9 @@ jobs:
             tool/test_android_release_signing.py \
             tool/test_release_manifest.py \
             tool/verify_android_gradle_sbom.py \
-            tool/test_verify_android_gradle_sbom.py
+            tool/test_verify_android_gradle_sbom.py \\
+            tool/collect_android_gradle_locks.py \\
+            tool/test_collect_android_gradle_locks.py
 
       - name: Test release signing and manifest helpers
         run: python3 -m unittest discover -s tool -p 'test_*.py' -v
@@ -82,10 +84,11 @@ jobs:
             ./gradlew -I ../tool/qx-gradle-locking.init.gradle qxResolveAndLockAll --write-locks --no-configuration-cache
             ./gradlew -I ../tool/qx-gradle-locking.init.gradle -PqxLockStrict=true :app:assembleDebug --no-configuration-cache
           )
-          test -s android/app/gradle.lockfile
-          mapfile -d '' GRADLE_LOCKS < <(find android -type f -name gradle.lockfile -print0 | sort -z)
+          python3 tool/collect_android_gradle_locks.py --android-dir android --pub-cache "${PUB_CACHE:-$HOME/.pub-cache}"
+          test -s android/.qx-gradle-locks/android/app/gradle.lockfile
+          mapfile -d '' GRADLE_LOCKS < <(find android/.qx-gradle-locks -type f -name '*gradle.lockfile' -print0 | sort -z)
           (("${#GRADLE_LOCKS[@]}" > 0))
-          printf 'PASS: generated %s Gradle lockfiles and strict debug build completed.\n' "${#GRADLE_LOCKS[@]}"
+          printf 'PASS: collected %s Android and Flutter-plugin Gradle lockfiles; strict debug build completed.\n' "${#GRADLE_LOCKS[@]}"
 
       - name: Generate SPDX SBOM
         uses: anchore/sbom-action@v0.24.3
