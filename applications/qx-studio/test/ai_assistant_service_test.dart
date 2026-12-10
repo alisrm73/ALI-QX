@@ -93,16 +93,46 @@ void main() {
     }
   });
 
-  test('connection test validates a Chat Completions-compatible response', () async {
+  test('connection test verifies both AI tool calling and live web search', () async {
     final client = QxNetworkClient();
+    var searches = 0;
+    var requests = 0;
     final service = AiAssistantService(
       client: client,
       webSearch: MwmblSearchService(client: client),
+      webSearchQuery: (query) async {
+        searches += 1;
+        expect(query, 'Mwmbl search API');
+        return [
+          MwmblSearchResult(
+            title: 'Mwmbl API documentation',
+            url: Uri.parse('https://api.mwmbl.org/api/v2/docs'),
+            snippet: 'Search API v2 documentation',
+          ),
+        ];
+      },
       postJson: (uri, {required body, headers = const {}}) async {
-        expect((body as Map).containsKey('tools'), isFalse);
+        requests += 1;
+        if (requests == 1) {
+          return _response({
+            'choices': [{
+              'message': {
+                'role': 'assistant',
+                'tool_calls': [{
+                  'id': 'connection_search',
+                  'type': 'function',
+                  'function': {
+                    'name': 'qx_web_search',
+                    'arguments': jsonEncode({'query': 'Mwmbl search API'}),
+                  },
+                }],
+              },
+            }],
+          });
+        }
         return _response({
           'choices': [{
-            'message': {'role': 'assistant', 'content': 'OK'},
+            'message': {'role': 'assistant', 'content': 'Connected and searched.'},
           }],
         });
       },
@@ -113,6 +143,8 @@ void main() {
         model: 'test-model',
         apiKey: '',
       ));
+      expect(searches, 1);
+      expect(requests, 2);
     } finally {
       client.close();
     }
