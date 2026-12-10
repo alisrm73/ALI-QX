@@ -1,0 +1,436 @@
+import 'package:flutter/material.dart';
+
+import '../services/ai_assistant_service.dart';
+import '../services/ai_provider_settings_store.dart';
+import '../services/mwmbl_search_service.dart';
+import '../services/qx_network_client.dart';
+import 'web_reader_page.dart';
+
+class AiAssistantPage extends StatefulWidget {
+  const AiAssistantPage({super.key});
+
+  @override
+  State<AiAssistantPage> createState() => _AiAssistantPageState();
+}
+
+class _AiAssistantPageState extends State<AiAssistantPage> {
+  late final QxNetworkClient _networkClient;
+  late final MwmblSearchService _webSearch;
+  late final AiAssistantService _assistant;
+  late final AiProviderSettingsStore _settingsStore;
+
+  final _baseUrlController = TextEditingController();
+  final _modelController = TextEditingController();
+  final _apiKeyController = TextEditingController();
+  final _pathController = TextEditingController(text: '/chat/completions');
+  final _messageController = TextEditingController();
+
+  AiProviderSettings? _settings;
+  final List<_AssistantMessage> _messages = [];
+  bool _loading = true;
+  bool _showSettings = true;
+  bool _busy = false;
+  bool _testing = false;
+  bool _hideApiKey = true;
+  String? _status;
+  bool _statusIsError = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _networkClient = QxNetworkClient(allowLoopbackHttp: true);
+    _webSearch = MwmblSearchService(client: _networkClient);
+    _assistant = AiAssistantService(
+      client: _networkClient,
+      webSearch: _webSearch,
+    );
+    _settingsStore = AiProviderSettingsStore();
+    _loadSettings();
+  }
+
+  Future<void> _loadSettings() async {
+    try {
+      final settings = await _settingsStore.read();
+      if (!mounted) return;
+      if (settings != null) {
+        _settings = settings;
+        _baseUrlController.text = settings.baseUrl;
+        _modelController.text = settings.model;
+        _apiKeyController.text = settings.apiKey;
+        _pathController.text = settings.chatCompletionsPath;
+        _showSettings = false;
+      }
+    } catch (error) {
+      _status = 'تعذّرت قراءة إعدادات AI الآمنة: $error';
+      _statusIsError = true;
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  AiProviderSettings _settingsFromForm() => AiProviderSettings(
+        baseUrl: _baseUrlController.text.trim(),
+        model: _modelController.text.trim(),
+        apiKey: _apiKeyController.text.trim(),
+        chatCompletionsPath: _pathController.text.trim(),
+      );
+
+  Future<AiProviderSettings?> _saveSettings() async {
+    try {
+      final settings = _settingsFromForm();
+      await _settingsStore.save(settings);
+      if (!mounted) return null;
+      setState(() {
+        _settings = settings;
+        _showSettings = false;
+        _status = 'حُفظت إعدادات AI بأمان على هذا الهاتف.';
+        _statusIsError = false;
+      });
+      return settings;
+    } catch (error) {
+      if (!mounted) return null;
+      setState(() {
+        _status = error.toString();
+        _statusIsError = true;
+      });
+      return null;
+    }
+  }
+
+  Future<void> _testConnection() async {
+    if (_testing || _busy) return;
+    setState(() {
+      _testing = true;
+      _status = null;
+    });
+    try {
+      final settings = _settingsFromForm();
+      await _settingsStore.save(settings);
+      await _assistant.testConnection(settings);
+      if (!mounted) return;
+      setState(() {
+        _settings = settings;
+        _showSettings = false;
+        _status = 'نجح الاتصال بخادم AI وأعاد استجابة صالحة.';
+        _statusIsError = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _status = 'فشل اختبار الاتصال: $error';
+        _statusIsError = true;
+      });
+    } finally {
+      if (mounted) setState(() => _testing = false);
+    }
+  }
+
+  Future<void> _send() async {
+    final prompt = _messageController.text.trim();
+    final settings = _settings;
+    if (prompt.isEmpty || _busy) return;
+    if (settings == null || !settings.isConfigured) {
+      setState(() {
+        _showSettings = true;
+        _status = 'اضبط API والنموذج أولاً حتى يعمل المساعد.';
+        _statusIsError = true;
+      });
+      return;
+    }
+
+    _messageController.clear();
+    setState(() {
+      _messages.add(_AssistantMessage(role: 'user', text: prompt));
+      _busy = true;
+      _status = null;
+    });
+    try {
+      final history = _messages
+          .map((item) => <String, Object?>{
+                'role': item.role,
+                'content': item.text,
+              })
+          .toList();
+      final reply = await _assistant.send(
+        settings: settings,
+        history: history,
+      );
+      if (!mounted) return;
+      setState(() {
+        _messages.add(_AssistantMessage(
+          role: 'assistant',
+          text: reply.text,
+          sources: reply.sources,
+        ));
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _messages.add(_AssistantMessage(
+          role: 'assistant',
+          text: 'تعذّر إكمال الطلب: $error',
+          isError: true,
+        ));
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _networkClient.close();
+    _baseUrlController.dispose();
+    _modelController.dispose();
+    _apiKeyController.dispose();
+    _pathController.dispose();
+    _messageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(
+          title: const Text('مساعد AI / AI Assistant'),
+          actions: [
+            IconButton(
+              tooltip: 'إعدادات مزوّد AI',
+              onPressed: () => setState(() => _showSettings = !_showSettings),
+              icon: const Icon(Icons.tune_rounded),
+            ),
+          ],
+        ),
+        backgroundColor: const Color(0xFF0B0D13),
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : Column(
+                children: [
+                  if (_showSettings) _buildSettings(),
+                  if (_status != null) _buildStatus(),
+                  Expanded(child: _buildMessages()),
+                  _buildComposer(),
+                ],
+              ),
+      );
+
+  Widget _buildSettings() => Card(
+        margin: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+        color: const Color(0xFF151923),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'اربط أي API متوافق مع OpenAI Chat Completions وأداة استدعاء الوظائف. لا يوجد مزوّد مفروض.',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _baseUrlController,
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(
+                  labelText: 'عنوان API / Base URL',
+                  hintText: 'https://server.example/v1',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _pathController,
+                decoration: const InputDecoration(
+                  labelText: 'مسار Chat Completions',
+                  hintText: '/chat/completions',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _modelController,
+                decoration: const InputDecoration(
+                  labelText: 'اسم النموذج / Model',
+                  hintText: 'model-name',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _apiKeyController,
+                obscureText: _hideApiKey,
+                decoration: InputDecoration(
+                  labelText: 'API Key (اختياري للمحلي)',
+                  border: const OutlineInputBorder(),
+                  suffixIcon: IconButton(
+                    onPressed: () => setState(() => _hideApiKey = !_hideApiKey),
+                    icon: Icon(_hideApiKey ? Icons.visibility : Icons.visibility_off),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'مثال لخادم محلي متوافق: http://127.0.0.1:11434/v1 — يعمل فقط إذا كان خادم النموذج مثبتاً ويستمع على الهاتف. الاتصالات البعيدة تتطلب HTTPS.',
+                style: TextStyle(color: Color(0xFF9DA2B4), fontSize: 12),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _testing ? null : _testConnection,
+                      child: Text(_testing ? 'جارٍ الاختبار…' : 'اختبار الاتصال'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: _testing ? null : _saveSettings,
+                      child: const Text('حفظ الإعدادات'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+
+  Widget _buildStatus() => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        child: Row(
+          children: [
+            Icon(
+              _statusIsError ? Icons.error_outline : Icons.check_circle_outline,
+              color: _statusIsError ? Colors.orangeAccent : Colors.greenAccent,
+              size: 18,
+            ),
+            const SizedBox(width: 8),
+            Expanded(child: Text(_status!, style: const TextStyle(fontSize: 12))),
+          ],
+        ),
+      );
+
+  Widget _buildMessages() {
+    if (_messages.isEmpty && !_showSettings) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(28),
+          child: Text(
+            'اسأل المساعد أي سؤال. عند الحاجة إلى معلومات حديثة سيبحث في الإنترنت ويعرض روابط المصادر.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Color(0xFF9DA2B4), fontSize: 15),
+          ),
+        ),
+      );
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.all(12),
+      itemCount: _messages.length + (_busy ? 1 : 0),
+      itemBuilder: (context, index) {
+        if (_busy && index == _messages.length) {
+          return const Padding(
+            padding: EdgeInsets.all(16),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: CircularProgressIndicator(),
+            ),
+          );
+        }
+        final message = _messages[index];
+        final isUser = message.role == 'user';
+        return Align(
+          alignment: isUser ? Alignment.centerLeft : Alignment.centerRight,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.sizeOf(context).width * 0.88,
+            ),
+            child: Card(
+              color: message.isError
+                  ? const Color(0xFF48252A)
+                  : isUser
+                      ? const Color(0xFF29254B)
+                      : const Color(0xFF151923),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SelectableText(message.text),
+                    if (message.sources.isNotEmpty) ...[
+                      const Divider(height: 20),
+                      const Text(
+                        'مصادر البحث / Web sources',
+                        style: TextStyle(
+                          color: Color(0xFFAA9FFF),
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                        ),
+                      ),
+                      for (final source in message.sources)
+                        ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.link_rounded, size: 18),
+                          title: Text(source.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+                          subtitle: Text(source.url.toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => WebReaderPage(url: source.url),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildComposer() => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _messageController,
+                  minLines: 1,
+                  maxLines: 4,
+                  enabled: _settings != null && !_busy,
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: (_) => _send(),
+                  decoration: const InputDecoration(
+                    hintText: 'اكتب سؤالك للمساعد…',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filled(
+                onPressed: _busy || _settings == null ? null : _send,
+                icon: const Icon(Icons.send_rounded),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+class _AssistantMessage {
+  const _AssistantMessage({
+    required this.role,
+    required this.text,
+    this.sources = const [],
+    this.isError = false,
+  });
+
+  final String role;
+  final String text;
+  final List<MwmblSearchResult> sources;
+  final bool isError;
+}
