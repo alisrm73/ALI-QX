@@ -108,6 +108,77 @@ function makeRequest(fetchImpl, timeoutMs) {
 }
 
 /**
+ * Anonymous Mwmbl v2 provider, matching the search service already used by
+ * QX Studio on Android. It is keyless and rate-limits requests per instance.
+ */
+export function createMwmblWebSearchProvider({
+  fetchImpl = globalThis.fetch,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  minRequestIntervalMs = 1000
+} = {}) {
+  if (typeof fetchImpl !== "function" ||
+      !Number.isInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 60000 ||
+      !Number.isInteger(minRequestIntervalMs) || minRequestIntervalMs < 0 || minRequestIntervalMs > 10000) {
+    fail("QX_WEB_SEARCH_CONFIG_INVALID", "Invalid fetchImpl, timeoutMs, or minRequestIntervalMs");
+  }
+  const request = makeRequest(fetchImpl, timeoutMs);
+  let requestGate = Promise.resolve();
+  let lastRequestStarted = 0;
+  async function rateLimited(action) {
+    const previous = requestGate;
+    let release;
+    requestGate = new Promise(resolve => { release = resolve; });
+    await previous;
+    try {
+      const remaining = minRequestIntervalMs - (Date.now() - lastRequestStarted);
+      if (remaining > 0) await new Promise(resolve => setTimeout(resolve, remaining));
+      lastRequestStarted = Date.now();
+      return await action();
+    } finally {
+      release();
+    }
+  }
+  return Object.freeze({
+    id: "mwmbl",
+    async search({ query, limit, signal } = {}) {
+      const normalizedQuery = normalizeQuery(query);
+      const maxResults = normalizeLimit(limit);
+      const url = "https://api.mwmbl.org/api/v2/search/?q=" + encodeURIComponent(normalizedQuery);
+      const response = await rateLimited(() => request(url, {
+        method: "GET",
+        headers: {
+          accept: "application/json",
+          "user-agent": "ALI-QX/1.0 (QX Studio web search)"
+        }
+      }, signal));
+      let payload;
+      try { payload = await response.json(); }
+      catch { fail("QX_WEB_SEARCH_INVALID_RESPONSE", "Mwmbl returned invalid JSON"); }
+      const rawResults = Array.isArray(payload) ? payload : payload?.results;
+      if (!Array.isArray(rawResults)) {
+        fail("QX_WEB_SEARCH_INVALID_RESPONSE", "Mwmbl response is missing its results array");
+      }
+      const results = rawResults.slice(0, maxResults).flatMap(item => {
+        if (!item || typeof item !== "object") return [];
+        const title = String(item.title ?? "").trim();
+        const rawUrl = String(item.url ?? "").trim();
+        const snippet = String(item.content ?? item.snippet ?? item.extract ?? "").trim();
+        let parsed;
+        try { parsed = new URL(rawUrl); } catch { return []; }
+        if (!title || parsed.protocol !== "https:" || !parsed.hostname || parsed.username || parsed.password) return [];
+        return [{ title: title.slice(0, 300), url: parsed.toString(), snippet: snippet.slice(0, 1500) }];
+      });
+      return Object.freeze({
+        provider: "mwmbl",
+        query: normalizedQuery,
+        results,
+        fetchedAt: new Date().toISOString()
+      });
+    }
+  });
+}
+
+/**
  * Free, keyless web search using DuckDuckGo's public HTML results page.
  * This is an HTML integration, not an official stable search API; callers
  * should be able to replace it with a configured SearXNG/native provider.
