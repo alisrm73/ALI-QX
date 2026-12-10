@@ -12,6 +12,8 @@ typedef AiJsonPost = Future<QxNetworkResponse> Function(
   Map<String, String> headers,
 });
 
+typedef AiWebSearch = Future<List<MwmblSearchResult>> Function(String query);
+
 class AiAssistantException implements Exception {
   const AiAssistantException(this.message);
   final String message;
@@ -39,13 +41,16 @@ class AiAssistantService {
     required QxNetworkClient client,
     required MwmblSearchService webSearch,
     AiJsonPost? postJson,
+    AiWebSearch? webSearchQuery,
     this.maxToolRounds = 4,
   })  : _webSearch = webSearch,
+        _webSearchQuery = webSearchQuery ?? webSearch.search,
         _postJson = postJson ??
             ((uri, {required body, headers = const <String, String>{}}) =>
                 client.postJson(uri, body: body, headers: headers));
 
   final MwmblSearchService _webSearch;
+  final AiWebSearch _webSearchQuery;
   final AiJsonPost _postJson;
   final int maxToolRounds;
 
@@ -207,7 +212,7 @@ class AiAssistantService {
         }
         Object toolResult;
         try {
-          final results = await _webSearch.search(decodedArgs['query'] as String);
+          final results = await _webSearchQuery(decodedArgs['query'] as String);
           final limit = decodedArgs['limit'] as int? ?? 5;
           final bounded = results.take(limit < 1 ? 1 : (limit > 10 ? 10 : limit)).toList();
           for (final item in bounded) {
