@@ -87,7 +87,7 @@ jobs:
           )
           (
             cd android
-            QX_GRADLE_LOCK_STRICT=true ./gradlew -I ../tool/qx-gradle-locking.init.gradle -PqxLockStrict=true qxVerifyAllLocks --no-configuration-cache
+            QX_GRADLE_LOCK_STRICT=true ./gradlew qxVerifyAllLocks --no-configuration-cache
           )
           python3 tool/collect_android_gradle_locks.py --android-dir android --pub-cache "${PUB_CACHE:-$HOME/.pub-cache}"
           test -s android/qx-gradle-locks/android/app/gradle.lockfile
