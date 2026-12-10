@@ -84,3 +84,32 @@ test("web search validates queries, limits, and insecure remote SearXNG URLs", a
     baseUrl: "http://search.example.test"
   }), { code: "QX_WEB_SEARCH_CONFIG_INVALID" });
 });
+
+
+test("Mwmbl provider uses the same free anonymous API as QX Studio", async () => {
+  let requested;
+  const { createMwmblWebSearchProvider } = await import("../src/web-search.js");
+  const provider = createMwmblWebSearchProvider({
+    minRequestIntervalMs: 0,
+    fetchImpl: async (url, options) => {
+      requested = { url: String(url), options };
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return [{
+            title: "Mwmbl result",
+            url: "https://example.com/mwmbl",
+            content: "Mwmbl search snippet"
+          }];
+        }
+      };
+    }
+  });
+  const result = await provider.search({ query: "ALI-QX", limit: 4 });
+  assert.match(requested.url, /^https:\/\/api\.mwmbl\.org\/api\/v2\/search\/\?q=/);
+  assert.equal(requested.options.headers.accept, "application/json");
+  assert.equal(result.provider, "mwmbl");
+  assert.equal(result.results[0].title, "Mwmbl result");
+  assert.equal(result.results[0].snippet, "Mwmbl search snippet");
+});
