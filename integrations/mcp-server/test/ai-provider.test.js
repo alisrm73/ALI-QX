@@ -99,7 +99,7 @@ test("supports a custom API-compatible endpoint and custom request headers witho
 test("rejects insecure non-local endpoints and invalid provider settings", () => {
   assert.throws(
     () => createOpenAICompatibleAIProvider({ baseUrl: "http://api.example.test", model: "m" }),
-    { code: "QX_AI_INSECURE_ENDPOINT" }
+    { code: "QX_AI_CONFIG_INSECURE_ENDPOINT" }
   );
   assert.throws(
     () => createOpenAICompatibleAIProvider({ baseUrl: "https://api.example.test", model: "" }),
