@@ -2,7 +2,7 @@ name: MCP package tests
 
 on:
   push:
-    branches: [feat/phase-8-mcp-runtime-guards]
+    branches: [main]
     paths:
       - "integrations/mcp-server/**"
       - ".github/workflows/mcp-package-tests.yml"
@@ -26,9 +26,15 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Install locked MCP dependencies
+        working-directory: integrations/mcp-server
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Run MCP package tests
         working-directory: integrations/mcp-server
         run: npm test
+      - name: Run official MCP SDK STDIO client smoke test
+        working-directory: integrations/mcp-server
+        run: npm run test:official-client
       - name: Run independent MCP STDIO client smoke test
         working-directory: integrations/mcp-server
         run: node scripts/independent-stdio-client-smoke.mjs
