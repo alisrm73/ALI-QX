@@ -121,7 +121,7 @@ jobs:
           test -s android/app/gradle.lockfile
           mapfile -d '' GRADLE_LOCKS < <(find android -type f -name gradle.lockfile -print0 | sort -z)
           (("${#GRADLE_LOCKS[@]}" > 0))
-          printf 'Generated %s Android Gradle lockfiles.\\n' "${#GRADLE_LOCKS[@]}"
+          printf 'Generated %s Android Gradle lockfiles.\n' "${#GRADLE_LOCKS[@]}"
 
       - name: Preserve generated lockfile when bootstrap is required
         if: failure() && hashFiles('applications/qx-studio/pubspec.lock') != ''
