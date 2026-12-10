@@ -1,0 +1,30 @@
+// Enables and materializes Gradle dependency locks for every project in the
+// generated Flutter Android build. Invoked explicitly with --write-locks.
+def strictLocking = gradle.startParameter.projectProperties.get("qxLockStrict") == "true"
+
+gradle.beforeProject { project ->
+    project.dependencyLocking {
+        lockAllConfigurations()
+        if (strictLocking) {
+            lockMode = org.gradle.api.artifacts.dsl.LockMode.STRICT
+        }
+    }
+
+    project.tasks.register("qxResolveAndLockAll") {
+        group = "verification"
+        description = "Resolve every resolvable project configuration so Gradle can write dependency lock state."
+        doFirst {
+            if (!gradle.startParameter.writeDependencyLocks) {
+                throw new GradleException("Run qxResolveAndLockAll with --write-locks.")
+            }
+        }
+        doLast {
+            project.configurations.findAll { configuration ->
+                configuration.canBeResolved
+            }.each { configuration ->
+                logger.lifecycle("Resolving locked configuration ${project.path}:${configuration.name}")
+                configuration.resolve()
+            }
+        }
+    }
+}
