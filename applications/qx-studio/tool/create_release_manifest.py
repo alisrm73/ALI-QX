@@ -43,7 +43,10 @@ def create_manifest(args: argparse.Namespace) -> dict:
     if not gradle_locks:
         raise ValueError("at least one Android Gradle dependency lockfile is required")
     for lock_path in sorted(gradle_locks):
-        resolved = Path(lock_path).resolve()
+        candidate = Path(lock_path)
+        if candidate.is_symlink():
+            raise ValueError(f"refusing symlinked Gradle lockfile: {candidate}")
+        resolved = candidate.resolve()
         try:
             relative = resolved.relative_to(android_dir)
         except ValueError as exc:
