@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 
-LOCK_ENTRY = re.compile(r"^([^#=\\s:]+):([^:=\\s]+):([^=\\s]+)=")
+LOCK_ENTRY = re.compile(r"^([^#=\s:]+):([^:=\s]+):([^=\s]+)=")
 
 
 def locked_coordinates(android_dir: Path) -> set[tuple[str, str, str]]:
