@@ -26,7 +26,7 @@ void main() {
       webSearchQuery: (query) async {
         searches += 1;
         expect(query, 'latest QX news');
-        return const [
+        return [
           MwmblSearchResult(
             title: 'QX source',
             url: Uri.parse('https://example.com/qx'),
