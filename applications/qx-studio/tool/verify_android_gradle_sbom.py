@@ -13,7 +13,8 @@ LOCK_ENTRY = re.compile(r"^([^#=\s:]+):([^:=\s]+):([^=\s]+)=")
 
 def locked_coordinates(android_dir: Path) -> set[tuple[str, str, str]]:
     coordinates: set[tuple[str, str, str]] = set()
-    for lockfile in android_dir.rglob("gradle.lockfile"):
+    mirror = android_dir / ".qx-gradle-locks"
+    for lockfile in mirror.rglob("*gradle.lockfile"):
         for line in lockfile.read_text(encoding="utf-8").splitlines():
             match = LOCK_ENTRY.match(line.strip())
             if match:
