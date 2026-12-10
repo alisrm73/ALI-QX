@@ -78,3 +78,49 @@ the APK or modify the QX Studio application.
 A successful result prints the actual APK path, byte size, SHA-256, Java
 version, Gradle version, and selected Gradle source. The build remains local;
 it is not a release-signed APK.
+
+
+## Verification record — 2026-12-11
+
+### Automated Android build-host verification
+
+- Workflow: [ALI-QX Android Build Host run 48672357747](https://github.com/alisrm73/ALI-QX/actions/runs/48672357747)
+- Source commit: `92140ac50b915c10f8409c02ec79a663e56156a2`
+- Branch: `main`
+- Job: `Verify and build ALI-QX Android APK`
+- Result: **success**. All job steps completed successfully, including:
+  - Java 21 and Gradle 9.9.2 setup.
+  - Android SDK setup and required package installation.
+  - Toolchain verification.
+  - Android Build Host unit tests.
+  - Real ALI-QX Android build.
+  - APK verification/collection and upload of both artifacts.
+
+### Published build artifacts
+
+The successful run uploaded both artifacts (GitHub artifact records; these digests identify the uploaded artifact archives):
+
+| Artifact | Size | GitHub artifact archive SHA-256 |
+| --- | ---: | --- |
+| `ALI-QX-Android-Debug-APK` | 1,337,975 bytes | `8c653600ef25c70310582a7f8923875abb70cbee5590362ba833095433b12ca9` |
+| `ALI-QX-Android-APK-SHA256` | 226 bytes | `0daf4b767642c674ec6c80d7c2aa35678889f3c055ae6f0b2c1090a2be0517eb` |
+
+Both artifacts were reported as present and unexpired when this record was written. GitHub's artifact retention expiry was 2026-12-17 (UTC); download and retain a copy if it is needed beyond that date.
+
+### Owner-reported device smoke verification
+
+The owner confirmed that the Debug APK was installed and launched on an Android phone. The displayed screen reported:
+
+- `ALI-QX Android Host Verification`
+- `Generated from a validated QIR module`
+- `Execution completed`
+- `3 instructions executed`
+- `QX V1 · Local execution · No network integrations`
+
+This is owner-reported physical-device evidence, not an automated device-lab test. It verifies this demonstration path only; it does not establish completion of all ALI-QX features.
+
+### Acceptance boundary
+
+- **Verified:** CI toolchain setup, host tests, real Gradle Debug build, APK artifact production, and owner-reported installation/launch with the three-instruction verification screen.
+- **Not claimed:** release signing, production/release APK, Play Store publication, network integrations, or full product acceptance.
+- The artifact is a **Debug APK**. Release signing and distribution remain separate, gated work.
