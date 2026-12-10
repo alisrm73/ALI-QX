@@ -39,7 +39,9 @@ jobs:
             tool/verify_android_gradle_sbom.py \
             tool/test_verify_android_gradle_sbom.py \
             tool/collect_android_gradle_locks.py \
-            tool/test_collect_android_gradle_locks.py
+            tool/test_collect_android_gradle_locks.py \\
+            tool/verify_gradle_verification_metadata.py \\
+            tool/test_verify_gradle_verification_metadata.py
 
       - name: Test release signing and manifest helpers
         run: python3 -m unittest discover -s tool -p 'test_*.py' -v
@@ -83,12 +85,14 @@ jobs:
           set -euo pipefail
           (
             cd android
-            ./gradlew -I ../tool/qx-gradle-locking.init.gradle qxResolveAndLockAll --write-locks --no-configuration-cache
+            ./gradlew -I ../tool/qx-gradle-locking.init.gradle qxResolveAndLockAll --write-locks --write-verification-metadata sha256 --no-configuration-cache
           )
           (
             cd android
             QX_GRADLE_LOCK_STRICT=true ./gradlew qxVerifyAllLocks --no-configuration-cache
           )
+          test -s android/gradle/verification-metadata.xml
+          python3 tool/verify_gradle_verification_metadata.py android/gradle/verification-metadata.xml
           python3 tool/collect_android_gradle_locks.py --android-dir android --pub-cache "${PUB_CACHE:-$HOME/.pub-cache}"
           test -s android/qx-gradle-locks/android/app/gradle.lockfile
           mapfile -d '' GRADLE_LOCKS < <(find android/qx-gradle-locks -type f -name '*gradle.lockfile' -print0 | sort -z)
