@@ -10,7 +10,8 @@
   "exports": {
     ".": "./src/index.js",
     "./ai-provider": "./src/ai-provider.js",
-    "./ai-provider-registry": "./src/ai-provider-registry.js"
+    "./ai-provider-registry": "./src/ai-provider-registry.js",
+    "./web-search": "./src/web-search.js"
   },
   "scripts": {
     "start": "node src/stdio.js",
