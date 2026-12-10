@@ -12,6 +12,7 @@ import 'screens/qx_core_page.dart';
 import 'screens/library_page.dart';
 import 'screens/settings_page.dart';
 import 'screens/search_page.dart';
+import 'screens/ai_assistant_page.dart';
 
 void main() => runApp(const QxStudioApp());
 
@@ -68,6 +69,11 @@ class QxHomePage extends StatelessWidget {
         'ملفاتك ومكوّناتك / Your files and components',
         Icons.auto_awesome_mosaic_rounded,
         Color(0xFF5D9EAA)),
+    _StudioCardData(
+        'مساعد AI / AI Assistant',
+        'محادثة ذكية مع بحث مباشر في الإنترنت / AI with live web search',
+        Icons.auto_awesome_rounded,
+        Color(0xFF8A78F8)),
   ];
 
   @override
@@ -158,7 +164,13 @@ class QxHomePage extends StatelessWidget {
                                                               const LibraryPage(),
                                                         ),
                                                       )
-                                                  : null,
+                                                  : index == 6
+                                                      ? () => Navigator.of(context).push(
+                                                            MaterialPageRoute<void>(
+                                                              builder: (_) => const AiAssistantPage(),
+                                                            ),
+                                                          )
+                                                      : null,
                         ),
                         childCount: _cards.length,
                       ),
