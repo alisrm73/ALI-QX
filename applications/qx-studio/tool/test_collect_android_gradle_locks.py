@@ -23,7 +23,7 @@ class CollectAndroidGradleLocksTests(unittest.TestCase):
 
             copied = collect(android, pub_cache)
             self.assertEqual(len(copied), 2)
-            mirror = android / ".qx-gradle-locks"
+            mirror = android / "qx-gradle-locks"
             self.assertEqual(
                 (mirror / "android" / "app" / "gradle.lockfile").read_text(encoding="utf-8"),
                 app_lock.read_text(encoding="utf-8"),
