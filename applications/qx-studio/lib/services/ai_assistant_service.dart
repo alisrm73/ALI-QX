@@ -43,13 +43,11 @@ class AiAssistantService {
     AiJsonPost? postJson,
     AiWebSearch? webSearchQuery,
     this.maxToolRounds = 4,
-  })  : _webSearch = webSearch,
-        _webSearchQuery = webSearchQuery ?? webSearch.search,
+  })  : _webSearchQuery = webSearchQuery ?? webSearch.search,
         _postJson = postJson ??
             ((uri, {required body, headers = const <String, String>{}}) =>
                 client.postJson(uri, body: body, headers: headers));
 
-  final MwmblSearchService _webSearch;
   final AiWebSearch _webSearchQuery;
   final AiJsonPost _postJson;
   final int maxToolRounds;
