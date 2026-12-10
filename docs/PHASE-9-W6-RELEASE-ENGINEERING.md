@@ -22,7 +22,7 @@ The AAB is a prepared store-upload artifact only. Google Play registration, Play
 
 ## 1.1 Owner personal-signing route — withdrawn
 
-The owner explicitly cancelled creation or activation of a personal persistent Android signing identity. This route is **not approved and must not be run**. Do not execute `tool/build_personal_release.sh` or `tool/ensure_personal_release_signing.py` on the owner's device. Do not generate a keystore or password for the owner. The prior personal-use instructions are superseded by `docs/PHASE-9-W6-OWNER-DIRECTION-2026-12-10.md`.
+The owner explicitly cancelled creation or activation of a personal persistent Android signing identity. This route is **not approved and must not be run**. The personal build script, key-generation helper, and their dedicated test file have been removed from this branch. No keystore or password is to be generated for the owner. The prior personal-use instructions are superseded by `docs/PHASE-9-W6-OWNER-DIRECTION-2026-12-10.md`.
 
 No owner signing key, password, or production APK exists. CI-only temporary keys used by isolated tests are not owner credentials.
 
@@ -30,7 +30,7 @@ No owner signing key, password, or production APK exists. CI-only temporary keys
 
 ### Personal-use path — cancelled
 
-The local persistent-signing path is withdrawn by the owner and is not an active release route. Its scripts remain uninvoked implementation material pending a separately approved replacement or removal decision. No owner-device build is authorized or claimed.
+The local persistent-signing path is withdrawn and its build script, key-generation helper, and dedicated tests have been removed from this branch. The CI job that invoked this path has also been removed. No owner-device build is authorized or claimed.
 
 ### Optional GitHub Actions release path
 
@@ -85,7 +85,7 @@ A published GitHub Release in this public repository would be publicly accessibl
 |---|---|---|
 | Flutter dependency lockfile | **PASS** | CI generated and committed the lockfile from the current \`pubspec.yaml\`; \`flutter pub get --enforce-lockfile\` passed in run \`48427037731\`. |
 | Personal Android signing key | **CANCELLED — DO NOT CREATE** | Owner explicitly rejected creation or activation of a personal persistent signing identity. |
-| Personal signed APK | **NOT RUN — ROUTE WITHDRAWN** | The personal build script must not be run on the owner's device. |
+| Personal signed APK | **NOT RUN — ROUTE WITHDRAWN** | The personal signing scripts and dedicated CI smoke job have been removed from this branch. |
 | GitHub Artifact Attestations | **CONFIGURED — NOT RUN** | Optional workflow includes APK/AAB provenance and SBOM attestation steps; no production release has run. |
 | SBOM and release manifest | **NOT RUN** | Belongs to the optional GitHub Actions release bundle; Gradle/Maven dependency catalog coverage still needs review. |
 | GitHub Release draft | **NOT RUN / NOT REQUIRED** | No draft has been created. No installation package or distribution channel has been approved. |
@@ -128,7 +128,7 @@ W6 is not closed by adding scripts or workflows.
 - DRAFT DISTRIBUTION VERIFIED only after an optional GitHub draft is created and its assets are read back.
 - PUBLISHED DISTRIBUTION VERIFIED only after the owner explicitly publishes a selected channel and downloaded artifacts pass independent verification.
 
-The local signing helper and script remain in the branch but are withdrawn from execution by the owner. No persistent owner signing key or owner password has been generated, and no production APK has been signed. CI tests and the CI smoke build use disposable runner-only test material; they do not create an owner identity. No release, public publication, store upload, or account setting change was performed.
+The local signing helper, personal build script, dedicated test file, and CI smoke job have been removed from this branch. Earlier CI runs exercised a disposable runner-only key before this cancellation; that key was not retained or delivered to the owner. No persistent owner signing key or owner password has been generated, and no production APK has been signed. No release, public publication, store upload, or account setting change was performed.
 
 ## 9. Independent verification commands
 
@@ -144,14 +144,14 @@ The personal local APK route is withdrawn and must not be run. No local APK or o
 
 ## 10. Branch CI evidence
 
-Latest code-validation snapshot available before the documentation-only owner-direction commits was commit `4ad7cb5cf86f875c2ce6b2761e22093489e03c83`:
+Latest code-validation snapshot before the owner-direction and personal-signing removal commits was `4ad7cb5cf86f875c2ce6b2761e22093489e03c83`:
 
-- QX Release Engineering helper workflow run `48429516597`: **14/14 helper tests PASS**.
-- Its personal APK smoke job used a disposable CI-only signing key, built a Release APK, and verified the APK signature and SHA-256. The key was runner-local and disposable; it was not copied to the owner or retained as an owner credential.
+- QX Release Engineering helper workflow run `48429516597`: **14/14 helper tests PASS** at that earlier snapshot.
+- The same historical workflow ran a personal APK smoke job with a disposable CI-only signing key and verified its APK signature and SHA-256. It did not create or retain an owner credential. The owner later cancelled this path, and the smoke job plus its helper files were removed from the current branch.
 - MCP package workflow run `48429516668`: **66/66 tests PASS**, plus independent custom STDIO client smoke PASS.
 - QX Studio Flutter workflow run `48429516582`: lockfile enforcement PASS, Flutter analysis PASS, **97/97 Flutter tests PASS**.
 - QX phase 6 core validation run `48429516569`, QX Group 6 validation `48429516620`, QIR validation `48429516584`, VM validation `48429516601`, and browser validation `48429516650`: all completed successfully.
-- These results are CI evidence for that code snapshot. The subsequent owner-direction commits changed documentation only; no new application build or release was run for them.
+- These are historical CI results for the code snapshot identified above. The subsequent owner-direction commits and removal commits changed documentation, workflow configuration, and deleted the cancelled local-signing files; they have not yet received a new CI run.
 - No owner device build, owner signing-key creation, production APK/AAB, draft release, or publication is claimed.
 
 
