@@ -9,7 +9,7 @@ import 'ai_provider_settings_store.dart';
 typedef AiJsonPost = Future<QxNetworkResponse> Function(
   Uri uri, {
   required Object body,
-  Map<String, String> headers,
+  required Map<String, String> headers,
 });
 
 typedef AiWebSearch = Future<List<MwmblSearchResult>> Function(String query);
