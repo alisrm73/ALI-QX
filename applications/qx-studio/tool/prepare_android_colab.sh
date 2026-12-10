@@ -235,4 +235,15 @@ print(f"  Rules:    {backup_rules}")
 print(f"            {data_extraction_rules}")
 PY
 
+ROOT_GRADLE_FILE=""
+if [[ -f "$ROOT_DIR/android/build.gradle.kts" ]]; then
+  ROOT_GRADLE_FILE="$ROOT_DIR/android/build.gradle.kts"
+elif [[ -f "$ROOT_DIR/android/build.gradle" ]]; then
+  ROOT_GRADLE_FILE="$ROOT_DIR/android/build.gradle"
+else
+  echo "ERROR: Generated Android root Gradle file was not found." >&2
+  exit 1
+fi
+python3 "$ROOT_DIR/tool/configure_android_dependency_locking.py" "$ROOT_GRADLE_FILE"
+
 echo "Preparation complete. No APK was built by this script."
