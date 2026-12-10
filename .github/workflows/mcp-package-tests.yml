@@ -2,12 +2,12 @@ name: MCP package tests
 
 on:
   push:
-    branches: [feat/phase-8-mcp-runtime-guards]
+    branches: [feat/phase-8-mcp-runtime-guards, feat/phase-9-mcp-oidc-identity-policy]
     paths:
       - "integrations/mcp-server/**"
       - ".github/workflows/mcp-package-tests.yml"
   pull_request:
-    branches: [main]
+    branches: [main, feat/phase-9-durable-mcp-audit]
     paths:
       - "integrations/mcp-server/**"
       - ".github/workflows/mcp-package-tests.yml"
@@ -26,9 +26,15 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Install pinned MCP package dependencies
+        working-directory: integrations/mcp-server
+        run: npm install --ignore-scripts --no-audit --no-fund
       - name: Run MCP package tests
         working-directory: integrations/mcp-server
         run: npm test
       - name: Run independent MCP STDIO client smoke test
         working-directory: integrations/mcp-server
         run: node scripts/independent-stdio-client-smoke.mjs
+      - name: Verify durable audit written by the independent client
+        working-directory: integrations/mcp-server
+        run: npm run audit:verify
