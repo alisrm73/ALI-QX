@@ -115,12 +115,14 @@ jobs:
           set -euo pipefail
           (
             cd android
-            ./gradlew -I ../tool/qx-gradle-locking.init.gradle qxResolveAndLockAll --write-locks --no-configuration-cache
+            ./gradlew -I ../tool/qx-gradle-locking.init.gradle qxResolveAndLockAll --write-locks --write-verification-metadata sha256 --no-configuration-cache
           )
           (
             cd android
             QX_GRADLE_LOCK_STRICT=true ./gradlew qxVerifyAllLocks --no-configuration-cache
           )
+          test -s android/gradle/verification-metadata.xml
+          python3 tool/verify_gradle_verification_metadata.py android/gradle/verification-metadata.xml
           python3 tool/collect_android_gradle_locks.py --android-dir android --pub-cache "${PUB_CACHE:-$HOME/.pub-cache}"
           test -s android/qx-gradle-locks/android/app/gradle.lockfile
           mapfile -d '' GRADLE_LOCKS < <(find android/qx-gradle-locks -type f -name '*gradle.lockfile' -print0 | sort -z)
@@ -235,6 +237,8 @@ jobs:
           cp pubspec.lock "$RUNNER_TEMP/qx-release-bundle/pubspec.lock"
           mkdir -p "$RUNNER_TEMP/qx-release-bundle/android"
           cp -R android/qx-gradle-locks "$RUNNER_TEMP/qx-release-bundle/android/qx-gradle-locks"
+          mkdir -p "$RUNNER_TEMP/qx-release-bundle/android/gradle"
+          cp android/gradle/verification-metadata.xml "$RUNNER_TEMP/qx-release-bundle/android/gradle/verification-metadata.xml"
           cp "$RUNNER_TEMP/apk-signature.txt" "$RUNNER_TEMP/qx-release-bundle/apk-signature-verification.txt"
           cp "$RUNNER_TEMP/aab-signature.txt" "$RUNNER_TEMP/qx-release-bundle/aab-signature-verification.txt"
 
@@ -268,6 +272,7 @@ jobs:
             --sbom "$BUNDLE/qx-studio.spdx.json" \
             --lockfile "$BUNDLE/pubspec.lock" \
             --android-dir android \
+            --gradle-verification-metadata android/gradle/verification-metadata.xml \
             "${MANIFEST_LOCK_ARGS[@]}" \
             --source-commit "$GITHUB_SHA" \
             --version-name "$VERSION_NAME" \
@@ -287,6 +292,7 @@ jobs:
               apk-signature-verification.txt \
               aab-signature-verification.txt \
               signature-verification.txt > SHA256SUMS
+            sha256sum android/gradle/verification-metadata.xml >> SHA256SUMS
             find android/qx-gradle-locks -type f -name '*gradle.lockfile' -print0 | sort -z | xargs -0 -r sha256sum >> SHA256SUMS
           )
 
