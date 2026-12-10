@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from configure_android_dependency_locking import BLOCK, MARKER, configure
+from configure_android_dependency_locking import BLOCKS, MARKER, configure
 
 
 class AndroidDependencyLockingTests(unittest.TestCase):
@@ -15,6 +15,7 @@ class AndroidDependencyLockingTests(unittest.TestCase):
                 updated = path.read_text(encoding="utf-8")
                 self.assertIn(MARKER, updated)
                 self.assertIn("lockAllConfigurations()", updated)
+                self.assertIn('tasks.register("qxVerifyAllLocks")', updated)
                 self.assertIn('System.getenv("QX_GRADLE_LOCK_STRICT")', updated)
                 self.assertFalse(configure(path))
                 self.assertEqual(updated, path.read_text(encoding="utf-8"))
@@ -30,7 +31,7 @@ class AndroidDependencyLockingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             target = root / "real.gradle"
-            target.write_text(BLOCK, encoding="utf-8")
+            target.write_text(BLOCKS["build.gradle"], encoding="utf-8")
             link = root / "build.gradle"
             link.symlink_to(target)
             with self.assertRaisesRegex(ValueError, "symlinked"):
