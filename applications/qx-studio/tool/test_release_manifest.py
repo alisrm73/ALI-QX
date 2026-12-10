@@ -16,7 +16,7 @@ class ReleaseManifestTests(unittest.TestCase):
                 "app.aab": b"aab",
                 "sbom.spdx.json": b"sbom",
                 "pubspec.lock": b"lock",
-                "gradle.lockfile": b"com.example:sample:1.2.3=runtimeClasspath\\n",
+                "gradle.lockfile": b"com.example:sample:1.2.3=runtimeClasspath\n",
             }
             paths = {}
             for name, content in files.items():
