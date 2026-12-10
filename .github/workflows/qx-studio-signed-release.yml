@@ -110,6 +110,19 @@ jobs:
           fi
           flutter pub get --enforce-lockfile
 
+      - name: Generate and strictly verify Android Gradle dependency locks
+        run: |
+          set -euo pipefail
+          (
+            cd android
+            ./gradlew -I ../tool/qx-gradle-locking.init.gradle qxResolveAndLockAll --write-locks --no-configuration-cache
+            ./gradlew -I ../tool/qx-gradle-locking.init.gradle -PqxLockStrict=true :app:assembleDebug --no-configuration-cache
+          )
+          test -s android/app/gradle.lockfile
+          mapfile -d '' GRADLE_LOCKS < <(find android -type f -name gradle.lockfile -print0 | sort -z)
+          (("${#GRADLE_LOCKS[@]}" > 0))
+          printf 'Generated %s Android Gradle lockfiles.\\n' "${#GRADLE_LOCKS[@]}"
+
       - name: Preserve generated lockfile when bootstrap is required
         if: failure() && hashFiles('applications/qx-studio/pubspec.lock') != ''
         uses: actions/upload-artifact@v4
@@ -142,6 +155,9 @@ jobs:
           output-file: ${{ runner.temp }}/qx-studio.spdx.json
           upload-artifact: false
           upload-release-assets: false
+
+      - name: Verify Android Gradle dependencies are represented in the SPDX SBOM
+        run: python3 tool/verify_android_gradle_sbom.py --android-dir android --sbom "$RUNNER_TEMP/qx-studio.spdx.json"
 
       - name: Build, sign, and verify Android release artifacts
         env:
@@ -212,6 +228,12 @@ jobs:
           cp "$APK" "$RUNNER_TEMP/qx-release-bundle/QX-Studio-${RELEASE_TAG}.apk"
           cp "$AAB" "$RUNNER_TEMP/qx-release-bundle/QX-Studio-${RELEASE_TAG}.aab"
           cp pubspec.lock "$RUNNER_TEMP/qx-release-bundle/pubspec.lock"
+          mkdir -p "$RUNNER_TEMP/qx-release-bundle/android-gradle-locks"
+          while IFS= read -r -d '' LOCK_FILE; do
+            RELATIVE_LOCK="${LOCK_FILE#android/}"
+            mkdir -p "$RUNNER_TEMP/qx-release-bundle/android-gradle-locks/$(dirname "$RELATIVE_LOCK")"
+            cp "$LOCK_FILE" "$RUNNER_TEMP/qx-release-bundle/android-gradle-locks/$RELATIVE_LOCK"
+          done < <(find android -type f -name gradle.lockfile -print0 | sort -z)
           cp "$RUNNER_TEMP/apk-signature.txt" "$RUNNER_TEMP/qx-release-bundle/apk-signature-verification.txt"
           cp "$RUNNER_TEMP/aab-signature.txt" "$RUNNER_TEMP/qx-release-bundle/aab-signature-verification.txt"
 
@@ -234,11 +256,18 @@ jobs:
           set -euo pipefail
           BUNDLE="$RUNNER_TEMP/qx-release-bundle"
           cp "$RUNNER_TEMP/qx-studio.spdx.json" "$BUNDLE/qx-studio.spdx.json"
+          mapfile -d '' GRADLE_LOCKS < <(find android -type f -name gradle.lockfile -print0 | sort -z)
+          MANIFEST_LOCK_ARGS=()
+          for LOCK_FILE in "${GRADLE_LOCKS[@]}"; do
+            MANIFEST_LOCK_ARGS+=(--gradle-lock "$LOCK_FILE")
+          done
           python3 tool/create_release_manifest.py \
             --apk "$BUNDLE/QX-Studio-${RELEASE_TAG}.apk" \
             --aab "$BUNDLE/QX-Studio-${RELEASE_TAG}.aab" \
             --sbom "$BUNDLE/qx-studio.spdx.json" \
             --lockfile "$BUNDLE/pubspec.lock" \
+            --android-dir android \
+            "${MANIFEST_LOCK_ARGS[@]}" \
             --source-commit "$GITHUB_SHA" \
             --version-name "$VERSION_NAME" \
             --version-code "$VERSION_CODE" \
