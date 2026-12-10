@@ -1,0 +1,41 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from configure_android_dependency_locking import BLOCK, MARKER, configure
+
+
+class AndroidDependencyLockingTests(unittest.TestCase):
+    def test_injects_locking_into_groovy_and_kotlin_files(self):
+        for filename in ("build.gradle", "build.gradle.kts"):
+            with self.subTest(filename=filename), tempfile.TemporaryDirectory() as temp:
+                path = Path(temp) / filename
+                path.write_text("allprojects { repositories {} }\n", encoding="utf-8")
+                self.assertTrue(configure(path))
+                updated = path.read_text(encoding="utf-8")
+                self.assertIn(MARKER, updated)
+                self.assertIn("lockAllConfigurations()", updated)
+                self.assertIn('System.getenv("QX_GRADLE_LOCK_STRICT")', updated)
+                self.assertFalse(configure(path))
+                self.assertEqual(updated, path.read_text(encoding="utf-8"))
+
+    def test_rejects_incomplete_or_duplicate_marker(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "build.gradle"
+            path.write_text(MARKER + "\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "incomplete or duplicated"):
+                configure(path)
+
+    def test_rejects_symlinked_gradle_file(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            target = root / "real.gradle"
+            target.write_text(BLOCK, encoding="utf-8")
+            link = root / "build.gradle"
+            link.symlink_to(target)
+            with self.assertRaisesRegex(ValueError, "symlinked"):
+                configure(link)
+
+
+if __name__ == "__main__":
+    unittest.main()
