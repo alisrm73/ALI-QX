@@ -47,9 +47,12 @@ def verify(android_dir: Path, sbom_path: Path) -> tuple[int, int]:
         raise ValueError("No Maven coordinates were found in Android gradle.lockfile files.")
     cataloged = sbom_coordinates(sbom_path)
     matched = locked & cataloged
-    if not matched:
+    missing = locked - cataloged
+    if missing:
+        sample = ", ".join(":".join(item) for item in sorted(missing)[:5])
         raise ValueError(
-            "SBOM contains no Maven package matching the generated Android Gradle lockfiles."
+            f"SBOM is missing {len(missing)} of {len(locked)} locked Maven coordinates; "
+            f"examples: {sample}"
         )
     return len(locked), len(matched)
 
