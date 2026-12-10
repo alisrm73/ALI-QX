@@ -7,7 +7,10 @@
   "engines": {
     "node": ">=22"
   },
-  "exports": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./ai-provider": "./src/ai-provider.js"
+  },
   "scripts": {
     "start": "node src/stdio.js",
     "test": "node --test",
