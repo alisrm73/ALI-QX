@@ -33,7 +33,9 @@ jobs:
             tool/configure_android_release_signing.py \
             tool/create_release_manifest.py \
             tool/test_android_release_signing.py \
-            tool/test_release_manifest.py \\\n            tool/verify_android_gradle_sbom.py \\\n            tool/test_verify_android_gradle_sbom.py
+            tool/test_release_manifest.py \\
+            tool/verify_android_gradle_sbom.py \\
+            tool/test_verify_android_gradle_sbom.py
 
       - name: Test release signing and manifest helpers
         run: python3 -m unittest discover -s tool -p 'test_*.py' -v
