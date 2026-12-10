@@ -33,7 +33,7 @@ jobs:
             tool/configure_android_release_signing.py \
             tool/create_release_manifest.py \
             tool/test_android_release_signing.py \
-            tool/test_release_manifest.py
+            tool/test_release_manifest.py \\\n            tool/verify_android_gradle_sbom.py \\\n            tool/test_verify_android_gradle_sbom.py
 
       - name: Test release signing and manifest helpers
         run: python3 -m unittest discover -s tool -p 'test_*.py' -v
@@ -44,3 +44,55 @@ jobs:
       - name: Validate release workflow YAML syntax
         run: ruby -e 'require "yaml"; YAML.load_file("../../.github/workflows/qx-studio-signed-release.yml")'
 
+  android-gradle-lock-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: applications/qx-studio
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Flutter 3.50.2
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.2"
+          cache: true
+
+      - name: Prepare generated Android platform
+        run: bash tool/prepare_android_colab.sh
+
+      - name: Enforce Flutter lockfile
+        run: flutter pub get --enforce-lockfile
+
+      - name: Generate Gradle locks and build in strict mode
+        run: |
+          set -euo pipefail
+          (
+            cd android
+            ./gradlew -I ../tool/qx-gradle-locking.init.gradle qxResolveAndLockAll --write-locks --no-configuration-cache
+            ./gradlew -I ../tool/qx-gradle-locking.init.gradle -PqxLockStrict=true :app:assembleDebug --no-configuration-cache
+          )
+          test -s android/app/gradle.lockfile
+          mapfile -d '' GRADLE_LOCKS < <(find android -type f -name gradle.lockfile -print0 | sort -z)
+          (("${#GRADLE_LOCKS[@]}" > 0))
+          printf 'PASS: generated %s Gradle lockfiles and strict debug build completed.\\n' "${#GRADLE_LOCKS[@]}"
+
+      - name: Generate SPDX SBOM
+        uses: anchore/sbom-action@v0.24.3
+        with:
+          path: applications/qx-studio
+          format: spdx-json
+          output-file: ${{ runner.temp }}/qx-studio.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Verify Android Gradle SBOM coverage
+        run: python3 tool/verify_android_gradle_sbom.py --android-dir android --sbom "$RUNNER_TEMP/qx-studio.spdx.json"
