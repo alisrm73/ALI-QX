@@ -6,7 +6,30 @@ ALI-QX does not select, install, or require a specific AI application or model v
 
 1. **MCP tool layer:** ALI-QX exposes its existing tools through the open Model Context Protocol. Any AI host/client that implements a compatible MCP transport can connect to this layer.
 2. **Configurable API adapter:** `@ali-qx/mcp-bridge/ai-provider` provides an adapter for APIs that implement the OpenAI Chat Completions tool-calling contract. The endpoint URL, model name, authentication headers, and request path are supplied by the host application; no vendor URL or model is hard-coded.
-3. **Additional native adapters:** APIs with a different request/response contract can be integrated behind the same host-side adapter boundary. They must not be forced through the OpenAI-compatible protocol if they do not implement it.
+3. **Pluggable adapter registry:** `@ali-qx/mcp-bridge/ai-provider-registry` starts empty and accepts explicit native adapters. No vendor is registered or selected by default. APIs with a different request/response contract must use their own native adapter rather than being forced through the OpenAI-compatible protocol.
+
+## Adapter selection (no default provider)
+
+```js
+import { createAIProviderRegistry } from "@ali-qx/mcp-bridge/ai-provider-registry";
+import { createOpenAICompatibleAIProvider } from "@ali-qx/mcp-bridge/ai-provider";
+
+const adapters = createAIProviderRegistry();
+adapters.register({
+  id: "chat-completions",
+  name: "Configurable Chat Completions endpoint",
+  create: config => createOpenAICompatibleAIProvider(config)
+});
+
+// The host chooses the adapter id and configuration explicitly.
+const ai = adapters.create("chat-completions", {
+  baseUrl: process.env.ALI_QX_AI_BASE_URL,
+  apiKey: process.env.ALI_QX_AI_API_KEY,
+  model: process.env.ALI_QX_AI_MODEL
+});
+```
+
+A native Anthropic, Gemini, or other adapter can be registered independently by implementing `create(config) -> { run({ mcpServer, messages, signal }) }`. The registry does not assume any provider is present.
 
 ## OpenAI-compatible endpoint adapter
 
