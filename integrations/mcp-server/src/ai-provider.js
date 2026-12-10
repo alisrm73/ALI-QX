@@ -185,6 +185,7 @@ export function createOpenAICompatibleAIProvider({
       if (!Array.isArray(definitions) || definitions.length > 128) {
         fail("QX_AI_MCP_TOOLS_INVALID", "MCP server returned an invalid or oversized tool list");
       }
+      const allowedToolNames = new Set(definitions.map(tool => tool?.name).filter(name => typeof name === "string"));
       const tools = definitions.map(tool => {
         if (!isPlainObject(tool) || typeof tool.name !== "string" ||
             !isPlainObject(tool.inputSchema)) {
@@ -232,9 +233,11 @@ export function createOpenAICompatibleAIProvider({
         for (const call of toolCalls) {
           const name = call?.function?.name;
           const rawArguments = call?.function?.arguments;
-          if (typeof name !== "string" || typeof rawArguments !== "string" ||
+          if (call?.type !== "function" || typeof call.id !== "string" || !call.id ||
+              typeof name !== "string" || !allowedToolNames.has(name) ||
+              typeof rawArguments !== "string" ||
               Buffer.byteLength(rawArguments, "utf8") > MAX_TOOL_ARGUMENT_BYTES) {
-            fail("QX_AI_PROVIDER_INVALID_RESPONSE", "AI endpoint returned invalid or oversized tool arguments");
+            fail("QX_AI_PROVIDER_INVALID_RESPONSE", "AI endpoint returned an unknown tool or invalid/oversized tool arguments");
           }
           let args;
           try { args = JSON.parse(rawArguments); }
