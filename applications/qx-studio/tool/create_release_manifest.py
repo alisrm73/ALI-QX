@@ -61,6 +61,24 @@ def create_manifest(args: argparse.Namespace) -> dict:
                 file_name=f"android/{relative.as_posix()}",
             )
         )
+    verification_candidate = Path(args.gradle_verification_metadata)
+    if verification_candidate.is_symlink():
+        raise ValueError("refusing symlinked Gradle verification metadata")
+    verification_path = verification_candidate.resolve()
+    try:
+        verification_relative = verification_path.relative_to(android_dir)
+    except ValueError as exc:
+        raise ValueError("Gradle verification metadata must be inside the generated Android directory") from exc
+    if verification_path.name != "verification-metadata.xml" or not verification_path.is_file():
+        raise ValueError(f"invalid or missing Gradle verification metadata: {verification_path}")
+    artifacts.append(
+        describe(
+            verification_path,
+            "android-gradle-dependency-verification-metadata",
+            "application/xml",
+            file_name=f"android/{verification_relative.as_posix()}",
+        )
+    )
     return {
         "schemaVersion": 1,
         "product": "ALI-QX / QX Studio",
@@ -84,6 +102,7 @@ def main() -> int:
     parser.add_argument("--lockfile", required=True)
     parser.add_argument("--android-dir", required=True)
     parser.add_argument("--gradle-lock", action="append", required=True)
+    parser.add_argument("--gradle-verification-metadata", required=True)
     parser.add_argument("--source-commit", required=True)
     parser.add_argument("--version-name", required=True)
     parser.add_argument("--version-code", required=True)
