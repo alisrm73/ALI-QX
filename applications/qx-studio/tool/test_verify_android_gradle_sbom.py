@@ -46,7 +46,7 @@ class AndroidGradleSbomTests(unittest.TestCase):
             )
             sbom = root / "sbom.spdx.json"
             sbom.write_text('{"packages": []}', encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "no Maven package matching"):
+            with self.assertRaisesRegex(ValueError, "missing 1 of 1 locked Maven coordinates"):
                 verify(android, sbom)
 
 
