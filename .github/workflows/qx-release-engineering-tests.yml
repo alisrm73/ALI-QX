@@ -85,8 +85,8 @@ jobs:
             ./gradlew -I ../tool/qx-gradle-locking.init.gradle -PqxLockStrict=true :app:assembleDebug --no-configuration-cache
           )
           python3 tool/collect_android_gradle_locks.py --android-dir android --pub-cache "${PUB_CACHE:-$HOME/.pub-cache}"
-          test -s android/.qx-gradle-locks/android/app/gradle.lockfile
-          mapfile -d '' GRADLE_LOCKS < <(find android/.qx-gradle-locks -type f -name '*gradle.lockfile' -print0 | sort -z)
+          test -s android/qx-gradle-locks/android/app/gradle.lockfile
+          mapfile -d '' GRADLE_LOCKS < <(find android/qx-gradle-locks -type f -name '*gradle.lockfile' -print0 | sort -z)
           (("${#GRADLE_LOCKS[@]}" > 0))
           printf 'PASS: collected %s Android and Flutter-plugin Gradle lockfiles; strict debug build completed.\n' "${#GRADLE_LOCKS[@]}"
 
