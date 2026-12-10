@@ -22,7 +22,7 @@ Open **مساعد AI / AI Assistant** from the QX Studio home screen and enter:
 - Exact model identifier expected by that endpoint
 - API key, if required by the endpoint
 
-Use **اختبار الاتصال / Test connection** before chatting. The test sends a small request and verifies a valid Chat Completions response.
+Use **اختبار الاتصال / Test connection** before chatting. The test makes the model call the live web-search tool, performs a real Mwmbl search, and verifies the model can continue with the returned source. A success therefore checks both AI API access and internet search from the phone.
 
 A local OpenAI-compatible model server can use a loopback URL such as `http://127.0.0.1:11434/v1`, if such a server is already installed and listening on the Android device. This does not install Ollama or imply official Ollama Android support.
 
