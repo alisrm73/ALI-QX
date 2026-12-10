@@ -66,8 +66,9 @@ def configure(path: Path) -> bool:
         raise ValueError("expected an existing Android root build.gradle or build.gradle.kts")
     content = path.read_text(encoding="utf-8")
     if MARKER in content:
-        if content.count(MARKER) != 1 or "lockAllConfigurations()" not in content or 'tasks.register("qxVerifyAllLocks")' not in content:
-            raise ValueError("existing QX Gradle locking marker is incomplete or duplicated")
+        expected = BLOCKS[path.name].strip()
+        if content.count(MARKER) != 1 or expected not in content:
+            raise ValueError("existing QX Gradle locking marker is incomplete, altered, or duplicated")
         return False
     path.write_text(content.rstrip() + "\n" + BLOCKS[path.name].lstrip(), encoding="utf-8")
     return True
