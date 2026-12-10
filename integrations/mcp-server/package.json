@@ -9,7 +9,8 @@
   },
   "exports": {
     ".": "./src/index.js",
-    "./ai-provider": "./src/ai-provider.js"
+    "./ai-provider": "./src/ai-provider.js",
+    "./ai-provider-registry": "./src/ai-provider-registry.js"
   },
   "scripts": {
     "start": "node src/stdio.js",
