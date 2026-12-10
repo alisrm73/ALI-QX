@@ -4,7 +4,7 @@ ALI-QX exposes `qx_web_search` as a real MCP tool. AI clients discover it throug
 
 ## Default free provider
 
-The MCP server enables a keyless DuckDuckGo HTML search adapter by default:
+The MCP server enables the same keyless Mwmbl v2 API already used by the QX Studio Android Search page by default:
 
 ```js
 import { createQXMCPServer } from "@ali-qx/mcp-bridge";
@@ -16,7 +16,7 @@ const search = await server.callTool("qx_web_search", {
 });
 ```
 
-The default provider makes an outbound HTTPS request to DuckDuckGo's public HTML results page and returns structured titles, source URLs, and snippets. It does not merely return a UI label or a hard-coded sample. Because this adapter parses an HTML page rather than a versioned official API, upstream markup changes or anti-automation controls can temporarily break it; errors are returned explicitly rather than fabricated results.
+The default provider makes an outbound HTTPS request to Mwmbl's anonymous v2 search API and returns structured titles, source URLs, and snippets. It requires no API key or account, applies a one-second minimum interval between requests, and shares the same endpoint already exercised by the Android app. DuckDuckGo HTML remains available as an optional fallback adapter; because it parses HTML rather than a versioned API, it is less stable.
 
 ## Optional SearXNG provider
 
@@ -41,7 +41,7 @@ The provider-neutral AI adapter exposes every MCP tool returned by the supplied 
 
 ## Limits and honest verification
 
-- Search is real network retrieval, but HTML parsing is less stable than a documented search API.
+- Search is real network retrieval. The default Mwmbl API is documented by the app's existing service contract; optional DuckDuckGo HTML parsing is less stable.
 - Search results are not full-page extraction. Opening and extracting full article text is a separate capability.
 - The model still needs a configured API endpoint/model/key, or a reachable local model endpoint.
 - Unit tests mock network responses. They verify HTTP request construction, HTML parsing, URL normalization, SearXNG JSON handling, and MCP tool exposure; they do not prove that DuckDuckGo is reachable from a particular phone/network.
