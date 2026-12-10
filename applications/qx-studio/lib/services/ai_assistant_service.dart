@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
 import 'mwmbl_search_service.dart';
 import 'qx_network_client.dart';
 import 'ai_provider_settings_store.dart';
@@ -38,13 +40,11 @@ class AiAssistantService {
     required MwmblSearchService webSearch,
     AiJsonPost? postJson,
     this.maxToolRounds = 4,
-  })  : _client = client,
-        _webSearch = webSearch,
+  })  : _webSearch = webSearch,
         _postJson = postJson ??
             ((uri, {required body, headers = const <String, String>{}}) =>
                 client.postJson(uri, body: body, headers: headers));
 
-  final QxNetworkClient _client;
   final MwmblSearchService _webSearch;
   final AiJsonPost _postJson;
   final int maxToolRounds;
@@ -103,7 +103,7 @@ class AiAssistantService {
     );
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw AiAssistantException(
-        'خادم AI أعاد HTTP ${response.statusCode}: ${response.body.substring(0, response.body.length.clamp(0, 800))}',
+        'خادم AI أعاد HTTP ${response.statusCode}: ${response.body.substring(0, response.body.length > 800 ? 800 : response.body.length)}',
       );
     }
     final Object? decoded;
@@ -209,7 +209,7 @@ class AiAssistantService {
         try {
           final results = await _webSearch.search(decodedArgs['query'] as String);
           final limit = decodedArgs['limit'] as int? ?? 5;
-          final bounded = results.take(limit.clamp(1, 10)).toList();
+          final bounded = results.take(limit < 1 ? 1 : (limit > 10 ? 10 : limit)).toList();
           for (final item in bounded) {
             if (seenSources.add(item.url.toString())) sources.add(item);
           }
