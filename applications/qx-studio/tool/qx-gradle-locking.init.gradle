@@ -35,4 +35,23 @@ gradle.beforeProject { project ->
             }
         }
     }
+
+    project.tasks.register("qxVerifyAllLocks") {
+        group = "verification"
+        description = "Resolve all locked project and buildscript configurations without writing lock state."
+        doLast {
+            project.buildscript.configurations.findAll { configuration ->
+                configuration.canBeResolved
+            }.each { configuration ->
+                project.logger.lifecycle("Verifying locked buildscript configuration ${project.path}:${configuration.name}")
+                configuration.resolve()
+            }
+            project.configurations.findAll { configuration ->
+                configuration.canBeResolved
+            }.each { configuration ->
+                project.logger.lifecycle("Verifying locked configuration ${project.path}:${configuration.name}")
+                configuration.resolve()
+            }
+        }
+    }
 }
