@@ -363,3 +363,45 @@ test("QX language execution rejects empty and oversized source", async () => {
   assert.equal(oversized.isError, true);
   assert.equal(JSON.parse(oversized.content[0].text).code, "QX_LANGUAGE_INPUT_INVALID");
 });
+
+
+test("web search is exposed as an MCP tool and dispatches to the configured live search provider", async () => {
+  let received;
+  const server = createQXMCPServer({
+    webSearchProvider: {
+      id: "test-web-search",
+      async search(input) {
+        received = input;
+        return {
+          provider: "test-web-search",
+          query: input.query,
+          results: [{
+            title: "Real web source",
+            url: "https://example.com/article",
+            snippet: "Search result snippet"
+          }],
+          fetchedAt: "2026-12-11T00:00:00.000Z"
+        };
+      }
+    }
+  });
+  const definition = server.listTools().find(tool => tool.name === "qx_web_search");
+  assert.ok(definition, "AI clients must discover qx_web_search through MCP listTools");
+  assert.equal(definition.inputSchema.required.includes("query"), true);
+
+  const response = await server.callTool("qx_web_search", {
+    query: "current ALI-QX project status",
+    limit: 3
+  });
+  assert.equal(response.isError, false);
+  assert.equal(received.query, "current ALI-QX project status");
+  assert.equal(received.limit, 3);
+  assert.equal(response.structuredContent.results[0].url, "https://example.com/article");
+});
+
+test("web search returns a clear unavailable error when explicitly disabled", async () => {
+  const server = createQXMCPServer({ webSearchProvider: null });
+  const response = await server.callTool("qx_web_search", { query: "test" });
+  assert.equal(response.isError, true);
+  assert.equal(JSON.parse(response.content[0].text).code, "QX_MCP_WEB_SEARCH_UNAVAILABLE");
+});
