@@ -111,7 +111,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
       setState(() {
         _settings = settings;
         _showSettings = false;
-        _status = 'نجح الاتصال بخادم AI وأعاد استجابة صالحة.';
+        _status = 'نجح الاتصال بالذكاء الاصطناعي والبحث المباشر في الإنترنت.';
         _statusIsError = false;
       });
     } catch (error) {
