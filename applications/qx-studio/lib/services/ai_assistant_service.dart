@@ -130,16 +130,19 @@ class AiAssistantService {
   }
 
   Future<void> testConnection(AiProviderSettings settings) async {
-    final message = await _request(
-      settings,
-      const [
-        {'role': 'user', 'content': 'Reply with the single word OK.'},
+    final reply = await send(
+      settings: settings,
+      history: const [
+        {
+          'role': 'user',
+          'content':
+              'اختبر الاتصال الآن: استدعِ qx_web_search للبحث عن Mwmbl search API، ثم أجب بجملة قصيرة من نتيجة البحث.',
+        },
       ],
-      includeTools: false,
     );
-    if (message['content'] is! String || (message['content'] as String).isEmpty) {
+    if (reply.sources.isEmpty) {
       throw const AiAssistantException(
-        'وصلنا إلى API لكن لم يُرجع رداً نصياً صالحاً.',
+        'وصلنا إلى خادم AI، لكن لم ينجح استدعاء البحث المباشر. تأكد من دعم النموذج لأدوات function calling ومن اتصال الإنترنت.',
       );
     }
   }
