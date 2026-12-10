@@ -34,8 +34,6 @@ export function createAIProviderRegistry({ adapters = [] } = {}) {
     return registry;
   }
 
-  for (const adapter of adapters) register(adapter);
-
   const registry = Object.freeze({
     register,
     list() {
@@ -56,6 +54,8 @@ export function createAIProviderRegistry({ adapters = [] } = {}) {
       return provider;
     }
   });
+
+  for (const adapter of adapters) register(adapter);
 
   return registry;
 }
