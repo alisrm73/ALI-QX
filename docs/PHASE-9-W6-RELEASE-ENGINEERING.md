@@ -67,7 +67,7 @@ This hosted configuration is not active. It requires a separately approved signi
 | QX_ANDROID_CERT_SHA256 | Expected 64-hex SHA-256 fingerprint of the Android signing certificate |
 | QX_RELEASE_GATE_ENABLED | Must be literal true before the optional draft-release job is eligible |
 
-The Android certificate fingerprint must come from the approved keystore, not from an unverified build log. Store passwords and keystore bytes must never be placed in repository variables, source files, workflow inputs, or chat. The local personal path generates its own key and password file outside the repository; it does not use these Actions settings.
+The Android certificate fingerprint must come from the approved keystore, not from an unverified build log. Store passwords and keystore bytes must never be placed in repository variables, source files, workflow inputs, or chat. The withdrawn personal route must not generate a key or password. No owner signing material has been created.
 
 The production-release GitHub Environment is referenced only by the optional draft-release job. Configure protection rules/reviewers only if that hosted release path is later selected.
 
@@ -75,7 +75,7 @@ The production-release GitHub Environment is referenced only by the optional dra
 
 The GitHub repository is currently public (verified through repository metadata). Source code is visible to everyone. GitHub documents that Artifact Attestations are available on Free/Pro/Team plans for public repositories; private/internal repositories require Enterprise Cloud. The optional release workflow now uses actions/attest@v4 with id-token: write and attestations: write to generate provenance for the APK/AAB and an attestation for the SBOM.
 
-These attestations have not yet been generated, because no production release workflow has been run. Public-repository attestations use GitHub's public Sigstore instance and transparency log, so they expose the repository, workflow, commit, event, and artifact digest as provenance metadata. They do not expose the Android keystore or password. The personal local APK path does not create GitHub attestations.
+These attestations have not yet been generated, because no production release workflow has been run. Public-repository attestations use GitHub's public Sigstore instance and transparency log, so they expose the repository, workflow, commit, event, and artifact digest as provenance metadata. They do not expose the Android keystore or password. The withdrawn personal local APK route creates no artifacts or attestations.
 
 A published GitHub Release in this public repository would be publicly accessible. No public release is authorized or planned for the single-user installation.
 
@@ -88,15 +88,15 @@ A published GitHub Release in this public repository would be publicly accessibl
 | Personal signed APK | **NOT RUN — ROUTE WITHDRAWN** | The personal build script must not be run on the owner's device. |
 | GitHub Artifact Attestations | **CONFIGURED — NOT RUN** | Optional workflow includes APK/AAB provenance and SBOM attestation steps; no production release has run. |
 | SBOM and release manifest | **NOT RUN** | Belongs to the optional GitHub Actions release bundle; Gradle/Maven dependency catalog coverage still needs review. |
-| GitHub Release draft | **NOT RUN / NOT REQUIRED** | No draft has been created. Personal installation uses the local APK output. |
+| GitHub Release draft | **NOT RUN / NOT REQUIRED** | No draft has been created. No installation package or distribution channel has been approved. |
 | Public GitHub publication | **NOT PLANNED** | Repository is public; publishing a release would make it available to everyone. No publication is authorized. |
-| Google Play publishing | **OUT OF SCOPE FOR PERSONAL INSTALL** | No Play Console or store upload is required for a manually installed APK. |
+| Google Play publishing | **NOT SELECTED** | No store or alternative distribution channel has been approved. |
 | Post-publication read-back | **NOT RUN** | No release has been published. |
 | Rollback/revocation rehearsal | **NOT RUN** | Requires a release identity and distribution channel. |
 
 ## 6. Existing release-policy issue requiring review
 
-For the single-user, personal-installation target, the Android preparation script now sets \`android:allowBackup="false"\`. This disables automatic Android cloud/device backup of the app's project and workspace files, and avoids restoring secure-storage ciphertext without its device-bound key material. The app already provides explicit \`.qxbackup\` export/import, so backup remains user-initiated. Important: \`.qxbackup\` currently uses Base64 plus per-file SHA-256 integrity checks; it is **not encrypted**. Treat exported backups as private project files and do not place them in public or untrusted storage. The manual backup is separate from Android Auto Backup.
+For the single-user app target, the Android preparation script now sets \`android:allowBackup="false"\`. This disables automatic Android cloud/device backup of the app's project and workspace files, and avoids restoring secure-storage ciphertext without its device-bound key material. The app already provides explicit \`.qxbackup\` export/import, so backup remains user-initiated. Important: \`.qxbackup\` currently uses Base64 plus per-file SHA-256 integrity checks; it is **not encrypted**. Treat exported backups as private project files and do not place them in public or untrusted storage. The manual backup is separate from Android Auto Backup.
 
 Android dependency compatibility review:
 - `webview_flutter 4.14.1` documents Android SDK 24+ support; the generated Android project now uses `minSdk 24`.
@@ -128,7 +128,7 @@ W6 is not closed by adding scripts or workflows.
 - DRAFT DISTRIBUTION VERIFIED only after an optional GitHub draft is created and its assets are read back.
 - PUBLISHED DISTRIBUTION VERIFIED only after the owner explicitly publishes a selected channel and downloaded artifacts pass independent verification.
 
-The local signing helper and script are implemented and tested, but no persistent owner signing key has been generated and no production APK has been signed. CI tests create disposable temporary test keys only. No release, public publication, store upload, or account setting change was performed.
+The local signing helper and script remain in the branch but are withdrawn from execution by the owner. No persistent owner signing key or owner password has been generated, and no production APK has been signed. CI tests and the CI smoke build use disposable runner-only test material; they do not create an owner identity. No release, public publication, store upload, or account setting change was performed.
 
 ## 9. Independent verification commands
 
@@ -144,13 +144,16 @@ The personal local APK route is withdrawn and must not be run. No local APK or o
 
 ## 10. Branch CI evidence
 
-At the current Phase 9 branch head:
-- Release Engineering workflow run `48428820104`: **14/14 helper tests PASS**.
-- The seven personal signing tests generated a real temporary PKCS#12 key with Java 21 keytool, verified restricted file permissions, confirmed key reuse, and exercised fail-closed/error paths.
-- `bash -n` passed for both Android preparation and personal APK release scripts.
-- Ruby YAML parser loaded `.github/workflows/qx-studio-signed-release.yml`: PASS, including the GitHub Artifact Attestation steps.
-- These tests use disposable temporary keys and do not create the owner's persistent signing identity or a production APK.
-- Initial end-to-end APK smoke run `48428232643` failed because the generated Android manifest lacked the explicit Flutter V2 embedding marker. The first correction added the marker, but run `48428592473` still failed because Python XML serialization changed the Android namespace prefix, so Flutter did not recognize the metadata. The personal build script now registers the Android namespace explicitly and reads the metadata back before building (commit `20bc38016b949ca1c2e2f160dd2686de50cb93c0`). Run `48428820104` built a 55 MB Release APK and installed the local Gradle signing configuration, but stopped after build because the script's version parser used an incorrectly escaped regex; APK signature verification and delivery read-back were not reached. The regex is corrected in commit `edca97769440ebf56cb8e0028e17eeb70adeb082`. New end-to-end run `48429458143` is in progress; the helper-test job is also running.
+Latest code-validation snapshot available before the documentation-only owner-direction commits was commit `4ad7cb5cf86f875c2ce6b2761e22093489e03c83`:
+
+- QX Release Engineering helper workflow run `48429516597`: **14/14 helper tests PASS**.
+- Its personal APK smoke job used a disposable CI-only signing key, built a Release APK, and verified the APK signature and SHA-256. The key was runner-local and disposable; it was not copied to the owner or retained as an owner credential.
+- MCP package workflow run `48429516668`: **66/66 tests PASS**, plus independent custom STDIO client smoke PASS.
+- QX Studio Flutter workflow run `48429516582`: lockfile enforcement PASS, Flutter analysis PASS, **97/97 Flutter tests PASS**.
+- QX phase 6 core validation run `48429516569`, QX Group 6 validation `48429516620`, QIR validation `48429516584`, VM validation `48429516601`, and browser validation `48429516650`: all completed successfully.
+- These results are CI evidence for that code snapshot. The subsequent owner-direction commits changed documentation only; no new application build or release was run for them.
+- No owner device build, owner signing-key creation, production APK/AAB, draft release, or publication is claimed.
+
 
 ## 11. Flutter lockfile — committed and verified
 
