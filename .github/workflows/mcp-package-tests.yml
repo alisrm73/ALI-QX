@@ -2,7 +2,7 @@ name: MCP package tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/phase-8-official-mcp-sdk-client]
     paths:
       - "integrations/mcp-server/**"
       - ".github/workflows/mcp-package-tests.yml"
