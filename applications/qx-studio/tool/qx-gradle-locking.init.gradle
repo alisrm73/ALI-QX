@@ -3,6 +3,8 @@
 def strictLocking = gradle.startParameter.projectProperties.get("qxLockStrict") == "true"
 
 gradle.beforeProject { project ->
+    project.buildscript.configurations.classpath.resolutionStrategy.activateDependencyLocking()
+
     project.dependencyLocking {
         lockAllConfigurations()
         if (strictLocking) {
@@ -19,10 +21,16 @@ gradle.beforeProject { project ->
             }
         }
         doLast {
+            project.buildscript.configurations.findAll { configuration ->
+                configuration.canBeResolved
+            }.each { configuration ->
+                project.logger.lifecycle("Resolving locked buildscript configuration ${project.path}:${configuration.name}")
+                configuration.resolve()
+            }
             project.configurations.findAll { configuration ->
                 configuration.canBeResolved
             }.each { configuration ->
-                logger.lifecycle("Resolving locked configuration ${project.path}:${configuration.name}")
+                project.logger.lifecycle("Resolving locked configuration ${project.path}:${configuration.name}")
                 configuration.resolve()
             }
         }
