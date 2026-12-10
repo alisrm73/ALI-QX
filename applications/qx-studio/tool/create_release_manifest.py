@@ -48,7 +48,7 @@ def create_manifest(args: argparse.Namespace) -> dict:
             relative = resolved.relative_to(android_dir)
         except ValueError as exc:
             raise ValueError("Gradle lockfiles must be inside the generated Android directory") from exc
-        if resolved.name != "gradle.lockfile" or not resolved.is_file():
+        if resolved.name not in {"gradle.lockfile", "buildscript-gradle.lockfile"} or not resolved.is_file():
             raise ValueError(f"invalid or missing Gradle lockfile: {resolved}")
         artifacts.append(
             describe(
