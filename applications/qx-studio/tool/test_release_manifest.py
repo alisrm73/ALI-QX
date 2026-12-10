@@ -16,6 +16,7 @@ class ReleaseManifestTests(unittest.TestCase):
                 "app.aab": b"aab",
                 "sbom.spdx.json": b"sbom",
                 "pubspec.lock": b"lock",
+                "gradle.lockfile": b"com.example:sample:1.2.3=runtimeClasspath\\n",
             }
             paths = {}
             for name, content in files.items():
@@ -28,6 +29,8 @@ class ReleaseManifestTests(unittest.TestCase):
                 aab=paths["app.aab"],
                 sbom=paths["sbom.spdx.json"],
                 lockfile=paths["pubspec.lock"],
+                android_dir=str(root),
+                gradle_lock=[str(root / "gradle.lockfile")],
                 source_commit="a" * 40,
                 version_name="1.2.3",
                 version_code="123",
@@ -39,7 +42,9 @@ class ReleaseManifestTests(unittest.TestCase):
             self.assertEqual(result["sourceCommit"], "a" * 40)
             self.assertEqual(result["versionCode"], 123)
             self.assertEqual(result["buildToolchain"]["androidBuildTools"], "36.0.0")
-            self.assertEqual(len(result["artifacts"]), 4)
+            self.assertEqual(len(result["artifacts"]), 5)
+            self.assertEqual(result["artifacts"][-1]["file"], "android/gradle.lockfile")
+            self.assertEqual(result["artifacts"][-1]["role"], "android-gradle-dependency-lock")
             self.assertEqual(
                 result["artifacts"][0]["sha256"],
                 hashlib.sha256(b"apk").hexdigest(),
@@ -55,6 +60,7 @@ class ReleaseManifestTests(unittest.TestCase):
                 paths.append(str(path))
             args = argparse.Namespace(
                 apk=paths[0], aab=paths[1], sbom=paths[2], lockfile=paths[3],
+                android_dir=str(root), gradle_lock=[str(root / "gradle.lockfile")],
                 source_commit="a" * 40, version_name="1.2.3", version_code="0",
                 flutter_version="3.50.2", java_version="21.0.x",
                 android_build_tools_version="36.0.0",
