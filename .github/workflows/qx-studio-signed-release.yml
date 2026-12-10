@@ -228,11 +228,11 @@ jobs:
           cp "$APK" "$RUNNER_TEMP/qx-release-bundle/QX-Studio-${RELEASE_TAG}.apk"
           cp "$AAB" "$RUNNER_TEMP/qx-release-bundle/QX-Studio-${RELEASE_TAG}.aab"
           cp pubspec.lock "$RUNNER_TEMP/qx-release-bundle/pubspec.lock"
-          mkdir -p "$RUNNER_TEMP/qx-release-bundle/android-gradle-locks"
+          mkdir -p "$RUNNER_TEMP/qx-release-bundle/android"
           while IFS= read -r -d '' LOCK_FILE; do
             RELATIVE_LOCK="${LOCK_FILE#android/}"
-            mkdir -p "$RUNNER_TEMP/qx-release-bundle/android-gradle-locks/$(dirname "$RELATIVE_LOCK")"
-            cp "$LOCK_FILE" "$RUNNER_TEMP/qx-release-bundle/android-gradle-locks/$RELATIVE_LOCK"
+            mkdir -p "$RUNNER_TEMP/qx-release-bundle/android/$(dirname "$RELATIVE_LOCK")"
+            cp "$LOCK_FILE" "$RUNNER_TEMP/qx-release-bundle/android/$RELATIVE_LOCK"
           done < <(find android -type f -name gradle.lockfile -print0 | sort -z)
           cp "$RUNNER_TEMP/apk-signature.txt" "$RUNNER_TEMP/qx-release-bundle/apk-signature-verification.txt"
           cp "$RUNNER_TEMP/aab-signature.txt" "$RUNNER_TEMP/qx-release-bundle/aab-signature-verification.txt"
@@ -286,6 +286,7 @@ jobs:
               apk-signature-verification.txt \
               aab-signature-verification.txt \
               signature-verification.txt > SHA256SUMS
+            find android -type f -name gradle.lockfile -print0 | sort -z | xargs -0 -r sha256sum >> SHA256SUMS
           )
 
       - name: Generate APK build provenance attestation
