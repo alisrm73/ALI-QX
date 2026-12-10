@@ -17,6 +17,12 @@ class AndroidGradleSbomTests(unittest.TestCase):
                 "com.example:sample:1.2.3=runtimeClasspath\nempty=\n",
                 encoding="utf-8",
             )
+            buildscript = android / "qx-gradle-locks" / "android" / "buildscript-gradle.lockfile"
+            buildscript.parent.mkdir(parents=True, exist_ok=True)
+            buildscript.write_text(
+                "org.example:gradle-plugin:4.5.6=classpath\n",
+                encoding="utf-8",
+            )
             sbom = root / "sbom.spdx.json"
             sbom.write_text(
                 json.dumps({
@@ -27,11 +33,18 @@ class AndroidGradleSbomTests(unittest.TestCase):
                             "referenceType": "purl",
                             "referenceLocator": "pkg:maven/com.example/sample@1.2.3",
                         }],
+                    }, {
+                        "name": "org.example:gradle-plugin",
+                        "versionInfo": "4.5.6",
+                        "externalRefs": [{
+                            "referenceType": "purl",
+                            "referenceLocator": "pkg:maven/org.example/gradle-plugin@4.5.6",
+                        }],
                     }]
                 }),
                 encoding="utf-8",
             )
-            self.assertEqual(verify(android, sbom), (1, 1))
+            self.assertEqual(verify(android, sbom), (2, 2))
 
     def test_fails_when_sbom_has_no_matching_gradle_package(self):
         with tempfile.TemporaryDirectory() as temp:
