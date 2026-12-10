@@ -1,0 +1,52 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from verify_android_gradle_sbom import verify
+
+
+class AndroidGradleSbomTests(unittest.TestCase):
+    def test_requires_matching_locked_maven_coordinate(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            android = root / "android"
+            app = android / "app"
+            app.mkdir(parents=True)
+            (app / "gradle.lockfile").write_text(
+                "com.example:sample:1.2.3=runtimeClasspath\nempty=\n",
+                encoding="utf-8",
+            )
+            sbom = root / "sbom.spdx.json"
+            sbom.write_text(
+                json.dumps({
+                    "packages": [{
+                        "name": "com.example:sample",
+                        "versionInfo": "1.2.3",
+                        "externalRefs": [{
+                            "referenceType": "purl",
+                            "referenceLocator": "pkg:maven/com.example/sample@1.2.3",
+                        }],
+                    }]
+                }),
+                encoding="utf-8",
+            )
+            self.assertEqual(verify(android, sbom), (1, 1))
+
+    def test_fails_when_sbom_has_no_matching_gradle_package(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            android = root / "android"
+            android.mkdir()
+            (android / "gradle.lockfile").write_text(
+                "com.example:sample:1.2.3=runtimeClasspath\n",
+                encoding="utf-8",
+            )
+            sbom = root / "sbom.spdx.json"
+            sbom.write_text('{"packages": []}', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "no Maven package matching"):
+                verify(android, sbom)
+
+
+if __name__ == "__main__":
+    unittest.main()
