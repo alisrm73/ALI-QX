@@ -39,8 +39,8 @@ jobs:
             tool/verify_android_gradle_sbom.py \
             tool/test_verify_android_gradle_sbom.py \
             tool/collect_android_gradle_locks.py \
-            tool/test_collect_android_gradle_locks.py \\
-            tool/verify_gradle_verification_metadata.py \\
+            tool/test_collect_android_gradle_locks.py \
+            tool/verify_gradle_verification_metadata.py \
             tool/test_verify_gradle_verification_metadata.py
 
       - name: Test release signing and manifest helpers
