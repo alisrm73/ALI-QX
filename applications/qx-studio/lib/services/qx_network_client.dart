@@ -47,8 +47,10 @@ class QxNetworkClient {
     this.requestTimeout = const Duration(seconds: 20),
     this.maxResponseBytes = 5 * 1024 * 1024,
     bool allowHttpForTesting = false,
+    bool allowLoopbackHttp = false,
   })  : _httpClient = httpClient ?? HttpClient(),
-        _allowHttpForTesting = allowHttpForTesting {
+        _allowHttpForTesting = allowHttpForTesting,
+        _allowLoopbackHttp = allowLoopbackHttp {
     _httpClient
       ..connectionTimeout = requestTimeout
       ..idleTimeout = const Duration(seconds: 15)
@@ -57,6 +59,7 @@ class QxNetworkClient {
 
   final HttpClient _httpClient;
   final bool _allowHttpForTesting;
+  final bool _allowLoopbackHttp;
   final Duration requestTimeout;
   final int maxResponseBytes;
   bool _closed = false;
@@ -89,8 +92,11 @@ class QxNetworkClient {
         'A valid absolute URL without embedded credentials is required.',
       );
     }
+    final address = InternetAddress.tryParse(uri.host);
+    final isLoopback = uri.host == 'localhost' || (address?.isLoopback ?? false);
     if (uri.scheme != 'https' &&
-        !(_allowHttpForTesting && uri.scheme == 'http')) {
+        !(_allowHttpForTesting && uri.scheme == 'http') &&
+        !(_allowLoopbackHttp && uri.scheme == 'http' && isLoopback)) {
       throw const QxNetworkException(
         QxNetworkError.insecureConnection,
         'Only HTTPS connections are allowed.',
