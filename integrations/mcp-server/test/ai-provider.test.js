@@ -139,3 +139,37 @@ test("rejects malformed tool arguments from a provider before invoking MCP", asy
   );
   assert.equal(called, false);
 });
+
+test("does not dispatch a tool that the MCP server did not advertise", async () => {
+  let called = false;
+  const provider = createOpenAICompatibleAIProvider({
+    baseUrl: "https://api.example.test/v1",
+    model: "test-model",
+    fetchImpl: async () => jsonResponse({
+      choices: [{
+        message: {
+          role: "assistant",
+          tool_calls: [{
+            id: "call_unknown",
+            type: "function",
+            function: { name: "hidden_tool", arguments: "{}" }
+          }]
+        }
+      }]
+    })
+  });
+  await assert.rejects(
+    provider.run({
+      mcpServer: {
+        listTools: () => [{
+          name: "qx_environment_list",
+          inputSchema: { type: "object" }
+        }],
+        callTool: async () => { called = true; }
+      },
+      messages: [{ role: "user", content: "run" }]
+    }),
+    { code: "QX_AI_PROVIDER_INVALID_RESPONSE" }
+  );
+  assert.equal(called, false);
+});
