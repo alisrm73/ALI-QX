@@ -32,3 +32,6 @@ jobs:
       - name: Run independent MCP STDIO client smoke test
         working-directory: integrations/mcp-server
         run: node scripts/independent-stdio-client-smoke.mjs
+      - name: Verify durable audit written by the independent client
+        working-directory: integrations/mcp-server
+        run: npm run audit:verify
