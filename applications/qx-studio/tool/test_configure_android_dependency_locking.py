@@ -24,7 +24,7 @@ class AndroidDependencyLockingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "build.gradle"
             path.write_text(MARKER + "\n", encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "incomplete or duplicated"):
+            with self.assertRaisesRegex(ValueError, "incomplete, altered, or duplicated"):
                 configure(path)
 
     def test_rejects_symlinked_gradle_file(self):
