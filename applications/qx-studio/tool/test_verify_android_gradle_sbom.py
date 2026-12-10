@@ -11,7 +11,7 @@ class AndroidGradleSbomTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             android = root / "android"
-            app = android / "app"
+            app = android / ".qx-gradle-locks" / "android" / "app"
             app.mkdir(parents=True)
             (app / "gradle.lockfile").write_text(
                 "com.example:sample:1.2.3=runtimeClasspath\nempty=\n",
@@ -38,7 +38,9 @@ class AndroidGradleSbomTests(unittest.TestCase):
             root = Path(temp)
             android = root / "android"
             android.mkdir()
-            (android / "gradle.lockfile").write_text(
+            mirror = android / ".qx-gradle-locks" / "pub-cache" / "sample" / "android"
+            mirror.mkdir(parents=True)
+            (mirror / "gradle.lockfile").write_text(
                 "com.example:sample:1.2.3=runtimeClasspath\n",
                 encoding="utf-8",
             )
