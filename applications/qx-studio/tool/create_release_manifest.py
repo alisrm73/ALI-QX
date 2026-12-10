@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 
-def describe(path: Path, role: str, media_type: str) -> dict:
+def describe(path: Path, role: str, media_type: str, file_name: str | None = None) -> dict:
     digest = hashlib.sha256()
     size = 0
     with path.open("rb") as stream:
@@ -16,7 +16,7 @@ def describe(path: Path, role: str, media_type: str) -> dict:
             digest.update(chunk)
             size += len(chunk)
     return {
-        "file": path.name,
+        "file": file_name or path.name,
         "role": role,
         "mediaType": media_type,
         "sizeBytes": size,
@@ -38,6 +38,26 @@ def create_manifest(args: argparse.Namespace) -> dict:
         describe(Path(args.sbom), "software-bill-of-materials", "application/spdx+json"),
         describe(Path(args.lockfile), "flutter-dependency-lock", "text/plain"),
     ]
+    android_dir = Path(args.android_dir).resolve()
+    gradle_locks = list(getattr(args, "gradle_lock", []))
+    if not gradle_locks:
+        raise ValueError("at least one Android Gradle dependency lockfile is required")
+    for lock_path in sorted(gradle_locks):
+        resolved = Path(lock_path).resolve()
+        try:
+            relative = resolved.relative_to(android_dir)
+        except ValueError as exc:
+            raise ValueError("Gradle lockfiles must be inside the generated Android directory") from exc
+        if resolved.name != "gradle.lockfile" or not resolved.is_file():
+            raise ValueError(f"invalid or missing Gradle lockfile: {resolved}")
+        artifacts.append(
+            describe(
+                resolved,
+                "android-gradle-dependency-lock",
+                "text/plain",
+                file_name=f"android/{relative.as_posix()}",
+            )
+        )
     return {
         "schemaVersion": 1,
         "product": "ALI-QX / QX Studio",
@@ -59,6 +79,8 @@ def main() -> int:
     parser.add_argument("--aab", required=True)
     parser.add_argument("--sbom", required=True)
     parser.add_argument("--lockfile", required=True)
+    parser.add_argument("--android-dir", required=True)
+    parser.add_argument("--gradle-lock", action="append", required=True)
     parser.add_argument("--source-commit", required=True)
     parser.add_argument("--version-name", required=True)
     parser.add_argument("--version-code", required=True)
