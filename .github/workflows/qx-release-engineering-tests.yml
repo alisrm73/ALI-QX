@@ -31,8 +31,10 @@ jobs:
         run: |
           python3 -m py_compile \
             tool/configure_android_release_signing.py \
+            tool/configure_android_dependency_locking.py \
             tool/create_release_manifest.py \
             tool/test_android_release_signing.py \
+            tool/test_configure_android_dependency_locking.py \
             tool/test_release_manifest.py \
             tool/verify_android_gradle_sbom.py \
             tool/test_verify_android_gradle_sbom.py \
