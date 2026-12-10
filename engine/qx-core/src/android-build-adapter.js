@@ -125,7 +125,7 @@ export function createAndroidBuildAdapter({
       });
     },
 
-    async package({ projectDigest, previousResults }) {
+    async package({ projectDigest, previousResults, signal }) {
       const executed = get(previousResults.run?.artifactRef, "run");
 
       if (executed.projectDigest !== projectDigest ||
@@ -140,7 +140,8 @@ export function createAndroidBuildAdapter({
           "--no-daemon",
           "--stacktrace",
           "assembleDebug"
-        ])
+        ]),
+        signal
       }));
 
       if (!result || typeof result.apkPath !== "string" ||
