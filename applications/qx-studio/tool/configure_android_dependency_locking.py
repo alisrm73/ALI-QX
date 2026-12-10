@@ -20,11 +20,12 @@ allprojects {{
     buildscript.configurations.getByName("classpath").resolutionStrategy.activateDependencyLocking()
 }}
 
+val qxRootProject = project
 tasks.register("qxVerifyAllLocks") {{
     group = "verification"
     description = "Resolve every locked project and buildscript configuration without building or signing an APK."
     doLast {{
-        allprojects.forEach {{ lockedProject ->
+        qxRootProject.allprojects.forEach {{ lockedProject ->
             lockedProject.buildscript.configurations.filter {{ it.isCanBeResolved }}.forEach {{ it.resolve() }}
             lockedProject.configurations.filter {{ it.isCanBeResolved }}.forEach {{ it.resolve() }}
         }}
@@ -43,11 +44,12 @@ allprojects {{
     buildscript.configurations.getByName("classpath").resolutionStrategy.activateDependencyLocking()
 }}
 
+def qxRootProject = project
 tasks.register("qxVerifyAllLocks") {{
     group = "verification"
     description = "Resolve every locked project and buildscript configuration without building or signing an APK."
     doLast {{
-        allprojects.each {{ lockedProject ->
+        qxRootProject.allprojects.each {{ lockedProject ->
             lockedProject.buildscript.configurations.findAll {{ it.canBeResolved }}.each {{ it.resolve() }}
             lockedProject.configurations.findAll {{ it.canBeResolved }}.each {{ it.resolve() }}
         }}
