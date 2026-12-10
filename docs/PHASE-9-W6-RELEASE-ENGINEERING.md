@@ -20,23 +20,17 @@ The repository is currently **public**. Source code is therefore visible to ever
 
 The AAB is a prepared store-upload artifact only. Google Play registration, Play App Signing enrollment, listing metadata, policy declarations, internal testing track, staged rollout, and Play Console upload remain outside the implemented workflow.
 
-## 1.1 Personal-use release path (default)
+## 1.1 Owner personal-signing route — withdrawn
 
-The owner has clarified that QX Studio is for one user only. The recommended path is a **locally signed APK installed manually on the owner's Android device**, not Google Play or a public GitHub release.
+The owner explicitly cancelled creation or activation of a personal persistent Android signing identity. This route is **not approved and must not be run**. Do not execute `tool/build_personal_release.sh` or `tool/ensure_personal_release_signing.py` on the owner's device. Do not generate a keystore or password for the owner. The prior personal-use instructions are superseded by `docs/PHASE-9-W6-OWNER-DIRECTION-2026-12-10.md`.
 
-- One-command entrypoint: \`tool/build_personal_release.sh\`.
-- It creates a persistent PKCS#12 Android signing key once, outside the repository, under \`$HOME/.config/qx-studio/release-signing\` (or \`$XDG_CONFIG_HOME\`).
-- A random keystore password is generated automatically and stored in a mode-0600 file inside a mode-0700 directory. It is not printed, not committed, not uploaded, and not requested from the owner.
-- This is a build-time signing credential, **not an app login password**. The app has no user login, OTP, or password gate.
-- The same local key is reused for later APK updates. Do not delete the signing directory; losing the key prevents an in-place update signed with the same identity.
-- Output is a signed APK plus SHA-256 and certificate fingerprint under \`$HOME/ALI-QX-Delivery\`.
-- This personal path does not use GitHub Actions secrets, Cosign, AAB, Play Console, or public publication. The existing GitHub Actions release workflow remains an optional advanced path for a future externally distributed release and is not needed for personal installation.
+No owner signing key, password, or production APK exists. CI-only temporary keys used by isolated tests are not owner credentials.
 
 ## 2. Implemented release pipelines
 
-### Personal-use path
+### Personal-use path — cancelled
 
-The one-command local path is implemented in tool/build_personal_release.sh. It uses tool/ensure_personal_release_signing.py to generate and verify a persistent local Android signing identity. No GitHub secret, Cosign key, app login, OTP, or user-entered password is needed for this path. The local script has not yet been run on the owner's Termux device, so no production APK is claimed.
+The local persistent-signing path is withdrawn by the owner and is not an active release route. Its scripts remain uninvoked implementation material pending a separately approved replacement or removal decision. No owner-device build is authorized or claimed.
 
 ### Optional GitHub Actions release path
 
@@ -55,7 +49,7 @@ Workflow: .github/workflows/qx-studio-signed-release.yml
 
 ## 3. Optional GitHub Actions configuration
 
-This configuration is not required for the local personal APK path.
+This hosted configuration is not active. It requires a separately approved signing arrangement and owner-controlled signing material. No secrets or repository variables have been provisioned.
 
 ### GitHub Actions secrets
 
@@ -90,8 +84,8 @@ A published GitHub Release in this public repository would be publicly accessibl
 | Item | Status | Reason |
 |---|---|---|
 | Flutter dependency lockfile | **PASS** | CI generated and committed the lockfile from the current \`pubspec.yaml\`; \`flutter pub get --enforce-lockfile\` passed in run \`48427037731\`. |
-| Personal Android signing key | **LOCAL PATH READY — OWNER KEY NOT CREATED** | The helper generates and verifies a persistent key locally; CI tests used temporary test keys only. No owner key or production APK has been created. |
-| Personal signed APK | **NOT RUN** | Run \`tool/build_personal_release.sh\` on the owner's Termux checkout to build and verify the actual APK. |
+| Personal Android signing key | **CANCELLED — DO NOT CREATE** | Owner explicitly rejected creation or activation of a personal persistent signing identity. |
+| Personal signed APK | **NOT RUN — ROUTE WITHDRAWN** | The personal build script must not be run on the owner's device. |
 | GitHub Artifact Attestations | **CONFIGURED — NOT RUN** | Optional workflow includes APK/AAB provenance and SBOM attestation steps; no production release has run. |
 | SBOM and release manifest | **NOT RUN** | Belongs to the optional GitHub Actions release bundle; Gradle/Maven dependency catalog coverage still needs review. |
 | GitHub Release draft | **NOT RUN / NOT REQUIRED** | No draft has been created. Personal installation uses the local APK output. |
@@ -113,14 +107,9 @@ Android dependency compatibility review:
 
 ## 7. Verification and installation procedure
 
-### Personal installation (recommended)
+### Personal installation — not authorized
 
-1. Use the Phase 9 branch after its changes are available in the local Termux checkout.
-2. Run: bash "$HOME/ALI-QX/applications/qx-studio/tool/build_personal_release.sh"
-3. The script verifies the committed Flutter lockfile, prepares Android files if needed, creates/reuses the local signing key without asking for a password, builds a release APK, and verifies the APK signature.
-4. The APK and release-info.txt are written to $HOME/ALI-QX-Delivery.
-5. Keep $HOME/.config/qx-studio/release-signing intact. It contains the persistent signing key and its generated password file. Do not commit or upload this directory. Losing it prevents future in-place updates with the same signing identity.
-6. Install the APK manually on the owner's device. No Google Play upload or public GitHub release is involved.
+No personal Release APK build procedure is currently approved. Do not run the local personal-signing scripts or create a signing key/password. A future installation/update method must be selected explicitly before a real APK is signed.
 
 ### Optional hosted GitHub release
 
@@ -134,7 +123,7 @@ Android dependency compatibility review:
 
 W6 is not closed by adding scripts or workflows.
 
-- PERSONAL BUILD VERIFIED only after the owner runs the local script on Termux, the APK is built, and apksigner verify plus SHA-256 read-back pass.
+- PERSONAL BUILD VERIFIED is not an active acceptance path; the owner cancelled the personal persistent-signing route. No device build is authorized.
 - HOSTED BUILD VERIFIED only after a real hosted APK/AAB build, independent Android signature checks, and GitHub Artifact Attestation verification.
 - DRAFT DISTRIBUTION VERIFIED only after an optional GitHub draft is created and its assets are read back.
 - PUBLISHED DISTRIBUTION VERIFIED only after the owner explicitly publishes a selected channel and downloaded artifacts pass independent verification.
@@ -151,7 +140,7 @@ For the optional hosted release bundle, after downloading the APK/AAB and confir
     apksigner verify --verbose --print-certs QX-Studio-vX.Y.Z.apk
     jarsigner -verify QX-Studio-vX.Y.Z.aab
 
-For the personal local APK, the build script already runs apksigner verify --verbose --print-certs and writes the APK SHA-256 and certificate fingerprint to release-info.txt. These local checks do not replace GitHub build provenance; no GitHub attestation is created for the local path.
+The personal local APK route is withdrawn and must not be run. No local APK or owner signing identity is claimed.
 
 ## 10. Branch CI evidence
 
