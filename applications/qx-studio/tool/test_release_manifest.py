@@ -50,6 +50,26 @@ class ReleaseManifestTests(unittest.TestCase):
                 hashlib.sha256(b"apk").hexdigest(),
             )
 
+    def test_symlinked_gradle_lock_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            paths = {}
+            for name in ("app.apk", "app.aab", "sbom.json", "pubspec.lock", "real-gradle.lockfile"):
+                path = root / name
+                path.write_text("x", encoding="utf-8")
+                paths[name] = str(path)
+            link = root / "gradle.lockfile"
+            link.symlink_to(root / "real-gradle.lockfile")
+            args = argparse.Namespace(
+                apk=paths["app.apk"], aab=paths["app.aab"], sbom=paths["sbom.json"],
+                lockfile=paths["pubspec.lock"], android_dir=str(root),
+                gradle_lock=[str(link)], source_commit="a" * 40,
+                version_name="1.2.3", version_code="1", flutter_version="3.50.2",
+                java_version="21.0.x", android_build_tools_version="36.0.0",
+            )
+            with self.assertRaisesRegex(ValueError, "symlinked Gradle lockfile"):
+                create_manifest(args)
+
     def test_invalid_version_code_is_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
