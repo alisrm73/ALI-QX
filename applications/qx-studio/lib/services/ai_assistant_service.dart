@@ -1,0 +1,239 @@
+import 'dart:convert';
+
+import 'mwmbl_search_service.dart';
+import 'qx_network_client.dart';
+import 'ai_provider_settings_store.dart';
+
+typedef AiJsonPost = Future<QxNetworkResponse> Function(
+  Uri uri, {
+  required Object body,
+  Map<String, String> headers,
+});
+
+class AiAssistantException implements Exception {
+  const AiAssistantException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+@immutable
+class AiAssistantReply {
+  const AiAssistantReply({
+    required this.text,
+    required this.sources,
+    required this.model,
+  });
+
+  final String text;
+  final List<MwmblSearchResult> sources;
+  final String model;
+}
+
+/// OpenAI Chat Completions-compatible client with Mwmbl web search tool calling.
+/// No vendor is selected by default; endpoint/model/credentials are user supplied.
+class AiAssistantService {
+  AiAssistantService({
+    required QxNetworkClient client,
+    required MwmblSearchService webSearch,
+    AiJsonPost? postJson,
+    this.maxToolRounds = 4,
+  })  : _client = client,
+        _webSearch = webSearch,
+        _postJson = postJson ??
+            ((uri, {required body, headers = const <String, String>{}}) =>
+                client.postJson(uri, body: body, headers: headers));
+
+  final QxNetworkClient _client;
+  final MwmblSearchService _webSearch;
+  final AiJsonPost _postJson;
+  final int maxToolRounds;
+
+  static const _systemPrompt = '''
+أنت مساعد ALI-QX. أجب بلغة المستخدم وبوضوح.
+لأي سؤال عن معلومات حديثة أو أخبار أو أسعار أو توثيق حالي أو طلب بحث في الإنترنت، استدعِ أداة qx_web_search أولاً.
+استخدم نتائج البحث الفعلية فقط، واذكر المصادر بروابطها. لا تختلق نتائج أو روابط ولا تدّعِ أنك بحثت إذا فشل البحث.
+يمكنك الإجابة من معرفتك للأسئلة العامة التي لا تحتاج معلومات حديثة.
+لا تنفذ تغييرات على ملفات المستخدم أو مشاريعه دون موافقته الصريحة.
+''';
+
+  static const _webSearchTool = <String, Object?>{
+    'type': 'function',
+    'function': {
+      'name': 'qx_web_search',
+      'description':
+          'Search the live public internet using QX Studio web search and return real source URLs and snippets.',
+      'parameters': {
+        'type': 'object',
+        'properties': {
+          'query': {'type': 'string', 'minLength': 1, 'maxLength': 500},
+          'limit': {'type': 'integer', 'minimum': 1, 'maximum': 10},
+        },
+        'required': ['query'],
+        'additionalProperties': false,
+      },
+    },
+  };
+
+  Uri _endpoint(AiProviderSettings settings) {
+    final raw = settings.baseUrl.replaceFirst(RegExp(r'/+$'), '');
+    return Uri.parse('$raw${settings.chatCompletionsPath}');
+  }
+
+  Map<String, String> _headers(AiProviderSettings settings) => {
+        'Accept': 'application/json',
+        if (settings.apiKey.trim().isNotEmpty)
+          'Authorization': 'Bearer ${settings.apiKey.trim()}',
+      };
+
+  Future<Map<String, dynamic>> _request(
+    AiProviderSettings settings,
+    List<Map<String, Object?>> messages, {
+    bool includeTools = true,
+  }) async {
+    final response = await _postJson(
+      _endpoint(settings),
+      body: <String, Object?>{
+        'model': settings.model,
+        'messages': messages,
+        if (includeTools) 'tools': [_webSearchTool],
+        if (includeTools) 'tool_choice': 'auto',
+      },
+      headers: _headers(settings),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw AiAssistantException(
+        'خادم AI أعاد HTTP ${response.statusCode}: ${response.body.substring(0, response.body.length.clamp(0, 800))}',
+      );
+    }
+    final Object? decoded;
+    try {
+      decoded = response.jsonBody;
+    } on FormatException {
+      throw const AiAssistantException('استجابة AI ليست JSON صالحاً.');
+    }
+    if (decoded is! Map<String, dynamic> ||
+        decoded['choices'] is! List ||
+        (decoded['choices'] as List).isEmpty ||
+        (decoded['choices'] as List).first is! Map ||
+        (decoded['choices'] as List).first['message'] is! Map) {
+      throw const AiAssistantException(
+        'واجهة AI لا تعيد صيغة Chat Completions المتوافقة.',
+      );
+    }
+    return Map<String, dynamic>.from(
+      (decoded['choices'] as List).first['message'] as Map,
+    );
+  }
+
+  Future<void> testConnection(AiProviderSettings settings) async {
+    final message = await _request(
+      settings,
+      const [
+        {'role': 'user', 'content': 'Reply with the single word OK.'},
+      ],
+      includeTools: false,
+    );
+    if (message['content'] is! String || (message['content'] as String).isEmpty) {
+      throw const AiAssistantException(
+        'وصلنا إلى API لكن لم يُرجع رداً نصياً صالحاً.',
+      );
+    }
+  }
+
+  Future<AiAssistantReply> send({
+    required AiProviderSettings settings,
+    required List<Map<String, Object?>> history,
+  }) async {
+    if (!settings.isConfigured) {
+      throw const AiAssistantException('اضبط عنوان API واسم النموذج أولاً.');
+    }
+    if (history.isEmpty || history.length > 100) {
+      throw const AiAssistantException('سجل المحادثة فارغ أو تجاوز الحد المسموح.');
+    }
+    final conversation = <Map<String, Object?>>[
+      const {'role': 'system', 'content': _systemPrompt},
+      ...history.map((item) => Map<String, Object?>.from(item)),
+    ];
+    final sources = <MwmblSearchResult>[];
+    final seenSources = <String>{};
+
+    for (var round = 0; round <= maxToolRounds; round++) {
+      final assistant = await _request(settings, conversation);
+      final rawCalls = assistant['tool_calls'];
+      if (rawCalls == null || rawCalls is! List || rawCalls.isEmpty) {
+        final answer = assistant['content'];
+        if (answer is! String || answer.trim().isEmpty) {
+          throw const AiAssistantException('لم يُرجع النموذج إجابة نصية.');
+        }
+        return AiAssistantReply(
+          text: answer.trim(),
+          sources: List.unmodifiable(sources),
+          model: settings.model,
+        );
+      }
+      if (round == maxToolRounds || rawCalls.length > 8) {
+        throw const AiAssistantException('تجاوز المساعد الحد المسموح لاستدعاءات الأدوات.');
+      }
+      conversation.add({
+        'role': 'assistant',
+        'content': assistant['content'],
+        'tool_calls': rawCalls,
+      });
+
+      for (final rawCall in rawCalls) {
+        if (rawCall is! Map ||
+            rawCall['type'] != 'function' ||
+            rawCall['id'] is! String ||
+            rawCall['function'] is! Map) {
+          throw const AiAssistantException('استدعاء أداة AI غير صالح.');
+        }
+        final callId = rawCall['id'] as String;
+        final function = rawCall['function'] as Map;
+        if (function['name'] != 'qx_web_search' ||
+            function['arguments'] is! String) {
+          throw const AiAssistantException('طلب النموذج أداة غير مسموح بها.');
+        }
+        final Object? decodedArgs;
+        try {
+          decodedArgs = jsonDecode(function['arguments'] as String);
+        } on FormatException {
+          throw const AiAssistantException('وسائط البحث التي أنشأها النموذج غير صالحة.');
+        }
+        if (decodedArgs is! Map ||
+            decodedArgs['query'] is! String ||
+            (decodedArgs['limit'] != null && decodedArgs['limit'] is! int)) {
+          throw const AiAssistantException('طلب البحث لا يحتوي على عبارة بحث صالحة.');
+        }
+        Object toolResult;
+        try {
+          final results = await _webSearch.search(decodedArgs['query'] as String);
+          final limit = decodedArgs['limit'] as int? ?? 5;
+          final bounded = results.take(limit.clamp(1, 10)).toList();
+          for (final item in bounded) {
+            if (seenSources.add(item.url.toString())) sources.add(item);
+          }
+          toolResult = <String, Object?>{
+            'provider': 'mwmbl',
+            'query': decodedArgs['query'],
+            'results': bounded
+                .map((item) => <String, String>{
+                      'title': item.title,
+                      'url': item.url.toString(),
+                      'snippet': item.snippet,
+                    })
+                .toList(),
+          };
+        } catch (error) {
+          toolResult = <String, String>{'error': error.toString()};
+        }
+        conversation.add({
+          'role': 'tool',
+          'tool_call_id': callId,
+          'content': jsonEncode(toolResult),
+        });
+      }
+    }
+    throw const AiAssistantException('انتهت جولات أدوات المساعد دون إجابة.');
+  }
+}
