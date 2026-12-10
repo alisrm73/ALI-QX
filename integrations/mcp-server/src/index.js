@@ -1,4 +1,4 @@
-import { createDuckDuckGoWebSearchProvider } from "./web-search.js";
+import { createMwmblWebSearchProvider } from "./web-search.js";
 import {
   authorizeProjectRepair,
   createProjectDiagnostic,
@@ -407,7 +407,7 @@ function toolError(error) {
 export function createQXMCPServer({
   providers = [],
   approvalHost = null,
-  webSearchProvider = createDuckDuckGoWebSearchProvider()
+  webSearchProvider = createMwmblWebSearchProvider()
 } = {}) {
   if (!Array.isArray(providers) || providers.length > MAX_PROVIDERS) {
     fail("QX_MCP_PROVIDER_INVALID", "providers must be an array of at most " + MAX_PROVIDERS + " entries");
