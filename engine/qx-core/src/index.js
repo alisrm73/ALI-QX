@@ -126,3 +126,6 @@ export { createWebBuildAdapter } from "./web-build-adapter.js";
 
 export { generateAndroidProject } from "./android-backend.js";
 export { createAndroidBuildAdapter } from "./android-build-adapter.js";
+
+export { createAndroidBuildHost } from "./android-build-host.js";
+export { createAndroidBuildRuntime } from "./android-build-runtime.js";
