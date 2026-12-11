@@ -8,6 +8,8 @@ The mobile request envelope selects this mode with `aiAssistant: true`.
 It is separate from the existing `aiReadOnly: true` connectivity mode and
 never wraps the unrestricted Workspace MCP tool set.
 
+The Termux path configured in QX Studio must point to the current repository copy of `integrations/mcp-server/src/mobile-stdio.js`. A copied older Downloads version will not understand the `aiAssistant` envelope and will not expose the new facade. The app does not silently replace the user's configured path.
+
 The assistant also retains the existing anonymous Mwmbl web-search tool.
 The model endpoint, model name, and optional API key remain user-supplied and
 are stored in Android secure storage. No model vendor, paid endpoint, account,
