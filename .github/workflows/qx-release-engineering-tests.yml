@@ -7,6 +7,7 @@ on:
   push:
     branches:
       - main
+      - feat/geometric-runtime-v2-scope-main
       - feat/phase-9-mcp-deadlines-cancellation
 
 permissions:
