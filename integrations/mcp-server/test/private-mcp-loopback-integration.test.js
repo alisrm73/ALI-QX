@@ -193,7 +193,7 @@ test("OIDC design scope and V2 broker policy must both allow a mapped MCP tool",
       policies: [{
         id: "allow-demo-read",
         effect: "allow",
-        principalId: issuer + "#integration-user",
+        principalId: "integration-user",
         action: "demo:read",
         resource: "connector:demo/lookup",
         expiresAt: (Math.floor(Date.now() / 1000) + 300) * 1000
@@ -242,7 +242,7 @@ test("OIDC design scope and V2 broker policy must both allow a mapped MCP tool",
           qx_language_execute: { connector: "demo", operation: "lookup" }
         },
         resolveIntegrationAuthorizationContext: async identity => ({
-          principalId: identity.actor,
+          principalId: identity.subject === "integration-user" ? "integration-user" : "unmapped-user",
           projectId: "project-1",
           projectDigest: "sha256:revision-1"
         })
