@@ -67,13 +67,20 @@ jobs:
           flutter-version: '3.50.2'
           cache: true
 
-      - name: Prepare Linux QuickJS test host
+      - name: Prepare Linux QuickJS test host without touching Dart sources
         run: |
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install --yes clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
           flutter config --enable-linux-desktop
-          flutter create --platforms=linux --project-name qx_studio .
+          host_dir="$(mktemp -d)"
+          trap 'rm -rf "$host_dir"' EXIT
+          flutter create --platforms=linux --project-name qx_studio --no-pub "$host_dir/qx_studio_host"
+          mkdir -p linux
+          cp -a "$host_dir/qx_studio_host/linux/." linux/
+          test -f linux/CMakeLists.txt
+          test -f linux/runner/main.cc
+          echo "Generated Linux runner files only; application Dart sources and tests were not regenerated."
 
       - name: Resolve, commit, and strictly verify Flutter lockfile
         env:
