@@ -71,6 +71,9 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      - name: Restore Gradle dependency cache
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Set up Flutter 3.50.2
         uses: subosito/flutter-action@v2
         with:
@@ -111,11 +114,11 @@ jobs:
           }
           (
             cd android
-            run_gradle_with_429_retry ./gradlew -I ../tool/qx-gradle-locking.init.gradle qxResolveAndLockAll --write-locks --write-verification-metadata sha256 --no-configuration-cache
+            run_gradle_with_429_retry ./gradlew -I ../tool/qx-gradle-locking.init.gradle qxResolveAndLockAll --write-locks --write-verification-metadata sha256 --no-configuration-cache --max-workers=2 --no-parallel
           )
           (
             cd android
-            run_gradle_with_429_retry env QX_GRADLE_LOCK_STRICT=true ./gradlew qxVerifyAllLocks --no-configuration-cache
+            run_gradle_with_429_retry env QX_GRADLE_LOCK_STRICT=true ./gradlew qxVerifyAllLocks --no-configuration-cache --max-workers=2 --no-parallel
           )
           test -s android/gradle/verification-metadata.xml
           python3 tool/verify_gradle_verification_metadata.py android/gradle/verification-metadata.xml
