@@ -1,0 +1,81 @@
+name: ALI-QX - Android Backend Compile Validation
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "engine/qx-core/src/android-backend.js"
+      - "engine/qx-core/src/android-build-adapter.js"
+      - "engine/qx-core/src/android-build-host.js"
+      - "engine/qx-core/src/android-build-runtime.js"
+      - "engine/qx-core/src/project-source-generator.js"
+      - "engine/qx-core/src/web-backend.js"
+      - "engine/qx-core/test/android-*.test.js"
+      - "engine/qx-core/scripts/android-backend-compile-smoke.mjs"
+      - ".github/workflows/ali-qx-android-backend-compile.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "engine/qx-core/src/android-backend.js"
+      - "engine/qx-core/src/android-build-adapter.js"
+      - "engine/qx-core/src/android-build-host.js"
+      - "engine/qx-core/src/android-build-runtime.js"
+      - "engine/qx-core/src/project-source-generator.js"
+      - "engine/qx-core/src/web-backend.js"
+      - "engine/qx-core/test/android-*.test.js"
+      - "engine/qx-core/scripts/android-backend-compile-smoke.mjs"
+      - ".github/workflows/ali-qx-android-backend-compile.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ali-qx-android-backend-compile-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  generated-project-compile:
+    name: Compile generated Android project without packaging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle 9.9.2
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.9.2"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+
+      - name: Install Android SDK packages
+        run: |
+          set -euo pipefail
+          sdkmanager --install "platforms;android-37.1" "build-tools;36.0.0"
+          sdkmanager --list_installed
+
+      - name: Run Android backend unit and lifecycle tests
+        run: |
+          node --test \
+            engine/qx-core/test/android-backend.test.js \
+            engine/qx-core/test/android-build-adapter.integration.test.js \
+            engine/qx-core/test/android-build-host.test.js
+
+      - name: Compile the real generated Android project (no APK/AAB)
+        run: node engine/qx-core/scripts/android-backend-compile-smoke.mjs
