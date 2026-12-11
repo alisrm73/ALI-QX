@@ -138,10 +138,15 @@ export function createIntegrationBroker({
       if (!slotReleased) { slotReleased = true; activeRequests--; }
     };
     try {
-      const invocation = Promise.resolve().then(() => operation.invoke(Object.freeze({
-        connector: connectorId, connectorVersion: connector.version, operation: operationId,
-        payload, signal: controller.signal
-      })));
+      const invocation = Promise.resolve().then(() => {
+        if (controller.signal.aborted) {
+          throw new QXIntegrationError("QX_INTEGRATION_CANCELLED", "Integration request was cancelled before adapter invocation");
+        }
+        return operation.invoke(Object.freeze({
+          connector: connectorId, connectorVersion: connector.version, operation: operationId,
+          payload, signal: controller.signal
+        }));
+      });
       // Keep timed-out, non-cooperative adapters counted until they actually settle.
       invocation.then(releaseSlot, releaseSlot);
       if (controller.signal.aborted) {
