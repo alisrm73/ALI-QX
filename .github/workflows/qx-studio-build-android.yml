@@ -22,6 +22,12 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Prepare embedded QX Core module graph
+        run: |
+          node ../../engine/qx-core/scripts/prepare-mobile-runtime.mjs
+          test -s assets/qx_core_mobile_modules.json
+          test -s assets/qx_runtime_conformance.json
+
       - name: Test MCP server
         run: npm test
         working-directory: integrations/mcp-server
@@ -32,17 +38,17 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Flutter
+      - name: Set up pinned Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: '3.50.2'
           cache: true
 
       - name: Prepare Android platform and verify configuration
         run: bash tool/prepare_android_colab.sh
 
-      - name: Resolve packages
-        run: flutter pub get
+      - name: Resolve packages from the committed lockfile
+        run: flutter pub get --enforce-lockfile
 
       - name: Analyze
         run: flutter analyze --no-fatal-infos
