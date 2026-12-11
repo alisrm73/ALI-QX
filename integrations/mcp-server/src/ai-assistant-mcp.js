@@ -69,7 +69,8 @@ export function isSensitiveWorkspacePath(value) {
       /^\.(?:npmrc|pypirc|netrc|git-credentials)$/.test(basename) ||
       /^(?:id_rsa|id_ed25519|authorized_keys|known_hosts)$/.test(basename) ||
       /^(?:credentials|service-account)(?:[-_.].*)?\.json$/.test(basename) ||
-      /^(?:key|keystore|signing)[-_].*\.properties$/.test(basename) ||
+      /^(?:key|keystore|signing)(?:[-_].*)?\.properties$/.test(basename) ||
+      /^gradle\.properties$/.test(basename) ||
       /\.(?:pem|key|p12|pfx|jks|keystore|p8|p7b|p7c|der)$/i.test(basename) ||
       /(?:^|[-_.])(?:secret|token|password|credential|private[-_]key)(?:[-_.]|$)/i.test(basename)) {
     return true;
@@ -77,7 +78,7 @@ export function isSensitiveWorkspacePath(value) {
   return false;
 }
 
-function filterSensitiveWorkspaceEntries(result) {
+export function filterSensitiveWorkspaceEntries(result) {
   if (!result || result.isError === true ||
       !result.structuredContent || !Array.isArray(result.structuredContent.entries)) {
     return result;
