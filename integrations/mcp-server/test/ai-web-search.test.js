@@ -121,3 +121,23 @@ test("search enforces configuration bounds", () => {
     code: "QX_WEB_SEARCH_CONFIG_INVALID"
   });
 });
+
+test("search maps its request timeout to a stable error", async () => {
+  const search = createSearch((_url, { signal }) => new Promise((_resolve, reject) => {
+    signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+  }), { timeoutMs: 1000 });
+  await assert.rejects(search.search("timeout"), {
+    code: "QX_WEB_SEARCH_TIMEOUT"
+  });
+});
+
+test("search rejects responses larger than one mebibyte", async () => {
+  const search = createSearch(async () => ({
+    ok: true,
+    status: 200,
+    async text() { return "x".repeat(1024 * 1024 + 1); }
+  }));
+  await assert.rejects(search.search("large response"), {
+    code: "QX_WEB_SEARCH_RESPONSE_TOO_LARGE"
+  });
+});
