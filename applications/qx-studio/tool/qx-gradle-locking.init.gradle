@@ -1,5 +1,14 @@
-// Enables and materializes Gradle dependency locks for every project in the
-// generated Flutter Android build. Invoked explicitly with --write-locks.
+// Enables and materializes Gradle dependency locks for the generated Flutter Android build.
+// Invoked explicitly with --write-locks.
+//
+// AGP's Android test compile configurations can expose multiple artifact variants
+// when resolved directly outside their normal task graph. They are not required
+// for the production dependency lock/SBOM pass and are intentionally excluded.
+def isQxLockResolvable = { configuration ->
+    configuration.canBeResolved &&
+        !configuration.name.toLowerCase().contains("androidtest")
+}
+
 def strictLocking = gradle.startParameter.projectProperties.get("qxLockStrict") == "true"
 
 gradle.beforeProject { project ->
@@ -14,7 +23,7 @@ gradle.beforeProject { project ->
 
     project.tasks.register("qxResolveAndLockAll") {
         group = "verification"
-        description = "Resolve every resolvable project configuration so Gradle can write dependency lock state."
+        description = "Resolve production and non-Android-test configurations so Gradle can write dependency lock state."
         doFirst {
             if (!gradle.startParameter.writeDependencyLocks) {
                 throw new GradleException("Run qxResolveAndLockAll with --write-locks.")
@@ -22,13 +31,13 @@ gradle.beforeProject { project ->
         }
         doLast {
             project.buildscript.configurations.findAll { configuration ->
-                configuration.canBeResolved
+                isQxLockResolvable(configuration)
             }.each { configuration ->
                 project.logger.lifecycle("Resolving locked buildscript configuration ${project.path}:${configuration.name}")
                 configuration.resolve()
             }
             project.configurations.findAll { configuration ->
-                configuration.canBeResolved
+                isQxLockResolvable(configuration)
             }.each { configuration ->
                 project.logger.lifecycle("Resolving locked configuration ${project.path}:${configuration.name}")
                 configuration.resolve()
