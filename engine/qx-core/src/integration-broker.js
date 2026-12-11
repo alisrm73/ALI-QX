@@ -86,6 +86,12 @@ export function createIntegrationBroker({
     if (typeof connectorId !== "string" || !IDENTIFIER.test(connectorId) ||
         typeof operationId !== "string" || !IDENTIFIER.test(operationId))
       throw new QXIntegrationError("QX_INTEGRATION_INVALID_TARGET", "Invalid connector or operation identifier");
+    if (requestSignal !== undefined &&
+        (!requestSignal || typeof requestSignal.aborted !== "boolean" ||
+         typeof requestSignal.addEventListener !== "function" ||
+         typeof requestSignal.removeEventListener !== "function")) {
+      throw new QXIntegrationError("QX_INTEGRATION_INVALID_REQUEST", "Integration cancellation signal is invalid");
+    }
     const connector = registry.get(connectorId);
     const operation = connector?.operations.get(operationId);
     if (!connector || !operation)
@@ -149,9 +155,6 @@ export function createIntegrationBroker({
       });
       // Keep timed-out, non-cooperative adapters counted until they actually settle.
       invocation.then(releaseSlot, releaseSlot);
-      if (controller.signal.aborted) {
-        throw new QXIntegrationError("QX_INTEGRATION_CANCELLED", "Integration request was cancelled");
-      }
       const deadline = new Promise((_, reject) => {
         timeout = setTimeout(() => {
           controller.abort();
