@@ -445,7 +445,7 @@ class AiAssistantService {
         } else if (mcpToolsByName.containsKey(toolName) &&
             _mcpToolCall != null) {
           try {
-            toolResult = await _mcpToolCall!(
+            toolResult = await _mcpToolCall(
               toolName,
               Map<String, Object?>.from(decodedArgs),
             ) ?? <String, Object?>{'result': null};
