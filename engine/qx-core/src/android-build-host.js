@@ -148,6 +148,38 @@ async function isExecutable(filePath) {
   }
 }
 
+function createGradleEnvironment(env) {
+  const result = { ...env };
+  if (typeof result.LD_PRELOAD === "string") {
+    const remaining = result.LD_PRELOAD.split(path.delimiter).filter(
+      entry => path.basename(entry) !== "libtermux-exec-ld-preload.so"
+    );
+    if (remaining.length) result.LD_PRELOAD = remaining.join(path.delimiter);
+    else delete result.LD_PRELOAD;
+  }
+  return result;
+}
+
+async function configureAapt2Override(projectDirectory, env) {
+  const executable = env.QX_ANDROID_AAPT2;
+  if (executable === undefined || executable === "") return null;
+  if (typeof executable !== "string" || !path.isAbsolute(executable) ||
+      /[\\r\\n]/.test(executable) || !(await isExecutable(executable))) {
+    fail("QX_ANDROID_AAPT2_OVERRIDE_INVALID",
+      "QX_ANDROID_AAPT2 must point to an absolute executable file");
+  }
+
+  const propertiesPath = path.join(projectDirectory, "gradle.properties");
+  const properties = await fs.readFile(propertiesPath, "utf8");
+  const escaped = executable.replace(/([\\\\:=#! ])/g, "\\\\$1");
+  const setting = "android.aapt2FromMavenOverride=" + escaped;
+  const updated = /^android\\.aapt2FromMavenOverride=.*$/m.test(properties)
+    ? properties.replace(/^android\\.aapt2FromMavenOverride=.*$/m, setting)
+    : properties.trimEnd() + "\\n" + setting + "\\n";
+  await fs.writeFile(propertiesPath, updated, "utf8");
+  return executable;
+}
+
 async function hasCachedWrapperDistribution(version, env) {
   const gradleHome = env.GRADLE_USER_HOME ||
     path.join(os.homedir(), ".gradle");
@@ -361,13 +393,15 @@ export function createAndroidBuildHost({
     }
 
     const metadataVersion = "9.9.2";
+    const aapt2Override = await configureAapt2Override(projectDirectory, env);
+    const gradleEnv = createGradleEnvironment(env);
     const selected = await resolveGradle(
       projectDirectory, metadataVersion, { platform, env, gradleExecutable }
     );
     const versionResult = await runProcess(
       spawnProcess, selected.command, ["--version"], {
         cwd: projectDirectory,
-        env,
+        env: gradleEnv,
         timeoutMs,
         signal
       }
@@ -385,7 +419,7 @@ export function createAndroidBuildHost({
       spawnProcess,
       selected.command,
       expectedArgs,
-      { cwd: projectDirectory, env, timeoutMs, signal }
+      { cwd: projectDirectory, env: gradleEnv, timeoutMs, signal }
     );
 
     const apkPath = path.join(projectDirectory, APK_RELATIVE_PATH);
@@ -423,6 +457,7 @@ export function createAndroidBuildHost({
       javaMajor,
       gradleSource: selected.source,
       gradlePluginVersion: versionMatch[1],
+      aapt2Override,
       buildOutput: buildResult.stdout.slice(-16000)
     });
   }
