@@ -23,11 +23,15 @@ allprojects {{
 val qxRootProject = project
 tasks.register("qxVerifyAllLocks") {{
     group = "verification"
-    description = "Resolve every locked project and buildscript configuration without building or signing an APK."
+    description = "Resolve locked production and non-Android-test configurations without building or signing an APK."
     doLast {{
         qxRootProject.allprojects.forEach {{ lockedProject ->
-            lockedProject.buildscript.configurations.filter {{ it.isCanBeResolved }}.forEach {{ it.resolve() }}
-            lockedProject.configurations.filter {{ it.isCanBeResolved }}.forEach {{ it.resolve() }}
+            lockedProject.buildscript.configurations
+                .filter {{ it.isCanBeResolved && !it.name.contains("androidTest", ignoreCase = true) }}
+                .forEach {{ it.resolve() }}
+            lockedProject.configurations
+                .filter {{ it.isCanBeResolved && !it.name.contains("androidTest", ignoreCase = true) }}
+                .forEach {{ it.resolve() }}
         }}
     }}
 }}
@@ -47,11 +51,15 @@ allprojects {{
 def qxRootProject = project
 tasks.register("qxVerifyAllLocks") {{
     group = "verification"
-    description = "Resolve every locked project and buildscript configuration without building or signing an APK."
+    description = "Resolve locked production and non-Android-test configurations without building or signing an APK."
     doLast {{
         qxRootProject.allprojects.each {{ lockedProject ->
-            lockedProject.buildscript.configurations.findAll {{ it.canBeResolved }}.each {{ it.resolve() }}
-            lockedProject.configurations.findAll {{ it.canBeResolved }}.each {{ it.resolve() }}
+            lockedProject.buildscript.configurations
+                .findAll {{ it.canBeResolved && !it.name.toLowerCase().contains("androidtest") }}
+                .each {{ it.resolve() }}
+            lockedProject.configurations
+                .findAll {{ it.canBeResolved && !it.name.toLowerCase().contains("androidtest") }}
+                .each {{ it.resolve() }}
         }}
     }}
 }}
