@@ -62,7 +62,10 @@ async function ensurePrivateDirectory(directory) {
   return absolute;
 }
 
-export async function startPrivateMcpHttpServer({ env = process.env } = {}) {
+export async function startPrivateMcpHttpServer({
+  env = process.env, integrationBroker = null, integrationToolBindings = {},
+  resolveIntegrationAuthorizationContext = null
+} = {}) {
   const resourceUrl = requiredEnv(env, "QX_MCP_RESOURCE_URL");
   const authorizationServerUrl = requiredEnv(env, "QX_MCP_AUTHORIZATION_SERVER_URL");
   const issuer = requiredEnv(env, "QX_MCP_OIDC_ISSUER");
@@ -114,7 +117,10 @@ export async function startPrivateMcpHttpServer({ env = process.env } = {}) {
 
     const core = createQXMCPServer({
       providers: [provider],
-      ...(approvalHost ? { approvalHost } : {})
+      ...(approvalHost ? { approvalHost } : {}),
+      integrationBroker,
+      integrationToolBindings,
+      resolveIntegrationAuthorizationContext
     });
     const mcpServer = workspaceBridge
       ? withQXWorkspaceTools(core, { endpoint: bridgeUrl, token: bridgeToken })
