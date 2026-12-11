@@ -172,3 +172,54 @@ requirement complete or silently change the approved architecture. Closing
 it requires either adding a reproducible, integrity-verified wrapper to
 generated projects or obtaining an explicit owner decision to retain the
 trusted-host system-Gradle model.
+
+
+## Local Termux verification — 2026-12-12
+
+The owner ran the focused host test suite and the real smoke integration script
+on the Android/Termux environment after updating the repository to the merged
+Termux runtime fix.
+
+### Focused host tests
+
+Command:
+
+```bash
+node --test engine/qx-core/test/android-build-host.test.js
+```
+
+Result: **8 tests passed, 0 failed, 0 skipped**.
+
+### Real local Android build
+
+Command:
+
+```bash
+ANDROID_HOME="$HOME/android-sdk" ANDROID_SDK_ROOT="$HOME/android-sdk" node engine/qx-core/scripts/android-build-host-smoke.mjs
+```
+
+The smoke script returned `status: completed` and completed all five lifecycle
+phases: `compile`, `build`, `run`, `package`, and `version`.
+
+| Field | Verified result |
+| --- | --- |
+| Java major version | 21 |
+| Gradle version | 9.9.2 |
+| Gradle source | `system-gradle` |
+| APK size | 1,371,364 bytes |
+| APK SHA-256 | `d3d11e873069a312c9b20d5e4d6b7dd4866995f2272302b9300158aff1cf3f3d` |
+| APK path | `$HOME/ALI-QX-Android-Builds/android-sha256:6b00eb098-468bc03c-e86b-4f58-a1fb-e25b5f5f8062/app/build/outputs/apk/debug/app-debug.apk` |
+
+The successful command did not set `QX_ANDROID_AAPT2`; therefore this run
+verified the pinned Android Gradle Plugin AAPT2 path with the Gradle-only
+Termux preload isolation, not the optional local AAPT2 override.
+
+### Acceptance boundary
+
+- **Verified on the owner's Termux device:** all eight focused host tests and
+  a real local Gradle Debug APK build through the complete five-phase smoke
+  lifecycle, including APK existence, non-zero size, and SHA-256 reporting.
+- **Not performed or claimed:** APK installation, launch on the device,
+  release signing, AAB generation, or publication.
+- The APK is a local Debug smoke artifact under
+  `$HOME/ALI-QX-Android-Builds`; it is not a release deliverable.
