@@ -44,6 +44,33 @@
         "ok": false,
         "phase": "parser"
       }
+    },
+    {
+      "id": "loop-break-and-continue",
+      "source": "DATA.CREATE(loopCount, 0)\nDATA.CREATE(repeatCount, 0)\n⟳(loopCount < 4) {\n  DATA.SET(loopCount, loopCount + 1)\n  ⤵()\n  DATA.SET(loopCount, 99)\n}\n⟲(3) {\n  DATA.SET(repeatCount, repeatCount + 1)\n  ⤴()\n  DATA.SET(repeatCount, 99)\n}",
+      "expected": {
+        "ok": true,
+        "phase": "executed",
+        "globals": { "loopCount": 4, "repeatCount": 1 }
+      }
+    },
+    {
+      "id": "repeat-count-snapshot",
+      "source": "DATA.CREATE(count, 3)\nDATA.CREATE(iterations, 0)\n⟲(count) {\n  DATA.SET(count, 0)\n  DATA.SET(iterations, iterations + 1)\n}",
+      "expected": {
+        "ok": true,
+        "phase": "executed",
+        "globals": { "count": 0, "iterations": 3 }
+      }
+    },
+    {
+      "id": "typed-geometric-function-call",
+      "source": "⌮(sum, {left: \"NUM\", right: \"NUM\"}, \"NUM\") {\n  ⤷(left + right)\n}\n◉(total, ⌘(sum, 19, 23))",
+      "expected": {
+        "ok": true,
+        "phase": "executed",
+        "globals": { "total": 42 }
+      }
     }
   ]
 }
