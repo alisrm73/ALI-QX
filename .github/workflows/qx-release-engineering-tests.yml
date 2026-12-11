@@ -85,13 +85,36 @@ jobs:
       - name: Generate and strictly verify Gradle locks without building or signing
         run: |
           set -euo pipefail
+          run_gradle_with_429_retry() {
+            local attempt=1 max_attempts=4 delay=20 log status
+            while (( attempt <= max_attempts )); do
+              log="$(mktemp)"
+              if "$@" >"$log" 2>&1; then
+                cat "$log"
+                rm -f "$log"
+                return 0
+              else
+                status=$?
+              fi
+              cat "$log"
+              if ! grep -Eq 'status code 429|HTTP 429|Too Many Requests' "$log" || (( attempt == max_attempts )); then
+                rm -f "$log"
+                return "$status"
+              fi
+              rm -f "$log"
+              echo "Maven Central rate limit (HTTP 429); retrying Gradle resolution in ${delay}s (attempt ${attempt}/${max_attempts})."
+              sleep "$delay"
+              delay=$((delay * 2))
+              attempt=$((attempt + 1))
+            done
+          }
           (
             cd android
-            ./gradlew -I ../tool/qx-gradle-locking.init.gradle qxResolveAndLockAll --write-locks --write-verification-metadata sha256 --no-configuration-cache
+            run_gradle_with_429_retry ./gradlew -I ../tool/qx-gradle-locking.init.gradle qxResolveAndLockAll --write-locks --write-verification-metadata sha256 --no-configuration-cache
           )
           (
             cd android
-            QX_GRADLE_LOCK_STRICT=true ./gradlew qxVerifyAllLocks --no-configuration-cache
+            run_gradle_with_429_retry env QX_GRADLE_LOCK_STRICT=true ./gradlew qxVerifyAllLocks --no-configuration-cache
           )
           test -s android/gradle/verification-metadata.xml
           python3 tool/verify_gradle_verification_metadata.py android/gradle/verification-metadata.xml
