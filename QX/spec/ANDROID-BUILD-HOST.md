@@ -124,3 +124,36 @@ This is owner-reported physical-device evidence, not an automated device-lab tes
 - **Verified:** CI toolchain setup, host tests, real Gradle Debug build, APK artifact production, and owner-reported installation/launch with the three-instruction verification screen.
 - **Not claimed:** release signing, production/release APK, Play Store publication, network integrations, or full product acceptance.
 - The artifact is a **Debug APK**. Release signing and distribution remain separate, gated work.
+
+
+## Generated Android project compile-only validation
+
+The workflow `.github/workflows/ali-qx-android-backend-compile.yml` validates
+changes to the generated Android backend without producing an APK or AAB. It:
+
+1. Runs the focused Android backend, lifecycle-adapter, and build-host tests.
+2. Creates an approved demonstration project through the real QX source
+   generator, QIR compiler, Web asset generator, and Android project generator.
+3. Writes the generated Android project through the production build host.
+4. Runs the real Gradle task `:app:compileDebugKotlin` with Java 21 and
+   Gradle 9.9.2.
+5. Fails if an APK output directory is produced.
+
+This is a compile/integration gate, not device-runtime verification, APK
+packaging, signing, or release acceptance.
+
+## Open alignment item: generated Gradle Wrapper
+
+The master integrated plan section 3.2 says generated Android projects include
+a Gradle Wrapper. The current `generateAndroidProject` output does not contain
+the wrapper scripts, wrapper JAR, or wrapper properties. The production host
+can use a valid cached wrapper when one exists, but otherwise deliberately
+uses the pinned system Gradle 9.9.2 and does not download or install tools.
+
+Therefore, the current generated-project path has a documented plan gap:
+**the pinned system-Gradle path is verified, but the generated-project
+Gradle-Wrapper requirement is not yet implemented.** Do not mark this
+requirement complete or silently change the approved architecture. Closing
+it requires either adding a reproducible, integrity-verified wrapper to
+generated projects or obtaining an explicit owner decision to retain the
+trusted-host system-Gradle model.
