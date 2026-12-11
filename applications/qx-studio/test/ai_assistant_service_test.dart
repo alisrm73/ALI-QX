@@ -189,15 +189,6 @@ void main() {
       client.close();
     }
   });
-}
-
-
-QxNetworkStreamResponse _streamResponse(Object payload) => QxNetworkStreamResponse(
-  statusCode: 200,
-  headers: const {'content-type': ['application/json']},
-  body: Stream<List<int>>.value(utf8.encode(jsonEncode(payload))),
-);
-
 test('assistant advertises only allowlisted MCP tools and dispatches a draft call', () async {
   final client = QxNetworkClient();
   final requests = <Map<String, Object?>>[];
@@ -329,3 +320,11 @@ test('assistant refuses a model tool call that was not advertised', () async {
     client.close();
   }
 });
+}
+
+QxNetworkStreamResponse _streamResponse(Object payload) => QxNetworkStreamResponse(
+  statusCode: 200,
+  headers: const {'content-type': ['application/json']},
+  body: Stream<List<int>>.value(utf8.encode(jsonEncode(payload))),
+);
+
