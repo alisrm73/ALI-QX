@@ -17,7 +17,12 @@ async function fixture(t, options = {}) {
   const apkBytes = Buffer.from("ALI-QX real APK bytes for host hash verification");
   const calls = [];
   const spawnProcess = (command, args, spawnOptions) => {
-    calls.push({ command, args: [...args], shell: spawnOptions.shell });
+    calls.push({
+      command,
+      args: [...args],
+      shell: spawnOptions.shell,
+      env: { ...spawnOptions.env }
+    });
     const child = new EventEmitter();
     child.stdout = new PassThrough();
     child.stderr = new PassThrough();
@@ -179,6 +184,72 @@ test("Android build host refuses to build an APK that was not produced", async t
       gradleArgs: ["--no-daemon", "--stacktrace", "assembleDebug"]
     }),
     error => error.code === "QX_ANDROID_APK_MISSING"
+  );
+});
+
+
+test("Android build host uses a configured local AAPT2 and removes only Termux preload from Gradle", async t => {
+  const termuxPreload = "/data/data/com.termux/files/usr/lib/libtermux-exec-ld-preload.so";
+  const otherPreload = "/tmp/libcustom-preload.so";
+  const state = await fixture(t, {
+    hostOptions: {
+      env: {
+        ...process.env,
+        PREFIX: "/data/data/com.termux/files/usr",
+        LD_PRELOAD: termuxPreload + path.delimiter + otherPreload,
+        QX_ANDROID_AAPT2: process.execPath
+      }
+    }
+  });
+  const written = await state.host.writeProject({
+    projectDigest: state.projectDigest,
+    androidProject: state.androidProject
+  });
+
+  const result = await state.host.buildApk({
+    projectDirectory: written.projectDirectory,
+    projectDigest: state.projectDigest,
+    gradleArgs: ["--no-daemon", "--stacktrace", "assembleDebug"]
+  });
+
+  const properties = await fs.readFile(
+    path.join(written.projectDirectory, "gradle.properties"), "utf8"
+  );
+  assert.match(properties, new RegExp(
+    "android\\.aapt2FromMavenOverride=" + process.execPath.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\test("Android build host does not accept a project directory it did not create", async t => {")
+  ));
+  assert.equal(result.aapt2Override, process.execPath);
+
+  const javaCall = state.calls.find(call => call.args[0] === "-version");
+  const gradleCalls = state.calls.filter(call =>
+    call.args[0] === "--version" || call.args.includes("assembleDebug")
+  );
+  assert.ok(javaCall.env.LD_PRELOAD.includes("libtermux-exec-ld-preload.so"));
+  assert.ok(gradleCalls.length >= 2);
+  for (const call of gradleCalls) {
+    assert.ok(!call.env.LD_PRELOAD.includes("libtermux-exec-ld-preload.so"));
+    assert.ok(call.env.LD_PRELOAD.includes(otherPreload));
+  }
+});
+
+test("Android build host rejects a configured AAPT2 path that is not executable", async t => {
+  const state = await fixture(t, {
+    hostOptions: {
+      env: { ...process.env, QX_ANDROID_AAPT2: path.join(os.tmpdir(), "missing-aapt2") }
+    }
+  });
+  const written = await state.host.writeProject({
+    projectDigest: state.projectDigest,
+    androidProject: state.androidProject
+  });
+
+  await assert.rejects(
+    state.host.buildApk({
+      projectDirectory: written.projectDirectory,
+      projectDigest: state.projectDigest,
+      gradleArgs: ["--no-daemon", "--stacktrace", "assembleDebug"]
+    }),
+    error => error.code === "QX_ANDROID_AAPT2_OVERRIDE_INVALID"
   );
 });
 
