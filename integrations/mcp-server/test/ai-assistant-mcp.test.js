@@ -75,3 +75,27 @@ test("draft creation is a pure operation and returns an unpersisted draft", asyn
   assert.equal(result.structuredContent.status, "draft");
   assert.equal(result.structuredContent.projectId, "assistant-draft");
 });
+
+test("assistant facade exposes only read-only Workspace tools when a validated bridge is configured", () => {
+  const server = createAIAssistantMCPServer({
+    workspaceConfig: {
+      endpoint: "http://127.0.0.1:43127",
+      token: "a".repeat(48)
+    }
+  });
+  const names = server.listTools().map(tool => tool.name);
+  assert.ok(names.includes("qx_workspace_project_list"));
+  assert.ok(names.includes("qx_workspace_entries"));
+  assert.ok(names.includes("qx_workspace_read"));
+  assert.ok(names.includes("qx_workspace_analyze"));
+  for (const forbidden of [
+    "qx_workspace_write",
+    "qx_workspace_delete",
+    "qx_workspace_create",
+    "qx_project_approve",
+    "qx_repair_execute",
+    "shell_exec"
+  ]) {
+    assert.equal(names.includes(forbidden), false);
+  }
+});
