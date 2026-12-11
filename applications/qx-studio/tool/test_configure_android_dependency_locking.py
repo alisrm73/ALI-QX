@@ -20,6 +20,8 @@ class AndroidDependencyLockingTests(unittest.TestCase):
                 self.assertIn("androidtest", updated.lower())
                 self.assertIn("unittest", updated.lower())
                 self.assertIn("lockedProject.configurations", updated)
+                self.assertIn("resolutionResult.allComponents", updated)
+                self.assertNotIn("it.resolve()", updated)
                 self.assertFalse(configure(path))
                 self.assertEqual(updated, path.read_text(encoding="utf-8"))
 
