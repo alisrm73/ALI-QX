@@ -65,12 +65,12 @@ export function isSensitiveWorkspacePath(value) {
   ]);
   if (lower.some(segment => blockedSegments.has(segment))) return true;
   const basename = lower.at(-1);
-  if (/^\\.env(?:\\..*)?$/.test(basename) ||
-      /^\\.(?:npmrc|pypirc|netrc|git-credentials)$/.test(basename) ||
+  if (/^\.env(?:\..*)?$/.test(basename) ||
+      /^\.(?:npmrc|pypirc|netrc|git-credentials)$/.test(basename) ||
       /^(?:id_rsa|id_ed25519|authorized_keys|known_hosts)$/.test(basename) ||
-      /^(?:credentials|service-account)(?:[-_.].*)?\\.json$/.test(basename) ||
-      /^(?:key|keystore|signing)[-_].*\\.properties$/.test(basename) ||
-      /\\.(?:pem|key|p12|pfx|jks|keystore|p8|p7b|p7c|der)$/i.test(basename) ||
+      /^(?:credentials|service-account)(?:[-_.].*)?\.json$/.test(basename) ||
+      /^(?:key|keystore|signing)[-_].*\.properties$/.test(basename) ||
+      /\.(?:pem|key|p12|pfx|jks|keystore|p8|p7b|p7c|der)$/i.test(basename) ||
       /(?:^|[-_.])(?:secret|token|password|credential|private[-_]key)(?:[-_.]|$)/i.test(basename)) {
     return true;
   }
