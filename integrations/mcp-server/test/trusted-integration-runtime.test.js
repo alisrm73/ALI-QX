@@ -46,7 +46,7 @@ test("constructs a project-scoped V2 runtime from host-authenticated inputs", as
     now: () => 1_900_000_000_000,
     resolveTrustedAuthorizationContext: async input => {
       assert.equal(input.subject, "subject-1");
-      assert.equal(input.identityStatus, undefined);
+      assert.equal(input.identityStatus, "verified_human");
       return {
         principalId: "user-1",
         projectId: "project-1",
