@@ -7,7 +7,10 @@
   "engines": {
     "node": ">=22"
   },
-  "exports": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./trusted-integration-runtime": "./src/trusted-integration-runtime.js"
+  },
   "scripts": {
     "start": "node src/stdio.js",
     "audit:verify": "node scripts/verify-audit-log.mjs",
