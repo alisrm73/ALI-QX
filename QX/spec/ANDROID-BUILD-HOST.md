@@ -66,7 +66,7 @@ test-only and is not evidence of an actual Android build.
 From the repository root, run:
 
 ```bash
-node engine/qx-core/scripts/android-build-host-smoke.mjs
+QX_ANDROID_AAPT2="$PREFIX/bin/aapt2" node engine/qx-core/scripts/android-build-host-smoke.mjs
 ```
 
 This creates a small approved demonstration project, runs the complete
