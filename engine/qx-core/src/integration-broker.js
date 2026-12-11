@@ -82,10 +82,16 @@ export function createIntegrationBroker({
   }
   let activeRequests = 0;
 
-  async function request(connectorId, operationId, payloadJson) {
+  async function request(connectorId, operationId, payloadJson, { authorizationContext, signal: requestSignal } = {}) {
     if (typeof connectorId !== "string" || !IDENTIFIER.test(connectorId) ||
         typeof operationId !== "string" || !IDENTIFIER.test(operationId))
       throw new QXIntegrationError("QX_INTEGRATION_INVALID_TARGET", "Invalid connector or operation identifier");
+    if (requestSignal !== undefined &&
+        (!requestSignal || typeof requestSignal.aborted !== "boolean" ||
+         typeof requestSignal.addEventListener !== "function" ||
+         typeof requestSignal.removeEventListener !== "function")) {
+      throw new QXIntegrationError("QX_INTEGRATION_INVALID_REQUEST", "Integration cancellation signal is invalid");
+    }
     const connector = registry.get(connectorId);
     const operation = connector?.operations.get(operationId);
     if (!connector || !operation)
@@ -96,7 +102,7 @@ export function createIntegrationBroker({
         context = await resolveAuthorizationContext(Object.freeze({
           connector: connectorId, connectorVersion: connector.version, operation: operationId,
           permissions: Object.freeze([...operation.permissions])
-        }));
+        }), authorizationContext);
         const resource = "connector:" + connectorId + "/" + operationId;
         for (const action of operation.permissions) {
           const decision = policyEvaluator.evaluate({ ...context, action, resource });
@@ -113,6 +119,9 @@ export function createIntegrationBroker({
       if (!grant || operation.permissions.some(permission => !grant.has(permission)))
         throw new QXIntegrationError("QX_INTEGRATION_PERMISSION_DENIED", "Required connector permission was not granted");
     }
+    if (requestSignal?.aborted) {
+      throw new QXIntegrationError("QX_INTEGRATION_CANCELLED", "Integration request was cancelled before adapter invocation");
+    }
     const payload = parseJson(payloadJson, limits.maxRequestBytes, "QX_INTEGRATION_INVALID_REQUEST", "Integration request");
     if (activeRequests >= limits.maxConcurrentRequests)
       throw new QXIntegrationError("QX_INTEGRATION_BUSY", "Integration request capacity is exhausted");
@@ -120,15 +129,30 @@ export function createIntegrationBroker({
     activeRequests++;
     const controller = new AbortController();
     let timeout;
+    let rejectCancellation;
     let slotReleased = false;
+    const cancellation = new Promise((_, reject) => { rejectCancellation = reject; });
+    const onAbort = () => {
+      if (!controller.signal.aborted) controller.abort();
+      rejectCancellation(new QXIntegrationError("QX_INTEGRATION_CANCELLED", "Integration request was cancelled"));
+    };
+    if (requestSignal) {
+      requestSignal.addEventListener("abort", onAbort, { once: true });
+      if (requestSignal.aborted) onAbort();
+    }
     const releaseSlot = () => {
       if (!slotReleased) { slotReleased = true; activeRequests--; }
     };
     try {
-      const invocation = Promise.resolve().then(() => operation.invoke(Object.freeze({
-        connector: connectorId, connectorVersion: connector.version, operation: operationId,
-        payload, signal: controller.signal
-      })));
+      const invocation = Promise.resolve().then(() => {
+        if (controller.signal.aborted) {
+          throw new QXIntegrationError("QX_INTEGRATION_CANCELLED", "Integration request was cancelled before adapter invocation");
+        }
+        return operation.invoke(Object.freeze({
+          connector: connectorId, connectorVersion: connector.version, operation: operationId,
+          payload, signal: controller.signal
+        }));
+      });
       // Keep timed-out, non-cooperative adapters counted until they actually settle.
       invocation.then(releaseSlot, releaseSlot);
       const deadline = new Promise((_, reject) => {
@@ -137,7 +161,7 @@ export function createIntegrationBroker({
           reject(new QXIntegrationError("QX_INTEGRATION_TIMEOUT", "Connector operation exceeded its time limit"));
         }, limits.timeoutMs);
       });
-      const response = await Promise.race([invocation, deadline]);
+      const response = await Promise.race([invocation, deadline, cancellation]);
       if (typeof response !== "string" || encoder.encode(response).byteLength > limits.maxResponseBytes)
         throw new QXIntegrationError("QX_INTEGRATION_INVALID_RESPONSE", "Connector response must be bounded JSON text");
       try { JSON.parse(response); }
@@ -148,7 +172,12 @@ export function createIntegrationBroker({
       throw new QXIntegrationError("QX_INTEGRATION_ADAPTER_FAILED", "Connector operation failed");
     } finally {
       if (timeout) clearTimeout(timeout);
+      requestSignal?.removeEventListener("abort", onAbort);
     }
   }
-  return Object.freeze({ request, get activeRequests() { return activeRequests; } });
+  return Object.freeze({
+    request,
+    authorizationMode: usePolicyEvaluator ? "v2" : "v1",
+    get activeRequests() { return activeRequests; }
+  });
 }

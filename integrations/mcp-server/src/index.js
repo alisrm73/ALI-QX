@@ -399,7 +399,10 @@ function toolError(error) {
   };
 }
 
-export function createQXMCPServer({ providers = [], approvalHost = null } = {}) {
+export function createQXMCPServer({
+  providers = [], approvalHost = null, integrationBroker = null,
+  integrationToolBindings = {}, resolveIntegrationAuthorizationContext = null
+} = {}) {
   if (!Array.isArray(providers) || providers.length > MAX_PROVIDERS) {
     fail("QX_MCP_PROVIDER_INVALID", "providers must be an array of at most " + MAX_PROVIDERS + " entries");
   }
@@ -409,6 +412,32 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
   }
   if (approvalHost !== null && typeof approvalHost !== "function") {
     fail("QX_MCP_APPROVAL_HOST_INVALID", "approvalHost must be a trusted host callback");
+  }
+  if (!isPlainObject(integrationToolBindings)) {
+    fail("QX_MCP_INTEGRATION_CONFIG_INVALID", "integrationToolBindings must be an object keyed by MCP tool name");
+  }
+  const integrationBindings = new Map();
+  const knownToolNames = new Set(TOOL_DEFINITIONS.map(tool => tool.name));
+  for (const [toolName, binding] of Object.entries(integrationToolBindings)) {
+    if (!knownToolNames.has(toolName) || !isPlainObject(binding) ||
+        typeof binding.connector !== "string" || !/^[a-z][a-z0-9-]{0,63}$/.test(binding.connector) ||
+        typeof binding.operation !== "string" || !/^[a-z][a-z0-9-]{0,63}$/.test(binding.operation)) {
+      fail("QX_MCP_INTEGRATION_CONFIG_INVALID", "Each integration binding must map a registered MCP tool to a valid connector operation");
+    }
+    integrationBindings.set(toolName, Object.freeze({
+      connector: binding.connector, operation: binding.operation
+    }));
+  }
+  if (integrationBindings.size > 0 &&
+      (!integrationBroker || typeof integrationBroker.request !== "function" ||
+       integrationBroker.authorizationMode !== "v2" ||
+       typeof resolveIntegrationAuthorizationContext !== "function")) {
+    fail("QX_MCP_INTEGRATION_CONFIG_INVALID",
+      "MCP integration bindings require a V2 Integration Broker and a trusted host authorization-context resolver");
+  }
+  if (integrationBindings.size === 0 && resolveIntegrationAuthorizationContext !== null &&
+      typeof resolveIntegrationAuthorizationContext !== "function") {
+    fail("QX_MCP_INTEGRATION_CONFIG_INVALID", "resolveIntegrationAuthorizationContext must be a function");
   }
 
   const providerMap = new Map(normalized.map(provider => [provider.id, provider]));
@@ -432,10 +461,46 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
     return Object.freeze({ provider, context });
   }
 
-  async function callTool(name, args = {}, { signal } = {}) {
+  async function callTool(name, args = {}, { signal, principal } = {}) {
     if (!isPlainObject(args)) fail("QX_MCP_INPUT_INVALID", "Tool arguments must be a JSON object");
     safeJsonSize(args);
     throwIfAborted(signal);
+
+    const integrationBinding = integrationBindings.get(name);
+    if (integrationBinding) {
+      if (!principal || principal.identityStatus !== "verified_human" ||
+          typeof principal.actor !== "string" || typeof principal.subject !== "string") {
+        fail("QX_MCP_HUMAN_IDENTITY_REQUIRED", "A verified human identity is required for broker-backed MCP tools");
+      }
+      const authorizationContext = await resolveIntegrationAuthorizationContext(Object.freeze({
+        issuer: principal.issuer,
+        subject: principal.subject,
+        actor: principal.actor,
+        scopes: Object.freeze([...(principal.scopes ?? [])]),
+        authenticationMethods: Object.freeze([...(principal.authenticationMethods ?? [])]),
+        toolName: name,
+        connector: integrationBinding.connector,
+        operation: integrationBinding.operation
+      }));
+      throwIfAborted(signal);
+      if (!isPlainObject(authorizationContext)) {
+        fail("QX_MCP_INTEGRATION_CONTEXT_UNAVAILABLE",
+          "The trusted host could not resolve the integration authorization context");
+      }
+      const brokerResponse = await integrationBroker.request(
+        integrationBinding.connector,
+        integrationBinding.operation,
+        JSON.stringify(args),
+        {
+          authorizationContext: Object.freeze({ ...authorizationContext }),
+          signal
+        }
+      );
+      let brokerValue;
+      try { brokerValue = JSON.parse(brokerResponse); }
+      catch { fail("QX_MCP_INTEGRATION_RESPONSE_INVALID", "Integration Broker returned invalid JSON"); }
+      return result(brokerValue);
+    }
 
     if (name === "qx_language_execute") {
       if (typeof args.source !== "string" || args.source.trim().length === 0 || args.source.length > 100000) {

@@ -237,3 +237,15 @@ test("V2 mode requires both evaluator and host context resolver", () => {
     resolveAuthorizationContext() {}
   }), /requires a V2 policyEvaluator/);
 });
+
+
+test("propagates host cancellation and never invokes an adapter after cancellation", async () => {
+  let invoked = false;
+  const controller = new AbortController();
+  const broker = createIntegrationBroker({ connectors: connector(async () => { invoked = true; return '{\"ok\":true}'; }), grants: grant });
+  controller.abort();
+  await assert.rejects(broker.request("demo", "lookup", "{}", { signal: controller.signal }),
+    error => error.code === "QX_INTEGRATION_CANCELLED");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(invoked, false);
+});

@@ -13,6 +13,7 @@ import {
 
 import { createDurableAuditSink, verifyDurableAuditLog } from "../src/audit-store.js";
 import { createQXMCPServer } from "../src/index.js";
+import { createIntegrationBroker, createPolicyEvaluator } from "../../../engine/qx-core/src/index.js";
 import { createOidcAccessTokenVerifier } from "../src/oauth-resource-server.js";
 import { createQXStreamableHttpServer } from "../src/streamable-http-server.js";
 import { buildPrivateHttpTunnelEnvironment } from "../scripts/private-http-tunnel-client.mjs";
@@ -29,9 +30,9 @@ publicJwk.alg = "RS256";
 publicJwk.use = "sig";
 const keySet = createLocalJWKSet({ keys: [publicJwk] });
 
-async function makeHumanToken() {
+async function makeHumanToken({ scope = "qx:read" } = {}) {
   return new SignJWT({
-    scope: "qx:read",
+    scope,
     actor_type: "human",
     auth_time: now,
     amr: ["fido"]
@@ -180,5 +181,121 @@ test("verified read-only identity is denied design execution before MCP dispatch
     await http.close();
     await audit.close();
     await rm(home, { recursive: true, force: true });
+  }
+});
+
+
+test("OIDC design scope and V2 broker policy must both allow a mapped MCP tool", async t => {
+  const cases = [
+    { name: "broker denial", policies: [], expectedInvocations: 0, expectedError: true },
+    {
+      name: "broker allow",
+      policies: [{
+        id: "allow-demo-read",
+        effect: "allow",
+        principalId: "integration-user",
+        action: "demo:read",
+        resource: "connector:demo/lookup",
+        expiresAt: (Math.floor(Date.now() / 1000) + 300) * 1000
+      }],
+      expectedInvocations: 1,
+      expectedError: false
+    }
+  ];
+
+  for (const scenario of cases) {
+    await t.test(scenario.name, async () => {
+      const home = await mkdtemp(join(tmpdir(), "qx-private-mcp-broker-"));
+      const audit = await createDurableAuditSink({ homeDirectory: home });
+      let invocations = 0;
+      const policyEvaluator = createPolicyEvaluator({
+        manifest: {
+          schemaVersion: "1.0.0",
+          projectId: "project-1",
+          projectDigest: "sha256:revision-1",
+          policies: scenario.policies
+        }
+      });
+      const integrationBroker = createIntegrationBroker({
+        connectors: {
+          demo: {
+            id: "demo",
+            version: "1.0.0",
+            operations: {
+              lookup: {
+                permissions: ["demo:read"],
+                invoke: async ({ payload }) => {
+                  invocations++;
+                  return JSON.stringify({ brokerHandled: true, sourceLength: payload.source.length });
+                }
+              }
+            }
+          }
+        },
+        policyEvaluator,
+        resolveAuthorizationContext: async (_metadata, context) => context
+      });
+      const server = createQXMCPServer({
+        providers: [],
+        integrationBroker,
+        integrationToolBindings: {
+          qx_language_execute: { connector: "demo", operation: "lookup" }
+        },
+        resolveIntegrationAuthorizationContext: async identity => ({
+          principalId: identity.subject === "integration-user" ? "integration-user" : "unmapped-user",
+          projectId: "project-1",
+          projectDigest: "sha256:revision-1"
+        })
+      });
+      const http = createQXStreamableHttpServer({
+        server,
+        oidcVerifier: createOidcAccessTokenVerifier({ issuer, audience, keySet }),
+        resourceUrl: audience,
+        authorizationServerUrl: issuer,
+        auditSink: audit,
+        requireAudit: true,
+        allowedTools: ["qx_language_execute"],
+        host: "127.0.0.1",
+        port: 0
+      });
+
+      try {
+        await http.listen();
+        const token = await makeHumanToken({ scope: "qx:design" });
+        const response = await fetch("http://127.0.0.1:" + http.address.port + "/mcp", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            accept: "application/json, text/event-stream",
+            "mcp-protocol-version": "2026-07-28",
+            authorization: "Bearer " + token
+          },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 3,
+            method: "tools/call",
+            params: {
+              name: "qx_language_execute",
+              arguments: { source: "LET value = 1;" },
+              _meta: {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientCapabilities": {}
+              }
+            }
+          })
+        });
+        assert.equal(response.status, 200);
+        const rpc = await response.json();
+        assert.equal(rpc.result.isError, scenario.expectedError);
+        if (!scenario.expectedError) {
+          assert.deepEqual(rpc.result.structuredContent, { brokerHandled: true, sourceLength: 14 });
+        }
+        assert.equal(invocations, scenario.expectedInvocations);
+      } finally {
+        await http.close();
+        await audit.close();
+        await rm(home, { recursive: true, force: true });
+      }
+    });
   }
 });
