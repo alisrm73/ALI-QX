@@ -61,7 +61,7 @@ test("unadvertised project approval and execution calls are denied before core d
   for (const name of ["qx_project_approve", "qx_repair_execute", "qx_smart_test", "shell_exec"]) {
     const result = await server.callTool(name, {});
     assert.equal(result.isError, true);
-  assert.match(result.content[0].text, /lib\/main\.dart/);
+    assert.match(result.content[0].text, /QX_AI_MCP_TOOL_NOT_ALLOWED/);
   }
 });
 
@@ -172,7 +172,7 @@ test("assistant refuses secret-path reads and repairs before dispatch or approva
   });
   for (const result of [read, preview, execute]) {
     assert.equal(result.isError, true);
-  assert.match(result.content[0].text, /lib\/main\.dart/);
+    assert.match(result.content[0].text, /QX_AI_MCP_SENSITIVE_PATH_BLOCKED/);
   }
   assert.equal(approvals, 0);
 });
