@@ -85,7 +85,6 @@ test("registry rejects duplicate adapters and providers without run()", () => {
   const adapter = { id: "custom", name: "Custom", create: () => ({ run: async () => ({}) }) };
   registry.register(adapter);
   assert.throws(() => registry.register(adapter), { code: "QX_AI_ADAPTER_DUPLICATE" });
-  assert.throws(() => createAIProviderRegistry({ adapters: [{ id: "broken", create: () => ({}) }] }), {
-    code: "QX_AI_ADAPTER_INVALID"
-  });
+  const brokenRegistry = createAIProviderRegistry({ adapters: [{ id: "broken", create: () => ({}) }] });
+  assert.throws(() => brokenRegistry.create("broken"), { code: "QX_AI_ADAPTER_INVALID" });
 });
