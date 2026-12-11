@@ -12,7 +12,8 @@
     "./ai-provider": "./src/ai-provider.js",
     "./ai-provider-registry": "./src/ai-provider-registry.js",
     "./ai-web-search": "./src/ai-web-search.js",
-    "./ai-readonly-mcp": "./src/ai-readonly-mcp.js"
+    "./ai-readonly-mcp": "./src/ai-readonly-mcp.js",
+    "./ai-assistant-mcp": "./src/ai-assistant-mcp.js"
   },
   "scripts": {
     "start": "node src/stdio.js",
