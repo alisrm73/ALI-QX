@@ -10,7 +10,8 @@
     "./trusted-integration-runtime": "./src/trusted-integration-runtime.js",
     "./trusted-mcp-server": "./src/trusted-mcp-server.js",
     "./ai-provider": "./src/ai-provider.js",
-    "./ai-provider-registry": "./src/ai-provider-registry.js"
+    "./ai-provider-registry": "./src/ai-provider-registry.js",
+    "./ai-web-search": "./src/ai-web-search.js"
   },
   "scripts": {
     "start": "node src/stdio.js",
