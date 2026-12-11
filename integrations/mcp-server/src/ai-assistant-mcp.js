@@ -44,6 +44,62 @@ function deniedTool(name) {
   };
 }
 
+function toolError(code, message) {
+  return {
+    content: [{ type: "text", text: JSON.stringify({ code, message }) }],
+    isError: true
+  };
+}
+
+export function isSensitiveWorkspacePath(value) {
+  if (typeof value !== "string" || value.length === 0 || value.length > 1024 ||
+      value !== value.trim()) return true;
+  const normalized = value.replaceAll("\\\\", "/");
+  if (normalized.startsWith("/") || /^[A-Za-z]:/.test(normalized)) return true;
+  const segments = normalized.split("/");
+  if (segments.some(segment => !segment || segment === "." || segment === "..")) return true;
+  const lower = segments.map(segment => segment.toLowerCase());
+  const blockedSegments = new Set([
+    ".git", ".qx-workspace", ".ssh", ".aws", ".azure", ".kube", ".docker",
+    "secrets", "secret", "credentials", "credential"
+  ]);
+  if (lower.some(segment => blockedSegments.has(segment))) return true;
+  const basename = lower.at(-1);
+  if (/^\\.env(?:\\..*)?$/.test(basename) ||
+      /^\\.(?:npmrc|pypirc|netrc|git-credentials)$/.test(basename) ||
+      /^(?:id_rsa|id_ed25519|authorized_keys|known_hosts)$/.test(basename) ||
+      /^(?:credentials|service-account)(?:[-_.].*)?\\.json$/.test(basename) ||
+      /^(?:key|keystore|signing)[-_].*\\.properties$/.test(basename) ||
+      /\\.(?:pem|key|p12|pfx|jks|keystore|p8|p7b|p7c|der)$/i.test(basename) ||
+      /(?:^|[-_.])(?:secret|token|password|credential|private[-_]key)(?:[-_.]|$)/i.test(basename)) {
+    return true;
+  }
+  return false;
+}
+
+function filterSensitiveWorkspaceEntries(result) {
+  if (!result || result.isError === true ||
+      !result.structuredContent || !Array.isArray(result.structuredContent.entries)) {
+    return result;
+  }
+  const structuredContent = {
+    ...result.structuredContent,
+    entries: result.structuredContent.entries.filter(entry =>
+      !isSensitiveWorkspacePath(entry?.path ?? entry?.relativePath))
+  };
+  return {
+    ...result,
+    structuredContent,
+    content: [{ type: "text", text: JSON.stringify(structuredContent) }]
+  };
+}
+
+function rejectSensitiveChanges(name, args) {
+  if (!Array.isArray(args?.changes)) return false;
+  const pathField = name === "qx_repair_propose" ? "filePath" : "relativePath";
+  return args.changes.some(change => isSensitiveWorkspacePath(change?.[pathField]));
+}
+
 /**
  * Narrow AI tool facade. It exposes project read/validation and draft/repair
  * preparation tools and optional read-only Workspace tools. Repair execution
@@ -97,7 +153,17 @@ export function createAIAssistantMCPServer({
       if (typeof name !== "string" || !allowed.has(name)) {
         return deniedTool(name);
       }
-      return scoped.callTool(name, args, options);
+      if ((name === "qx_workspace_read" && isSensitiveWorkspacePath(args?.path)) ||
+          rejectSensitiveChanges(name, args)) {
+        return toolError(
+          "QX_AI_MCP_SENSITIVE_PATH_BLOCKED",
+          "The AI assistant cannot read or modify credential, secret, key, or internal metadata paths"
+        );
+      }
+      const result = await scoped.callTool(name, args, options);
+      return name === "qx_workspace_entries"
+        ? filterSensitiveWorkspaceEntries(result)
+        : result;
     }
   });
 }
