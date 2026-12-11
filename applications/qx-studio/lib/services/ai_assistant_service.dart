@@ -455,10 +455,16 @@ class AiAssistantService {
         } else {
           throw const AiAssistantException('طلب النموذج أداة QX غير معلنة أو غير مسموح بها.');
         }
+        var encodedToolResult = jsonEncode(toolResult);
+        if (utf8.encode(encodedToolResult).length > 256 * 1024) {
+          encodedToolResult = jsonEncode(<String, String>{
+            'error': 'QX_AI_TOOL_RESULT_TOO_LARGE: tool output exceeded the 256 KiB assistant context limit; request a smaller or more focused result.',
+          });
+        }
         conversation.add({
           'role': 'tool',
           'tool_call_id': callId,
-          'content': jsonEncode(toolResult),
+          'content': encodedToolResult,
         });
       }
     }
