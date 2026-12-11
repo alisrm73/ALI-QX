@@ -129,3 +129,5 @@ export { createAndroidBuildAdapter } from "./android-build-adapter.js";
 
 export { createAndroidBuildHost } from "./android-build-host.js";
 export { createAndroidBuildRuntime } from "./android-build-runtime.js";
+
+export { createPolicyEvaluator } from "./policy-evaluator.js";
