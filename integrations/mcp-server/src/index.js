@@ -491,7 +491,10 @@ export function createQXMCPServer({
         integrationBinding.connector,
         integrationBinding.operation,
         JSON.stringify(args),
-        { authorizationContext: Object.freeze({ ...authorizationContext }) }
+        {
+          authorizationContext: Object.freeze({ ...authorizationContext }),
+          signal
+        }
       );
       let brokerValue;
       try { brokerValue = JSON.parse(brokerResponse); }
