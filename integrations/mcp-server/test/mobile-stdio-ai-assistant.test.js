@@ -1,0 +1,46 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+test("mobile STDIO aiAssistant envelope selects only the assistant MCP facade", async () => {
+  const home = await mkdtemp(join(tmpdir(), "ali-qx-ai-assistant-"));
+  try {
+    const script = fileURLToPath(new URL("../src/mobile-stdio.js", import.meta.url));
+    const request = {
+      jsonrpc: "2.0",
+      id: "assistant-tools",
+      method: "tools/list",
+      params: {
+        _meta: {
+          "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+          "io.modelcontextprotocol/clientCapabilities": {}
+        }
+      }
+    };
+    const result = spawnSync(process.execPath, [script], {
+      input: JSON.stringify({ aiAssistant: true }) + "\n" +
+        JSON.stringify(request) + "\n",
+      encoding: "utf8",
+      env: { ...process.env, HOME: home },
+      timeout: 10000
+    });
+    assert.equal(result.error, undefined, result.error?.message);
+    assert.equal(result.status, 0, result.stderr);
+    const response = JSON.parse(result.stdout.trim().split("\n").at(-1));
+    const names = response.result.tools.map(tool => tool.name);
+    assert.equal(response.result._meta["io.modelcontextprotocol/serverInfo"].name,
+      "ali-qx-ai-assistant-mcp");
+    assert.ok(names.includes("qx_project_draft_create"));
+    assert.ok(names.includes("qx_repair_preview"));
+    assert.equal(names.includes("qx_repair_execute"), false);
+    assert.equal(names.includes("qx_project_approve"), false);
+    assert.equal(names.includes("qx_smart_test"), false);
+    assert.equal(names.includes("qx_language_execute"), false);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
