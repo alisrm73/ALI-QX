@@ -1,4 +1,4 @@
-const IDENTIFIER = /^[a-z][a-z0-9._:-]{0,127}$/;
+const IDENTIFIER = /^[a-z][a-z0-9._:/-]{0,255}$/;
 const MAX_FIELD_LENGTH = 256;
 const POLICY_KEYS = ["id", "effect", "principalId", "action", "resource", "expiresAt"];
 
