@@ -27,12 +27,21 @@ The fixed allowlist contains:
 - `qx_repair_propose` — creates a review-only proposal.
 - `qx_repair_preview` — returns exact proposed changes and digest; it does not write.
 
+When the validated QX Studio Workspace bridge is active, the assistant also receives only these four read-only workspace tools:
+
+- `qx_workspace_project_list`
+- `qx_workspace_entries`
+- `qx_workspace_read`
+- `qx_workspace_analyze`
+
+These tools cannot create, replace, rename, or delete workspace files.
+
 `qx_repair_execute` is added to the advertised list only when both of these
 conditions hold:
 
-1. The Termux provider has the `workspace.write` capability through the
-   authenticated QX Studio loopback Workspace bridge.
-2. A trusted Android approval callback is available.
+1. A validated authenticated QX Studio loopback Workspace bridge is configured.
+2. The Termux provider has the `workspace.write` capability through that bridge.
+3. A trusted Android approval callback is available.
 
 The facade does not expose `qx_project_approve`, `qx_smart_test`,
 `qx_language_execute`, general `qx_workspace_*` tools, shell commands,
