@@ -240,7 +240,7 @@ class TermuxMcpBridge {
       'workspaceBridge': workspaceBridgeConfig,
       if (aiReadOnly) 'aiReadOnly': true,
       if (aiAssistant) 'aiAssistant': true,
-    })}\\n$requestJson\\n';
+    })}\n$requestJson\n';
     final result = await _channel.invokeMapMethod<String, dynamic>(
       'sendMcpRequest',
       <String, Object?>{
