@@ -55,7 +55,10 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
   void _handleMessageScroll() {
     if (!_messageScrollController.hasClients) return;
     final position = _messageScrollController.position;
-    _followNewMessages = position.maxScrollExtent - position.pixels < 140;
+    final shouldFollow = position.maxScrollExtent - position.pixels < 140;
+    if (shouldFollow != _followNewMessages && mounted) {
+      setState(() => _followNewMessages = shouldFollow);
+    }
   }
 
   void _scrollToLatest({bool force = false}) {
