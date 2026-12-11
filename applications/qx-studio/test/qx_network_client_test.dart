@@ -72,10 +72,22 @@ void main() {
     );
     expect(response.statusCode, HttpStatus.ok);
     await firstChunkSent.future;
-    final iterator = response.body.transform(utf8.decoder).listen((_) {});
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    final firstChunkReceived = Completer<void>();
+    final streamDone = Completer<void>();
+    final chunks = <String>[];
+    response.body.transform(utf8.decoder).listen(
+      (chunk) {
+        chunks.add(chunk);
+        if (!firstChunkReceived.isCompleted) firstChunkReceived.complete();
+      },
+      onError: streamDone.completeError,
+      onDone: streamDone.complete,
+    );
+    await firstChunkReceived.future.timeout(const Duration(seconds: 2));
+    expect(chunks.join(), contains('data: first'));
     releaseResponse.complete();
-    await iterator.asFuture<void>();
+    await streamDone.future;
+    expect(chunks.join(), contains('data: second'));
   });
 
   test('does not follow redirects automatically', () async {
