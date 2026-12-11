@@ -23,7 +23,7 @@ allprojects {{
 val qxRootProject = project
 tasks.register("qxVerifyAllLocks") {{
     group = "verification"
-    description = "Resolve locked production and non-test configurations without building or signing an APK."
+    description = "Resolve locked dependency graphs without selecting Android artifact variants or building an APK."
     doLast {{
         qxRootProject.allprojects.forEach {{ lockedProject ->
             lockedProject.buildscript.configurations
@@ -33,7 +33,7 @@ tasks.register("qxVerifyAllLocks") {{
                         !configurationName.contains("androidtest") &&
                         !configurationName.contains("unittest")
                 }}
-                .forEach {{ it.resolve() }}
+                .forEach {{ it.incoming.resolutionResult.allComponents }}
             lockedProject.configurations
                 .filter {{
                     val configurationName = it.name.lowercase()
