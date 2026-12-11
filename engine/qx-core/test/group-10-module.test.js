@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analyze, parse } from "../src/index.js";
+import { analyze, lowerToQIR, parse, runQIR, validateQIR } from "../src/index.js";
 import { adaptGeometricAst } from "../src/geometric-ast-adapter.js";
 
 test("adapts MODULE without changing the parser AST", () => {
@@ -47,4 +47,16 @@ test("rejects MODULE declarations nested inside a function", () => {
     "}"
   ].join("\n")));
   assert.ok(result.diagnostics.some(item => item.code === "QX3183"));
+});
+
+test("lowers MODULE declarations as compile-time metadata, not runtime statements", () => {
+  const ast = parse("⌬(Billing)\\nDATA.CREATE(total, 42)");
+  const semantic = analyze(ast);
+  assert.equal(semantic.valid, true, JSON.stringify(semantic.diagnostics));
+  assert.equal(semantic.module_metadata.name, "Billing");
+
+  const qir = lowerToQIR(ast, semantic);
+  assert.deepEqual(validateQIR(qir), []);
+  const execution = runQIR(qir);
+  assert.deepEqual(execution.globals, { total: 42 });
 });
