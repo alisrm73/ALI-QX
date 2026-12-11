@@ -102,7 +102,7 @@ Flutter job log على هذا SHA يثبت 97 Flutter tests passed، كما يت
 | Workflow | Run | النتيجة |
 |---|---:|---|
 | QX phase 3 QIR validation | [48766741646](https://github.com/alisrm73/ALI-QX/actions/runs/48766741646) | success |
-| QX phase 4 VM validation | [48766741634](https://github.com/alisrm73/ALI-QX/actions/runs/48766741634) | success داخل job منفصل؛ انظر ملاحظة run |
+| QX phase 4 VM validation | [48766741726](https://github.com/alisrm73/ALI-QX/actions/runs/48766741726) | success |
 | QX phase 5 browser validation | [48766741677](https://github.com/alisrm73/ALI-QX/actions/runs/48766741677) | success |
 | QX Studio - Flutter checks | [48766741647](https://github.com/alisrm73/ALI-QX/actions/runs/48766741647) | success |
 | QX Release Engineering - Helper Tests | [48766741634](https://github.com/alisrm73/ALI-QX/actions/runs/48766741634) | workflow غير ناجح ككل بسبب Android lock smoke |
