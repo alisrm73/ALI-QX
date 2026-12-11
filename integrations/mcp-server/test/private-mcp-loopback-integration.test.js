@@ -121,3 +121,64 @@ test("private tunnel loopback contract reaches the OIDC-protected MCP tool and r
     await rm(home, { recursive: true, force: true });
   }
 });
+
+
+test("verified read-only identity is denied design execution before MCP dispatch and the denial is audited", async () => {
+  const home = await mkdtemp(join(tmpdir(), "qx-private-mcp-denial-"));
+  const audit = await createDurableAuditSink({ homeDirectory: home });
+  const server = createQXMCPServer({ providers: [] });
+  const http = createQXStreamableHttpServer({
+    server,
+    oidcVerifier: createOidcAccessTokenVerifier({ issuer, audience, keySet }),
+    resourceUrl: audience,
+    authorizationServerUrl: issuer,
+    auditSink: audit,
+    requireAudit: true,
+    allowedTools: ["qx_language_execute"],
+    host: "127.0.0.1",
+    port: 0
+  });
+
+  try {
+    await http.listen();
+    const endpoint = "http://127.0.0.1:" + http.address.port + "/mcp";
+    const token = await makeHumanToken();
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        "mcp-protocol-version": "2026-07-28",
+        authorization: "Bearer " + token
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 2,
+        method: "tools/call",
+        params: {
+          name: "qx_language_execute",
+          arguments: { source: "LET value = 1;" },
+          _meta: {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {}
+          }
+        }
+      })
+    });
+
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: "forbidden" });
+    const verification = await verifyDurableAuditLog({ homeDirectory: audit.directory });
+    assert.equal(verification.valid, true);
+    const log = await readFile(audit.logPath, "utf8");
+    assert.match(log, /"phase":"denied"/);
+    assert.match(log, /"outcome":"denied"/);
+    assert.match(log, /identity.integration.test#integration-user/);
+    assert.doesNotMatch(log, /LET value/);
+    assert.doesNotMatch(log, /Bearer /);
+  } finally {
+    await http.close();
+    await audit.close();
+    await rm(home, { recursive: true, force: true });
+  }
+});
