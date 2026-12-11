@@ -77,6 +77,12 @@ test("rejects malformed manifests, policies, and requests", () => {
   assert.throws(() => evaluator([policy({ expiresAt: "later" })]), /positive safe integer/);
   assert.throws(() => evaluator([policy(), policy()]), /Duplicate policy id/);
   assert.throws(() => evaluator([policy()]).evaluate({ ...request(), wildcard: true }), /Invalid QX authorization request/);
+  const accessorRequest = request();
+  Object.defineProperty(accessorRequest, "principalId", { enumerable: true, get: () => "user-1" });
+  assert.throws(() => evaluator([policy()]).evaluate(accessorRequest), /Invalid QX authorization request/);
+  const symbolRequest = request();
+  symbolRequest[Symbol("hidden")] = true;
+  assert.throws(() => evaluator([policy()]).evaluate(symbolRequest), /Invalid QX authorization request/);
   assert.throws(() => evaluator([policy()]).evaluate(request({ principalId: "*" })), /opaque identifier/);
 });
 test("rejects an invalid host clock", () => {
