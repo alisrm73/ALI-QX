@@ -8,7 +8,9 @@
   "exports": {
     ".": "./src/index.js",
     "./trusted-integration-runtime": "./src/trusted-integration-runtime.js",
-    "./trusted-mcp-server": "./src/trusted-mcp-server.js"
+    "./trusted-mcp-server": "./src/trusted-mcp-server.js",
+    "./ai-provider": "./src/ai-provider.js",
+    "./ai-provider-registry": "./src/ai-provider-registry.js"
   },
   "scripts": {
     "start": "node src/stdio.js",
