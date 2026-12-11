@@ -128,6 +128,10 @@ class AiAssistantService {
     'qx_project_review_submit',
     'qx_repair_propose',
     'qx_repair_preview',
+    'qx_workspace_project_list',
+    'qx_workspace_entries',
+    'qx_workspace_read',
+    'qx_workspace_analyze',
     'qx_repair_execute',
   };
 
