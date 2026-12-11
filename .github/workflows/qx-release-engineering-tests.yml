@@ -36,6 +36,8 @@ jobs:
             tool/test_android_release_signing.py \
             tool/test_configure_android_dependency_locking.py \
             tool/test_release_manifest.py \
+            tool/create_android_gradle_sbom.py \
+            tool/test_create_android_gradle_sbom.py \
             tool/verify_android_gradle_sbom.py \
             tool/test_verify_android_gradle_sbom.py \
             tool/collect_android_gradle_locks.py \
@@ -99,14 +101,8 @@ jobs:
           (("${#GRADLE_LOCKS[@]}" > 0))
           printf 'PASS: collected %s Android and Flutter-plugin Gradle lockfiles; strict dependency verification completed (no APK/AAB build or signing).\n' "${#GRADLE_LOCKS[@]}"
 
-      - name: Generate SPDX SBOM from resolved Gradle Maven cache
-        uses: anchore/sbom-action@v0.24.3
-        with:
-          path: /home/runner/.gradle/caches/modules-2/files-2.1
-          format: spdx-json
-          output-file: ${{ runner.temp }}/qx-studio.spdx.json
-          upload-artifact: false
-          upload-release-assets: false
+      - name: Generate SPDX SBOM from verified Gradle dependency locks
+        run: python3 tool/create_android_gradle_sbom.py --android-dir android --output "$RUNNER_TEMP/qx-studio.spdx.json"
 
       - name: Verify Android Gradle SBOM coverage
         run: python3 tool/verify_android_gradle_sbom.py --android-dir android --sbom "$RUNNER_TEMP/qx-studio.spdx.json"
