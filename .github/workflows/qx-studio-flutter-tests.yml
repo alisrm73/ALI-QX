@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feat/phase-9-mcp-oidc-identity-policy
       - feat/qx-workspace-provider
       - feat/qx-mwmbl-web-search
       - feat/qx-web-reader
