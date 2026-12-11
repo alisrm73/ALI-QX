@@ -61,7 +61,7 @@ def main() -> int:
     copied = collect(args.android_dir, args.pub_cache)
     print(f"Mirrored {len(copied)} Gradle lockfiles into {args.android_dir / 'qx-gradle-locks'}.")
     for path in copied:
-        print(path.relative_to(args.android_dir))
+        print(path.relative_to(args.android_dir.resolve()))
     return 0
 
 
