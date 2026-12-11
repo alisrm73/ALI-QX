@@ -11,7 +11,8 @@
     "./trusted-mcp-server": "./src/trusted-mcp-server.js",
     "./ai-provider": "./src/ai-provider.js",
     "./ai-provider-registry": "./src/ai-provider-registry.js",
-    "./ai-web-search": "./src/ai-web-search.js"
+    "./ai-web-search": "./src/ai-web-search.js",
+    "./ai-readonly-mcp": "./src/ai-readonly-mcp.js"
   },
   "scripts": {
     "start": "node src/stdio.js",
