@@ -42,7 +42,7 @@ gradle.beforeProject { project ->
                 isQxLockResolvable(configuration)
             }.each { configuration ->
                 project.logger.lifecycle("Resolving locked configuration ${project.path}:${configuration.name}")
-                configuration.resolve()
+                configuration.incoming.resolutionResult.allComponents
             }
         }
     }
