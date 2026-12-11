@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qx_studio/services/qx_core_local_runtime.dart';
 
@@ -27,7 +29,7 @@ void main() {
   test('embedded engine parses, analyzes, lowers and executes QX source', () async {
     final result = await runtime.execute('DATA.CREATE(total, 2 + 3)');
 
-    expect(result['ok'], isTrue);
+    expect(result['ok'], isTrue, reason: jsonEncode(result));
     expect(result['phase'], 'executed');
     final execution = result['execution'] as Map;
     final globals = execution['globals'] as Map;
@@ -48,7 +50,7 @@ void main() {
     final result = await runtime.execute('DATA.CREATE(value, missingName)');
 
     expect(result['ok'], isFalse);
-    expect(result['phase'], 'semantic');
+    expect(result['phase'], 'semantic', reason: jsonEncode(result));
     expect(result['diagnostics'], isA<List>());
   });
 }
