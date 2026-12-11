@@ -4,6 +4,7 @@ import { Readable } from "node:stream";
 import { chmod, lstat, mkdir } from "node:fs/promises";
 
 import { createQXMCPServer } from "./index.js";
+import { createAIReadOnlyMCPServer } from "./ai-readonly-mcp.js";
 import { createTermuxProjectProvider } from "./termux-provider.js";
 import { createQXWorkspaceBridgeClient, withQXWorkspaceTools } from "./workspace-tools.js";
 import { createQXStdioTransport } from "./stdio-transport.js";
@@ -29,6 +30,7 @@ if (firstLineEnd < 0) {
 const firstLine = input.slice(0, firstLineEnd).trim();
 const remainingInput = input.slice(firstLineEnd + 1);
 let workspaceConfig = null;
+let aiReadOnly = false;
 let mcpInput = remainingInput;
 
 let header;
@@ -38,7 +40,11 @@ try {
   throw new Error("The ALI-QX mobile MCP request envelope is invalid");
 }
 if (header && typeof header === "object" &&
-    Object.hasOwn(header, "workspaceBridge")) {
+    (Object.hasOwn(header, "workspaceBridge") || Object.hasOwn(header, "aiReadOnly"))) {
+  if (Object.hasOwn(header, "aiReadOnly") && typeof header.aiReadOnly !== "boolean") {
+    throw new Error("The ALI-QX AI read-only mode flag must be boolean");
+  }
+  aiReadOnly = header.aiReadOnly === true;
   workspaceConfig = header.workspaceBridge ?? null;
 } else if (header && typeof header === "object" &&
            header.jsonrpc === "2.0" && typeof header.method === "string") {
@@ -70,29 +76,46 @@ let repairWorkspaceBridge = null;
 if (workspaceConfig) {
   try {
     const workspaceBridge = createQXWorkspaceBridgeClient(workspaceConfig);
-    const publicKey = await workspaceBridge.approvalPublicKey();
-    process.env.QX_PROJECT_REPAIR_APPROVAL_PUBLIC_KEY = publicKey;
     repairWorkspaceBridge = workspaceBridge;
-    approvalHost = packet => workspaceBridge.requestApproval({
-      project: packet.project,
-      proposal: packet.proposal,
-      changes: packet.changes,
-      serializedChallenge: packet.serializedChallenge
-    }, { signal: packet.signal });
+    if (!aiReadOnly) {
+      const publicKey = await workspaceBridge.approvalPublicKey();
+      process.env.QX_PROJECT_REPAIR_APPROVAL_PUBLIC_KEY = publicKey;
+      approvalHost = packet => workspaceBridge.requestApproval({
+        project: packet.project,
+        proposal: packet.proposal,
+        changes: packet.changes,
+        serializedChallenge: packet.serializedChallenge
+      }, { signal: packet.signal });
+    }
   } catch {
+    repairWorkspaceBridge = null;
     // Keep repair execution disabled when the Android signer is unavailable.
     delete process.env.QX_PROJECT_REPAIR_APPROVAL_PUBLIC_KEY;
   }
 }
 
-const coreServer = createQXMCPServer({
-  providers: [createTermuxProjectProvider({
-    registryRoot,
-    workspaceBridge: repairWorkspaceBridge
-  })],
-  approvalHost
+const termuxProvider = createTermuxProjectProvider({
+  registryRoot,
+  workspaceBridge: repairWorkspaceBridge
 });
-const server = withQXWorkspaceTools(coreServer, workspaceConfig);
+let server;
+if (aiReadOnly) {
+  // The AI path receives only provider read methods and never constructs the
+  // unrestricted server, approval host, or workspace-tool wrapper.
+  const readOnlyProvider = Object.freeze({
+    ...termuxProvider,
+    capabilities: Object.freeze(
+      termuxProvider.capabilities.filter(capability => capability !== "workspace.write")
+    )
+  });
+  server = createAIReadOnlyMCPServer({ providers: [readOnlyProvider] });
+} else {
+  const coreServer = createQXMCPServer({
+    providers: [termuxProvider],
+    approvalHost
+  });
+  server = withQXWorkspaceTools(coreServer, workspaceConfig);
+}
 
 // Each Android invocation handles one request, so feed only the MCP line to
 // the transport after the envelope has been parsed. Credentials never enter
