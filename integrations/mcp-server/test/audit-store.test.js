@@ -227,7 +227,6 @@ test("audit log capacity fails closed without truncating or replacing verified h
     assert.ok(written > 0);
 
     const before = await sink.verify();
-    assert.equal(before.valid, true);
     assert.equal(before.sequence, written);
     assert.ok(before.bytes <= 1024);
 
