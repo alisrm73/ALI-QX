@@ -7,6 +7,8 @@ const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url))
 const sourceRoot = path.join(repositoryRoot, "engine/qx-core/src");
 const outputDirectory = path.join(repositoryRoot, "applications/qx-studio/assets");
 const outputPath = path.join(outputDirectory, "qx_core_mobile_modules.json");
+const conformanceFixturePath = path.join(repositoryRoot, "engine/qx-core/fixtures/runtime-conformance.json");
+const conformanceAssetPath = path.join(outputDirectory, "qx_runtime_conformance.json");
 
 const moduleFiles = [
   "mobile-entry.js",
@@ -112,4 +114,5 @@ for (const [file, source] of Object.entries(modules)) {
 
 await mkdir(outputDirectory, { recursive: true });
 await writeFile(outputPath, JSON.stringify(modules), "utf8");
+await writeFile(conformanceAssetPath, await readFile(conformanceFixturePath, "utf8"), "utf8");
 process.stdout.write(`Prepared ${Object.keys(modules).length} QX Core modules at ${path.relative(repositoryRoot, outputPath)}\n`);
