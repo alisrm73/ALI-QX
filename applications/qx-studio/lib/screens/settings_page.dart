@@ -256,7 +256,7 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
 
-  Future<TermuxMcpBridge> _createMcpBridge() async {
+  Future<TermuxMcpBridge> _createMcpBridge({bool aiReadOnly = false}) async {
     final workspaceConfig = _workspaceBridge.isRunning
         ? <String, String>{
             'endpoint': _workspaceBridge.endpoint!,
@@ -267,6 +267,7 @@ class _SettingsPageState extends State<SettingsPage> {
       serverScriptPath: _mcpScriptPathController.text.trim(),
       workingDirectory: _mcpWorkingDirectoryController.text.trim(),
       workspaceBridgeConfig: workspaceConfig,
+      aiReadOnly: aiReadOnly,
     );
   }
 
@@ -316,6 +317,42 @@ class _SettingsPageState extends State<SettingsPage> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _mcpMessage = 'تعذّر فحص Termux');
+    } finally {
+      if (mounted) setState(() => _mcpBusy = false);
+    }
+  }
+
+  Future<void> _discoverAiReadOnlyTools() async {
+    if (_mcpScriptPathController.text.trim().isEmpty ||
+        _mcpWorkingDirectoryController.text.trim().isEmpty) {
+      setState(() {
+        _mcpMessage = 'أدخل مسار خادم MCP ومجلده أولاً';
+        _mcpToolsOutput = null;
+      });
+      return;
+    }
+    setState(() {
+      _mcpBusy = true;
+      _mcpMessage = null;
+      _mcpToolsOutput = null;
+    });
+    try {
+      final bridge = await _createMcpBridge(aiReadOnly: true);
+      final result = await bridge.listTools();
+      if (!mounted) return;
+      final output = result.stdout.isNotEmpty ? result.stdout : result.stderr;
+      setState(() {
+        _mcpMessage = result.succeeded
+            ? 'نجح اتصال واجهة MCP المقيدة للقراءة فقط'
+            : 'تعذّر فحص واجهة القراءة فقط؛ التفاصيل أدناه';
+        _mcpToolsOutput = output.isEmpty ? result.errorMessage : output;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _mcpMessage = 'فشل اتصال واجهة MCP المقيدة';
+        _mcpToolsOutput = error.toString();
+      });
     } finally {
       if (mounted) setState(() => _mcpBusy = false);
     }
@@ -531,6 +568,11 @@ class _SettingsPageState extends State<SettingsPage> {
                     onPressed: _mcpBusy ? null : _discoverMcpTools,
                     icon: const Icon(Icons.hub_outlined),
                     label: Text(_mcpBusy ? 'جارٍ الاتصال...' : 'اختبار اتصال MCP وعرض الأدوات'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _mcpBusy ? null : _discoverAiReadOnlyTools,
+                    icon: const Icon(Icons.shield_outlined),
+                    label: const Text('اختبار واجهة AI المقيدة للقراءة فقط'),
                   ),
                   if (_mcpMessage != null) ...[
                     const SizedBox(height: 8),
