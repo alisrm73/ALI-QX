@@ -82,7 +82,7 @@ export function createIntegrationBroker({
   }
   let activeRequests = 0;
 
-  async function request(connectorId, operationId, payloadJson) {
+  async function request(connectorId, operationId, payloadJson, { authorizationContext } = {}) {
     if (typeof connectorId !== "string" || !IDENTIFIER.test(connectorId) ||
         typeof operationId !== "string" || !IDENTIFIER.test(operationId))
       throw new QXIntegrationError("QX_INTEGRATION_INVALID_TARGET", "Invalid connector or operation identifier");
@@ -96,7 +96,7 @@ export function createIntegrationBroker({
         context = await resolveAuthorizationContext(Object.freeze({
           connector: connectorId, connectorVersion: connector.version, operation: operationId,
           permissions: Object.freeze([...operation.permissions])
-        }));
+        }), authorizationContext);
         const resource = "connector:" + connectorId + "/" + operationId;
         for (const action of operation.permissions) {
           const decision = policyEvaluator.evaluate({ ...context, action, resource });
@@ -150,5 +150,9 @@ export function createIntegrationBroker({
       if (timeout) clearTimeout(timeout);
     }
   }
-  return Object.freeze({ request, get activeRequests() { return activeRequests; } });
+  return Object.freeze({
+    request,
+    authorizationMode: usePolicyEvaluator ? "v2" : "v1",
+    get activeRequests() { return activeRequests; }
+  });
 }
