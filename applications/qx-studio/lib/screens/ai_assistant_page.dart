@@ -172,34 +172,45 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
     });
     _scrollToLatest(force: true);
 
+    final history = _messages
+        .map((item) => <String, Object?>{
+              'role': item.role,
+              'content': item.text,
+            })
+        .toList();
+    setState(() {
+      _messages.add(const _AssistantMessage(role: 'assistant', text: ''));
+    });
+    final assistantIndex = _messages.length - 1;
+
     try {
-      final history = _messages
-          .map((item) => <String, Object?>{
-                'role': item.role,
-                'content': item.text,
-              })
-          .toList();
-      final reply = await _assistant.send(
+      await for (final update in _assistant.sendStream(
         settings: settings,
         history: history,
-      );
-      if (!mounted) return;
-      setState(() {
-        _messages.add(_AssistantMessage(
-          role: 'assistant',
-          text: reply.text,
-          sources: reply.sources,
-        ));
-      });
-      _scrollToLatest();
+      )) {
+        if (!mounted) return;
+        setState(() {
+          final current = _messages[assistantIndex];
+          _messages[assistantIndex] = _AssistantMessage(
+            role: 'assistant',
+            text: current.text + update.textDelta,
+            sources: update.sources ?? current.sources,
+          );
+        });
+        if (update.textDelta.isNotEmpty) _scrollToLatest();
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _messages.add(_AssistantMessage(
+        final current = _messages[assistantIndex];
+        _messages[assistantIndex] = _AssistantMessage(
           role: 'assistant',
-          text: 'تعذّر إكمال الطلب: $error',
+          text: current.text.isEmpty
+              ? 'تعذّر إكمال الطلب: $error'
+              : '${current.text}\n\nتعذّر إكمال الرد: $error',
+          sources: current.sources,
           isError: true,
-        ));
+        );
       });
       _scrollToLatest();
     } finally {
@@ -392,21 +403,8 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
           controller: _messageScrollController,
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 20),
-          itemCount: _messages.length + (_busy ? 1 : 0),
+          itemCount: _messages.length,
           itemBuilder: (context, index) {
-            if (_busy && index == _messages.length) {
-              return const Padding(
-                padding: EdgeInsets.all(16),
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                ),
-              );
-            }
             final message = _messages[index];
             final isUser = message.role == 'user';
             return Align(
@@ -427,10 +425,16 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        SelectableText(
-                          message.text,
-                          textAlign: TextAlign.start,
-                        ),
+                        if (message.text.isEmpty && _busy && !isUser)
+                          const Text(
+                            'يكتب الرد…',
+                            style: TextStyle(color: Color(0xFF9DA2B4)),
+                          )
+                        else
+                          SelectableText(
+                            message.text,
+                            textAlign: TextAlign.start,
+                          ),
                         Align(
                           alignment: AlignmentDirectional.centerEnd,
                           child: IconButton(
