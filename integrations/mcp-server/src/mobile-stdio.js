@@ -123,7 +123,8 @@ if (aiReadOnly) {
   // exposed only when the local Workspace signer and write-capable provider exist.
   server = createAIAssistantMCPServer({
     providers: [termuxProvider],
-    approvalHost
+    approvalHost,
+    workspaceConfig: repairWorkspaceBridge ? workspaceConfig : null
   });
 } else {
   const coreServer = createQXMCPServer({
