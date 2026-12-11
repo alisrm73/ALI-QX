@@ -9,7 +9,7 @@ QX Studio runs the approved QX V1 language pipeline inside the Android app proce
 - The app uses the MIT-licensed `flutter_qjs_next` QuickJS runtime through Dart FFI.
 - `engine/qx-core/src/mobile-entry.js` imports the same QX Core modules used by the MCP server: lexer/parser, semantic analyzer, QIR lowerer, VM and default UI lock.
 - `engine/qx-core/scripts/prepare-mobile-runtime.mjs` creates the Flutter asset module map from the authoritative engine source. The workflow runs this generator before Flutter dependency resolution and tests.
-- The mobile host supplies only the two Node built-ins required by this dependency graph: `node:zlib` via Dart gzip decoding, and `node:crypto` via the existing SHA-256 implementation. Unsupported algorithms fail closed.
+- The build-time generator uses Node `node:zlib` to decode the pinned Unicode tables and emits plain JavaScript arrays/maps for QuickJS. The embedded mobile host supplies only `node:crypto` through the existing SHA-256 implementation. Unsupported algorithms fail closed.
 - The embedded execution limits match the MCP language tool: 100,000 source characters, 10,000 VM instructions, 64 call depth, 1,000 list elements and 100,000 string characters.
 
 ## Operating modes
