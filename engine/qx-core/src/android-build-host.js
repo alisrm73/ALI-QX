@@ -164,7 +164,8 @@ async function configureAapt2Override(projectDirectory, env) {
   const executable = env.QX_ANDROID_AAPT2;
   if (executable === undefined || executable === "") return null;
   if (typeof executable !== "string" || !path.isAbsolute(executable) ||
-      /[\\r\\n]/.test(executable) || !(await isExecutable(executable))) {
+      executable.includes("\r") || executable.includes("\n") ||
+      !(await isExecutable(executable))) {
     fail("QX_ANDROID_AAPT2_OVERRIDE_INVALID",
       "QX_ANDROID_AAPT2 must point to an absolute executable file");
   }
