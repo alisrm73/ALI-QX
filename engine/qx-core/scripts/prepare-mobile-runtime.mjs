@@ -7,6 +7,8 @@ const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url))
 const sourceRoot = path.join(repositoryRoot, "engine/qx-core/src");
 const outputDirectory = path.join(repositoryRoot, "applications/qx-studio/assets");
 const outputPath = path.join(outputDirectory, "qx_core_mobile_modules.json");
+const conformanceSourcePath = path.join(repositoryRoot, "engine/qx-core/conformance/runtime-fixtures.json");
+const conformanceOutputPath = path.join(outputDirectory, "qx_core_conformance.json");
 
 const moduleFiles = [
   "mobile-entry.js",
@@ -110,6 +112,17 @@ for (const [file, source] of Object.entries(modules)) {
   }
 }
 
+const conformanceSource = await readFile(conformanceSourcePath, "utf8");
+const conformance = JSON.parse(conformanceSource);
+if (conformance.schema !== "ALI-QX.RUNTIME-CONFORMANCE" ||
+    conformance.version !== 1 || !Array.isArray(conformance.cases) ||
+    conformance.cases.length === 0) {
+  throw new Error("QX runtime conformance fixture document is invalid");
+}
+
 await mkdir(outputDirectory, { recursive: true });
 await writeFile(outputPath, JSON.stringify(modules), "utf8");
-process.stdout.write(`Prepared ${Object.keys(modules).length} QX Core modules at ${path.relative(repositoryRoot, outputPath)}\n`);
+await writeFile(conformanceOutputPath, JSON.stringify(conformance), "utf8");
+process.stdout.write(
+  `Prepared ${Object.keys(modules).length} QX Core modules and ${conformance.cases.length} shared conformance fixtures for QX Studio\n`
+);
