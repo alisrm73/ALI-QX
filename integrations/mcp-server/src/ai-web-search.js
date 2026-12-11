@@ -100,9 +100,14 @@ export function createMwmblWebSearch({
       const remaining = interval - (Date.now() - lastRequestStarted);
       if (lastRequestStarted && remaining > 0) {
         await new Promise((resolve, reject) => {
-          const timer = setTimeout(resolve, remaining);
+          const cleanup = () => signal?.removeEventListener("abort", abort);
+          const timer = setTimeout(() => {
+            cleanup();
+            resolve();
+          }, remaining);
           const abort = () => {
             clearTimeout(timer);
+            cleanup();
             reject(Object.assign(new Error("Web search was cancelled"), {
               code: "QX_WEB_SEARCH_CANCELLED"
             }));
