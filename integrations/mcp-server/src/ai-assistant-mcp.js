@@ -54,7 +54,7 @@ function toolError(code, message) {
 export function isSensitiveWorkspacePath(value) {
   if (typeof value !== "string" || value.length === 0 || value.length > 1024 ||
       value !== value.trim()) return true;
-  const normalized = value.replaceAll("\\\\", "/");
+  const normalized = value.replaceAll("\\", "/");
   if (normalized.startsWith("/") || /^[A-Za-z]:/.test(normalized)) return true;
   const segments = normalized.split("/");
   if (segments.some(segment => !segment || segment === "." || segment === "..")) return true;
