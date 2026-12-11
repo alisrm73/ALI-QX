@@ -51,3 +51,19 @@ The unit tests cover successful V2 construction and invocation, unverified
 identity rejection, stale/wrong project context rejection, and malformed host
 configuration. The existing MCP loopback tests continue to verify the OIDC
 scope gate and broker policy gate independently.
+
+## MCP server composition
+
+Hosts that need complete in-process wiring can use the
+`@ali-qx/mcp-bridge/trusted-mcp-server` export and call
+`createTrustedQXMCPServer`. The host must still supply the authenticated
+project policy manifest, connector registry, trusted identity-to-project
+resolver, and a non-empty explicit MCP tool binding map. Optional environment
+providers and a trusted approval callback remain separately supplied host
+dependencies.
+
+The returned object contains the MCP server and its project-scoped integration
+runtime. This composition does not load configuration from the environment,
+choose an identity or connector provider, open a listener, or start a tunnel.
+It is suitable for deterministic in-process integration tests before any
+deployment-specific host is selected.
