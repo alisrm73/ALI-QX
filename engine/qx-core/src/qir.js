@@ -1235,7 +1235,7 @@ class ModuleLowerer {
   lower() {
     const initializerDescriptor = { id: "fn_0", kind: "module_initializer", name: null, parameters: [], returnType: "NULL", node: this.program };
     const initializerBuilder = new FunctionBuilder(this, initializerDescriptor);
-    const topLevel = this.program.body.filter(node => !["FunctionDeclaration", "OriginDeclaration", "GeometricEventDeclaration", "GeometricTriggerDeclaration"].includes(node.type) && !(node.type === "GeometricStatement" && node.group === "BUILD_RUNTIME"));
+    const topLevel = this.program.body.filter(node => !["FunctionDeclaration", "OriginDeclaration", "ModuleDeclaration", "GeometricEventDeclaration", "GeometricTriggerDeclaration"].includes(node.type) && !(node.type === "GeometricStatement" && node.group === "BUILD_RUNTIME"));
     const initializer = initializerBuilder.finish(topLevel);
     const functions = this.functionDescriptors.map(descriptor => {
       const builder = new FunctionBuilder(this, descriptor);

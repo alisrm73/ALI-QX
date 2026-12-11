@@ -71,6 +71,16 @@
         "phase": "executed",
         "globals": { "total": 42 }
       }
+    },
+    {
+      "id": "advanced-event-integration-and-security-boundaries",
+      "source": "⛓(billingService, billingEndpoint)\n⧉(billingSource, billingTarget)\n⧊(BillingView, billingData)\n⧋(BillingTypes)\n⧌(Invoice)\n⧍(billingApi)\n⛨()\n⛉(user)\n⛊(user, read)\n⛋(user, document)\n⛌(payload)\n⛍(payload)\n⌯(UserCreated, {id: \"NUM\", name: \"TXT\"})\n⌮(handleUser, {id: \"NUM\", name: \"TXT\"}, \"BOOL\") {\n  ⤷(TRUE)\n}\n⌰(UserCreated, handleUser)\n⌮(sum, {left: \"NUM\", right: \"NUM\"}, \"NUM\") {\n  ⤷(left + right)\n}\n◉(total, ⌘(sum, 19, 23))",
+      "expected": {
+        "ok": true,
+        "phase": "executed",
+        "qirVersion": "2.4",
+        "globals": { "total": 42 }
+      }
     }
   ]
 }
