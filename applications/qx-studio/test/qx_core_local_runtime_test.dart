@@ -53,7 +53,7 @@ void main() {
     ) as Map<String, dynamic>;
     expect(fixtureSet['version'], 1);
     final cases = fixtureSet['cases'] as List<dynamic>;
-    expect(cases.length, greaterThanOrEqualTo(8));
+    expect(cases.length, greaterThanOrEqualTo(9));
 
     for (final item in cases) {
       final fixture = item as Map<String, dynamic>;
@@ -69,6 +69,13 @@ void main() {
           expected['globals'],
           reason: fixture['id'] as String,
         );
+        if (expected.containsKey('qirVersion')) {
+          expect(
+            result['qirVersion'],
+            expected['qirVersion'],
+            reason: fixture['id'] as String,
+          );
+        }
         expect(result['writesFiles'], isFalse, reason: fixture['id'] as String);
         expect(
           result['usesExternalProviders'],
