@@ -92,7 +92,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
       final tools = await bridge.listToolDefinitions();
       if (mounted) {
         setState(() {
-          _status = 'اتصال MCP يعمل: اكتُشف undefined أداة QX ضمن الصلاحيات المحددة.';
+          _status = 'اتصال MCP يعمل: اكتُشف ${tools.length} أداة QX ضمن الصلاحيات المحددة.';
           _statusIsError = false;
         });
       }
