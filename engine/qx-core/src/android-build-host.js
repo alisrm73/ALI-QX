@@ -171,10 +171,13 @@ async function configureAapt2Override(projectDirectory, env) {
 
   const propertiesPath = path.join(projectDirectory, "gradle.properties");
   const properties = await fs.readFile(propertiesPath, "utf8");
-  const setting = "android.aapt2FromMavenOverride=" + executable;
-  const updated = /^android\\.aapt2FromMavenOverride=.*$/m.test(properties)
-    ? properties.replace(/^android\\.aapt2FromMavenOverride=.*$/m, setting)
-    : properties.trimEnd() + "\n" + setting + "\n";
+  const key = "android.aapt2FromMavenOverride=";
+  const setting = key + executable;
+  const lines = properties.split(/\r?\n/).filter(
+    line => !line.startsWith(key)
+  );
+  lines.push(setting);
+  const updated = lines.join("\n").replace(/\n+$/, "") + "\n";
   await fs.writeFile(propertiesPath, updated, "utf8");
   return executable;
 }
