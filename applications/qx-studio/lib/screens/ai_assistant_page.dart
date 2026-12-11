@@ -100,7 +100,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
     } catch (error) {
       if (mounted) {
         setState(() {
-          _status = 'تعذّر اتصال مساعد AI بأدوات MCP: $error';
+          _status = 'تعذّر اتصال مساعد AI بأدوات MCP. تحقّق من أن مسار mobile-stdio.js في إعدادات Termux يشير إلى نسخة main المحدثة داخل Termux، وليس نسخة Downloads قديمة. التفاصيل: $error';
           _statusIsError = true;
         });
       }
