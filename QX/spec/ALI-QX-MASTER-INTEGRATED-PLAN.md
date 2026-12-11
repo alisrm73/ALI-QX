@@ -867,3 +867,20 @@ User / QX Studio (واجهة مستقلة)
 ### 22.3 حدود الإثبات
 
 هذا التحديث يثبت حالة الدمج والفحوص السابقة وخط أساس المصدر. لم تُشغّل اختبارات جديدة أثناء إعداد هذا التوثيق، ولم يُنفذ اتصال ChatGPT أو اختبار Android ميداني جديد. تظل هذه الحالات غير مثبتة حتى ظهور سجل تشغيل مباشر مرتبط بـSHA محدد.
+
+
+## 24. سجل أدلة الاختبارات المثبتة — 2026-12-11
+
+أُنشئ سجل موحد يربط نتائج CI الناجحة بالـcommit SHA وworkflow run ID، ويفصلها عن حالات الفشل والانتظار والاختبارات غير المنفذة.
+
+**المرجع الأساسي:** `QX/spec/TEST-EVIDENCE-LEDGER-2026-12-11.md`.
+
+يتضمن السجل:
+- QX Core: 696/696 على SHA `428774b889152fe3b52b783813503a236d269db9`، run `48758341144`.
+- PR #165: خمسة workflows ناجحة على head SHA `a9039e6a0193cff98f98d165c2da68c36de7cb9d`، ثم دمج توثيقه في main.
+- main بعد الدمج: Release Engineering وFlutter checks ناجحتان على merge SHA `4be54ad84e51eee513ca7686731f19544c857380`.
+- PR #164: نجاحات QIR/VM/Core/Group 6/Browser/MCP/Release Engineering موثقة، مع إبقاء Flutter check غير المكتمل pending وعدم ادعاء دمج PR.
+- Phase 9: نتائج PR-head الناجحة مسجلة مع فصل push-run failure.
+- PR #167: نجاحات QIR/VM/Browser/Flutter مفصولة عن Android Gradle lock smoke failure الناتج عن HTTP 429 من Maven Central؛ لا يوصف PR بأنه أخضر بالكامل.
+
+**قاعدة الإثبات:** لا تُنقل نتيجة بين SHA مختلف، ولا يُعد workflow ناجحاً إذا فشل أحد jobs التابعة له، ولا يثبت CI نجاح تثبيت APK أو تشغيله على جهاز فعلي.
