@@ -332,6 +332,70 @@ test('assistant refuses a model tool call that was not advertised', () async {
     client.close();
   }
 });
+
+  test('assistant bounds oversized MCP results before sending them to the model', () async {
+    final client = QxNetworkClient();
+    final requests = <Map<String, Object?>>[];
+    final service = AiAssistantService(
+      client: client,
+      webSearch: MwmblSearchService(client: client),
+      mcpToolsLoader: () async => [
+        {
+          'name': 'qx_workspace_read',
+          'description': 'Read a workspace file',
+          'inputSchema': {'type': 'object'},
+        },
+      ],
+      mcpToolCall: (name, arguments) async => {
+        'content': List<String>.filled(300000, 'x').join(),
+      },
+      streamPost: (uri, {required body, headers = const {}}) async {
+        requests.add(Map<String, Object?>.from(body as Map));
+        if (requests.length == 1) {
+          return _streamResponse({
+            'choices': [{
+              'message': {
+                'role': 'assistant',
+                'tool_calls': [{
+                  'id': 'read-large-file',
+                  'type': 'function',
+                  'function': {
+                    'name': 'qx_workspace_read',
+                    'arguments': jsonEncode({
+                      'projectId': 'demo',
+                      'path': 'lib/large.dart',
+                    }),
+                  },
+                }],
+              },
+            }],
+          });
+        }
+        return _streamResponse({
+          'choices': [{
+            'message': {'role': 'assistant', 'content': 'النتيجة كبيرة؛ اطلب ملفاً أصغر.'},
+          }],
+        });
+      },
+    );
+    try {
+      await service.sendStream(
+        settings: const AiProviderSettings(
+          baseUrl: 'https://api.example.test/v1',
+          model: 'test-model',
+          apiKey: '',
+        ),
+        history: const [{'role': 'user', 'content': 'اقرأ الملف'}],
+      ).toList();
+      final messages = requests.last['messages'] as List;
+      final toolContent = (messages.last as Map)['content'] as String;
+      expect(toolContent, contains('QX_AI_TOOL_RESULT_TOO_LARGE'));
+      expect(toolContent.length, lessThan(1024));
+      expect(toolContent.contains(List<String>.filled(1000, 'x').join()), false);
+    } finally {
+      client.close();
+    }
+  });
 }
 
 QxNetworkStreamResponse _streamResponse(Object payload) => QxNetworkStreamResponse(
