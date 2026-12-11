@@ -8,6 +8,7 @@ class TermuxMcpBridge {
     required this.workingDirectory,
     this.workspaceBridgeConfig,
     this.aiReadOnly = false,
+    this.aiAssistant = false,
     MethodChannel? channel,
   }) : _channel = channel ?? const MethodChannel('com.qxstudio/termux_mcp');
 
@@ -16,12 +17,14 @@ class TermuxMcpBridge {
         workingDirectory = '',
         workspaceBridgeConfig = null,
         aiReadOnly = false,
+        aiAssistant = false,
         _channel = channel ?? const MethodChannel('com.qxstudio/termux_mcp');
 
   final String serverScriptPath;
   final String workingDirectory;
   final Map<String, String>? workspaceBridgeConfig;
   final bool aiReadOnly;
+  final bool aiAssistant;
   final MethodChannel _channel;
 
   /// Returns the Android Keystore Ed25519 public key in PEM form.
@@ -160,11 +163,84 @@ class TermuxMcpBridge {
     return structured;
   }
 
+  Future<List<Map<String, dynamic>>> listToolDefinitions() async {
+    final response = await sendRequest(_request(
+      id: 'ai-tools-list-1',
+      method: 'tools/list',
+    ));
+    if (!response.succeeded) {
+      throw TermuxMcpException(
+        response.stderr.isNotEmpty ? response.stderr : response.errorMessage,
+      );
+    }
+    final decoded = jsonDecode(response.stdout);
+    if (decoded is! Map<String, dynamic> ||
+        decoded['error'] is Map ||
+        decoded['result'] is! Map) {
+      throw const TermuxMcpException('استجابة قائمة أدوات MCP غير صالحة.');
+    }
+    final tools = (decoded['result'] as Map)['tools'];
+    if (tools is! List || tools.length > 128) {
+      throw const TermuxMcpException('قائمة أدوات MCP غير صالحة أو تجاوزت الحد.');
+    }
+    return tools.map((item) {
+      if (item is! Map || item['name'] is! String ||
+          item['inputSchema'] is! Map) {
+        throw const TermuxMcpException('تعريف إحدى أدوات MCP غير صالح.');
+      }
+      return Map<String, dynamic>.from(item);
+    }).toList(growable: false);
+  }
+
+  Future<Object?> callToolValue({
+    required String id,
+    required String name,
+    Map<String, Object?> arguments = const <String, Object?>{},
+  }) async {
+    final response = await callTool(
+      id: id,
+      name: name,
+      arguments: arguments,
+    );
+    if (!response.succeeded) {
+      throw TermuxMcpException(
+        response.stderr.isNotEmpty
+            ? response.stderr
+            : response.errorMessage.isNotEmpty
+                ? response.errorMessage
+                : 'فشل تنفيذ أداة QX Core: $name',
+      );
+    }
+    final decoded = jsonDecode(response.stdout);
+    if (decoded is! Map<String, dynamic> || decoded['error'] is Map) {
+      throw TermuxMcpException('استجابة MCP غير صالحة للأداة $name');
+    }
+    final result = decoded['result'];
+    if (result is! Map<String, dynamic> || result['isError'] == true) {
+      final content = result is Map ? result['content'] : null;
+      final message = content is List && content.isNotEmpty &&
+              content.first is Map
+          ? (content.first as Map)['text']?.toString()
+          : null;
+      throw TermuxMcpException(message ?? 'رفضت أداة QX Core الطلب: $name');
+    }
+    if (result.containsKey('structuredContent')) {
+      return result['structuredContent'];
+    }
+    return result['content'];
+  }
+
   Future<TermuxMcpResult> sendRequest(String requestJson) async {
+    if (aiReadOnly && aiAssistant) {
+      throw const TermuxMcpException(
+        'لا يمكن تشغيل وضعي AI للقراءة فقط ومساعد AI معاً.',
+      );
+    }
     final stdinPayload = '${jsonEncode(<String, Object?>{
       'workspaceBridge': workspaceBridgeConfig,
       if (aiReadOnly) 'aiReadOnly': true,
-    })}\n$requestJson\n';
+      if (aiAssistant) 'aiAssistant': true,
+    })}\\n$requestJson\\n';
     final result = await _channel.invokeMapMethod<String, dynamic>(
       'sendMcpRequest',
       <String, Object?>{
