@@ -2,6 +2,9 @@ name: QX Studio - Build Android APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feat/phase-8-official-mcp-sdk-client
 
 permissions:
   contents: read
