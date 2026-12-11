@@ -80,7 +80,7 @@ function createTrustedServer({ allow, invocations, resolverCalls }) {
       assert.equal(identity.identityStatus, "verified_human");
       assert.equal(identity.issuer, issuer);
       assert.equal(identity.subject, "trusted-user");
-      assert.equal(identity.actor, "human");
+      assert.equal(identity.actor, issuer + "#trusted-user");
       assert.equal(identity.toolName, "qx_language_execute");
       assert.equal(identity.connector, "demo");
       assert.equal(identity.operation, "lookup");
