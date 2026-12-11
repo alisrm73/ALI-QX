@@ -38,7 +38,7 @@ test("AI assistant facade exposes read, draft, review, and repair preparation to
   }
 });
 
-test("repair execution is advertised only with both workspace write capability and trusted approval host", () => {
+test("repair execution requires a validated workspace bridge, write capability, and trusted approval host", () => {
   const readOnly = createAIAssistantMCPServer({
     providers: [provider(["project.list", "project.open", "workspace.write"])]
   });
@@ -46,7 +46,11 @@ test("repair execution is advertised only with both workspace write capability a
 
   const approvedHost = createAIAssistantMCPServer({
     providers: [provider(["project.list", "project.open", "workspace.write"])],
-    approvalHost: async () => ({ approved: false })
+    approvalHost: async () => ({ approved: false }),
+    workspaceConfig: {
+      endpoint: "http://127.0.0.1:43127",
+      token: "a".repeat(48)
+    }
   });
   assert.equal(approvedHost.listTools().some(tool => tool.name === "qx_repair_execute"), true);
   assert.equal(approvedHost.listTools().some(tool => tool.name === "qx_project_approve"), false);
