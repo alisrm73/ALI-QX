@@ -94,7 +94,7 @@ modules["unicode-data.js"] = decodeUnicodeTables(modules["unicode-data.js"]);
 
 const supportedNodeShims = new Set(["node:crypto"]);
 for (const [file, source] of Object.entries(modules)) {
-  const specifiers = [...source.matchAll(/(?:from\\s*|import\\s*)["']([^"']+)["']/g)]
+  const specifiers = [...source.matchAll(/(?:from\s*|import\s*)["']([^"']+)["']/g)]
     .map(match => match[1]);
   for (const specifier of specifiers) {
     if (specifier.startsWith(".")) {
@@ -112,4 +112,4 @@ for (const [file, source] of Object.entries(modules)) {
 
 await mkdir(outputDirectory, { recursive: true });
 await writeFile(outputPath, JSON.stringify(modules), "utf8");
-process.stdout.write(`Prepared ${Object.keys(modules).length} QX Core modules at ${path.relative(repositoryRoot, outputPath)}\\n`);
+process.stdout.write(`Prepared ${Object.keys(modules).length} QX Core modules at ${path.relative(repositoryRoot, outputPath)}\n`);
