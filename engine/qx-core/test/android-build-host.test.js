@@ -215,8 +215,8 @@ test("Android build host uses a configured local AAPT2 and removes only Termux p
   const properties = await fs.readFile(
     path.join(written.projectDirectory, "gradle.properties"), "utf8"
   );
-  assert.match(properties, new RegExp(
-    "android\\.aapt2FromMavenOverride=" + process.execPath.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\test("Android build host does not accept a project directory it did not create", async t => {")
+  assert.ok(properties.includes(
+    "android.aapt2FromMavenOverride=" + process.execPath
   ));
   assert.equal(result.aapt2Override, process.execPath);
 
