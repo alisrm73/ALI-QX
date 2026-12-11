@@ -1,6 +1,7 @@
 name: QX Studio - Flutter checks
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
