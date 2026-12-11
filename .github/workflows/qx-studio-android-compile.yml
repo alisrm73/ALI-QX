@@ -71,7 +71,7 @@ jobs:
       - name: Assert that no APK or AAB was produced
         run: |
           set -euo pipefail
-          if find build android/app/build -type f \\( -name '*.apk' -o -name '*.aab' \\) -print -quit 2>/dev/null | grep -q .; then
+          if find build android/app/build -type f \( -name '*.apk' -o -name '*.aab' \) -print -quit 2>/dev/null | grep -q .; then
             echo "Unexpected APK/AAB output found in compile-only validation."
             exit 1
           fi
