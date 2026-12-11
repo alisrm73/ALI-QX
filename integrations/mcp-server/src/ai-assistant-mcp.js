@@ -46,8 +46,9 @@ function deniedTool(name) {
 
 /**
  * Narrow AI tool facade. It exposes project read/validation and draft/repair
- * preparation tools. Repair execution is advertised only when a trusted
- * approval host and a workspace.write-capable provider are both present.
+ * preparation tools and optional read-only Workspace tools. Repair execution
+ * is advertised only when a validated Workspace bridge, trusted approval host,
+ * and workspace.write-capable provider are all present.
  * Project approval, workspace-wide tools, shell/program execution, smart
  * tests, and connector operations are never exposed to model output.
  */
