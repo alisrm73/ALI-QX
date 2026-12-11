@@ -394,7 +394,10 @@ class AiAssistantService {
 
       for (final rawCall in rawCalls) {
         if (rawCall is! Map || rawCall['type'] != 'function' ||
-            rawCall['id'] is! String || rawCall['function'] is! Map) {
+            rawCall['id'] is! String ||
+            (rawCall['id'] as String).isEmpty ||
+            (rawCall['id'] as String).length > 200 ||
+            rawCall['function'] is! Map) {
           throw const AiAssistantException('استدعاء أداة AI غير صالح.');
         }
         final callId = rawCall['id'] as String;
