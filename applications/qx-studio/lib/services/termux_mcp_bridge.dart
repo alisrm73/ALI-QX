@@ -7,6 +7,7 @@ class TermuxMcpBridge {
     required this.serverScriptPath,
     required this.workingDirectory,
     this.workspaceBridgeConfig,
+    this.aiReadOnly = false,
     MethodChannel? channel,
   }) : _channel = channel ?? const MethodChannel('com.qxstudio/termux_mcp');
 
@@ -14,11 +15,13 @@ class TermuxMcpBridge {
       : serverScriptPath = '',
         workingDirectory = '',
         workspaceBridgeConfig = null,
+        aiReadOnly = false,
         _channel = channel ?? const MethodChannel('com.qxstudio/termux_mcp');
 
   final String serverScriptPath;
   final String workingDirectory;
   final Map<String, String>? workspaceBridgeConfig;
+  final bool aiReadOnly;
   final MethodChannel _channel;
 
   /// Returns the Android Keystore Ed25519 public key in PEM form.
@@ -160,6 +163,7 @@ class TermuxMcpBridge {
   Future<TermuxMcpResult> sendRequest(String requestJson) async {
     final stdinPayload = '${jsonEncode(<String, Object?>{
       'workspaceBridge': workspaceBridgeConfig,
+      if (aiReadOnly) 'aiReadOnly': true,
     })}\n$requestJson\n';
     final result = await _channel.invokeMapMethod<String, dynamic>(
       'sendMcpRequest',

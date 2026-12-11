@@ -23,6 +23,7 @@ A ChatGPT subscription/session is not an API key and is not reused as one.
 1. **Chat provider foundation:** implemented in `ai-provider.js` and `ai-provider-registry.js`.
 2. **Free web search:** implemented as the explicit, read-only Mwmbl client in `ai-web-search.js`; see [AI-WEB-SEARCH.md](./AI-WEB-SEARCH.md).
 3. **Safe MCP read-only tools:** implemented as the fixed allowlist facade in `ai-readonly-mcp.js`; see [AI-READONLY-MCP.md](./AI-READONLY-MCP.md). The facade exposes only environment listing, project metadata listing, approved project-context selection, manifest validation, and diagnostics. Project mutation, repair, workspace access, shell/program execution, and smart tests are not exposed.
+4. **QX Studio host connection:** implemented as an explicit `aiReadOnly` mode in the Termux mobile MCP envelope and a Settings-page connectivity check. The mobile host selects the read-only facade, strips `workspace.write` from provider capabilities, and skips the approval signer and workspace-tool wrapper in this mode. This connects QX Studio to the safe MCP context boundary only; it does not yet provide an AI chat screen or activate any model provider.
 
 Search is a host-invoked capability, not a model tool. A trusted QX Studio host must explicitly call `search(query)`; search result text is untrusted external content. This phase does not automatically inject search results into model prompts or fetch result pages.
 
