@@ -23,14 +23,24 @@ allprojects {{
 val qxRootProject = project
 tasks.register("qxVerifyAllLocks") {{
     group = "verification"
-    description = "Resolve locked production and non-Android-test configurations without building or signing an APK."
+    description = "Resolve locked production and non-test configurations without building or signing an APK."
     doLast {{
         qxRootProject.allprojects.forEach {{ lockedProject ->
             lockedProject.buildscript.configurations
-                .filter {{ it.isCanBeResolved && !it.name.contains("androidTest", ignoreCase = true) }}
+                .filter {{
+                    val configurationName = it.name.lowercase()
+                    it.isCanBeResolved &&
+                        !configurationName.contains("androidtest") &&
+                        !configurationName.contains("unittest")
+                }}
                 .forEach {{ it.resolve() }}
             lockedProject.configurations
-                .filter {{ it.isCanBeResolved && !it.name.contains("androidTest", ignoreCase = true) }}
+                .filter {{
+                    val configurationName = it.name.lowercase()
+                    it.isCanBeResolved &&
+                        !configurationName.contains("androidtest") &&
+                        !configurationName.contains("unittest")
+                }}
                 .forEach {{ it.resolve() }}
         }}
     }}
@@ -51,14 +61,24 @@ allprojects {{
 def qxRootProject = project
 tasks.register("qxVerifyAllLocks") {{
     group = "verification"
-    description = "Resolve locked production and non-Android-test configurations without building or signing an APK."
+    description = "Resolve locked production and non-test configurations without building or signing an APK."
     doLast {{
         qxRootProject.allprojects.each {{ lockedProject ->
             lockedProject.buildscript.configurations
-                .findAll {{ it.canBeResolved && !it.name.toLowerCase().contains("androidtest") }}
+                .findAll {{
+                    def configurationName = it.name.toLowerCase()
+                    it.canBeResolved &&
+                        !configurationName.contains("androidtest") &&
+                        !configurationName.contains("unittest")
+                }}
                 .each {{ it.resolve() }}
             lockedProject.configurations
-                .findAll {{ it.canBeResolved && !it.name.toLowerCase().contains("androidtest") }}
+                .findAll {{
+                    def configurationName = it.name.toLowerCase()
+                    it.canBeResolved &&
+                        !configurationName.contains("androidtest") &&
+                        !configurationName.contains("unittest")
+                }}
                 .each {{ it.resolve() }}
         }}
     }}
