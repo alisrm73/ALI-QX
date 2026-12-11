@@ -66,7 +66,7 @@ export function createAIAssistantMCPServer({
   }
 
   const definitionsByName = new Map(definitions.map(tool => [tool?.name, tool]));
-  const canExecuteRepair = typeof approvalHost === "function" &&
+  const canExecuteRepair = Boolean(workspaceConfig) && typeof approvalHost === "function" &&
     providers.some(provider =>
       Array.isArray(provider?.capabilities) &&
       provider.capabilities.includes("workspace.write"));
