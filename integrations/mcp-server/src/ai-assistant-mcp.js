@@ -19,7 +19,6 @@ const WORKSPACE_READ_TOOL_NAMES = Object.freeze([
   "qx_workspace_analyze"
 ]);
 const REPAIR_EXECUTE = "qx_repair_execute";
-const ALLOWED_TOOL_SET = new Set([...BASE_ALLOWED_TOOL_NAMES, ...WORKSPACE_READ_TOOL_NAMES, REPAIR_EXECUTE]);
 
 function cloneAndFreeze(value) {
   if (Array.isArray(value)) return Object.freeze(value.map(cloneAndFreeze));
