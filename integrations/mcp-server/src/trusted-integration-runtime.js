@@ -64,6 +64,7 @@ export function createTrustedMcpIntegrationRuntime({
     }
 
     const resolved = await resolveTrustedAuthorizationContext(Object.freeze({
+      identityStatus: identity.identityStatus,
       issuer: identity.issuer,
       subject: identity.subject,
       actor: identity.actor,
