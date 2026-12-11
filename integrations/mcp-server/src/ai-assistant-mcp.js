@@ -1,4 +1,5 @@
 import { createQXMCPServer } from "./index.js";
+import { withQXWorkspaceTools } from "./workspace-tools.js";
 
 const BASE_ALLOWED_TOOL_NAMES = Object.freeze([
   "qx_environment_list",
@@ -11,8 +12,14 @@ const BASE_ALLOWED_TOOL_NAMES = Object.freeze([
   "qx_repair_propose",
   "qx_repair_preview"
 ]);
+const WORKSPACE_READ_TOOL_NAMES = Object.freeze([
+  "qx_workspace_project_list",
+  "qx_workspace_entries",
+  "qx_workspace_read",
+  "qx_workspace_analyze"
+]);
 const REPAIR_EXECUTE = "qx_repair_execute";
-const ALLOWED_TOOL_SET = new Set([...BASE_ALLOWED_TOOL_NAMES, REPAIR_EXECUTE]);
+const ALLOWED_TOOL_SET = new Set([...BASE_ALLOWED_TOOL_NAMES, ...WORKSPACE_READ_TOOL_NAMES, REPAIR_EXECUTE]);
 
 function cloneAndFreeze(value) {
   if (Array.isArray(value)) return Object.freeze(value.map(cloneAndFreeze));
@@ -47,10 +54,12 @@ function deniedTool(name) {
  */
 export function createAIAssistantMCPServer({
   providers = [],
-  approvalHost = null
+  approvalHost = null,
+  workspaceConfig = null
 } = {}) {
   const core = createQXMCPServer({ providers, approvalHost });
-  const definitions = core.listTools();
+  const scoped = withQXWorkspaceTools(core, workspaceConfig);
+  const definitions = scoped.listTools();
   if (!Array.isArray(definitions)) {
     throw Object.assign(new Error("The core MCP server did not return tool definitions"), {
       code: "QX_AI_MCP_CONFIG_INVALID"
@@ -64,6 +73,7 @@ export function createAIAssistantMCPServer({
       provider.capabilities.includes("workspace.write"));
   const allowedNames = [
     ...BASE_ALLOWED_TOOL_NAMES,
+    ...(workspaceConfig ? WORKSPACE_READ_TOOL_NAMES : []),
     ...(canExecuteRepair ? [REPAIR_EXECUTE] : [])
   ];
   const missing = allowedNames.filter(name => !definitionsByName.has(name));
@@ -84,10 +94,10 @@ export function createAIAssistantMCPServer({
     listTools() { return tools; },
     listEnvironments() { return core.listEnvironments(); },
     async callTool(name, args, options) {
-      if (typeof name !== "string" || !ALLOWED_TOOL_SET.has(name) || !allowed.has(name)) {
+      if (typeof name !== "string" || !allowed.has(name)) {
         return deniedTool(name);
       }
-      return core.callTool(name, args, options);
+      return scoped.callTool(name, args, options);
     }
   });
 }
