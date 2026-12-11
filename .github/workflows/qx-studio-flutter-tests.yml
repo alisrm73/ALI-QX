@@ -16,6 +16,7 @@ on:
       - feat/qx-termux-mcp-path-recovery
       - feat/qx-android-ed25519-approval-host
       - feat/phase-9-mcp-deadlines-cancellation
+      - feat/qx-standalone-android-runtime
   pull_request:
     branches:
       - main
@@ -41,6 +42,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+
+      - name: Prepare embedded QX Core module graph
+        run: node ../../engine/qx-core/scripts/prepare-mobile-runtime.mjs
+
+      - name: Test QX Core engine
+        run: npm test --prefix ../../engine/qx-core
 
       - name: Install MCP bridge dependencies
         run: npm install --prefix ../../integrations/mcp-server --ignore-scripts --no-audit --no-fund

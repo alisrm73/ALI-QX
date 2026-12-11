@@ -37,6 +37,7 @@ class _QxCorePageState extends State<QxCorePage> {
   late Future<List<({QxProject project, WorkspaceAnalysis analysis})>> _report;
   final TextEditingController _sourceController = TextEditingController();
   bool _isExecuting = false;
+  QxCoreExecutionMode _executionMode = QxCoreExecutionMode.embedded;
   Map<String, dynamic>? _execution;
   String? _executionError;
 
@@ -86,7 +87,10 @@ class _QxCorePageState extends State<QxCorePage> {
       _executionError = null;
     });
     try {
-      final result = await _engineService.execute(_sourceController.text);
+      final result = await _engineService.execute(
+        _sourceController.text,
+        mode: _executionMode,
+      );
       if (!mounted) return;
       setState(() => _execution = result);
     } catch (error) {
@@ -223,6 +227,31 @@ class _QxCorePageState extends State<QxCorePage> {
                         const Text(
                           'تشغيل لغة QX عبر المحرك / Execute QX language',
                           style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 10),
+                        DropdownButtonFormField<QxCoreExecutionMode>(
+                          value: _executionMode,
+                          decoration: const InputDecoration(
+                            labelText: 'مسار التنفيذ / Execution route',
+                            border: OutlineInputBorder(),
+                          ),
+                          items: const [
+                            DropdownMenuItem(
+                              value: QxCoreExecutionMode.embedded,
+                              child: Text('داخل التطبيق — دون Termux'),
+                            ),
+                            DropdownMenuItem(
+                              value: QxCoreExecutionMode.termux,
+                              child: Text('Termux MCP — يتطلب تشغيل Termux'),
+                            ),
+                          ],
+                          onChanged: _isExecuting
+                              ? null
+                              : (value) {
+                                  if (value != null) {
+                                    setState(() => _executionMode = value);
+                                  }
+                                },
                         ),
                         const SizedBox(height: 10),
                         TextField(

@@ -13,6 +13,7 @@ dependencies:
   crypto: ^3.0.8
   file_picker: ^12.0.0
   flutter_secure_storage: ^10.3.4
+  flutter_qjs_next: ^1.5.2
   path_provider: ^2.1.5
   webview_flutter: ^4.12.0
 
@@ -23,3 +24,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/qx_core_mobile_modules.json
