@@ -1,0 +1,40 @@
+{
+  "schema": "ALI-QX.RUNTIME-CONFORMANCE",
+  "version": 1,
+  "cases": [
+    {
+      "id": "numeric-expression-basic",
+      "source": "DATA.CREATE(total, 2 + 3)",
+      "expected": {
+        "ok": true,
+        "phase": "executed",
+        "globals": {
+          "total": 5
+        },
+        "writesFiles": false,
+        "usesExternalProviders": false
+      }
+    },
+    {
+      "id": "unicode-arabic-identifier",
+      "source": "DATA.CREATE(نتيجة, 7)",
+      "expected": {
+        "ok": true,
+        "phase": "executed",
+        "globals": {
+          "نتيجة": 7
+        },
+        "writesFiles": false,
+        "usesExternalProviders": false
+      }
+    },
+    {
+      "id": "semantic-undefined-name",
+      "source": "DATA.CREATE(value, missingName)",
+      "expected": {
+        "ok": false,
+        "phase": "semantic"
+      }
+    }
+  ]
+}
