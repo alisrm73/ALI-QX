@@ -78,6 +78,12 @@ jobs:
         with:
           node-version: "22.16.0"
 
+      - name: Prepare embedded QX Core module graph
+        run: |
+          node ../../engine/qx-core/scripts/prepare-mobile-runtime.mjs
+          test -s assets/qx_core_mobile_modules.json
+          test -s assets/qx_runtime_conformance.json
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -279,7 +285,7 @@ jobs:
             --version-code "$VERSION_CODE" \
             --flutter-version "3.50.2" \
             --java-version "$QX_JAVA_VERSION" \
-            --android-build-tools-version "$QX_ANDROID_BUILD_TOOLS_VERSION" \
+            --android-build-tools-version "$ANDROID_BUILD_TOOLS_VERSION" \
             --output "$BUNDLE/release-manifest.json"
           (
             cd "$BUNDLE"
