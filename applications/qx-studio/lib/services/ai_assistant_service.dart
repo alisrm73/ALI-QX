@@ -200,11 +200,14 @@ class AiAssistantService {
           (decoded['choices'] as List).first['message'] is! Map) {
         throw const AiAssistantException('واجهة AI لا تعيد صيغة Chat Completions المتوافقة.');
       }
-      yield _AiStreamChunk(
-        message: Map<String, dynamic>.from(
-          (decoded['choices'] as List).first['message'] as Map,
-        ),
+      final message = Map<String, dynamic>.from(
+        (decoded['choices'] as List).first['message'] as Map,
       );
+      final content = message['content'];
+      if (content is String && content.isNotEmpty) {
+        yield _AiStreamChunk(textDelta: content);
+      }
+      yield _AiStreamChunk(message: message);
       return;
     }
 
