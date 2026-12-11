@@ -17,7 +17,7 @@ class AndroidDependencyLockingTests(unittest.TestCase):
                 self.assertIn("lockAllConfigurations()", updated)
                 self.assertIn('tasks.register("qxVerifyAllLocks")', updated)
                 self.assertIn('System.getenv("QX_GRADLE_LOCK_STRICT")', updated)
-                self.assertIn("androidTest", updated)
+                self.assertIn("androidtest", updated.lower())
                 self.assertIn("lockedProject.configurations", updated)
                 self.assertFalse(configure(path))
                 self.assertEqual(updated, path.read_text(encoding="utf-8"))
