@@ -40,7 +40,7 @@ function executeWithNodeCore(source) {
 test("shared conformance fixtures agree across Node Core and the mobile entrypoint", () => {
   assert.equal(fixtureSet.version, 1);
   assert.ok(Array.isArray(fixtureSet.cases));
-  assert.ok(fixtureSet.cases.length >= 5);
+  assert.ok(fixtureSet.cases.length >= 8);
 
   for (const fixture of fixtureSet.cases) {
     const nodeResult = executeWithNodeCore(fixture.source);
