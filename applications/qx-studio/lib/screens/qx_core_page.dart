@@ -230,7 +230,7 @@ class _QxCorePageState extends State<QxCorePage> {
                         ),
                         const SizedBox(height: 10),
                         DropdownButtonFormField<QxCoreExecutionMode>(
-                          value: _executionMode,
+                          initialValue: _executionMode,
                           decoration: const InputDecoration(
                             labelText: 'مسار التنفيذ / Execution route',
                             border: OutlineInputBorder(),
