@@ -1,9 +1,9 @@
 // Enables and materializes Gradle dependency locks for the generated Flutter Android build.
 // Invoked explicitly with --write-locks.
 //
-// AGP's Android and JVM unit-test configurations can expose multiple artifact variants
-// when resolved directly outside their normal task graph. They are not required
-// for the production dependency lock/SBOM pass and are intentionally excluded.
+// Resolve dependency graphs, not artifact files: AGP may expose multiple artifact
+// variants for a valid compile classpath when it is resolved outside its task graph.
+// Gradle dependency locks are captured from graph resolution; artifact resolution is unnecessary.
 def isQxLockResolvable = { configuration ->
     def configurationName = configuration.name.toLowerCase()
     configuration.canBeResolved &&
@@ -36,7 +36,7 @@ gradle.beforeProject { project ->
                 isQxLockResolvable(configuration)
             }.each { configuration ->
                 project.logger.lifecycle("Resolving locked buildscript configuration ${project.path}:${configuration.name}")
-                configuration.resolve()
+                configuration.incoming.resolutionResult.allComponents
             }
             project.configurations.findAll { configuration ->
                 isQxLockResolvable(configuration)
