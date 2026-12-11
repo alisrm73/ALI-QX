@@ -47,8 +47,8 @@ listing. This is a best-effort filename/path filter, not a complete secret
 scanner; users must still avoid placing secrets in project workspaces or
 sending sensitive project data to remote model endpoints.
 
-`qx_repair_execute` is added to the advertised list only when both of these
-conditions hold:
+`qx_repair_execute` is added to the advertised list only when all three of
+these conditions hold:
 
 1. A validated authenticated QX Studio loopback Workspace bridge is configured.
 2. The Termux provider has the `workspace.write` capability through that bridge.
