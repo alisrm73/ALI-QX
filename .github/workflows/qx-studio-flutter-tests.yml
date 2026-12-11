@@ -39,6 +39,9 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Install QX Core MCP bridge dependencies
+        run: npm install --prefix ../../integrations/mcp-server --ignore-scripts --no-audit --no-fund
+
       - name: Test QX Core MCP bridge
         run: npm test --prefix ../../integrations/mcp-server
 
