@@ -38,6 +38,15 @@ When the validated QX Studio Workspace bridge is active, the assistant also rece
 
 These tools cannot create, replace, rename, or delete workspace files.
 
+The AI facade also applies a conservative path denylist to workspace reads and
+repair proposals/previews/execution. Common credential and signing locations
+such as `.env*`, `.ssh`, `.aws`, credential/secret directories,
+`key.properties`, `gradle.properties`, and private-key/keystore extensions
+are blocked, and matching entries are hidden from the assistant's workspace
+listing. This is a best-effort filename/path filter, not a complete secret
+scanner; users must still avoid placing secrets in project workspaces or
+sending sensitive project data to remote model endpoints.
+
 `qx_repair_execute` is added to the advertised list only when both of these
 conditions hold:
 
