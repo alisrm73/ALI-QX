@@ -200,3 +200,47 @@ test("durable audit records a verified human principal only when the trusted ada
     await rm(home, { recursive: true, force: true });
   }
 });
+
+
+test("audit log capacity fails closed without truncating or replacing verified history", async () => {
+  const home = await makeHome();
+  try {
+    const sink = await createDurableAuditSink({
+      homeDirectory: home,
+      maxLogBytes: 1024
+    });
+    let written = 0;
+    let full = false;
+
+    for (let requestId = 1; requestId <= 20; requestId += 1) {
+      try {
+        await sink(event(requestId));
+        written += 1;
+      } catch (error) {
+        assert.equal(error.code, "QX_AUDIT_LOG_FULL");
+        full = true;
+        break;
+      }
+    }
+
+    assert.equal(full, true);
+    assert.ok(written > 0);
+
+    const before = await sink.verify();
+    assert.equal(before.sequence, written);
+    assert.ok(before.bytes <= 1024);
+
+    await assert.rejects(
+      () => sink(event(999)),
+      error => error.code === "QX_AUDIT_LOG_FULL"
+    );
+
+    const after = await verifyDurableAuditLog({ homeDirectory: home });
+    assert.equal(after.valid, true);
+    assert.equal(after.sequence, written);
+    assert.equal(after.bytes, before.bytes);
+    await sink.close();
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
