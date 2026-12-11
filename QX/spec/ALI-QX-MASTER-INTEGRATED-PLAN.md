@@ -281,8 +281,8 @@ User / QX Studio (واجهة مستقلة)
 ### المرحلة 2 — إغلاق الفجوات المتبقية في Groups 1–10
 
 العمل بالترتيب التالي، دون إعادة فتح ما اجتاز بوابته:
-1. Group 2: لا فجوة تنفيذ معروفة؛ المتبقي توثيق حدود ربط بعض نتائج الاختبارات التاريخية بـHEAD محدد، دون اختراع SHA أو إعادة تنفيذ.
-2. Group 4: تثبيت دليل TRANSFORM النهائي ومعالجة أي فشل فعلي فقط.
+1. Group 2: لا فجوة تنفيذ معروفة ضمن العقد الحالي. أُضيف دليل full qx-core حديث على `428774b889152fe3b52b783813503a236d269db9` بنتيجة 696/696؛ تبقى SHAs المفقودة لبعض التشغيلات المركزة التاريخية مجهولة ولا تُستنتج.
+2. Group 4: أُثبتت سلامة المصدر الحالي باختبار full qx-core بنتيجة 696/696 على `428774b889152fe3b52b783813503a236d269db9`، وشمل اختبار Browser Runtime لـTRANSFORM (test 680). لا يُدّعى أن المجموعة المركزة ذات الملفات التسعة أُعيد تشغيلها 191/191؛ لا فجوة تنفيذ معروفة باقية ضمن عقد V1.
 3. Groups 1 و3 و7 و8 و9 و10: مزامنة العقود والتوثيق مع التنفيذ المثبت، لا إعادة كتابة التنفيذ.
 4. Group 5 و6: إبقاء نطاق الإغلاق والقيود كما اعتمدت.
 
@@ -549,9 +549,9 @@ User / QX Studio (واجهة مستقلة)
 | المجموعة | الحالة الفنية التي يدعمها المصدر/الدليل الحالي | الفجوة أو القيد المتبقي |
 |---:|---|---|
 | 1 — Creation & Definition | **IMPLEMENTED — VERIFIED**؛ تحليل Semantic وإنتاج QIR 2.2 metadata V2؛ declarations compile-time فقط ولا تنتج تعليمات Runtime. الأدلة: 8/8 و5/5 على `5d773ebe...`، و633/633 على source HEAD `73e3fee...`. | لا فجوة تنفيذ؛ VM/Web runtime خارج التصميم المعتمد. |
-| 2 — Data & Storage | DATA/STORE/FETCH/VALUE/RECORD/COLLECTION موجودة في Semantic/QIR/VM/Web. FETCH يحسم الأنواع عبر TypeCell وقيود مواضع الاستدعاء؛ الحالة غير المحسومة تُرفض بـQX3036. الاختبار السلبي المستهدف 1/1 على `d0421d67ea804f98f20d31563866300792b24e03` (Node.js `v24.22.3`)؛ والاختبار الكامل التاريخي 633/633 على `8e6fb159541b5bdc94f5eb14ec2c86b4f2899f90` قبل إضافة اختبار الانحدار. | لا فجوة تنفيذ مفتوحة ضمن عقد FETCH الحالي؛ تبقى نتيجة الاختبار السلبي ونتيجة full suite منفصلتين ومرتبطتين بكل source SHA المسجل لهما. |
+| 2 — Data & Storage | DATA/STORE/FETCH/VALUE/RECORD/COLLECTION موجودة في Semantic/QIR/VM/Web. FETCH يحسم الأنواع عبر TypeCell وقيود مواضع الاستدعاء؛ الحالة غير المحسومة تُرفض بـQX3036. الدليل الحالي الأحدث: full qx-core **696/696 PASS** على `428774b889152fe3b52b783813503a236d269db9` (GitHub Actions run `48758341144`, Node.js `22.16.0`). تبقى نتائج الاختبارات المركزة القديمة منفصلة؛ ولا تُستنتج SHAs المفقودة لها. | لا فجوة تنفيذ معروفة ضمن عقد Group 2 الحالي؛ الدليل الكامل الحديث مرتبط صراحةً بـSHA المصدر المذكور. |
 | 3 — Interface & Design | الرموز الستة لها مسار UI؛ دليل Full qx-core 628/628 على المصدر `a97caee44d3cb7bf8e7a1178ce51dad6a72277b3`. | تم تحديث JSON ومصفوفة التغطية؛ النتيجة تاريخية مرتبطة بـSHA وليست اختباراً جديداً على HEAD الحالي. |
-| 4 — Execution & Processing | EXECUTE/PROCESS/COMPUTE/TRANSFORM/ACTION/FINISH لها مسارات Semantic/QIR/Runtime. | إصلاح TRANSFORM لديه دليل Browser Runtime regression مستهدف 1/1 على Commit `88951687436208ebb37f859535e0a5698a490fa7`؛ لم تُعَد المجموعة المركزة كاملة بنتيجة 191/191. |
+| 4 — Execution & Processing | EXECUTE/PROCESS/COMPUTE/TRANSFORM/ACTION/FINISH لها مسارات Semantic/QIR/Runtime ضمن عقود V1. full qx-core الحالي **696/696 PASS** على `428774b889152fe3b52b783813503a236d269db9` (GitHub Actions run `48758341144`, Node.js `22.16.0`)، ويتضمن Browser Runtime test 680: `browser runtime executes explicit TRANSFORM conversions through QIR 1.8` بنتيجة PASS. | دليل TRANSFORM التاريخي المستهدف 1/1 محفوظ، ونتيجة 190/191 القديمة لا تُخفى؛ لم تُعَد المجموعة المركزة ذات الملفات التسعة بنتيجة 191/191، ولا ندّعي ذلك. لا فجوة تنفيذ معروفة ضمن عقد V1 بعد نجاح full suite الحالي. |
 | 5 — Conditions & Decisions | مغلقة V1 وفق قرار المالك والدليل التاريخي 238/238. | الحفاظ على القيود المعتمدة، ومنها عدم دعم LIST equality؛ لا توسعة ضمنية. |
 | 6 — Loops & Flow | تنفيذ LOOP/REPEAT/BREAK/CONTINUE/RETURN/EXIT مغلق V1؛ تقريران focused 15/15 موثقان. | SHA الاختبار غير مسجل في التقريرين؛ نتيجة 529/529 التاريخية على HEAD a59b2a1 مع staged fixture correction تبقى منفصلة ومقيدة؛ لا يُدّعى اختبار جديد على main. |
 | 7 — Linking & Communication | تصريحات metadata مع تحقق Semantic وQIR 2.2. | لا network أو external I/O أو credentials أو module resolution أو publishing؛ أي توسيع يحتاج قراراً وعقوداً. |
