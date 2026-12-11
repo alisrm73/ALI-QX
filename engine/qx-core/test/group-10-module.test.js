@@ -50,7 +50,7 @@ test("rejects MODULE declarations nested inside a function", () => {
 });
 
 test("lowers MODULE declarations as compile-time metadata, not runtime statements", () => {
-  const ast = parse("⌬(Billing)\\nDATA.CREATE(total, 42)");
+  const ast = parse("⌬(Billing)\nDATA.CREATE(total, 42)");
   const semantic = analyze(ast);
   assert.equal(semantic.valid, true, JSON.stringify(semantic.diagnostics));
   assert.equal(semantic.module_metadata.name, "Billing");
