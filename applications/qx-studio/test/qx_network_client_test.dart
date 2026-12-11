@@ -57,10 +57,12 @@ void main() {
     final firstChunkSent = Completer<void>();
     final releaseResponse = Completer<void>();
     server.listen((request) async {
-      request.response.headers.contentType = ContentType('text', 'event-stream');
+      request.response
+        ..bufferOutput = false
+        ..headers.contentType = ContentType('text', 'event-stream');
       request.response.write('data: first\\n\\n');
       await request.response.flush();
-      firstChunkSent.complete();
+      if (!firstChunkSent.isCompleted) firstChunkSent.complete();
       await releaseResponse.future;
       request.response.write('data: second\\n\\n');
       await request.response.close();
@@ -71,7 +73,6 @@ void main() {
       body: {'model': 'test', 'stream': true},
     );
     expect(response.statusCode, HttpStatus.ok);
-    await firstChunkSent.future;
     final firstChunkReceived = Completer<void>();
     final streamDone = Completer<void>();
     final chunks = <String>[];
@@ -83,6 +84,7 @@ void main() {
       onError: streamDone.completeError,
       onDone: streamDone.complete,
     );
+    await firstChunkSent.future;
     await firstChunkReceived.future.timeout(const Duration(seconds: 2));
     expect(chunks.join(), contains('data: first'));
     releaseResponse.complete();
