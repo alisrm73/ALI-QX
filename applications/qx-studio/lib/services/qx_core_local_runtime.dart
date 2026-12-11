@@ -98,24 +98,6 @@ class QxCoreLocalRuntime {
     }
   }
 
-  static const String _zlibModule = r'''
-globalThis.Buffer ??= {
-  from(value, encoding) {
-    if (encoding !== "base64" || typeof value !== "string") {
-      throw new Error("QX mobile Buffer supports base64 input only");
-    }
-    const binary = atob(value);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    return bytes;
-  }
-};
-export function gunzipSync(input) {
-  const output = globalThis.__qxGunzip(input);
-  return output instanceof Uint8Array ? output : new Uint8Array(output);
-}
-''';
-
   static const String _cryptoModule = r'''
 export function createHash(algorithm) {
   if (algorithm !== "sha256") {
