@@ -41,7 +41,7 @@ tasks.register("qxVerifyAllLocks") {{
                         !configurationName.contains("androidtest") &&
                         !configurationName.contains("unittest")
                 }}
-                .forEach {{ it.resolve() }}
+                .forEach {{ it.incoming.resolutionResult.allComponents }}
         }}
     }}
 }}
@@ -71,7 +71,7 @@ tasks.register("qxVerifyAllLocks") {{
                         !configurationName.contains("androidtest") &&
                         !configurationName.contains("unittest")
                 }}
-                .each {{ it.resolve() }}
+                .each {{ it.incoming.resolutionResult.allComponents }}
             lockedProject.configurations
                 .findAll {{
                     def configurationName = it.name.toLowerCase()
@@ -79,7 +79,7 @@ tasks.register("qxVerifyAllLocks") {{
                         !configurationName.contains("androidtest") &&
                         !configurationName.contains("unittest")
                 }}
-                .each {{ it.resolve() }}
+                .each {{ it.incoming.resolutionResult.allComponents }}
         }}
     }}
 }}
