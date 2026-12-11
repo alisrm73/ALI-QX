@@ -8,8 +8,12 @@ function plainObject(value) {
   return prototype === Object.prototype || prototype === null;
 }
 function exactKeys(value, expected) {
-  const keys = Object.keys(value);
-  return keys.length === expected.length && keys.every(key => expected.includes(key));
+  const keys = Reflect.ownKeys(value);
+  return keys.length === expected.length && keys.every(key => {
+    if (typeof key !== "string" || !expected.includes(key)) return false;
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    return descriptor?.enumerable === true && Object.hasOwn(descriptor, "value");
+  });
 }
 function requiredText(value, label) {
   if (typeof value !== "string" || value.length === 0 ||
