@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../services/ai_assistant_service.dart';
 import '../services/ai_provider_settings_store.dart';
@@ -24,6 +25,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
   final _apiKeyController = TextEditingController();
   final _pathController = TextEditingController(text: '/chat/completions');
   final _messageController = TextEditingController();
+  final _messageScrollController = ScrollController();
 
   AiProviderSettings? _settings;
   final List<_AssistantMessage> _messages = [];
@@ -32,12 +34,14 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
   bool _busy = false;
   bool _testing = false;
   bool _hideApiKey = true;
+  bool _followNewMessages = true;
   String? _status;
   bool _statusIsError = false;
 
   @override
   void initState() {
     super.initState();
+    _messageScrollController.addListener(_handleMessageScroll);
     _networkClient = QxNetworkClient(allowLoopbackHttp: true);
     _webSearch = MwmblSearchService(client: _networkClient);
     _assistant = AiAssistantService(
@@ -46,6 +50,24 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
     );
     _settingsStore = AiProviderSettingsStore();
     _loadSettings();
+  }
+
+  void _handleMessageScroll() {
+    if (!_messageScrollController.hasClients) return;
+    final position = _messageScrollController.position;
+    _followNewMessages = position.maxScrollExtent - position.pixels < 140;
+  }
+
+  void _scrollToLatest({bool force = false}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_messageScrollController.hasClients) return;
+      if (!force && !_followNewMessages) return;
+      _messageScrollController.animateTo(
+        _messageScrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+      );
+    });
   }
 
   Future<void> _loadSettings() async {
@@ -139,11 +161,14 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
     }
 
     _messageController.clear();
+    _followNewMessages = true;
     setState(() {
       _messages.add(_AssistantMessage(role: 'user', text: prompt));
       _busy = true;
       _status = null;
     });
+    _scrollToLatest(force: true);
+
     try {
       final history = _messages
           .map((item) => <String, Object?>{
@@ -163,6 +188,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
           sources: reply.sources,
         ));
       });
+      _scrollToLatest();
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -172,13 +198,30 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
           isError: true,
         ));
       });
+      _scrollToLatest();
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
+  Future<void> _copyMessage(String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('تم نسخ الرد.'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+  }
+
   @override
   void dispose() {
+    _messageScrollController
+      ..removeListener(_handleMessageScroll)
+      ..dispose();
     _networkClient.close();
     _baseUrlController.dispose();
     _modelController.dispose();
@@ -190,6 +233,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+        resizeToAvoidBottomInset: true,
         appBar: AppBar(
           title: const Text('مساعد AI / AI Assistant'),
           actions: [
@@ -205,9 +249,20 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
             ? const Center(child: CircularProgressIndicator())
             : Column(
                 children: [
-                  if (_showSettings) _buildSettings(),
                   if (_status != null) _buildStatus(),
-                  Expanded(child: _buildMessages()),
+                  if (_showSettings)
+                    Flexible(
+                      flex: 5,
+                      child: SingleChildScrollView(
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        child: _buildSettings(),
+                      ),
+                    ),
+                  Expanded(
+                    flex: _showSettings ? 5 : 1,
+                    child: _buildMessages(),
+                  ),
                   _buildComposer(),
                 ],
               ),
@@ -305,6 +360,12 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
             ),
             const SizedBox(width: 8),
             Expanded(child: Text(_status!, style: const TextStyle(fontSize: 12))),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: 'إخفاء الرسالة',
+              onPressed: () => setState(() => _status = null),
+              icon: const Icon(Icons.close, size: 18),
+            ),
           ],
         ),
       );
@@ -322,100 +383,145 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
         ),
       );
     }
-    return ListView.builder(
-      padding: const EdgeInsets.all(12),
-      itemCount: _messages.length + (_busy ? 1 : 0),
-      itemBuilder: (context, index) {
-        if (_busy && index == _messages.length) {
-          return const Padding(
-            padding: EdgeInsets.all(16),
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: CircularProgressIndicator(),
-            ),
-          );
-        }
-        final message = _messages[index];
-        final isUser = message.role == 'user';
-        return Align(
-          alignment: isUser ? Alignment.centerLeft : Alignment.centerRight,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: MediaQuery.sizeOf(context).width * 0.88,
-            ),
-            child: Card(
-              color: message.isError
-                  ? const Color(0xFF48252A)
-                  : isUser
-                      ? const Color(0xFF29254B)
-                      : const Color(0xFF151923),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SelectableText(message.text),
-                    if (message.sources.isNotEmpty) ...[
-                      const Divider(height: 20),
-                      const Text(
-                        'مصادر البحث / Web sources',
-                        style: TextStyle(
-                          color: Color(0xFFAA9FFF),
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12,
+    return Stack(
+      children: [
+        ListView.builder(
+          controller: _messageScrollController,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 20),
+          itemCount: _messages.length + (_busy ? 1 : 0),
+          itemBuilder: (context, index) {
+            if (_busy && index == _messages.length) {
+              return const Padding(
+                padding: EdgeInsets.all(16),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+              );
+            }
+            final message = _messages[index];
+            final isUser = message.role == 'user';
+            return Align(
+              key: ValueKey('message-$index-${message.role}'),
+              alignment: isUser ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * 0.88,
+                ),
+                child: Card(
+                  color: message.isError
+                      ? const Color(0xFF48252A)
+                      : isUser
+                          ? const Color(0xFF29254B)
+                          : const Color(0xFF151923),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SelectableText(
+                          message.text,
+                          textAlign: TextAlign.start,
                         ),
-                      ),
-                      for (final source in message.sources)
-                        ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.link_rounded, size: 18),
-                          title: Text(source.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-                          subtitle: Text(source.url.toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => WebReaderPage(url: source.url),
-                            ),
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: IconButton(
+                            visualDensity: VisualDensity.compact,
+                            tooltip: 'نسخ الرسالة',
+                            onPressed: () => _copyMessage(message.text),
+                            icon: const Icon(Icons.copy_rounded, size: 17),
                           ),
                         ),
-                    ],
-                  ],
+                        if (message.sources.isNotEmpty) ...[
+                          const Divider(height: 20),
+                          const Text(
+                            'مصادر البحث / Web sources',
+                            style: TextStyle(
+                              color: Color(0xFFAA9FFF),
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                            ),
+                          ),
+                          for (final source in message.sources)
+                            ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(Icons.link_rounded, size: 18),
+                              title: Text(source.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+                              subtitle: Text(source.url.toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => WebReaderPage(url: source.url),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
               ),
+            );
+          },
+        ),
+        if (_messages.isNotEmpty && !_followNewMessages)
+          PositionedDirectional(
+            end: 16,
+            bottom: 12,
+            child: FloatingActionButton.small(
+              heroTag: 'ai-scroll-latest',
+              tooltip: 'الانتقال إلى أحدث رسالة',
+              onPressed: () {
+                _followNewMessages = true;
+                _scrollToLatest(force: true);
+              },
+              child: const Icon(Icons.keyboard_double_arrow_down_rounded),
             ),
           ),
-        );
-      },
+      ],
     );
   }
 
   Widget _buildComposer() => SafeArea(
         top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _messageController,
-                  minLines: 1,
-                  maxLines: 4,
-                  enabled: _settings != null && !_busy,
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => _send(),
-                  decoration: const InputDecoration(
-                    hintText: 'اكتب سؤالك للمساعد…',
-                    border: OutlineInputBorder(),
+        child: Material(
+          color: const Color(0xFF10141D),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _messageController,
+                    minLines: 1,
+                    maxLines: 5,
+                    enabled: _settings != null && _settings!.isConfigured,
+                    keyboardType: TextInputType.multiline,
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: (_) => _send(),
+                    decoration: const InputDecoration(
+                      hintText: 'اكتب سؤالك للمساعد…',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filled(
-                onPressed: _busy || _settings == null ? null : _send,
-                icon: const Icon(Icons.send_rounded),
-              ),
-            ],
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  tooltip: _busy ? 'انتظر اكتمال الرد' : 'إرسال الرسالة',
+                  onPressed: _busy || _settings == null || !_settings!.isConfigured
+                      ? null
+                      : _send,
+                  icon: const Icon(Icons.send_rounded),
+                ),
+              ],
+            ),
           ),
         ),
       );
