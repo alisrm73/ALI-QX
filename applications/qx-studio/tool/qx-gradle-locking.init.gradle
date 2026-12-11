@@ -1,12 +1,14 @@
 // Enables and materializes Gradle dependency locks for the generated Flutter Android build.
 // Invoked explicitly with --write-locks.
 //
-// AGP's Android test compile configurations can expose multiple artifact variants
+// AGP's Android and JVM unit-test configurations can expose multiple artifact variants
 // when resolved directly outside their normal task graph. They are not required
 // for the production dependency lock/SBOM pass and are intentionally excluded.
 def isQxLockResolvable = { configuration ->
+    def configurationName = configuration.name.toLowerCase()
     configuration.canBeResolved &&
-        !configuration.name.toLowerCase().contains("androidtest")
+        !configurationName.contains("androidtest") &&
+        !configurationName.contains("unittest")
 }
 
 def strictLocking = gradle.startParameter.projectProperties.get("qxLockStrict") == "true"
@@ -23,7 +25,7 @@ gradle.beforeProject { project ->
 
     project.tasks.register("qxResolveAndLockAll") {
         group = "verification"
-        description = "Resolve production and non-Android-test configurations so Gradle can write dependency lock state."
+        description = "Resolve production and non-test configurations so Gradle can write dependency lock state."
         doFirst {
             if (!gradle.startParameter.writeDependencyLocks) {
                 throw new GradleException("Run qxResolveAndLockAll with --write-locks.")
