@@ -53,7 +53,7 @@ void main() {
     ) as Map<String, dynamic>;
     expect(fixtureSet['version'], 1);
     final cases = fixtureSet['cases'] as List<dynamic>;
-    expect(cases.length, greaterThanOrEqualTo(5));
+    expect(cases.length, greaterThanOrEqualTo(8));
 
     for (final item in cases) {
       final fixture = item as Map<String, dynamic>;
