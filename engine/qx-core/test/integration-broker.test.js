@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createIntegrationBroker, QXIntegrationError } from "../src/index.js";
+import { createIntegrationBroker, createPolicyEvaluator, QXIntegrationError } from "../src/index.js";
 
 const connector = (invoke = async () => '{"ok":true}') => ({
   demo: { id: "demo", version: "1.0.0", operations: { lookup: { permissions: ["demo:read"], invoke } } }
@@ -93,4 +93,147 @@ test("keeps an uncooperative timed-out adapter counted until it settles", async 
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(broker.activeRequests, 0);
   assert.equal(await broker.request("demo", "lookup", "{}"), '{"ok":true}');
+});
+
+
+const policyNow = 1_800_000_000_000;
+function makePolicyBroker({ invoke, policies, context = {} } = {}) {
+  const policyEvaluator = createPolicyEvaluator({
+    manifest: {
+      schemaVersion: "1.0.0",
+      projectId: "project-1",
+      projectDigest: "sha256:revision-1",
+      policies: policies ?? [{
+        id: "allow-demo-read",
+        effect: "allow",
+        principalId: "user-1",
+        action: "demo:read",
+        resource: "connector:demo/lookup",
+        expiresAt: policyNow + 60_000
+      }]
+    },
+    now: () => policyNow
+  });
+  return createIntegrationBroker({
+    connectors: connector(invoke),
+    policyEvaluator,
+    resolveAuthorizationContext: async () => ({
+      principalId: "user-1",
+      projectId: "project-1",
+      projectDigest: "sha256:revision-1",
+      ...context
+    })
+  });
+}
+
+test("uses the host-owned V2 policy evaluator before invoking a connector", async () => {
+  let invoked = false;
+  const broker = makePolicyBroker({ invoke: async () => { invoked = true; return '{"ok":true}'; } });
+  assert.equal(await broker.request("demo", "lookup", "{}"), '{"ok":true}');
+  assert.equal(invoked, true);
+});
+
+test("V2 policy denial fails closed and never invokes the connector", async () => {
+  let invoked = false;
+  const broker = makePolicyBroker({
+    invoke: async () => { invoked = true; return '{"ok":true}'; },
+    policies: []
+  });
+  await assert.rejects(broker.request("demo", "lookup", "{}"),
+    error => error.code === "QX_INTEGRATION_PERMISSION_DENIED");
+  assert.equal(invoked, false);
+});
+
+test("V2 policy binds authorization to host principal and project identity", async () => {
+  const wrongPrincipal = makePolicyBroker({ context: { principalId: "user-2" } });
+  await assert.rejects(wrongPrincipal.request("demo", "lookup", "{}"),
+    error => error.code === "QX_INTEGRATION_PERMISSION_DENIED");
+  const wrongProject = makePolicyBroker({ context: { projectDigest: "sha256:other-revision" } });
+  await assert.rejects(wrongProject.request("demo", "lookup", "{}"),
+    error => error.code === "QX_INTEGRATION_PERMISSION_DENIED");
+});
+
+test("V2 policy rejects expired and explicit-deny decisions", async () => {
+  const expired = makePolicyBroker({
+    policies: [{
+      id: "expired",
+      effect: "allow",
+      principalId: "user-1",
+      action: "demo:read",
+      resource: "connector:demo/lookup",
+      expiresAt: policyNow
+    }]
+  });
+  await assert.rejects(expired.request("demo", "lookup", "{}"),
+    error => error.code === "QX_INTEGRATION_PERMISSION_DENIED");
+  const explicitDeny = makePolicyBroker({
+    policies: [
+      {
+        id: "allow",
+        effect: "allow",
+        principalId: "user-1",
+        action: "demo:read",
+        resource: "connector:demo/lookup",
+        expiresAt: policyNow + 60_000
+      },
+      {
+        id: "deny",
+        effect: "deny",
+        principalId: "user-1",
+        action: "demo:read",
+        resource: "connector:demo/lookup",
+        expiresAt: policyNow + 60_000
+      }
+    ]
+  });
+  await assert.rejects(explicitDeny.request("demo", "lookup", "{}"),
+    error => error.code === "QX_INTEGRATION_PERMISSION_DENIED");
+});
+
+test("V2 authorization context is host-resolved without receiving QX payload", async () => {
+  let observed;
+  const evaluator = createPolicyEvaluator({
+    manifest: {
+      schemaVersion: "1.0.0",
+      projectId: "project-1",
+      projectDigest: "sha256:revision-1",
+      policies: [{
+        id: "allow",
+        effect: "allow",
+        principalId: "user-1",
+        action: "demo:read",
+        resource: "connector:demo/lookup",
+        expiresAt: policyNow + 60_000
+      }]
+    },
+    now: () => policyNow
+  });
+  const broker = createIntegrationBroker({
+    connectors: connector(),
+    policyEvaluator: evaluator,
+    resolveAuthorizationContext: metadata => {
+      observed = metadata;
+      return { principalId: "user-1", projectId: "project-1", projectDigest: "sha256:revision-1" };
+    }
+  });
+  await broker.request("demo", "lookup", '{"sensitive":"payload"}');
+  assert.deepEqual(Object.keys(observed).sort(), ["connector", "connectorVersion", "operation", "permissions"]);
+  assert.equal(Object.isFrozen(observed), true);
+});
+
+test("V2 mode requires both evaluator and host context resolver", () => {
+  const evaluator = createPolicyEvaluator({
+    manifest: {
+      schemaVersion: "1.0.0",
+      projectId: "project-1",
+      projectDigest: "sha256:revision-1",
+      policies: []
+    }
+  });
+  assert.throws(() => createIntegrationBroker({ connectors: connector(), policyEvaluator: evaluator }),
+    /host authorization-context resolver/);
+  assert.throws(() => createIntegrationBroker({
+    connectors: connector(),
+    resolveAuthorizationContext() {}
+  }), /requires a V2 policyEvaluator/);
 });
