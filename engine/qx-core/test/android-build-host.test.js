@@ -72,6 +72,7 @@ async function fixture(t, options = {}) {
     projectDigest,
     files: {
       "settings.gradle.kts": "rootProject.name = \"ALI-QX-Android\"\n",
+      "gradle.properties": "android.useAndroidX=true\n",
       "app/build.gradle.kts": 'plugins { id("com.android.application") version "9.5.1" }\n',
       "app/src/main/AndroidManifest.xml": "<manifest />\n"
     }
