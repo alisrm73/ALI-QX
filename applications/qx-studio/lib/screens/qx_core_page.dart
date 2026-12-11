@@ -104,6 +104,9 @@ class _QxCorePageState extends State<QxCorePage> {
   @override
   void dispose() {
     _sourceController.dispose();
+    if (widget.engineService == null) {
+      unawaited(_engineService.dispose());
+    }
     super.dispose();
   }
 
