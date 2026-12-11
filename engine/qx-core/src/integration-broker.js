@@ -65,7 +65,7 @@ function normalizeGrants(grants) {
 }
 
 /** Host-owned broker. QX never receives connector objects, URLs, credentials, or host capabilities. */
-export function createIntegrationBroker({ connectors, grants = [], limits: overrides = {} } = {}) {
+export function createIntegrationBroker({\n  connectors, grants = [], limits: overrides = {},\n  policyEvaluator, resolveAuthorizationContext\n} = {}) {
   const registry = normalizeConnectors(connectors);
   const permissions = normalizeGrants(grants);
   const limits = validateLimits(overrides);
