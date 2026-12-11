@@ -233,10 +233,7 @@ test("OIDC design scope and V2 broker policy must both allow a mapped MCP tool",
           }
         },
         policyEvaluator,
-        resolveAuthorizationContext: async (metadata, context) => ({
-          ...context,
-          connector: metadata.connector
-        })
+        resolveAuthorizationContext: async (_metadata, context) => context
       });
       const server = createQXMCPServer({
         providers: [],
