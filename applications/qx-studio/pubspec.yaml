@@ -26,3 +26,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/qx_core_mobile_modules.json
+    - assets/qx_runtime_conformance.json

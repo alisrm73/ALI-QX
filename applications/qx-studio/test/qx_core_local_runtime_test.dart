@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qx_studio/services/qx_core_local_runtime.dart';
 
@@ -44,6 +45,38 @@ void main() {
     expect(result['ok'], isTrue);
     final globals = (result['execution'] as Map)['globals'] as Map;
     expect(globals['نتيجة'], 7);
+  });
+
+  test('embedded QuickJS matches the shared Node conformance fixtures', () async {
+    final fixtureSet = jsonDecode(
+      await rootBundle.loadString('assets/qx_runtime_conformance.json'),
+    ) as Map<String, dynamic>;
+    expect(fixtureSet['version'], 1);
+    final cases = fixtureSet['cases'] as List<dynamic>;
+    expect(cases.length, greaterThanOrEqualTo(5));
+
+    for (final item in cases) {
+      final fixture = item as Map<String, dynamic>;
+      final expected = fixture['expected'] as Map<String, dynamic>;
+      final result = await runtime.execute(fixture['source'] as String);
+
+      expect(result['ok'], expected['ok'], reason: fixture['id'] as String);
+      expect(result['phase'], expected['phase'], reason: fixture['id'] as String);
+      if (expected['ok'] == true) {
+        final execution = result['execution'] as Map;
+        expect(
+          execution['globals'],
+          expected['globals'],
+          reason: fixture['id'] as String,
+        );
+        expect(result['writesFiles'], isFalse, reason: fixture['id'] as String);
+        expect(
+          result['usesExternalProviders'],
+          isFalse,
+          reason: fixture['id'] as String,
+        );
+      }
+    }
   });
 
   test('embedded engine returns semantic diagnostics as structured output', () async {

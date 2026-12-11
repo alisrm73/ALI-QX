@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "description": "Shared source-level conformance cases executed by Node QX Core and embedded QuickJS.",
+  "cases": [
+    {
+      "id": "arithmetic-global",
+      "source": "DATA.CREATE(total, 2 + 3)",
+      "expected": {
+        "ok": true,
+        "phase": "executed",
+        "globals": { "total": 5 }
+      }
+    },
+    {
+      "id": "arabic-identifier",
+      "source": "DATA.CREATE(نتيجة, 7)",
+      "expected": {
+        "ok": true,
+        "phase": "executed",
+        "globals": { "نتيجة": 7 }
+      }
+    },
+    {
+      "id": "function-call-and-return",
+      "source": "DATA.CREATE(base, 4)\nFUNCTION double(value)\nRETURN value * 2\nEND\nDATA.CREATE(total, double(base))",
+      "expected": {
+        "ok": true,
+        "phase": "executed",
+        "globals": { "base": 4, "total": 8 }
+      }
+    },
+    {
+      "id": "semantic-error",
+      "source": "DATA.CREATE(value, missingName)",
+      "expected": {
+        "ok": false,
+        "phase": "semantic"
+      }
+    },
+    {
+      "id": "parser-error",
+      "source": "WHILE (TRUE)\nUI.SHOW(1)",
+      "expected": {
+        "ok": false,
+        "phase": "parser"
+      }
+    }
+  ]
+}
