@@ -473,6 +473,7 @@ export function createQXMCPServer({
         fail("QX_MCP_HUMAN_IDENTITY_REQUIRED", "A verified human identity is required for broker-backed MCP tools");
       }
       const authorizationContext = await resolveIntegrationAuthorizationContext(Object.freeze({
+        identityStatus: principal.identityStatus,
         issuer: principal.issuer,
         subject: principal.subject,
         actor: principal.actor,
