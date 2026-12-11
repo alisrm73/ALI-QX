@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
@@ -39,7 +38,6 @@ class QxCoreLocalRuntime {
     // These are the only Node built-ins in the mobile dependency graph.
     // Their implementations are backed by Dart's standard gzip codec and the
     // app's already-approved SHA-256 package; no weaker fallback is allowed.
-    modules['node:zlib'] = _zlibModule;
     modules['node:crypto'] = _cryptoModule;
 
     final runtime = IsolateQjs(
@@ -49,12 +47,6 @@ class QxCoreLocalRuntime {
       memoryLimit: 64 * 1024 * 1024,
     );
     runtime.setHostFunctions(<String, Function>{
-      '__qxGunzip': (dynamic input) {
-        final bytes = input is Uint8List
-            ? input
-            : Uint8List.fromList((input as List).cast<int>());
-        return Uint8List.fromList(gzip.decode(bytes));
-      },
       '__qxSha256Hex': (String value) =>
           sha256.convert(utf8.encode(value)).toString(),
     });
