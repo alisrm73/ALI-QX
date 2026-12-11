@@ -65,10 +65,21 @@ function normalizeGrants(grants) {
 }
 
 /** Host-owned broker. QX never receives connector objects, URLs, credentials, or host capabilities. */
-export function createIntegrationBroker({ connectors, grants = [], limits: overrides = {} } = {}) {
+export function createIntegrationBroker({
+  connectors, grants = [], limits: overrides = {},
+  policyEvaluator, resolveAuthorizationContext
+} = {}) {
   const registry = normalizeConnectors(connectors);
   const permissions = normalizeGrants(grants);
   const limits = validateLimits(overrides);
+  const usePolicyEvaluator = policyEvaluator !== undefined;
+  if (usePolicyEvaluator &&
+      (typeof policyEvaluator?.evaluate !== "function" || typeof resolveAuthorizationContext !== "function")) {
+    throw new TypeError("V2 policy evaluation requires a policyEvaluator and host authorization-context resolver");
+  }
+  if (!usePolicyEvaluator && resolveAuthorizationContext !== undefined) {
+    throw new TypeError("resolveAuthorizationContext requires a V2 policyEvaluator");
+  }
   let activeRequests = 0;
 
   async function request(connectorId, operationId, payloadJson) {
@@ -79,9 +90,29 @@ export function createIntegrationBroker({ connectors, grants = [], limits: overr
     const operation = connector?.operations.get(operationId);
     if (!connector || !operation)
       throw new QXIntegrationError("QX_INTEGRATION_NOT_REGISTERED", "Connector operation is not registered");
-    const grant = permissions.get(connectorId + "." + operationId);
-    if (!grant || operation.permissions.some(permission => !grant.has(permission)))
-      throw new QXIntegrationError("QX_INTEGRATION_PERMISSION_DENIED", "Required connector permission was not granted");
+    if (usePolicyEvaluator) {
+      let context;
+      try {
+        context = await resolveAuthorizationContext(Object.freeze({
+          connector: connectorId, connectorVersion: connector.version, operation: operationId,
+          permissions: Object.freeze([...operation.permissions])
+        }));
+        const resource = "connector:" + connectorId + "/" + operationId;
+        for (const action of operation.permissions) {
+          const decision = policyEvaluator.evaluate({ ...context, action, resource });
+          if (decision?.allowed !== true) {
+            throw new QXIntegrationError("QX_INTEGRATION_PERMISSION_DENIED", "V2 policy denied the connector operation");
+          }
+        }
+      } catch (error) {
+        if (error instanceof QXIntegrationError) throw error;
+        throw new QXIntegrationError("QX_INTEGRATION_PERMISSION_DENIED", "V2 policy authorization could not be established");
+      }
+    } else {
+      const grant = permissions.get(connectorId + "." + operationId);
+      if (!grant || operation.permissions.some(permission => !grant.has(permission)))
+        throw new QXIntegrationError("QX_INTEGRATION_PERMISSION_DENIED", "Required connector permission was not granted");
+    }
     const payload = parseJson(payloadJson, limits.maxRequestBytes, "QX_INTEGRATION_INVALID_REQUEST", "Integration request");
     if (activeRequests >= limits.maxConcurrentRequests)
       throw new QXIntegrationError("QX_INTEGRATION_BUSY", "Integration request capacity is exhausted");
