@@ -105,9 +105,31 @@ application = manifest.find("application")
 if application is None:
     raise SystemExit("ERROR: AndroidManifest.xml has no application element.")
 
-application.set(f"{{{android_ns}}}allowBackup", "true")
+application.set(f"{{{android_ns}}}allowBackup", "false")
 application.set(f"{{{android_ns}}}fullBackupContent", "@xml/backup_rules")
 application.set(f"{{{android_ns}}}dataExtractionRules", "@xml/data_extraction_rules")
+if application.get(f"{{{android_ns}}}name") == "io.flutter.app.FlutterApplication":
+    application.attrib.pop(f"{{{android_ns}}}name", None)
+for child in list(application):
+    if (
+        child.tag == "meta-data"
+        and child.get(f"{{{android_ns}}}name")
+        == "io.flutter.app.android.SplashScreenUntilFirstFrame"
+    ):
+        application.remove(child)
+embedding = next(
+    (
+        child
+        for child in application
+        if child.tag == "meta-data"
+        and child.get(f"{{{android_ns}}}name") == "flutterEmbedding"
+    ),
+    None,
+)
+if embedding is None:
+    embedding = ET.SubElement(application, "meta-data")
+embedding.set(f"{{{android_ns}}}name", "flutterEmbedding")
+embedding.set(f"{{{android_ns}}}value", "2")
 tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
 
 gradle_candidates = [
@@ -123,7 +145,7 @@ min_sdk_pattern = re.compile(
     r"^([ \t]*minSdk(?:Version)?[ \t]*(?:=[ \t]*)?)(?:flutter\.minSdkVersion|\d+)([ \t]*(?://.*)?)$",
     re.MULTILINE,
 )
-gradle_text, replacements = min_sdk_pattern.subn(r"\g<1>23\g<2>", gradle_text)
+gradle_text, replacements = min_sdk_pattern.subn(r"\g<1>24\g<2>", gradle_text)
 if replacements != 1:
     raise SystemExit(
         "ERROR: Expected exactly one generated minSdk setting; "
@@ -190,20 +212,38 @@ if not any(
     raise SystemExit("ERROR: Termux package visibility query verification failed.")
 if not (android_dir / "app/src/main/kotlin/com/qxstudio/qx_studio/MainActivity.kt").is_file():
     raise SystemExit("ERROR: Native Termux bridge MainActivity was not installed.")
-if application.get(f"{{{android_ns}}}allowBackup") != "true":
+if application.get(f"{{{android_ns}}}allowBackup") != "false":
     raise SystemExit("ERROR: Android backup setting verification failed.")
+if not any(
+    element.tag == "meta-data"
+    and element.get(f"{{{android_ns}}}name") == "flutterEmbedding"
+    and element.get(f"{{{android_ns}}}value") == "2"
+    for element in application
+):
+    raise SystemExit("ERROR: Flutter Android V2 embedding metadata is missing.")
 if "@xml/backup_rules" not in application.attrib.values():
     raise SystemExit("ERROR: Legacy backup rules were not linked in the manifest.")
 if "@xml/data_extraction_rules" not in application.attrib.values():
     raise SystemExit("ERROR: Android 12+ backup rules were not linked in the manifest.")
-if not re.search(r"^[ \t]*minSdk(?:Version)?[ \t]*(?:=[ \t]*)?23\b", gradle_text, re.MULTILINE):
+if not re.search(r"^[ \t]*minSdk(?:Version)?[ \t]*(?:=[ \t]*)?24\b", gradle_text, re.MULTILINE):
     raise SystemExit("ERROR: Android minSdk verification failed.")
 
-print("Android platform generated; Termux RUN_COMMAND, INTERNET permission, and secure-storage backup rules verified.")
+print("Android platform generated; Termux RUN_COMMAND and INTERNET permissions verified; automatic Android backup disabled.")
 print(f"  Manifest: {manifest_path}")
-print(f"  Gradle:   {gradle_path} (minSdk 23)")
+print(f"  Gradle:   {gradle_path} (minSdk 24)")
 print(f"  Rules:    {backup_rules}")
 print(f"            {data_extraction_rules}")
 PY
+
+ROOT_GRADLE_FILE=""
+if [[ -f "$ROOT_DIR/android/build.gradle.kts" ]]; then
+  ROOT_GRADLE_FILE="$ROOT_DIR/android/build.gradle.kts"
+elif [[ -f "$ROOT_DIR/android/build.gradle" ]]; then
+  ROOT_GRADLE_FILE="$ROOT_DIR/android/build.gradle"
+else
+  echo "ERROR: Generated Android root Gradle file was not found." >&2
+  exit 1
+fi
+python3 "$ROOT_DIR/tool/configure_android_dependency_locking.py" "$ROOT_GRADLE_FILE"
 
 echo "Preparation complete. No APK was built by this script."

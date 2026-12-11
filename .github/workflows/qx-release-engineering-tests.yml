@@ -1,0 +1,108 @@
+name: QX Release Engineering - Helper Tests
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+      - feat/phase-9-mcp-deadlines-cancellation
+
+permissions:
+  contents: read
+
+jobs:
+  release-helper-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: applications/qx-studio
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile release helper scripts
+        run: |
+          python3 -m py_compile \
+            tool/configure_android_release_signing.py \
+            tool/configure_android_dependency_locking.py \
+            tool/create_release_manifest.py \
+            tool/test_android_release_signing.py \
+            tool/test_configure_android_dependency_locking.py \
+            tool/test_release_manifest.py \
+            tool/create_android_gradle_sbom.py \
+            tool/test_create_android_gradle_sbom.py \
+            tool/verify_android_gradle_sbom.py \
+            tool/test_verify_android_gradle_sbom.py \
+            tool/collect_android_gradle_locks.py \
+            tool/test_collect_android_gradle_locks.py \
+            tool/verify_gradle_verification_metadata.py \
+            tool/test_verify_gradle_verification_metadata.py
+
+      - name: Test release signing and manifest helpers
+        run: python3 -m unittest discover -s tool -p 'test_*.py' -v
+
+      - name: Syntax-check Android preparation script
+        run: bash -n tool/prepare_android_colab.sh
+
+      - name: Validate release workflow YAML syntax
+        run: ruby -e 'require "yaml"; YAML.load_file("../../.github/workflows/qx-studio-signed-release.yml")'
+
+  android-gradle-lock-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: applications/qx-studio
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Flutter 3.50.2
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.2"
+          cache: true
+
+      - name: Prepare generated Android platform
+        run: bash tool/prepare_android_colab.sh
+
+      - name: Enforce Flutter lockfile
+        run: flutter pub get --enforce-lockfile
+
+      - name: Generate and strictly verify Gradle locks without building or signing
+        run: |
+          set -euo pipefail
+          (
+            cd android
+            ./gradlew -I ../tool/qx-gradle-locking.init.gradle qxResolveAndLockAll --write-locks --write-verification-metadata sha256 --no-configuration-cache
+          )
+          (
+            cd android
+            QX_GRADLE_LOCK_STRICT=true ./gradlew qxVerifyAllLocks --no-configuration-cache
+          )
+          test -s android/gradle/verification-metadata.xml
+          python3 tool/verify_gradle_verification_metadata.py android/gradle/verification-metadata.xml
+          python3 tool/collect_android_gradle_locks.py --android-dir android --pub-cache "${PUB_CACHE:-$HOME/.pub-cache}"
+          test -s android/qx-gradle-locks/android/app/gradle.lockfile
+          mapfile -d '' GRADLE_LOCKS < <(find android/qx-gradle-locks -type f -name '*gradle.lockfile' -print0 | sort -z)
+          (("${#GRADLE_LOCKS[@]}" > 0))
+          printf 'PASS: collected %s Android and Flutter-plugin Gradle lockfiles; strict dependency verification completed (no APK/AAB build or signing).\n' "${#GRADLE_LOCKS[@]}"
+
+      - name: Generate SPDX SBOM from verified Gradle dependency locks
+        run: python3 tool/create_android_gradle_sbom.py --android-dir android --output "$RUNNER_TEMP/qx-studio.spdx.json"
+
+      - name: Verify Android Gradle SBOM coverage
+        run: python3 tool/verify_android_gradle_sbom.py --android-dir android --sbom "$RUNNER_TEMP/qx-studio.spdx.json"

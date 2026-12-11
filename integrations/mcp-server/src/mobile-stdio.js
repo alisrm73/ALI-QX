@@ -7,6 +7,7 @@ import { createQXMCPServer } from "./index.js";
 import { createTermuxProjectProvider } from "./termux-provider.js";
 import { createQXWorkspaceBridgeClient, withQXWorkspaceTools } from "./workspace-tools.js";
 import { createQXStdioTransport } from "./stdio-transport.js";
+import { createDurableAuditSink } from "./audit-store.js";
 
 // Android sends a private one-request envelope. The first line contains only
 // the optional loopback workspace credentials; the second line is MCP JSON-RPC.
@@ -77,7 +78,7 @@ if (workspaceConfig) {
       proposal: packet.proposal,
       changes: packet.changes,
       serializedChallenge: packet.serializedChallenge
-    });
+    }, { signal: packet.signal });
   } catch {
     // Keep repair execution disabled when the Android signer is unavailable.
     delete process.env.QX_PROJECT_REPAIR_APPROVAL_PUBLIC_KEY;
@@ -96,6 +97,9 @@ const server = withQXWorkspaceTools(coreServer, workspaceConfig);
 // Each Android invocation handles one request, so feed only the MCP line to
 // the transport after the envelope has been parsed. Credentials never enter
 // command arguments, environment variables, logs, or MCP request metadata.
+const auditSink = await createDurableAuditSink();
 createQXStdioTransport(server, {
-  input: Readable.from([mcpInput.endsWith("\n") ? mcpInput : mcpInput + "\n"])
+  input: Readable.from([mcpInput.endsWith("\n") ? mcpInput : mcpInput + "\n"]),
+  onAudit: auditSink,
+  requireAudit: true
 });

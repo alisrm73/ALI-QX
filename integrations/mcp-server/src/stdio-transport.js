@@ -5,6 +5,7 @@ const MAX_MESSAGE_BYTES = 2 * 1024 * 1024;
 const DEFAULT_MAX_CONCURRENT_REQUESTS = 8;
 const DEFAULT_MAX_REQUESTS_PER_WINDOW = 60;
 const DEFAULT_RATE_WINDOW_MS = 60_000;
+const DEFAULT_MAX_TOOL_EXECUTION_MS = 120_000;
 
 function writeMessage(output, message) {
   output.write(JSON.stringify(message) + "\n");
@@ -53,11 +54,13 @@ function boundedOption(value, name, min, max) {
   return value;
 }
 
-function auditRecord(onAudit, onError, record) {
+async function auditRecord(onAudit, onError, record, { required = false } = {}) {
   try {
-    onAudit(Object.freeze(record));
+    await onAudit(Object.freeze(record));
+    return true;
   } catch (error) {
-    try { onError(error); } catch { /* Audit failure must not break MCP responses. */ }
+    try { onError(error); } catch { /* Keep the transport alive if the error hook fails. */ }
+    return !required;
   }
 }
 
@@ -69,19 +72,23 @@ export function createQXStdioTransport(server, {
   maxConcurrentRequests = DEFAULT_MAX_CONCURRENT_REQUESTS,
   maxRequestsPerWindow = DEFAULT_MAX_REQUESTS_PER_WINDOW,
   rateWindowMs = DEFAULT_RATE_WINDOW_MS,
-  clock = () => Date.now()
+  clock = () => Date.now(),
+  maxToolExecutionMs = DEFAULT_MAX_TOOL_EXECUTION_MS,
+  requireAudit = false
 } = {}) {
   if (!server || typeof server.callTool !== "function" ||
       typeof server.listTools !== "function") {
     throw new TypeError("A QX MCP server instance is required");
   }
-  if (typeof onError !== "function" || typeof onAudit !== "function" || typeof clock !== "function") {
-    throw new TypeError("onError, onAudit, and clock must be functions");
+  if (typeof onError !== "function" || typeof onAudit !== "function" || typeof clock !== "function" ||
+      typeof requireAudit !== "boolean") {
+    throw new TypeError("onError, onAudit, and clock must be functions and requireAudit must be boolean");
   }
 
   boundedOption(maxConcurrentRequests, "maxConcurrentRequests", 1, 64);
   boundedOption(maxRequestsPerWindow, "maxRequestsPerWindow", 1, 10000);
   boundedOption(rateWindowMs, "rateWindowMs", 1000, 3600000);
+  boundedOption(maxToolExecutionMs, "maxToolExecutionMs", 100, 300000);
 
   const serverInfo = { name: server.name, version: server.version };
   let activeRequests = 0;
@@ -99,10 +106,10 @@ export function createQXStdioTransport(server, {
     return true;
   }
 
-  function auditToolCall({ id, name, args, requestBytes, startedAt, outcome, errorCode }) {
+  function auditToolCall({ id, name, args, requestBytes, startedAt, outcome, errorCode, phase = "finish" }) {
     const endedAt = clock();
-    auditRecord(onAudit, onError, {
-      timestamp: new Date(endedAt).toISOString(),
+    const record = {
+      timestamp: new Date(phase === "start" ? startedAt : endedAt).toISOString(),
       actor: "stdio-client",
       requestId: id,
       method: "tools/call",
@@ -110,10 +117,26 @@ export function createQXStdioTransport(server, {
       providerId: typeof args?.providerId === "string" ? args.providerId : null,
       projectId: typeof args?.projectId === "string" ? args.projectId : null,
       outcome,
-      durationMs: Math.max(0, endedAt - startedAt),
+      durationMs: phase === "start" ? 0 : Math.max(0, endedAt - startedAt),
       requestBytes,
       errorCode: errorCode ?? null
-    });
+    };
+    if (requireAudit) record.phase = phase;
+    return auditRecord(onAudit, onError, record, { required: requireAudit });
+  }
+
+  function auditFailureResponse(id, phase, operationMayHaveCompleted = phase !== "start") {
+    return rpcError(
+      id,
+      -32050,
+      phase === "start"
+        ? "Durable audit is unavailable; the tool was not executed"
+        : "Durable audit finalization failed; the tool outcome may be unknown",
+      {
+        code: "QX_MCP_AUDIT_UNAVAILABLE",
+        operationMayHaveCompleted
+      }
+    );
   }
 
   async function handle(message) {
@@ -144,22 +167,13 @@ export function createQXStdioTransport(server, {
       if (message.method === "notifications/cancelled") {
         const requestId = message.params?.requestId;
         const active = activeRequestsById.get(requestId);
-        if (active?.cancellable) {
-          active.controller.abort(
-            typeof message.params?.reason === "string"
-              ? new Error(message.params.reason.slice(0, 500))
-              : undefined
-          );
-        } else if (active) {
-          auditRecord(onAudit, onError, {
-            timestamp: new Date(clock()).toISOString(),
-            actor: "stdio-client",
-            requestId,
-            method: "notifications/cancelled",
-            toolName: active.toolName,
-            outcome: "not_cancellable",
-            errorCode: "QX_MCP_OPERATION_NOT_CANCELLABLE"
-          });
+        if (active && !active.controller.signal.aborted) {
+          active.controller.abort(Object.assign(
+            new Error(typeof message.params?.reason === "string"
+              ? message.params.reason.slice(0, 500)
+              : "MCP client requested cancellation"),
+            { code: "QX_MCP_REQUEST_CANCELLED" }
+          ));
         }
       }
       return;
@@ -221,36 +235,74 @@ export function createQXStdioTransport(server, {
         const requestBytes = Buffer.byteLength(JSON.stringify(message), "utf8");
         const startedAt = clock();
 
+        if (requireAudit) {
+          const auditStarted = await auditToolCall({
+            id, name, args, requestBytes, startedAt,
+            outcome: "started", phase: "start"
+          });
+          if (!auditStarted) {
+            writeMessage(output, auditFailureResponse(id, "start"));
+            return;
+          }
+        }
+
         if (!consumeRateLimit(startedAt)) {
-          auditToolCall({ id, name, args, requestBytes, startedAt, outcome: "rate_limited", errorCode: "QX_MCP_RATE_LIMITED" });
-          writeMessage(output, rpcError(id, -32029, "MCP tool request rate limit exceeded"));
+          const audited = await auditToolCall({ id, name, args, requestBytes, startedAt, outcome: "rate_limited", errorCode: "QX_MCP_RATE_LIMITED" });
+          writeMessage(output, audited
+            ? rpcError(id, -32029, "MCP tool request rate limit exceeded")
+            : auditFailureResponse(id, "finish", false));
           return;
         }
 
         if (activeRequests >= maxConcurrentRequests) {
-          auditToolCall({ id, name, args, requestBytes, startedAt, outcome: "concurrency_limited", errorCode: "QX_MCP_CONCURRENCY_LIMITED" });
-          writeMessage(output, rpcError(id, -32028, "MCP server is at its concurrent request limit"));
+          const audited = await auditToolCall({ id, name, args, requestBytes, startedAt, outcome: "concurrency_limited", errorCode: "QX_MCP_CONCURRENCY_LIMITED" });
+          writeMessage(output, audited
+            ? rpcError(id, -32028, "MCP server is at its concurrent request limit")
+            : auditFailureResponse(id, "finish", false));
           return;
         }
 
         activeRequests += 1;
         const controller = new AbortController();
+        const deadlineTimer = setTimeout(() => {
+          if (!controller.signal.aborted) {
+            controller.abort(Object.assign(
+              new Error("MCP tool request exceeded its configured execution deadline"),
+              { code: "QX_MCP_REQUEST_DEADLINE_EXCEEDED" }
+            ));
+          }
+        }, maxToolExecutionMs);
         activeRequestsById.set(id, {
           controller,
           toolName: name,
-          cancellable: name === "qx_smart_test"
+          deadlineAt: startedAt + maxToolExecutionMs
         });
         try {
           const toolResult = await server.callTool(name, rawArgs, {
-            signal: name === "qx_smart_test" ? controller.signal : undefined,
-            requestId: id
+            signal: controller.signal,
+            requestId: id,
+            deadlineAt: startedAt + maxToolExecutionMs
           });
           const isError = toolResult?.isError === true;
-          auditToolCall({
+          const abortCode = controller.signal.reason?.code;
+          const toolCode = toolResult?.structuredContent?.code;
+          const toolCancelled = toolResult?.structuredContent?.status === "cancelled" ||
+            abortCode === "QX_MCP_REQUEST_CANCELLED" ||
+            toolCode === "QX_MCP_REQUEST_CANCELLED";
+          const outcome = abortCode === "QX_MCP_REQUEST_DEADLINE_EXCEEDED"
+            ? "deadline_exceeded"
+            : toolCancelled ? "cancelled"
+              : controller.signal.aborted ? "completed_after_abort"
+                : isError ? "tool_error" : "success";
+          const audited = await auditToolCall({
             id, name, args, requestBytes, startedAt,
-            outcome: toolResult?.structuredContent?.status === "cancelled" ? "cancelled" : isError ? "tool_error" : "success",
-            errorCode: isError ? "QX_MCP_TOOL_ERROR" : null
+            outcome,
+            errorCode: abortCode ?? (isError ? toolCode ?? "QX_MCP_TOOL_ERROR" : null)
           });
+          if (!audited) {
+            writeMessage(output, auditFailureResponse(id, "finish"));
+            return;
+          }
           writeMessage(output, {
             jsonrpc: "2.0",
             id,
@@ -261,13 +313,18 @@ export function createQXStdioTransport(server, {
             }
           });
         } catch (error) {
-          auditToolCall({
+          const audited = await auditToolCall({
             id, name, args, requestBytes, startedAt,
             outcome: "transport_error",
             errorCode: typeof error?.code === "string" ? error.code : "QX_MCP_TRANSPORT_ERROR"
           });
+          if (!audited) {
+            writeMessage(output, auditFailureResponse(id, "finish"));
+            return;
+          }
           throw error;
         } finally {
+          clearTimeout(deadlineTimer);
           activeRequestsById.delete(id);
           activeRequests -= 1;
         }
@@ -302,6 +359,14 @@ export function createQXStdioTransport(server, {
   return Object.freeze({
     close() {
       rl.close();
+      for (const active of activeRequestsById.values()) {
+        if (!active.controller.signal.aborted) {
+          active.controller.abort(Object.assign(
+            new Error("MCP transport is shutting down"),
+            { code: "QX_MCP_REQUEST_CANCELLED" }
+          ));
+        }
+      }
     }
   });
 }

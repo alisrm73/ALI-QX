@@ -130,3 +130,35 @@ test("approval bridge fetches the native public key and returns the signed host 
     assert.ok(requests.every(item => item.authorization === "Bearer " + token));
   });
 });
+
+
+test("workspace bridge propagates caller cancellation to an in-flight HTTP request", async () => {
+  let requestSeen = false;
+  const httpServer = createServer((request, response) => {
+    requestSeen = true;
+    response.setHeader("content-type", "application/json");
+    const timer = setTimeout(() => {
+      if (!response.destroyed) response.end(JSON.stringify({ projects: [] }));
+    }, 1000);
+    request.on("close", () => clearTimeout(timer));
+  });
+  await new Promise(resolve => httpServer.listen(0, "127.0.0.1", resolve));
+  const address = httpServer.address();
+  const controller = new AbortController();
+  const bridge = createQXWorkspaceBridgeClient({
+    endpoint: "http://127.0.0.1:" + address.port,
+    token
+  });
+  try {
+    const pending = bridge.listProjects({ signal: controller.signal });
+    await new Promise(resolve => setTimeout(resolve, 20));
+    controller.abort();
+    await assert.rejects(pending, error => error.name === "AbortError" || error.name === "TimeoutError");
+    assert.equal(requestSeen, true);
+  } finally {
+    httpServer.closeAllConnections?.();
+    await new Promise((resolve, reject) =>
+      httpServer.close(error => error ? reject(error) : resolve())
+    );
+  }
+});

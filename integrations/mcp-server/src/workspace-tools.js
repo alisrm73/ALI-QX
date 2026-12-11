@@ -59,7 +59,9 @@ export function createQXWorkspaceBridgeClient({ endpoint, token }) {
     throw new TypeError("Workspace bridge must use an authenticated IPv4 loopback endpoint");
   }
 
-  async function request(path, { method = "GET", body, timeoutMs = 10000 } = {}) {
+  async function request(path, { method = "GET", body, timeoutMs = 10000, signal } = {}) {
+    const signals = [AbortSignal.timeout(timeoutMs)];
+    if (signal) signals.push(signal);
     const response = await fetch(new URL(path, base), {
       method,
       headers: {
@@ -68,7 +70,7 @@ export function createQXWorkspaceBridgeClient({ endpoint, token }) {
         ...(body === undefined ? {} : { "content-type": "application/json" })
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.any(signals),
       redirect: "error"
     });
     const value = await response.json().catch(() => null);
@@ -81,12 +83,13 @@ export function createQXWorkspaceBridgeClient({ endpoint, token }) {
 
   return Object.freeze({
     config: Object.freeze({ endpoint: base.href, token }),
-    listProjects: () => request("/v1/projects"),
-    entries: projectId => request("/v1/projects/" + encodeURIComponent(projectId) + "/entries"),
-    read: (projectId, filePath) => request(
-      "/v1/projects/" + encodeURIComponent(projectId) + "/file?path=" + encodeURIComponent(filePath)
+    listProjects: ({ signal } = {}) => request("/v1/projects", { signal }),
+    entries: (projectId, { signal } = {}) => request("/v1/projects/" + encodeURIComponent(projectId) + "/entries", { signal }),
+    read: (projectId, filePath, { signal } = {}) => request(
+      "/v1/projects/" + encodeURIComponent(projectId) + "/file?path=" + encodeURIComponent(filePath),
+      { signal }
     ),
-    analyze: projectId => request("/v1/projects/" + encodeURIComponent(projectId) + "/analysis"),
+    analyze: (projectId, { signal } = {}) => request("/v1/projects/" + encodeURIComponent(projectId) + "/analysis", { signal }),
     async approvalPublicKey() {
       const value = await request("/v1/approval/public-key");
       if (typeof value.publicKey !== "string" || value.publicKey.length === 0 ||
@@ -97,11 +100,12 @@ export function createQXWorkspaceBridgeClient({ endpoint, token }) {
       }
       return value.publicKey;
     },
-    async requestApproval(packet) {
+    async requestApproval(packet, { signal } = {}) {
       const value = await request("/v1/approval/request", {
         method: "POST",
         body: packet,
-        timeoutMs: 115000
+        timeoutMs: 115000,
+        signal
       });
       if (typeof value.approved !== "boolean" ||
           (value.approved && typeof value.signature !== "string")) {
@@ -111,7 +115,7 @@ export function createQXWorkspaceBridgeClient({ endpoint, token }) {
       }
       return value;
     },
-    applyRepairFile(projectId, change, approval) {
+    applyRepairFile(projectId, change, approval, { signal } = {}) {
       return request("/v1/projects/" + encodeURIComponent(projectId) + "/repair-file", {
         method: "POST",
         body: {
@@ -123,7 +127,8 @@ export function createQXWorkspaceBridgeClient({ endpoint, token }) {
           content: change.content,
           expectedContentDigest: change.expectedContentDigest
         },
-        timeoutMs: 30000
+        timeoutMs: 30000,
+        signal
       });
     }
   });
@@ -132,20 +137,20 @@ export function createQXWorkspaceBridgeClient({ endpoint, token }) {
 export function withQXWorkspaceTools(server, config = null) {
   const client = config ? createQXWorkspaceBridgeClient(config) : null;
 
-  async function callWorkspaceTool(name, args) {
+  async function callWorkspaceTool(name, args, { signal } = {}) {
     if (!client) {
       return toolError("QX_WORKSPACE_BRIDGE_DISABLED",
         "The optional QX Studio workspace bridge is disabled or unavailable");
     }
     try {
       let value;
-      if (name === "qx_workspace_project_list") value = await client.listProjects();
+      if (name === "qx_workspace_project_list") value = await client.listProjects({ signal });
       else if (name === "qx_workspace_entries") {
-        value = await client.entries(args.projectId);
+        value = await client.entries(args.projectId, { signal });
       } else if (name === "qx_workspace_read") {
-        value = await client.read(args.projectId, args.path);
+        value = await client.read(args.projectId, args.path, { signal });
       } else if (name === "qx_workspace_analyze") {
-        value = await client.analyze(args.projectId);
+        value = await client.analyze(args.projectId, { signal });
       } else {
         return toolError("QX_WORKSPACE_TOOL_NOT_FOUND", "Unknown workspace tool");
       }
@@ -169,9 +174,9 @@ export function withQXWorkspaceTools(server, config = null) {
     listTools() {
       return client ? [...server.listTools(), ...WORKSPACE_TOOLS] : server.listTools();
     },
-    async callTool(name, args) {
-      if (workspaceNames.has(name)) return callWorkspaceTool(name, args ?? {});
-      return server.callTool(name, args);
+    async callTool(name, args, options = {}) {
+      if (workspaceNames.has(name)) return callWorkspaceTool(name, args ?? {}, options);
+      return server.callTool(name, args, options);
     }
   });
 }

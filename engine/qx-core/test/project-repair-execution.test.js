@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -17,7 +18,11 @@ import {
   requestProjectRepairApproval
 } from "../src/project-repair-authorization.js";
 import { executeProjectRepair } from "../src/project-repair-execution.js";
-import { openProjectWorkspace } from "../src/project-workspace.js";
+import {
+  openProjectWorkspace,
+  openProjectWorkspaceBridge,
+  setProjectWorkspaceApproval
+} from "../src/project-workspace.js";
 
 const approvalKeys = generateKeyPairSync("ed25519");
 const approvalPublicKeyPem = approvalKeys.publicKey.export({
@@ -506,8 +511,8 @@ test("stops between file writes after cooperative cancellation and reports parti
   const signal = {
     get aborted() {
       reads += 1;
-      // The executor validates the signal once before entering the write loop.
-      return reads >= 3;
+      // Keep the signal active through the first workspace write; cancel before the next file.
+      return reads >= 8;
     }
   };
 
@@ -571,4 +576,87 @@ test("reports an applied repair with a lock-release warning when cleanup fails",
   assert.equal(result.writes.length, 1);
   assert.equal(result.writes[0].lockReleaseWarning.code, "QX_WORKSPACE_LOCK_RELEASE_FAILED");
   assert.equal(result.fileEvidence[0].status, "applied");
+});
+
+
+test("reports unknown outcome when an in-flight Workspace bridge write is cancelled after dispatch", async t => {
+  const { project } = await fixture(t);
+  const relativePath = "src/app.js";
+  const proposal = proposalFor(project, [relativePath]);
+  const changes = [{
+    relativePath,
+    mode: "replace",
+    content: "after",
+    expectedContentDigest: sha("before")
+  }];
+  const authorization = authorize(project, proposal, changes);
+  const bridgeToken = "b".repeat(43);
+  let serverSawWrite = false;
+  let serverAppliedWrite = false;
+
+  const httpServer = createServer((request, response) => {
+    if (request.method !== "POST" ||
+        request.url !== "/v1/projects/" + encodeURIComponent(project.projectId) + "/repair-file" ||
+        request.headers.authorization !== "Bearer " + bridgeToken) {
+      response.statusCode = 404;
+      response.end(JSON.stringify({ error: "not_found" }));
+      return;
+    }
+    serverSawWrite = true;
+    // Simulate the bridge applying the write before its HTTP response reaches Termux.
+    serverAppliedWrite = true;
+    response.setHeader("content-type", "application/json");
+    setTimeout(() => {
+      if (!response.destroyed) {
+        response.end(JSON.stringify({
+          relativePath,
+          contentDigest: sha("after"),
+          publicationMode: "atomic-rename",
+          backupId: "22222222-2222-4222-8222-222222222222"
+        }));
+      }
+    }, 250);
+  });
+  await new Promise(resolve => httpServer.listen(0, "127.0.0.1", resolve));
+  const address = httpServer.address();
+  const workspace = await openProjectWorkspaceBridge({
+    endpoint: "http://127.0.0.1:" + address.port,
+    token: bridgeToken,
+    projectId: project.projectId
+  });
+  setProjectWorkspaceApproval(workspace, {
+    challengeId: "11111111-1111-4111-8111-111111111111",
+    signature: "A".repeat(86),
+    changes
+  });
+  const controller = new AbortController();
+  t.after(async () => {
+    httpServer.closeAllConnections?.();
+    await new Promise(resolve => httpServer.close(resolve));
+  });
+
+  try {
+    const pending = executeProjectRepair({
+      authorization,
+      workspace,
+      project,
+      expectedProjectDigest: project.digest,
+      signal: controller.signal
+    });
+    for (let attempt = 0; attempt < 50 && !serverSawWrite; attempt += 1) {
+      await new Promise(resolve => setTimeout(resolve, 5));
+    }
+    assert.equal(serverSawWrite, true);
+    controller.abort(Object.assign(new Error("cancel after remote write dispatch"), {
+      code: "QX_MCP_REQUEST_CANCELLED"
+    }));
+    const result = await pending;
+    assert.equal(serverAppliedWrite, true);
+    assert.equal(result.status, "failed");
+    assert.equal(result.failure.code, "QX_PROJECT_REPAIR_OUTCOME_UNKNOWN");
+    assert.deepEqual(result.remainingPaths, [relativePath]);
+    assert.equal(result.fileEvidence[0].status, "failed");
+  } finally {
+    httpServer.closeAllConnections?.();
+  }
 });
