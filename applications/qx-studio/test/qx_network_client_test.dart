@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -50,6 +51,31 @@ void main() {
 
     expect(response.statusCode, HttpStatus.ok);
     expect(response.jsonBody, {'query': 'QX'});
+  });
+
+  test('streams response chunks before the server finishes', () async {
+    final firstChunkSent = Completer<void>();
+    final releaseResponse = Completer<void>();
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType('text', 'event-stream');
+      request.response.write('data: first\\n\\n');
+      await request.response.flush();
+      firstChunkSent.complete();
+      await releaseResponse.future;
+      request.response.write('data: second\\n\\n');
+      await request.response.close();
+    });
+
+    final response = await client.postJsonStream(
+      Uri.parse('http://127.0.0.1:${server.port}/stream'),
+      body: {'model': 'test', 'stream': true},
+    );
+    expect(response.statusCode, HttpStatus.ok);
+    await firstChunkSent.future;
+    final iterator = response.body.transform(utf8.decoder).listen((_) {});
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    releaseResponse.complete();
+    await iterator.asFuture<void>();
   });
 
   test('does not follow redirects automatically', () async {
