@@ -72,6 +72,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(engine.lastSource, 'DATA.CREATE(answer, 42)');
+    expect(engine.lastMode, QxCoreExecutionMode.embedded);
     expect(find.text('اكتمل التنفيذ / Execution completed'), findsOneWidget);
     expect(find.textContaining('"answer": 42'), findsOneWidget);
   });
@@ -218,10 +219,15 @@ class _MemoryTermuxMcpSettingsStore extends TermuxMcpSettingsStore {
 
 class _FakeQxCoreEngineService extends QxCoreEngineService {
   String? lastSource;
+  QxCoreExecutionMode? lastMode;
 
   @override
-  Future<Map<String, dynamic>> execute(String source) async {
+  Future<Map<String, dynamic>> execute(
+    String source, {
+    QxCoreExecutionMode mode = QxCoreExecutionMode.embedded,
+  }) async {
     lastSource = source;
+    lastMode = mode;
     return <String, dynamic>{
       'ok': true,
       'phase': 'executed',

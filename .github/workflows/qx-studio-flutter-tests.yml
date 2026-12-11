@@ -16,6 +16,7 @@ on:
       - feat/qx-termux-mcp-path-recovery
       - feat/qx-android-ed25519-approval-host
       - feat/phase-9-mcp-deadlines-cancellation
+      - feat/qx-standalone-android-runtime
   pull_request:
     branches:
       - main
@@ -42,6 +43,12 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Prepare embedded QX Core module graph
+        run: node ../../engine/qx-core/scripts/prepare-mobile-runtime.mjs
+
+      - name: Test QX Core engine
+        run: npm test --prefix ../../engine/qx-core
+
       - name: Install MCP bridge dependencies
         run: npm install --prefix ../../integrations/mcp-server --ignore-scripts --no-audit --no-fund
 
@@ -59,6 +66,21 @@ jobs:
         with:
           flutter-version: '3.50.2'
           cache: true
+
+      - name: Prepare Linux QuickJS test host without touching Dart sources
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev
+          flutter config --enable-linux-desktop
+          host_dir="$(mktemp -d)"
+          trap 'rm -rf "$host_dir"' EXIT
+          flutter create --platforms=linux --project-name qx_studio --no-pub "$host_dir/qx_studio_host"
+          mkdir -p linux
+          cp -a "$host_dir/qx_studio_host/linux/." linux/
+          test -f linux/CMakeLists.txt
+          test -f linux/runner/main.cc
+          echo "Generated Linux runner files only; application Dart sources and tests were not regenerated."
 
       - name: Resolve, commit, and strictly verify Flutter lockfile
         env:
@@ -89,6 +111,18 @@ jobs:
 
       - name: Analyze
         run: flutter analyze --no-fatal-infos
+
+      - name: Build Linux QuickJS native library for Flutter tests
+        run: |
+          set -euo pipefail
+          flutter build linux --debug
+          library="$(find build/linux -type f -name 'libflutter_qjs_next_plugin.so' -print -quit)"
+          if [ -z "$library" ]; then
+            echo "QuickJS Linux native library was not produced by the Flutter Linux build."
+            exit 1
+          fi
+          echo "FLUTTER_QJS_NEXT_LIBRARY=$GITHUB_WORKSPACE/applications/qx-studio/$library" >> "$GITHUB_ENV"
+          test -s "$library"
 
       - name: Test
         run: flutter test
