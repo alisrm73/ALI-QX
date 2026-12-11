@@ -380,6 +380,11 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                 'اربط أي API متوافق مع OpenAI Chat Completions وأداة استدعاء الوظائف. لا يوجد مزوّد مفروض.',
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
+              const SizedBox(height: 8),
+              const Text(
+                'استخدم نقطة اتصال مجانية فعلاً أو خادماً محلياً فقط. لا يستطيع التطبيق التحقق من أسعار المزوّد. عند استخدام مزوّد بعيد، قد تُرسل إليه بيانات المشروع التي تطلب من أدوات QX قراءتها؛ لا تدخل أسراراً أو بيانات لا تريد مشاركتها.',
+                style: TextStyle(color: Color(0xFFFFC078), fontSize: 12),
+              ),
               const SizedBox(height: 10),
               TextField(
                 controller: _baseUrlController,
