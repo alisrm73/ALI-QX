@@ -55,8 +55,8 @@ conditions hold:
 3. A trusted Android approval callback is available.
 
 The facade does not expose `qx_project_approve`, `qx_smart_test`,
-`qx_language_execute`, general `qx_workspace_*` tools, shell commands,
-arbitrary file operations, or connector-broker operations. Unknown tools are
+`qx_language_execute`, any Workspace tool beyond the four read-only tools listed
+above, shell commands, arbitrary file operations, or connector-broker operations. Unknown tools are
 rejected before dispatch.
 
 ## Write authorization
