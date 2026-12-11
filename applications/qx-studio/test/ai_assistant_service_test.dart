@@ -207,6 +207,17 @@ test('assistant advertises only allowlisted MCP tools and dispatches a draft cal
         },
       },
       {
+        'name': 'qx_workspace_read',
+        'description': 'Read one workspace file through the local bridge',
+        'inputSchema': {
+          'type': 'object',
+          'properties': {
+            'projectId': {'type': 'string'},
+            'path': {'type': 'string'},
+          },
+        },
+      },
+      {
         'name': 'qx_project_approve',
         'description': 'Must never be exposed to the assistant',
         'inputSchema': {'type': 'object'},
@@ -260,6 +271,7 @@ test('assistant advertises only allowlisted MCP tools and dispatches a draft cal
     final tools = requests.first['tools'] as List;
     final names = tools.map((tool) => (tool as Map)['function']['name']).toList();
     expect(names, contains('qx_project_draft_create'));
+    expect(names, contains('qx_workspace_read'));
     expect(names, isNot(contains('qx_project_approve')));
     final messages = requests.last['messages'] as List;
     expect((messages.last as Map)['role'], 'tool');
