@@ -28,7 +28,7 @@ function executeWithNodeCore(source) {
         maxStringLength: 100000
       }
     });
-    return { ok: true, phase: "executed", execution };
+    return { ok: true, phase: "executed", qirVersion: module.version, execution };
   } catch (error) {
     if (error?.name === "QXParseError" || error?.name === "QXLexError") {
       return { ok: false, phase: "parser" };
@@ -40,7 +40,7 @@ function executeWithNodeCore(source) {
 test("shared conformance fixtures agree across Node Core and the mobile entrypoint", () => {
   assert.equal(fixtureSet.version, 1);
   assert.ok(Array.isArray(fixtureSet.cases));
-  assert.ok(fixtureSet.cases.length >= 8);
+  assert.ok(fixtureSet.cases.length >= 9);
 
   for (const fixture of fixtureSet.cases) {
     const nodeResult = executeWithNodeCore(fixture.source);
@@ -55,6 +55,10 @@ test("shared conformance fixtures agree across Node Core and the mobile entrypoi
       assert.deepEqual(nodeResult.execution.globals, fixture.expected.globals, fixture.id);
       assert.deepEqual(mobileEntryResult.execution.globals, fixture.expected.globals, fixture.id);
       assert.deepEqual(mobileEntryResult.execution.globals, nodeResult.execution.globals, fixture.id);
+      if (fixture.expected.qirVersion !== undefined) {
+        assert.equal(nodeResult.qirVersion, fixture.expected.qirVersion, fixture.id);
+        assert.equal(mobileEntryResult.qirVersion, fixture.expected.qirVersion, fixture.id);
+      }
       assert.equal(mobileEntryResult.writesFiles, false, fixture.id);
       assert.equal(mobileEntryResult.usesExternalProviders, false, fixture.id);
     }
