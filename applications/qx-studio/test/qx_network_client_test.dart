@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -50,6 +51,45 @@ void main() {
 
     expect(response.statusCode, HttpStatus.ok);
     expect(response.jsonBody, {'query': 'QX'});
+  });
+
+  test('streams response chunks before the server finishes', () async {
+    final firstChunkSent = Completer<void>();
+    final releaseResponse = Completer<void>();
+    server.listen((request) async {
+      request.response
+        ..bufferOutput = false
+        ..headers.contentType = ContentType('text', 'event-stream');
+      request.response.write('data: first\\n\\n');
+      await request.response.flush();
+      if (!firstChunkSent.isCompleted) firstChunkSent.complete();
+      await releaseResponse.future;
+      request.response.write('data: second\\n\\n');
+      await request.response.close();
+    });
+
+    final response = await client.postJsonStream(
+      Uri.parse('http://127.0.0.1:${server.port}/stream'),
+      body: {'model': 'test', 'stream': true},
+    );
+    expect(response.statusCode, HttpStatus.ok);
+    final firstChunkReceived = Completer<void>();
+    final streamDone = Completer<void>();
+    final chunks = <String>[];
+    response.body.transform(utf8.decoder).listen(
+      (chunk) {
+        chunks.add(chunk);
+        if (!firstChunkReceived.isCompleted) firstChunkReceived.complete();
+      },
+      onError: streamDone.completeError,
+      onDone: streamDone.complete,
+    );
+    await firstChunkSent.future;
+    await firstChunkReceived.future.timeout(const Duration(seconds: 2));
+    expect(chunks.join(), contains('data: first'));
+    releaseResponse.complete();
+    await streamDone.future;
+    expect(chunks.join(), contains('data: second'));
   });
 
   test('does not follow redirects automatically', () async {

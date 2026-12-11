@@ -4,10 +4,21 @@
   "private": true,
   "type": "module",
   "description": "Optional-environment MCP bridge for existing QX Core project APIs",
-  "engines": { "node": ">=22" },
-  "exports": "./src/index.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": "./src/index.js",
+    "./ai-provider": "./src/ai-provider.js",
+    "./ai-provider-registry": "./src/ai-provider-registry.js",
+    "./web-search": "./src/web-search.js"
+  },
   "scripts": {
     "start": "node src/stdio.js",
-    "test": "node --test"
+    "test": "node --test",
+    "test:official-client": "node scripts/official-sdk-stdio-smoke.mjs"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.4.0"
   }
 }

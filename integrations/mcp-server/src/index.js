@@ -1,3 +1,4 @@
+import { createMwmblWebSearchProvider } from "./web-search.js";
 import {
   authorizeProjectRepair,
   createProjectDiagnostic,
@@ -101,6 +102,19 @@ const TOOL_DEFINITIONS = Object.freeze([
       type: "object",
       properties: { project: { type: "object" } },
       required: ["project"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "qx_web_search",
+    description: "Search the live public internet and return real result titles, URLs, and snippets. Search is independent from the selected AI model.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string", minLength: 1, maxLength: 500 },
+        limit: { type: "integer", minimum: 1, maximum: 10 }
+      },
+      required: ["query"],
       additionalProperties: false
     }
   },
@@ -390,7 +404,11 @@ function toolError(error) {
   };
 }
 
-export function createQXMCPServer({ providers = [], approvalHost = null } = {}) {
+export function createQXMCPServer({
+  providers = [],
+  approvalHost = null,
+  webSearchProvider = createMwmblWebSearchProvider()
+} = {}) {
   if (!Array.isArray(providers) || providers.length > MAX_PROVIDERS) {
     fail("QX_MCP_PROVIDER_INVALID", "providers must be an array of at most " + MAX_PROVIDERS + " entries");
   }
@@ -400,6 +418,9 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
   }
   if (approvalHost !== null && typeof approvalHost !== "function") {
     fail("QX_MCP_APPROVAL_HOST_INVALID", "approvalHost must be a trusted host callback");
+  }
+  if (webSearchProvider !== null && typeof webSearchProvider?.search !== "function") {
+    fail("QX_MCP_WEB_SEARCH_PROVIDER_INVALID", "webSearchProvider must expose search({ query, limit, signal })");
   }
 
   const providerMap = new Map(normalized.map(provider => [provider.id, provider]));
@@ -424,6 +445,20 @@ export function createQXMCPServer({ providers = [], approvalHost = null } = {}) 
   async function callTool(name, args = {}, { signal } = {}) {
     if (!isPlainObject(args)) fail("QX_MCP_INPUT_INVALID", "Tool arguments must be a JSON object");
     safeJsonSize(args);
+
+    if (name === "qx_web_search") {
+      if (!webSearchProvider) {
+        fail("QX_MCP_WEB_SEARCH_UNAVAILABLE", "No web search provider is configured");
+      }
+      const query = boundedText(args.query, "query", 500);
+      const limit = args.limit ?? 5;
+      const searchResult = await webSearchProvider.search({ query, limit, signal });
+      if (!isPlainObject(searchResult) || !Array.isArray(searchResult.results) ||
+          searchResult.results.length > 10) {
+        fail("QX_MCP_WEB_SEARCH_RESULT_INVALID", "Web search provider returned an invalid result set");
+      }
+      return result(searchResult);
+    }
 
     if (name === "qx_language_execute") {
       if (typeof args.source !== "string" || args.source.trim().length === 0 || args.source.length > 100000) {
