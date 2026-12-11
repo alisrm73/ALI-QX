@@ -14,20 +14,27 @@ const fixtureUrl = new URL("../fixtures/runtime-conformance.json", import.meta.u
 const fixtureSet = JSON.parse(await readFile(fixtureUrl, "utf8"));
 
 function executeWithNodeCore(source) {
-  const ast = parse(source);
-  const semantic = analyze(ast);
-  if (!semantic.valid) return { ok: false, phase: "semantic" };
-  const module = lowerToQIR(ast, semantic);
-  const execution = runQIR(module, {
-    uiLock: createDefaultUILock(),
-    limits: {
-      maxInstructions: 10000,
-      maxCallDepth: 64,
-      maxListLength: 1000,
-      maxStringLength: 100000
+  try {
+    const ast = parse(source);
+    const semantic = analyze(ast);
+    if (!semantic.valid) return { ok: false, phase: "semantic" };
+    const module = lowerToQIR(ast, semantic);
+    const execution = runQIR(module, {
+      uiLock: createDefaultUILock(),
+      limits: {
+        maxInstructions: 10000,
+        maxCallDepth: 64,
+        maxListLength: 1000,
+        maxStringLength: 100000
+      }
+    });
+    return { ok: true, phase: "executed", execution };
+  } catch (error) {
+    if (error?.name === "QXParseError" || error?.name === "QXLexError") {
+      return { ok: false, phase: "parser" };
     }
-  });
-  return { ok: true, phase: "executed", execution };
+    throw error;
+  }
 }
 
 test("shared conformance fixtures agree across Node Core and the mobile entrypoint", () => {
