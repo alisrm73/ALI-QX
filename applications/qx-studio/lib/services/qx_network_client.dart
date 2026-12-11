@@ -131,8 +131,7 @@ class QxNetworkClient {
         responseHeaders[name] = List.unmodifiable(values);
       });
       var received = 0;
-      final boundedBody = Stream<List<int>>.eventTransformed(
-        response,
+      final boundedBody = response.transform(
         StreamTransformer<List<int>, List<int>>.fromHandlers(
           handleData: (chunk, sink) {
             received += chunk.length;
