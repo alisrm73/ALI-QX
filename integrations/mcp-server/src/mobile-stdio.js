@@ -5,6 +5,7 @@ import { chmod, lstat, mkdir } from "node:fs/promises";
 
 import { createQXMCPServer } from "./index.js";
 import { createAIReadOnlyMCPServer } from "./ai-readonly-mcp.js";
+import { createAIAssistantMCPServer } from "./ai-assistant-mcp.js";
 import { createTermuxProjectProvider } from "./termux-provider.js";
 import { createQXWorkspaceBridgeClient, withQXWorkspaceTools } from "./workspace-tools.js";
 import { createQXStdioTransport } from "./stdio-transport.js";
@@ -31,6 +32,7 @@ const firstLine = input.slice(0, firstLineEnd).trim();
 const remainingInput = input.slice(firstLineEnd + 1);
 let workspaceConfig = null;
 let aiReadOnly = false;
+let aiAssistant = false;
 let mcpInput = remainingInput;
 
 let header;
@@ -40,11 +42,18 @@ try {
   throw new Error("The ALI-QX mobile MCP request envelope is invalid");
 }
 if (header && typeof header === "object" &&
-    (Object.hasOwn(header, "workspaceBridge") || Object.hasOwn(header, "aiReadOnly"))) {
+    (Object.hasOwn(header, "workspaceBridge") || Object.hasOwn(header, "aiReadOnly") || Object.hasOwn(header, "aiAssistant"))) {
   if (Object.hasOwn(header, "aiReadOnly") && typeof header.aiReadOnly !== "boolean") {
     throw new Error("The ALI-QX AI read-only mode flag must be boolean");
   }
+  if (Object.hasOwn(header, "aiAssistant") && typeof header.aiAssistant !== "boolean") {
+    throw new Error("The ALI-QX AI assistant mode flag must be boolean");
+  }
   aiReadOnly = header.aiReadOnly === true;
+  aiAssistant = header.aiAssistant === true;
+  if (aiReadOnly && aiAssistant) {
+    throw new Error("AI read-only and AI assistant modes cannot be enabled together");
+  }
   workspaceConfig = header.workspaceBridge ?? null;
 } else if (header && typeof header === "object" &&
            header.jsonrpc === "2.0" && typeof header.method === "string") {
@@ -109,6 +118,13 @@ if (aiReadOnly) {
     )
   });
   server = createAIReadOnlyMCPServer({ providers: [readOnlyProvider] });
+} else if (aiAssistant) {
+  // AI receives only the reviewed assistant allowlist. Repair execution is
+  // exposed only when the local Workspace signer and write-capable provider exist.
+  server = createAIAssistantMCPServer({
+    providers: [termuxProvider],
+    approvalHost
+  });
 } else {
   const coreServer = createQXMCPServer({
     providers: [termuxProvider],
