@@ -10,6 +10,7 @@ on:
       - ".github/workflows/qx-studio-android-compile.yml"
   push:
     branches:
+      - test/qx-studio-android-native-compile
       - main
     paths:
       - "applications/qx-studio/**"
