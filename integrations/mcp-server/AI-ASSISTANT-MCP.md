@@ -78,6 +78,7 @@ no files. The AI facade never receives the private signing key.
 - Termux remains the execution host selected in QX Studio settings.
 - Workspace access remains loopback-only and token-authenticated.
 - Each mobile MCP request is bounded by the existing transport limit.
+- MCP tool results forwarded into the model context are capped at 256 KiB; oversized results are replaced with a bounded error.
 - Durable MCP audit remains required for every request.
 - The assistant mode does not expose the unrestricted Workspace wrapper.
 - The existing read-only facade remains unchanged and cannot execute repairs.
