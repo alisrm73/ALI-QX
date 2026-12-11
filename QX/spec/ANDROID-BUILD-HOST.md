@@ -79,6 +79,21 @@ A successful result prints the actual APK path, byte size, SHA-256, Java
 version, Gradle version, and selected Gradle source. The build remains local;
 it is not a release-signed APK.
 
+### Termux runtime compatibility
+
+On Termux, Android Gradle Plugin's Maven AAPT2 executable can conflict with
+Termux's `libtermux-exec-ld-preload.so`. The host removes only that preload
+entry from the environment of Gradle subprocesses; the parent shell and Java
+version check retain their original environment.
+
+When a compatible Termux AAPT2 is available, set
+`QX_ANDROID_AAPT2="$PREFIX/bin/aapt2"` for the host process. The host verifies
+that the configured path is absolute and executable, then writes
+`android.aapt2FromMavenOverride` into that host-generated project's
+`gradle.properties`. It does not replace or modify the system AAPT2 package.
+This override is opt-in and must be validated by a real compile/build with the
+project's pinned Android Gradle Plugin before being treated as supported.
+
 
 ## Verification record — 2026-12-11
 
