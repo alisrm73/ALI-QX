@@ -16,7 +16,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 
-LOCK_ENTRY = re.compile(r"^([^#=\\s:]+):([^:=\\s]+):([^=\\s]+)=")
+LOCK_ENTRY = re.compile(r"^([^#=\s:]+):([^:=\s]+):([^=\s]+)=")
 
 
 def locked_coordinates(android_dir: Path) -> set[tuple[str, str, str]]:
@@ -74,10 +74,12 @@ def generate(android_dir: Path, output_path: Path) -> int:
         "SPDXID": "SPDXRef-DOCUMENT",
         "name": "ALI-QX Android Gradle locked dependencies",
         "documentNamespace": (
-            "https://ali-qx.invalid/spdx/android-gradle-locks/"
-            + hashlib.sha256(
-                json.dumps(coordinates, separators=(",", ":")).encode("utf-8")
-            ).hexdigest()
+            "urn:uuid:"
+            + (lambda value: f"{value[:8]}-{value[8:12]}-{value[12:16]}-{value[16:20]}-{value[20:32]}")(
+                hashlib.sha256(
+                    json.dumps(coordinates, separators=(",", ":")).encode("utf-8")
+                ).hexdigest()[:32]
+            )
         ),
         "creationInfo": {
             "creators": ["Tool: ALI-QX-Gradle-Lockfile-SBOM/1.0"],
