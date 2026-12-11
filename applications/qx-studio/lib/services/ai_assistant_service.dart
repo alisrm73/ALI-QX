@@ -13,6 +13,11 @@ typedef AiJsonPost = Future<QxNetworkResponse> Function(
 });
 
 typedef AiWebSearch = Future<List<MwmblSearchResult>> Function(String query);
+typedef AiStreamPost = Future<QxNetworkStreamResponse> Function(
+  Uri uri, {
+  required Object body,
+  required Map<String, String> headers,
+});
 
 class AiAssistantException implements Exception {
   const AiAssistantException(this.message);
@@ -34,6 +39,25 @@ class AiAssistantReply {
   final String model;
 }
 
+@immutable
+class AiAssistantStreamUpdate {
+  const AiAssistantStreamUpdate({
+    this.textDelta = '',
+    this.sources,
+    this.isDone = false,
+  });
+
+  final String textDelta;
+  final List<MwmblSearchResult>? sources;
+  final bool isDone;
+}
+
+class _AiStreamChunk {
+  const _AiStreamChunk({this.textDelta = '', this.message});
+  final String textDelta;
+  final Map<String, dynamic>? message;
+}
+
 /// OpenAI Chat Completions-compatible client with Mwmbl web search tool calling.
 /// No vendor is selected by default; endpoint/model/credentials are user supplied.
 class AiAssistantService {
@@ -42,14 +66,19 @@ class AiAssistantService {
     required MwmblSearchService webSearch,
     AiJsonPost? postJson,
     AiWebSearch? webSearchQuery,
+    AiStreamPost? streamPost,
     this.maxToolRounds = 4,
   })  : _webSearchQuery = webSearchQuery ?? webSearch.search,
         _postJson = postJson ??
             ((uri, {required body, headers = const <String, String>{}}) =>
-                client.postJson(uri, body: body, headers: headers));
+                client.postJson(uri, body: body, headers: headers)),
+        _clientStreamPost = streamPost ??
+            ((uri, {required body, headers = const <String, String>{}}) =>
+                client.postJsonStream(uri, body: body, headers: headers));
 
   final AiWebSearch _webSearchQuery;
   final AiJsonPost _postJson;
+  final AiStreamPost _clientStreamPost;
   final int maxToolRounds;
 
   static const _systemPrompt = '''
@@ -127,6 +156,223 @@ class AiAssistantService {
     return Map<String, dynamic>.from(
       (decoded['choices'] as List).first['message'] as Map,
     );
+  }
+
+  Stream<_AiStreamChunk> _requestStream(
+    AiProviderSettings settings,
+    List<Map<String, Object?>> messages,
+  ) async* {
+    final response = await _clientStreamPost(
+      _endpoint(settings),
+      body: <String, Object?>{
+        'model': settings.model,
+        'messages': messages,
+        'tools': [_webSearchTool],
+        'tool_choice': 'auto',
+        'stream': true,
+      },
+      headers: _headers(settings),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final body = await response.body.transform(utf8.decoder).join();
+      throw AiAssistantException(
+        'خادم AI أعاد HTTP ${response.statusCode}: ${body.substring(0, body.length > 800 ? 800 : body.length)}',
+      );
+    }
+
+    final contentType = response.headers.entries
+        .where((entry) => entry.key.toLowerCase() == 'content-type')
+        .expand((entry) => entry.value)
+        .join(';')
+        .toLowerCase();
+    if (!contentType.contains('text/event-stream')) {
+      final body = await response.body.transform(utf8.decoder).join();
+      final Object? decoded;
+      try {
+        decoded = jsonDecode(body);
+      } on FormatException {
+        throw const AiAssistantException('استجابة AI المتدفقة ليست SSE أو JSON صالحاً.');
+      }
+      if (decoded is! Map ||
+          decoded['choices'] is! List ||
+          (decoded['choices'] as List).isEmpty ||
+          (decoded['choices'] as List).first is! Map ||
+          (decoded['choices'] as List).first['message'] is! Map) {
+        throw const AiAssistantException('واجهة AI لا تعيد صيغة Chat Completions المتوافقة.');
+      }
+      yield _AiStreamChunk(
+        message: Map<String, dynamic>.from(
+          (decoded['choices'] as List).first['message'] as Map,
+        ),
+      );
+      return;
+    }
+
+    final toolCalls = <int, Map<String, dynamic>>{};
+    final fullContent = StringBuffer();
+    await for (final line in response.body
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())) {
+      if (!line.startsWith('data:')) continue;
+      final data = line.substring(5).trim();
+      if (data.isEmpty || data == '[DONE]') continue;
+      final Object? decoded;
+      try {
+        decoded = jsonDecode(data);
+      } on FormatException {
+        throw const AiAssistantException('وصل جزء غير صالح من بث AI.');
+      }
+      if (decoded is! Map || decoded['choices'] is! List ||
+          (decoded['choices'] as List).isEmpty ||
+          (decoded['choices'] as List).first is! Map) {
+        continue;
+      }
+      final choice = (decoded['choices'] as List).first as Map;
+      final delta = choice['delta'];
+      if (delta is! Map) continue;
+      final textDelta = delta['content'];
+      if (textDelta is String && textDelta.isNotEmpty) {
+        fullContent.write(textDelta);
+        yield _AiStreamChunk(textDelta: textDelta);
+      }
+      final rawDeltas = delta['tool_calls'];
+      if (rawDeltas is List) {
+        for (final raw in rawDeltas) {
+          if (raw is! Map || raw['index'] is! int) continue;
+          final index = raw['index'] as int;
+          final call = toolCalls.putIfAbsent(index, () => {
+            'id': '',
+            'type': 'function',
+            'function': {'name': '', 'arguments': ''},
+          });
+          if (raw['id'] is String) call['id'] = '${call['id']}${raw['id']}';
+          if (raw['type'] is String) call['type'] = raw['type'];
+          final function = raw['function'];
+          if (function is Map) {
+            final target = call['function'] as Map<String, dynamic>;
+            if (function['name'] is String) {
+              target['name'] = '${target['name']}${function['name']}';
+            }
+            if (function['arguments'] is String) {
+              target['arguments'] = '${target['arguments']}${function['arguments']}';
+            }
+          }
+        }
+      }
+    }
+    final message = <String, dynamic>{
+      'role': 'assistant',
+      'content': fullContent.toString(),
+      if (toolCalls.isNotEmpty)
+        'tool_calls': toolCalls.entries.toList()
+          ..sort((a, b) => a.key.compareTo(b.key)),
+    };
+    if (toolCalls.isNotEmpty) {
+      message['tool_calls'] = (message['tool_calls'] as List)
+          .map((entry) => entry.value)
+          .toList();
+    }
+    yield _AiStreamChunk(message: message);
+  }
+
+  Stream<AiAssistantStreamUpdate> sendStream({
+    required AiProviderSettings settings,
+    required List<Map<String, Object?>> history,
+  }) async* {
+    if (!settings.isConfigured) {
+      throw const AiAssistantException('اضبط عنوان API واسم النموذج أولاً.');
+    }
+    if (history.isEmpty || history.length > 100) {
+      throw const AiAssistantException('سجل المحادثة فارغ أو تجاوز الحد المسموح.');
+    }
+    final conversation = <Map<String, Object?>>[
+      const {'role': 'system', 'content': _systemPrompt},
+      ...history.map((item) => Map<String, Object?>.from(item)),
+    ];
+    final sources = <MwmblSearchResult>[];
+    final seenSources = <String>{};
+
+    for (var round = 0; round <= maxToolRounds; round++) {
+      Map<String, dynamic>? assistant;
+      await for (final chunk in _requestStream(settings, conversation)) {
+        if (chunk.textDelta.isNotEmpty) {
+          yield AiAssistantStreamUpdate(textDelta: chunk.textDelta);
+        }
+        if (chunk.message != null) assistant = chunk.message;
+      }
+      if (assistant == null) {
+        throw const AiAssistantException('انتهى بث AI دون استجابة صالحة.');
+      }
+      final rawCalls = assistant['tool_calls'];
+      if (rawCalls == null || rawCalls is! List || rawCalls.isEmpty) {
+        final answer = assistant['content'];
+        if (answer is! String || answer.trim().isEmpty) {
+          throw const AiAssistantException('لم يُرجع النموذج إجابة نصية.');
+        }
+        yield AiAssistantStreamUpdate(
+          sources: List.unmodifiable(sources),
+          isDone: true,
+        );
+        return;
+      }
+      if (round == maxToolRounds || rawCalls.length > 8) {
+        throw const AiAssistantException('تجاوز المساعد الحد المسموح لاستدعاءات الأدوات.');
+      }
+      conversation.add({
+        'role': 'assistant',
+        'content': assistant['content'],
+        'tool_calls': rawCalls,
+      });
+
+      for (final rawCall in rawCalls) {
+        if (rawCall is! Map || rawCall['type'] != 'function' ||
+            rawCall['id'] is! String || rawCall['function'] is! Map) {
+          throw const AiAssistantException('استدعاء أداة AI غير صالح.');
+        }
+        final callId = rawCall['id'] as String;
+        final function = rawCall['function'] as Map;
+        if (function['name'] != 'qx_web_search' ||
+            function['arguments'] is! String) {
+          throw const AiAssistantException('طلب النموذج أداة غير مسموح بها.');
+        }
+        final Object? decodedArgs;
+        try {
+          decodedArgs = jsonDecode(function['arguments'] as String);
+        } on FormatException {
+          throw const AiAssistantException('وسائط البحث التي أنشأها النموذج غير صالحة.');
+        }
+        if (decodedArgs is! Map || decodedArgs['query'] is! String ||
+            (decodedArgs['limit'] != null && decodedArgs['limit'] is! int)) {
+          throw const AiAssistantException('طلب البحث لا يحتوي على عبارة بحث صالحة.');
+        }
+        Object toolResult;
+        try {
+          final results = await _webSearchQuery(decodedArgs['query'] as String);
+          final limit = decodedArgs['limit'] as int? ?? 5;
+          final bounded = results.take(limit < 1 ? 1 : (limit > 10 ? 10 : limit)).toList();
+          for (final item in bounded) {
+            if (seenSources.add(item.url.toString())) sources.add(item);
+          }
+          toolResult = <String, Object?>{
+            'provider': 'mwmbl',
+            'query': decodedArgs['query'],
+            'results': bounded.map((item) => <String, String>{
+              'title': item.title,
+              'url': item.url.toString(),
+              'snippet': item.snippet,
+            }).toList(),
+          };
+        } catch (error) {
+          toolResult = <String, String>{'error': error.toString()};
+        }
+        conversation.add({
+          'role': 'tool',
+          'tool_call_id': callId,
+          'content': jsonEncode(toolResult),
+        });
+      }
+    }
+    throw const AiAssistantException('انتهت جولات أدوات المساعد دون إجابة.');
   }
 
   Future<void> testConnection(AiProviderSettings settings) async {
