@@ -20,6 +20,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import androidx.core.content.ContextCompat
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
@@ -392,12 +393,14 @@ class MainActivity : FlutterActivity() {
 
         try {
             val filter = IntentFilter(uniqueResultAction)
-            if (Build.VERSION.SDK_INT >= 33) {
-                registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
-            } else {
-                @Suppress("DEPRECATION")
-                registerReceiver(receiver, filter)
-            }
+            // Termux receives the app-created PendingIntent; no other app
+            // should be able to spoof this one-shot MCP result broadcast.
+            ContextCompat.registerReceiver(
+                this,
+                receiver,
+                filter,
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
             resultReceiver = receiver
             pendingResult = result
 
