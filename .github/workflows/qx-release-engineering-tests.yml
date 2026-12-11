@@ -99,10 +99,10 @@ jobs:
           (("${#GRADLE_LOCKS[@]}" > 0))
           printf 'PASS: collected %s Android and Flutter-plugin Gradle lockfiles; strict dependency verification completed (no APK/AAB build or signing).\n' "${#GRADLE_LOCKS[@]}"
 
-      - name: Generate SPDX SBOM
+      - name: Generate SPDX SBOM from resolved Gradle Maven cache
         uses: anchore/sbom-action@v0.24.3
         with:
-          path: applications/qx-studio
+          path: /home/runner/.gradle/caches/modules-2/files-2.1
           format: spdx-json
           output-file: ${{ runner.temp }}/qx-studio.spdx.json
           upload-artifact: false
