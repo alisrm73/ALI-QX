@@ -54,6 +54,21 @@ jobs:
       - name: Resolve packages from the committed lockfile
         run: flutter pub get --enforce-lockfile
 
+      - name: Build QuickJS Linux test library
+        working-directory: ${{ runner.temp }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
+          flutter config --enable-linux-desktop
+          PACKAGE_EXAMPLE="$(find "${PUB_CACHE:-$HOME/.pub-cache}" -path '*/flutter_qjs_next-1.5.2/example/pubspec.yaml' -print -quit)"
+          test -n "$PACKAGE_EXAMPLE"
+          cd "$(dirname "$PACKAGE_EXAMPLE")"
+          flutter pub get
+          flutter build linux --debug
+          QJS_LIBRARY="$(find build/linux -type f -name 'libflutter_qjs_next_plugin.so' -print -quit)"
+          test -n "$QJS_LIBRARY"
+          echo "FLUTTER_QJS_NEXT_LIBRARY=$PWD/$QJS_LIBRARY" >> "$GITHUB_ENV"
+
       - name: Analyze
         run: flutter analyze --no-fatal-infos
 
