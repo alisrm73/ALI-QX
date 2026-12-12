@@ -443,7 +443,7 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('الإعدادات والملف الشخصي / Settings & profile')),
-        backgroundColor: const Color(0xFF0B0D13),
+        backgroundColor: const Color(0xFFF5F7FC),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
             : ListView(
@@ -630,7 +630,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF151925),
+                        color: const Color(0xFFFFFFFF),
                         border: Border.all(color: const Color(0xFF343849)),
                         borderRadius: BorderRadius.circular(10),
                       ),
