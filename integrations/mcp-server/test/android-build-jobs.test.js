@@ -163,6 +163,8 @@ test("Android build worker records a successful APK result after all lifecycle p
         apkPath: "/termux/builds/android-job-test/app-debug.apk",
         apkSize: 1024,
         apkSha256: "a".repeat(64),
+        apkSignatureVerified: true,
+        apkZipalignVerified: true,
         packageDigest: "b".repeat(64),
         gradleVersion: "9.9.2",
         javaMajor: 21,
