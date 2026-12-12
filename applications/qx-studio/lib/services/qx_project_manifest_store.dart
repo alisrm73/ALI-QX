@@ -233,8 +233,7 @@ class QxProjectManifestStore {
       projectId: project.id,
       jobId: jobId,
     );
-    final job = result['status'];
-    return job is Map<String, dynamic> ? job : null;
+    return result;
   }
 
   Future<Map<String, dynamic>?> getLatestAndroidDebugBuild(
