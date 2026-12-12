@@ -41,6 +41,11 @@ async function directoryExists(directory) {
   }
 }
 
+async function fileExists(filePath) {
+  try { return (await fs.stat(filePath)).isFile(); }
+  catch { return false; }
+}
+
 async function executableExists(filePath) {
   try {
     const stat = await fs.stat(filePath);
@@ -193,7 +198,7 @@ export async function inspectAndroidToolchain({
   if (sdkExists) {
     platformAvailable = await directoryExists(path.join(
       sdkHome, "platforms", REQUIRED.androidPlatform
-    )) && await executableExists(path.join(
+    )) && await fileExists(path.join(
       sdkHome, "platforms", REQUIRED.androidPlatform, "android.jar"
     ));
     const buildToolsRoot = path.join(sdkHome, "build-tools");
