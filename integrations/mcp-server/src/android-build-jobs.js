@@ -395,6 +395,14 @@ export function createAndroidBuildJobStore({
       }
       const root = await getRoot();
       const jobDirectory = path.join(root, jobId);
+      let directory;
+      try { directory = await fs.lstat(jobDirectory); }
+      catch (error) {
+        fail("QX_ANDROID_JOB_NOT_FOUND", "Android build job is unavailable", error);
+      }
+      if (!directory.isDirectory() || directory.isSymbolicLink()) {
+        fail("QX_ANDROID_JOB_NOT_FOUND", "Android build job directory is invalid");
+      }
       const job = await readPrivateJson(path.join(jobDirectory, "job.json"),
         MAX_JOB_BYTES, "QX_ANDROID_JOB_NOT_FOUND");
       if (job.jobId !== jobId || job.projectId !== projectId) {
