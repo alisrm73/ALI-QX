@@ -105,6 +105,19 @@ const TOOL_DEFINITIONS = Object.freeze([
     }
   },
   {
+    name: "qx_android_toolchain_probe",
+    description: "Inspect the local Termux Android build toolchain without installing, deleting, updating, or changing tools. Reports missing and incompatible requirements.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        providerId: { type: "string", minLength: 1, maxLength: 80 },
+        requireNdk: { type: "boolean" }
+      },
+      required: ["providerId"],
+      additionalProperties: false
+    }
+  },
+  {
     name: "qx_environment_list",
     description: "List registered optional environment providers and their declared capabilities.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false }
@@ -319,7 +332,9 @@ function normalizeProvider(provider) {
       provider.capabilities.some(item => typeof item !== "string" || !/^[a-z][a-z0-9._-]{0,63}$/.test(item)) ||
       new Set(provider.capabilities).size !== provider.capabilities.length ||
       typeof provider.listProjects !== "function" ||
-      typeof provider.openProject !== "function") {
+      typeof provider.openProject !== "function" ||
+      (provider.capabilities.includes("android.toolchain.inspect") &&
+        typeof provider.inspectAndroidToolchain !== "function")) {
     fail("QX_MCP_PROVIDER_INVALID", "Each environment provider must declare an id, name, capabilities, listProjects, and openProject");
   }
   return Object.freeze({
@@ -327,7 +342,9 @@ function normalizeProvider(provider) {
     name: provider.name,
     capabilities: Object.freeze([...provider.capabilities]),
     listProjects: provider.listProjects,
-    openProject: provider.openProject
+    openProject: provider.openProject,
+    ...(provider.capabilities.includes("android.toolchain.inspect")
+      ? { inspectAndroidToolchain: provider.inspectAndroidToolchain } : {})
   });
 }
 
@@ -555,6 +572,26 @@ export function createQXMCPServer({
           }
         });
       }
+    }
+
+    if (name === "qx_android_toolchain_probe") {
+      const provider = providerMap.get(boundedText(args.providerId, "providerId", 80));
+      if (!provider) fail("QX_MCP_PROVIDER_NOT_FOUND", "The requested environment provider is not registered");
+      requireCapability(provider, "android.toolchain.inspect");
+      if (args.requireNdk !== undefined && typeof args.requireNdk !== "boolean") {
+        fail("QX_MCP_INPUT_INVALID", "requireNdk must be a boolean when supplied");
+      }
+      const report = await provider.inspectAndroidToolchain({
+        requireNdk: args.requireNdk === true,
+        signal
+      });
+      throwIfAborted(signal);
+      if (!isPlainObject(report) || report.schemaVersion !== "QX_ANDROID_TOOLCHAIN_V1" ||
+          report.providerId !== provider.id || typeof report.ready !== "boolean" ||
+          !Array.isArray(report.checks) || report.checks.length > 32) {
+        fail("QX_MCP_PROVIDER_RESULT_INVALID", "Android toolchain provider returned an invalid capability report");
+      }
+      return result(report);
     }
 
     if (name === "qx_environment_list") {
