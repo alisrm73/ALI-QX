@@ -124,6 +124,18 @@ test("Android build job status is scoped to the matching project and rejects sym
   }), { code: "QX_ANDROID_JOB_NOT_FOUND" });
 });
 
+test("Android build job store recovers the latest job for a project without exposing other projects", async t => {
+  const state = await fixture(t);
+  const job = await state.store.start({
+    project: state.project,
+    expectedProjectDigest: state.project.digest
+  });
+  const latest = await state.store.getLatest({ projectId: state.project.projectId });
+  assert.equal(latest.jobId, job.jobId);
+  assert.equal(latest.status, "queued");
+  assert.equal(await state.store.getLatest({ projectId: "unrelated-project" }), null);
+});
+
 test("Android build worker records a successful APK result after all lifecycle phases", async t => {
   const state = await fixture(t);
   const job = await state.store.start({
