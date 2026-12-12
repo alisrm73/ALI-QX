@@ -41,7 +41,7 @@
 - [QX Studio](../applications/qx-studio/README.md)
 - [MCP Server](../integrations/mcp-server/README.md)
 - [مرجع الرياضيات المستقل](../Mathematics/README.md)
-- [دليل حماية بيئة Android](../قفل-بيئة-أدوات-أندرويد-وAPK.md)
+- [دليل حماية بيئة Android](guides/ANDROID-TERMUX-ENVIRONMENT-LOCK.md)
 
 ## قواعد القراءة
 
