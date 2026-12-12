@@ -101,6 +101,15 @@ class TermuxMcpBridge {
     });
   }
 
+  Future<TermuxMcpResult> inspectAndroidToolchain({bool requireNdk = false}) => callTool(
+        id: 'android-toolchain-probe-1',
+        name: 'qx_android_toolchain_probe',
+        arguments: <String, Object?>{
+          'providerId': 'termux-local',
+          'requireNdk': requireNdk,
+        },
+      );
+
   Future<TermuxMcpResult> listEnvironments() => callTool(
         id: 'environment-list-1',
         name: 'qx_environment_list',
