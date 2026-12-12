@@ -1,0 +1,260 @@
+import { constants as fsConstants } from "node:fs";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { spawn } from "node:child_process";
+
+const REQUIRED = Object.freeze({
+  nodeMajor: 22,
+  javaMajor: 21,
+  gradleVersion: "9.9.2",
+  androidPlatform: "android-37.1"
+});
+const MAX_OUTPUT = 64 * 1024;
+
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function parseMajor(value) {
+  const match = String(value).match(/(?:version\s+["']|openjdk\s+)(\d+)/i);
+  return match ? Number(match[1]) : null;
+}
+
+function parseGradleVersion(value) {
+  return String(value).match(/\bGradle\s+([0-9]+(?:\.[0-9]+){1,3})\b/)?.[1] ?? null;
+}
+
+function parseNodeMajor(value) {
+  return String(value).match(/^v?(\d+)/)?.[1]
+    ? Number(String(value).match(/^v?(\d+)/)[1]) : null;
+}
+
+function addCheck(checks, name, status, required, detected, reason = null) {
+  checks.push(Object.freeze({ name, status, required, detected, reason }));
+}
+
+async function directoryExists(directory) {
+  try {
+    return (await fs.stat(directory)).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+async function executableExists(filePath) {
+  try {
+    const stat = await fs.stat(filePath);
+    if (!stat.isFile()) return false;
+    await fs.access(filePath, fsConstants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function resolveExecutable(command, env) {
+  if (typeof command !== "string" || !command.trim()) return null;
+  if (path.isAbsolute(command)) {
+    return await executableExists(command) ? command : null;
+  }
+  for (const directory of String(env.PATH ?? "").split(path.delimiter)) {
+    if (!directory) continue;
+    const candidate = path.join(directory, command);
+    if (await executableExists(candidate)) return candidate;
+  }
+  return null;
+}
+
+function runCommand(spawnProcess, command, args, { env, timeoutMs }) {
+  return new Promise(resolve => {
+    let child;
+    let stdout = "";
+    let stderr = "";
+    let settled = false;
+    const finish = result => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(result);
+    };
+    const timer = setTimeout(() => {
+      child?.kill("SIGTERM");
+      finish({ ok: false, output: stdout + "\n" + stderr, reason: "timeout" });
+    }, timeoutMs);
+    timer.unref?.();
+    try {
+      child = spawnProcess(command, args, {
+        env,
+        shell: false,
+        windowsHide: true,
+        stdio: ["ignore", "pipe", "pipe"]
+      });
+    } catch (error) {
+      finish({ ok: false, output: "", reason: error?.code ?? "spawn_failed" });
+      return;
+    }
+    child.stdout?.on("data", chunk => {
+      stdout = (stdout + chunk.toString("utf8")).slice(-MAX_OUTPUT);
+    });
+    child.stderr?.on("data", chunk => {
+      stderr = (stderr + chunk.toString("utf8")).slice(-MAX_OUTPUT);
+    });
+    child.once("error", error => finish({
+      ok: false, output: stdout + "\n" + stderr,
+      reason: error?.code ?? "spawn_failed"
+    }));
+    child.once("close", code => finish({
+      ok: code === 0,
+      output: stdout + "\n" + stderr,
+      reason: code === 0 ? null : "exit_" + code
+    }));
+  });
+}
+
+/**
+ * Inspects the local Android build capabilities without installing, deleting,
+ * updating, or changing any toolchain component.
+ */
+export async function inspectAndroidToolchain({
+  env = process.env,
+  platform = process.platform,
+  arch = process.arch,
+  nodeVersion = process.version,
+  spawnProcess = spawn,
+  timeoutMs = 8000,
+  requireNdk = false
+} = {}) {
+  if (!isRecord(env) || typeof env.PATH !== "string" ||
+      !Number.isSafeInteger(timeoutMs) || timeoutMs < 250 ||
+      typeof spawnProcess !== "function" || typeof requireNdk !== "boolean") {
+    throw new TypeError("Invalid Android toolchain probe configuration");
+  }
+
+  const checks = [];
+  const nodeMajor = parseNodeMajor(nodeVersion);
+  addCheck(checks, "node", nodeMajor !== null && nodeMajor >= REQUIRED.nodeMajor
+    ? "available" : "incompatible", true, nodeVersion,
+  nodeMajor === null ? "Node.js version could not be parsed"
+    : nodeMajor < REQUIRED.nodeMajor ? "Node.js 22 or newer is required" : null);
+
+  const termuxRoot = env.PREFIX;
+  const isTermux = typeof termuxRoot === "string" &&
+    /(?:^|\/)com\.termux(?:\/|$)/.test(termuxRoot) &&
+    await directoryExists(termuxRoot);
+  addCheck(checks, "termux", isTermux ? "available" : "missing", true,
+    isTermux ? termuxRoot : null,
+    isTermux ? null : "The Termux PREFIX environment was not detected");
+
+  const javaCandidate = env.JAVA_HOME
+    ? path.join(env.JAVA_HOME, "bin", "java") : "java";
+  const javaPath = await resolveExecutable(javaCandidate, env);
+  if (!javaPath) {
+    addCheck(checks, "java", "missing", true, null,
+      "Java executable was not found in JAVA_HOME or PATH");
+  } else {
+    const result = await runCommand(spawnProcess, javaPath, ["-version"], { env, timeoutMs });
+    const major = parseMajor(result.output);
+    addCheck(checks, "java", result.ok && major === REQUIRED.javaMajor
+      ? "available" : result.ok ? "incompatible" : "unverified", true,
+    { path: javaPath, major },
+    !result.ok ? "Java version command failed: " + result.reason
+      : major !== REQUIRED.javaMajor ? "Java 21 is required" : null);
+  }
+
+  const gradleCandidate = env.GRADLE_BIN || "gradle";
+  const gradlePath = await resolveExecutable(gradleCandidate, env);
+  if (!gradlePath) {
+    addCheck(checks, "gradle", "missing", true, null,
+      "Gradle executable was not found; the Android Build Host requires Gradle 9.9.2");
+  } else {
+    const result = await runCommand(spawnProcess, gradlePath, ["--version"], { env, timeoutMs });
+    const version = parseGradleVersion(result.output);
+    addCheck(checks, "gradle", result.ok && version === REQUIRED.gradleVersion
+      ? "available" : result.ok ? "incompatible" : "unverified", true,
+    { path: gradlePath, version },
+    !result.ok ? "Gradle version command failed: " + result.reason
+      : version !== REQUIRED.gradleVersion ? "Gradle 9.9.2 is required" : null);
+  }
+
+  const sdkHome = env.ANDROID_HOME || env.ANDROID_SDK_ROOT || null;
+  const sdkRootMismatch = Boolean(env.ANDROID_HOME && env.ANDROID_SDK_ROOT &&
+    path.resolve(env.ANDROID_HOME) !== path.resolve(env.ANDROID_SDK_ROOT));
+  const sdkExists = typeof sdkHome === "string" && path.isAbsolute(sdkHome) &&
+    await directoryExists(sdkHome);
+  addCheck(checks, "android-sdk", sdkExists && !sdkRootMismatch
+    ? "available" : sdkRootMismatch ? "incompatible" : "missing", true,
+  sdkExists ? path.resolve(sdkHome) : sdkHome,
+  sdkRootMismatch ? "ANDROID_HOME and ANDROID_SDK_ROOT point to different directories"
+    : !sdkExists ? "Set ANDROID_HOME or ANDROID_SDK_ROOT to an existing SDK directory" : null);
+
+  let buildToolsVersion = null;
+  let buildToolsDirectory = null;
+  let platformAvailable = false;
+  if (sdkExists) {
+    platformAvailable = await directoryExists(path.join(
+      sdkHome, "platforms", REQUIRED.androidPlatform
+    )) && await executableExists(path.join(
+      sdkHome, "platforms", REQUIRED.androidPlatform, "android.jar"
+    ));
+    const buildToolsRoot = path.join(sdkHome, "build-tools");
+    let entries = [];
+    try { entries = await fs.readdir(buildToolsRoot, { withFileTypes: true }); } catch {}
+    const versions = entries.filter(entry => entry.isDirectory())
+      .map(entry => entry.name).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+    for (const version of versions) {
+      const candidate = path.join(buildToolsRoot, version);
+      const requiredFiles = ["aapt2", "apksigner", "zipalign"];
+      const found = await Promise.all(requiredFiles.map(name =>
+        executableExists(path.join(candidate, name))));
+      if (found.every(Boolean)) {
+        buildToolsVersion = version;
+        buildToolsDirectory = candidate;
+        break;
+      }
+    }
+  }
+  addCheck(checks, "android-platform", platformAvailable ? "available" : "missing",
+    true, platformAvailable ? REQUIRED.androidPlatform : null,
+    platformAvailable ? null : "Android platform android-37.1 (including android.jar) is required");
+  addCheck(checks, "android-build-tools", buildToolsVersion ? "available" : "missing",
+    true, buildToolsVersion ? { version: buildToolsVersion, path: buildToolsDirectory } : null,
+    buildToolsVersion ? null : "A Build Tools version containing aapt2, apksigner, and zipalign is required");
+
+  const ndkRoot = env.ANDROID_NDK_HOME || env.ANDROID_NDK_ROOT ||
+    (sdkExists ? path.join(sdkHome, "ndk") : null);
+  let ndkAvailable = false;
+  let ndkDetected = null;
+  if (ndkRoot) {
+    if (await directoryExists(ndkRoot) && path.basename(ndkRoot) !== "ndk") {
+      ndkAvailable = await directoryExists(path.join(ndkRoot, "toolchains", "llvm", "prebuilt"));
+      ndkDetected = ndkAvailable ? path.resolve(ndkRoot) : null;
+    } else if (await directoryExists(ndkRoot)) {
+      let entries = [];
+      try { entries = await fs.readdir(ndkRoot, { withFileTypes: true }); } catch {}
+      for (const entry of entries.filter(item => item.isDirectory())) {
+        const candidate = path.join(ndkRoot, entry.name);
+        if (await directoryExists(path.join(candidate, "toolchains", "llvm", "prebuilt"))) {
+          ndkAvailable = true;
+          ndkDetected = candidate;
+          break;
+        }
+      }
+    }
+  }
+  addCheck(checks, "android-ndk", ndkAvailable ? "available" : "missing",
+    requireNdk, ndkDetected,
+    ndkAvailable || !requireNdk ? null : "This project requires an installed Android NDK");
+
+  const requiredChecks = checks.filter(check => check.required);
+  const ready = requiredChecks.every(check => check.status === "available");
+  return Object.freeze({
+    schemaVersion: "QX_ANDROID_TOOLCHAIN_V1",
+    providerId: "termux-local",
+    platform,
+    architecture: arch,
+    ready,
+    checkedAt: new Date().toISOString(),
+    requirements: REQUIRED,
+    checks: Object.freeze(checks)
+  });
+}
