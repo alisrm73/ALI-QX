@@ -39,6 +39,11 @@ async function fixture(t, options = {}) {
         child.emit("close", 0, null);
         return;
       }
+      if (args[0] === "verify" || args[0] === "-c") {
+        child.stdout.write("APK verification successful\\n");
+        child.emit("close", 0, null);
+        return;
+      }
       if (args.includes("assembleDebug")) {
         if (!options.omitApk) {
           const output = path.join(
