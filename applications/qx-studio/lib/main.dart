@@ -21,7 +21,6 @@ class QxStudioApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const seed = Color(0xFF7C6CFF);
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'QX Studio',
@@ -550,7 +549,6 @@ class _FeatureCard extends StatelessWidget {
           ),
         ),
       );
-  }
 }
 
 class _SideRail extends StatelessWidget {
