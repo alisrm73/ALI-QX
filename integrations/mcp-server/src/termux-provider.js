@@ -304,6 +304,10 @@ export function createTermuxProjectProvider({ registryRoot, workspaceBridge = nu
       throwIfAborted(signal);
       return androidBuildJobs.get({ jobId, projectId });
     },
+    async getLatestAndroidBuildJob({ projectId, signal } = {}) {
+      throwIfAborted(signal);
+      return androidBuildJobs.getLatest({ projectId });
+    },
     async listProjects({ signal } = {}) {
       throwIfAborted(signal);
       if (workspaceBridge) {
