@@ -141,7 +141,7 @@ class _MyProjectsPageState extends State<MyProjectsPage> {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
           title: const Text('مشاريعي / My projects'),
-          backgroundColor: const Color(0xFF0B0D13),
+          backgroundColor: const Color(0xFFF5F7FC),
           actions: [
             IconButton(
               tooltip: 'استعادة نسخة من MEGA بعد تنزيلها / Restore downloaded backup',
@@ -150,7 +150,7 @@ class _MyProjectsPageState extends State<MyProjectsPage> {
             ),
           ],
         ),
-        backgroundColor: const Color(0xFF0B0D13),
+        backgroundColor: const Color(0xFFF5F7FC),
         body: FutureBuilder<List<QxProject>>(
           future: _projectsFuture,
           builder: (context, snapshot) {
@@ -193,10 +193,10 @@ class _MyProjectsPageState extends State<MyProjectsPage> {
                       child: Container(
                         padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 8, 16),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF151923),
+                          color: const Color(0xFFFFFFFF),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: Colors.white.withValues(alpha: .07),
+                            color: Colors.black.withValues(alpha: .07),
                           ),
                         ),
                         child: Row(
@@ -241,7 +241,7 @@ class _MyProjectsPageState extends State<MyProjectsPage> {
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
-                                        color: Color(0xFF969BAD),
+                                        color: Color(0xFF667085),
                                         fontSize: 12,
                                       ),
                                     ),
@@ -312,7 +312,7 @@ class _MessageState extends StatelessWidget {
                   detail!,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    color: Color(0xFF969BAD),
+                    color: Color(0xFF667085),
                     fontSize: 12,
                   ),
                 ),

@@ -122,7 +122,7 @@ class _QxCorePageState extends State<QxCorePage> {
             ),
           ],
         ),
-        backgroundColor: const Color(0xFF0B0D13),
+        backgroundColor: const Color(0xFFF5F7FC),
         body: FutureBuilder<
             List<({QxProject project, WorkspaceAnalysis analysis})>>(
           future: _report,
@@ -177,7 +177,7 @@ class _QxCorePageState extends State<QxCorePage> {
                 const SizedBox(height: 16),
                 if (reports.isEmpty)
                   const Card(
-                    color: Color(0xFF151923),
+                    color: Color(0xFFFFFFFF),
                     child: Padding(
                       padding: EdgeInsets.all(16),
                       child: Text(
@@ -186,7 +186,7 @@ class _QxCorePageState extends State<QxCorePage> {
                   ),
                 for (final report in reports)
                   Card(
-                    color: const Color(0xFF151923),
+                    color: const Color(0xFFFFFFFF),
                     child: Padding(
                       padding: const EdgeInsets.all(14),
                       child: Column(
@@ -221,7 +221,7 @@ class _QxCorePageState extends State<QxCorePage> {
                   ),
                 const SizedBox(height: 16),
                 Card(
-                  color: const Color(0xFF151923),
+                  color: const Color(0xFFFFFFFF),
                   child: Padding(
                     padding: const EdgeInsets.all(14),
                     child: Column(
@@ -339,7 +339,7 @@ class _MetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-        color: const Color(0xFF151923),
+        color: const Color(0xFFFFFFFF),
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
@@ -371,7 +371,7 @@ class _CheckLine extends StatelessWidget {
                   : Icons.radio_button_unchecked,
               size: 17,
               color:
-                  present ? const Color(0xFF25B99A) : const Color(0xFF969BAD)),
+                  present ? const Color(0xFF25B99A) : const Color(0xFF667085)),
           const SizedBox(width: 7),
           Text(label),
           const Spacer(),

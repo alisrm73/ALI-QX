@@ -348,7 +348,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
             ),
           ],
         ),
-        backgroundColor: const Color(0xFF0B0D13),
+        backgroundColor: const Color(0xFFF5F7FC),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
             : Column(
@@ -374,7 +374,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
 
   Widget _buildSettings() => Card(
         margin: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-        color: const Color(0xFF151923),
+        color: const Color(0xFFFFFFFF),
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -433,7 +433,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
               const SizedBox(height: 8),
               const Text(
                 'مثال لخادم محلي متوافق: http://127.0.0.1:11434/v1 — يعمل فقط إذا كان خادم النموذج مثبتاً ويستمع على الهاتف. الاتصالات البعيدة تتطلب HTTPS.',
-                style: TextStyle(color: Color(0xFF9DA2B4), fontSize: 12),
+                style: TextStyle(color: Color(0xFF667085), fontSize: 12),
               ),
               const SizedBox(height: 12),
               Row(
@@ -511,10 +511,10 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                 ),
                 child: Card(
                   color: message.isError
-                      ? const Color(0xFF48252A)
+                      ? const Color(0xFFFCE8E8)
                       : isUser
-                          ? const Color(0xFF29254B)
-                          : const Color(0xFF151923),
+                          ? const Color(0xFFECEAFF)
+                          : const Color(0xFFFFFFFF),
                   child: Padding(
                     padding: const EdgeInsets.all(12),
                     child: Column(
@@ -592,7 +592,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
   Widget _buildComposer() => SafeArea(
         top: false,
         child: Material(
-          color: const Color(0xFF10141D),
+          color: const Color(0xFFF1F3F9),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
             child: Row(
