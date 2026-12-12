@@ -322,6 +322,42 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
+  Future<void> _inspectAndroidToolchain() async {
+    if (_mcpScriptPathController.text.trim().isEmpty ||
+        _mcpWorkingDirectoryController.text.trim().isEmpty) {
+      setState(() {
+        _mcpMessage = 'أدخل مسار خادم MCP ومجلده أولاً';
+        _mcpToolsOutput = null;
+      });
+      return;
+    }
+    setState(() {
+      _mcpBusy = true;
+      _mcpMessage = null;
+      _mcpToolsOutput = null;
+    });
+    try {
+      final bridge = await _createMcpBridge();
+      final result = await bridge.inspectAndroidToolchain();
+      if (!mounted) return;
+      final output = result.stdout.isNotEmpty ? result.stdout : result.stderr;
+      setState(() {
+        _mcpMessage = result.succeeded
+            ? 'اكتمل فحص أدوات Android عبر Termux'
+            : 'تعذّر فحص أدوات Android؛ التفاصيل أدناه';
+        _mcpToolsOutput = output.isEmpty ? result.errorMessage : output;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _mcpMessage = 'فشل فحص أدوات Android عبر Termux';
+        _mcpToolsOutput = error.toString();
+      });
+    } finally {
+      if (mounted) setState(() => _mcpBusy = false);
+    }
+  }
+
   Future<void> _discoverAiReadOnlyTools() async {
     if (_mcpScriptPathController.text.trim().isEmpty ||
         _mcpWorkingDirectoryController.text.trim().isEmpty) {
@@ -563,6 +599,11 @@ class _SettingsPageState extends State<SettingsPage> {
                     onPressed: _mcpBusy ? null : _checkTermuxBridge,
                     icon: const Icon(Icons.link_outlined),
                     label: const Text('فحص تثبيت Termux والصلاحية'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _mcpBusy ? null : _inspectAndroidToolchain,
+                    icon: const Icon(Icons.build_circle_outlined),
+                    label: const Text('فحص جاهزية أدوات بناء Android'),
                   ),
                   FilledButton.icon(
                     onPressed: _mcpBusy ? null : _discoverMcpTools,
