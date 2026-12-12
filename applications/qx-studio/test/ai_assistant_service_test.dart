@@ -217,6 +217,21 @@ test('assistant advertises only allowlisted MCP tools and dispatches a draft cal
           },
         },
       },
+      ...[
+        'qx_android_toolchain_probe',
+        'qx_android_build_debug_start',
+        'qx_android_build_debug_status',
+        'qx_android_build_debug_latest',
+      ].map((name) {
+        return {
+          'name': name,
+          'description': 'Termux Android build capability',
+          'inputSchema': {
+            'type': 'object',
+            'properties': {'providerId': {'type': 'string'}},
+          },
+        };
+      }),
       {
         'name': 'qx_project_approve',
         'description': 'Must never be exposed to the assistant',
@@ -272,6 +287,10 @@ test('assistant advertises only allowlisted MCP tools and dispatches a draft cal
     final names = tools.map((tool) => (tool as Map)['function']['name']).toList();
     expect(names, contains('qx_project_draft_create'));
     expect(names, contains('qx_workspace_read'));
+    expect(names, contains('qx_android_toolchain_probe'));
+    expect(names, contains('qx_android_build_debug_start'));
+    expect(names, contains('qx_android_build_debug_status'));
+    expect(names, contains('qx_android_build_debug_latest'));
     expect(names, isNot(contains('qx_project_approve')));
     final messages = requests.last['messages'] as List;
     expect((messages.last as Map)['role'], 'tool');
