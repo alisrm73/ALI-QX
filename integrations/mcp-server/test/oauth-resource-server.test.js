@@ -103,6 +103,35 @@ test("authorization policy separates read, design, test, approval, and repair sc
     error => error.code === "QX_MCP_TOOL_NOT_AUTHORIZED");
 });
 
+test("Android toolchain and job reads use qx:read while starting a build requires qx:build", () => {
+  const reader = {
+    identityStatus: "verified_human",
+    actor: issuer + "#reader",
+    subject: "reader",
+    scopes: ["qx:read"]
+  };
+  assert.equal(
+    authorizeMcpTool(reader, "qx_android_toolchain_probe").toolName,
+    "qx_android_toolchain_probe"
+  );
+  assert.equal(
+    authorizeMcpTool(reader, "qx_android_build_debug_status").toolName,
+    "qx_android_build_debug_status"
+  );
+  assert.throws(
+    () => authorizeMcpTool(reader, "qx_android_build_debug_start"),
+    error => error.code === "QX_MCP_SCOPE_INSUFFICIENT"
+  );
+  const builder = {
+    ...reader,
+    scopes: ["qx:build"]
+  };
+  assert.equal(
+    authorizeMcpTool(builder, "qx_android_build_debug_start").requiredScopes[0],
+    "qx:build"
+  );
+});
+
 test("sensitive approval and repair tools require step-up authentication", () => {
   const principal = {
     identityStatus: "verified_human",
@@ -135,6 +164,7 @@ test("protected resource metadata and bearer challenge use validated HTTPS origi
   assert.equal(metadata.resource, audience);
   assert.deepEqual(metadata.authorization_servers, [issuer]);
   assert.ok(metadata.scopes_supported.includes("qx:repair"));
+  assert.ok(metadata.scopes_supported.includes("qx:build"));
 
   const challenge = createBearerChallenge({
     resourceMetadataUrl: "https://ali-qx.example.test/.well-known/oauth-protected-resource",
