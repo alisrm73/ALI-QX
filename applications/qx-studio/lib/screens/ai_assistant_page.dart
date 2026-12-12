@@ -127,6 +127,10 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
       'qx_workspace_read',
       'qx_workspace_analyze',
       'qx_repair_execute',
+      'qx_android_toolchain_probe',
+      'qx_android_build_debug_start',
+      'qx_android_build_debug_status',
+      'qx_android_build_debug_latest',
     };
     if (!allowed.contains(name)) {
       throw const TermuxMcpException('أداة QX المطلوبة غير مسموح بها في مساعد AI.');
