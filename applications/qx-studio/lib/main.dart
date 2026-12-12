@@ -29,11 +29,24 @@ class QxStudioApp extends StatelessWidget {
         useMaterial3: true,
         brightness: Brightness.light,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: seed,
+          seedColor: const Color(0xFF6658D3),
           brightness: Brightness.light,
           surface: const Color(0xFFFFFFFF),
+        ).copyWith(
+          primary: const Color(0xFF6658D3),
+          secondary: const Color(0xFF16A78A),
+          surface: const Color(0xFFFFFFFF),
+          onSurface: const Color(0xFF191B2A),
         ),
-        scaffoldBackgroundColor: const Color(0xFFF5F7FC),
+        scaffoldBackgroundColor: const Color(0xFFF4F5FA),
+        dividerColor: const Color(0xFFE8EAF2),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFFF4F5FA),
+          foregroundColor: Color(0xFF191B2A),
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          centerTitle: false,
+        ),
         fontFamily: 'Roboto',
       ),
       home: const Directionality(
@@ -79,7 +92,7 @@ class QxHomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    final compact = width < 390;
+    final compact = width < 700;
     return Scaffold(
       body: SafeArea(
         child: Row(
@@ -102,19 +115,21 @@ class QxHomePage extends StatelessWidget {
                     ),
                   ),
                   SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 22, 16, 12),
+                    padding: const EdgeInsets.fromLTRB(18, 26, 18, 14),
                     sliver: SliverToBoxAdapter(
-                      child: Row(
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           const Text('مساحتك في QX / Your QX space',
                               style: TextStyle(
-                                  fontSize: 18, fontWeight: FontWeight.w800)),
-                          const Spacer(),
-                          Text('عرض الكل / View all',
+                                  fontSize: 18, fontWeight: FontWeight.w900)),
+                          Text('بيئة عملك المتكاملة / Your workspace',
                               style: TextStyle(
                                   color: Theme.of(context).colorScheme.primary,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600)),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700)),
                         ],
                       ),
                     ),
@@ -178,14 +193,14 @@ class QxHomePage extends StatelessWidget {
                         crossAxisCount: compact ? 1 : 2,
                         mainAxisSpacing: 12,
                         crossAxisSpacing: 12,
-                        mainAxisExtent: 142,
+                        mainAxisExtent: 174,
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-            _SideRail(
+            if (!compact) _SideRail(
               onHome: () =>
                   Navigator.of(context).popUntil((route) => route.isFirst),
               onProjects: () => Navigator.of(context).push(
@@ -418,10 +433,10 @@ class _WelcomePanel extends StatelessWidget {
           gradient: const LinearGradient(
             begin: Alignment.topRight,
             end: Alignment.bottomLeft,
-            colors: [Color(0xFFECEAFF), Color(0xFFF5F4FF), Color(0xFFFFFFFF)],
+            colors: [Color(0xFF211B4A), Color(0xFF403681), Color(0xFF6658D3)],
           ),
           border:
-              Border.all(color: const Color(0xFF7165D8).withValues(alpha: .28)),
+              Border.all(color: Colors.white.withValues(alpha: .16)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -429,30 +444,30 @@ class _WelcomePanel extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                  color: const Color(0xFF796AF4).withValues(alpha: .18),
+                  color: Colors.white.withValues(alpha: .16),
                   borderRadius: BorderRadius.circular(20)),
               child: const Text('من الفكرة إلى الإنجاز / From idea to delivery',
                   style: TextStyle(
-                      color: Color(0xFF5A4BC4),
+                      color: Colors.white,
                       fontSize: 10,
                       fontWeight: FontWeight.w700)),
             ),
             const SizedBox(height: 13),
             const Text('أهلاً بك في QX Studio / Welcome to QX Studio',
-                style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
+                style: const TextStyle(fontSize: 21, height: 1.2, color: Colors.white, fontWeight: FontWeight.w900)),
             const SizedBox(height: 6),
             const Text(
                 'أنشئ مشاريعك ونظّم أفكارك / Create and manage projects in one place.',
                 style: TextStyle(
-                    color: Color(0xFF475467), fontSize: 12, height: 1.6)),
+                    color: Color(0xFFE3E0F7), fontSize: 12, height: 1.6)),
             const SizedBox(height: 15),
             FilledButton.icon(
               onPressed: onCreateProject,
               icon: const Icon(Icons.add_rounded, size: 18),
               label: const Text('ابدأ مشروعاً جديداً / Create a new project'),
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF7566F2),
-                foregroundColor: Colors.white,
+                backgroundColor: Colors.white,
+                foregroundColor: Color(0xFF5143B4),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                 textStyle:
@@ -473,44 +488,69 @@ class _FeatureCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(18),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
-          child: Container(
-            padding: const EdgeInsets.all(14),
+          borderRadius: BorderRadius.circular(22),
+          child: Ink(
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFFFFF),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: Colors.black.withValues(alpha: .07)),
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: const Color(0xFFE8EAF2)),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x0B20243A),
+                  blurRadius: 18,
+                  offset: Offset(0, 7),
+                ),
+              ],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                      color: data.color.withValues(alpha: .15),
-                      borderRadius: BorderRadius.circular(12)),
-                  child: Icon(data.icon, color: data.color, size: 21),
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: data.color.withValues(alpha: .13),
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      child: Icon(data.icon, color: data.color, size: 23),
+                    ),
+                    const Spacer(),
+                    Icon(Icons.arrow_outward_rounded,
+                        color: data.color.withValues(alpha: .8), size: 18),
+                  ],
                 ),
-                const Spacer(),
+                const SizedBox(height: 13),
                 Text(data.title,
-                    style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 4),
-                Text(data.subtitle,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        color: Color(0xFF667085), fontSize: 10)),
+                      fontSize: 14,
+                      height: 1.2,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFF202236),
+                    )),
+                const SizedBox(height: 5),
+                Text(data.subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xFF72778B),
+                      fontSize: 11,
+                      height: 1.35,
+                    )),
               ],
             ),
           ),
         ),
       );
+  }
 }
 
 class _SideRail extends StatelessWidget {
