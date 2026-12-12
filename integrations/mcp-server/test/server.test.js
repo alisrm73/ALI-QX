@@ -52,6 +52,57 @@ test("environment list is empty unless providers are explicitly registered", asy
   assert.deepEqual(response.structuredContent, []);
 });
 
+test("Android toolchain probe delegates only to providers declaring the inspection capability", async () => {
+  const report = {
+    schemaVersion: "QX_ANDROID_TOOLCHAIN_V1",
+    providerId: "test-termux",
+    ready: true,
+    checks: [{ name: "java", status: "available", required: true, detected: 21, reason: null }]
+  };
+  let receivedRequireNdk = false;
+  const provider = {
+    id: "test-termux",
+    name: "Test Termux",
+    capabilities: ["project.list", "project.open", "android.toolchain.inspect"],
+    async listProjects() { return []; },
+    async openProject() { throw new Error("not used"); },
+    async inspectAndroidToolchain({ requireNdk }) {
+      receivedRequireNdk = requireNdk;
+      return report;
+    }
+  };
+  const server = createQXMCPServer({ providers: [provider] });
+  const response = await server.callTool("qx_android_toolchain_probe", {
+    providerId: "test-termux",
+    requireNdk: true
+  });
+
+  assert.equal(response.isError, false);
+  assert.deepEqual(response.structuredContent, report);
+  assert.equal(receivedRequireNdk, true);
+
+  const unavailable = await server.callTool("qx_android_toolchain_probe", {
+    providerId: "test-termux"
+  });
+  assert.equal(unavailable.isError, false);
+});
+
+test("Android toolchain probe rejects providers that do not declare the capability", async () => {
+  const provider = {
+    id: "read-only-test",
+    name: "Read-only test",
+    capabilities: ["project.list", "project.open"],
+    async listProjects() { return []; },
+    async openProject() { return {}; }
+  };
+  const server = createQXMCPServer({ providers: [provider] });
+  const response = await server.callTool("qx_android_toolchain_probe", {
+    providerId: "read-only-test"
+  });
+  assert.equal(response.isError, true);
+  assert.equal(JSON.parse(response.content[0].text).code, "QX_MCP_CAPABILITY_UNAVAILABLE");
+});
+
 test("diagnostic tool delegates to QX Core and does not require an environment", async () => {
   const server = createQXMCPServer();
   const response = await server.callTool("qx_project_diagnose", {
