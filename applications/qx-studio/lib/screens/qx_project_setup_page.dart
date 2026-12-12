@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../models/qx_project.dart';
@@ -76,7 +78,8 @@ class _QxProjectSetupPageState extends State<QxProjectSetupPage> {
       if (jobId != null &&
           (jobStatus == 'queued' || jobStatus == 'preparing' ||
               jobStatus == 'building' || jobStatus == 'verifying')) {
-        _pollAndroidBuild(jobId);
+        setState(() => _buildBusy = true);
+        unawaited(_pollAndroidBuild(jobId));
       }
     } catch (error) {
       if (!mounted) return;
@@ -251,6 +254,7 @@ class _QxProjectSetupPageState extends State<QxProjectSetupPage> {
       setState(() => _error = 'تعذّرت متابعة بناء APK: $error');
     } finally {
       _pollingBuild = false;
+      if (mounted) setState(() => _buildBusy = false);
     }
   }
 
