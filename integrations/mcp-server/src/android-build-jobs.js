@@ -414,6 +414,38 @@ export function createAndroidBuildJobStore({
         fail("QX_ANDROID_JOB_STATUS_INVALID", "Android build job status does not match its input");
       }
       return Object.freeze(status);
+    },
+
+    async getLatest({ projectId } = {}) {
+      if (typeof projectId !== "string" || !projectId.trim() || projectId.length > 128) {
+        fail("QX_ANDROID_JOB_ID_INVALID", "A valid project ID is required");
+      }
+      const root = await getRoot();
+      const entries = await fs.readdir(root, { withFileTypes: true });
+      if (entries.length > 1000) {
+        fail("QX_ANDROID_JOB_STORE_LIMIT", "Android build job history exceeds the scan limit");
+      }
+      const matches = [];
+      for (const entry of entries) {
+        if (!entry.isDirectory() || !JOB_ID_PATTERN.test(entry.name)) continue;
+        const directory = path.join(root, entry.name);
+        try {
+          const info = await fs.lstat(directory);
+          if (!info.isDirectory() || info.isSymbolicLink()) continue;
+          const job = await readPrivateJson(path.join(directory, "job.json"),
+            MAX_JOB_BYTES, "QX_ANDROID_JOB_INPUT_INVALID");
+          if (job.jobId !== entry.name || job.projectId !== projectId) continue;
+          const status = await readPrivateJson(path.join(directory, "status.json"),
+            MAX_STATUS_BYTES, "QX_ANDROID_JOB_STATUS_INVALID");
+          if (status.jobId === entry.name && status.projectId === projectId) {
+            matches.push(status);
+          }
+        } catch {
+          // Ignore unrelated or interrupted records; never follow their paths.
+        }
+      }
+      matches.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+      return matches.length ? Object.freeze(matches[0]) : null;
     }
   });
 }
