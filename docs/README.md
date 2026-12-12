@@ -25,7 +25,7 @@
 
 | الوثيقة | دورها |
 |---|---|
-| [جرد المشروع والتكامل](ALI-QX-FULL-PROJECT-INVENTORY-AND-INTEGRATION-READINESS-AUDIT-2026-12-11.md) | جرد شامل بتاريخ 11 ديسمبر؛ baseline تاريخي |
+| [جرد المشروع والتكامل](ALI-QX-FULL-PROJECT-INVENTORY-AND-INTEGRATION-AUDIT-2026-12-11.md) | جرد شامل بتاريخ 11 ديسمبر؛ baseline تاريخي |
 | [إضافة حالة المستودع](ALI-QX-REPOSITORY-STATUS-ADDENDUM-2026-12-11.md) | تصحيح لحالة MCP وPRs #185–#188 على baseline أقدم؛ لا تستخدمه وحده لحالة 12 ديسمبر |
 | [مصفوفة التوافق والتكامل](ALI-QX-INTEGRATION-COMPATIBILITY-MATRIX-2026-12-11.md) | أدلة وتوافق تاريخية يجب ربطها بـSHA الخاص بها |
 | [سجل اختبارات المستودع](REPOSITORY-TEST-INVENTORY-AND-VERIFICATION.md) | جرد الاختبارات ونقاط تشغيلها |
