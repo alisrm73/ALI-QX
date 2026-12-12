@@ -208,6 +208,45 @@ class QxProjectManifestStore {
     );
   }
 
+  Future<Map<String, dynamic>> startAndroidDebugBuild(
+    QxProject project,
+  ) async {
+    final current = await load(project);
+    if (current == null ||
+        current['status'] != 'approved' ||
+        current['target'] != 'android') {
+      throw StateError(
+        'اعتمد مشروع Android أولاً قبل طلب بناء APK من QX Core.',
+      );
+    }
+    return (await _bridge()).startAndroidDebugBuild(
+      projectId: project.id,
+      expectedProjectDigest: current['digest'] as String,
+    );
+  }
+
+  Future<Map<String, dynamic>?> getAndroidDebugBuildStatus(
+    QxProject project,
+    String jobId,
+  ) async {
+    final result = await (await _bridge()).getAndroidDebugBuildStatus(
+      projectId: project.id,
+      jobId: jobId,
+    );
+    final job = result['status'];
+    return job is Map<String, dynamic> ? job : null;
+  }
+
+  Future<Map<String, dynamic>?> getLatestAndroidDebugBuild(
+    QxProject project,
+  ) async {
+    final result = await (await _bridge()).getLatestAndroidDebugBuild(
+      projectId: project.id,
+    );
+    final job = result['job'];
+    return job is Map<String, dynamic> ? job : null;
+  }
+
   Future<Map<String, dynamic>> approve(QxProject project) async {
     final current = await load(project);
     if (current == null || current['status'] != 'ready_for_review') {
