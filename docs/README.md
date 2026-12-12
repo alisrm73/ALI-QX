@@ -18,8 +18,8 @@
 | هوية الرموز | [الدستور الهندسي](<../الدستور الهندسي للغة QX — QX Geometric Language Specification.md>) | اعتماد تصميمي لا يثبت التنفيذ |
 | عقود الرموز | [سجل العقود JSON](../QX/spec/GEOMETRIC-SYMBOL-CONTRACTS-V1.json) | الحالة العليا DRAFT؛ افحص كل رمز على حدة |
 | توافق اللغة والمحرك | [مصفوفة التوافق](../QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md) | تحدد حدود الطبقات |
-| قواعد العمل | [التعليمات الهندسية](../ALI%20%26%20ALEX%20%E2%80%94%20MASTER%20PROJECT%20ENGINEERING%20PROMPT) | حدود الصلاحيات وحماية الإنجازات |
-| بيئة Android/Termux | [قفل بيئة Android وAPK](../قفل-بيئة-أدوات-أندرويد-وAPK.md) | سجل تاريخي خاص ببيئة المالك |
+| قواعد العمل | [التعليمات الهندسية](governance/PROJECT-ENGINEERING-RULES.md) | حدود الصلاحيات وحماية الإنجازات |
+| بيئة Android/Termux | [قفل بيئة Android وAPK](guides/ANDROID-TERMUX-ENVIRONMENT-LOCK.md) | سجل تاريخي خاص ببيئة المالك |
 
 ## وثائق التدقيق والحالة
 
