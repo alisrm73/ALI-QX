@@ -17,7 +17,7 @@ async function fixture(t, options = {}) {
   const javaHome = path.join(root, "jdk");
   const javaPath = path.join(javaHome, "bin", "java");
   const gradlePath = path.join(root, "bin", "gradle");
-  const sdk = path.join(root, "android-sdk");
+  const sdk = path.join(prefix, "opt", "android-sdk");
   const buildTools = path.join(sdk, "build-tools", "36.0.0");
   await fs.mkdir(path.dirname(javaPath), { recursive: true });
   await fs.mkdir(path.dirname(gradlePath), { recursive: true });
@@ -116,6 +116,33 @@ test("Android toolchain probe treats NDK as optional unless the project requires
   assert.equal(required.ready, false);
   assert.equal(required.checks.find(item => item.name === "android-ndk").required, true);
   assert.equal(required.checks.find(item => item.name === "android-ndk").status, "missing");
+});
+
+test("Android toolchain probe discovers the documented Termux SDK default when SDK variables are unset", async t => {
+  const state = await fixture(t);
+  const env = { ...state.env };
+  delete env.ANDROID_HOME;
+  delete env.ANDROID_SDK_ROOT;
+  const report = await state.probe({ env });
+
+  assert.equal(report.ready, true);
+  assert.equal(
+    report.checks.find(item => item.name === "android-sdk").detected,
+    path.join(state.env.PREFIX, "opt", "android-sdk")
+  );
+});
+
+test("Android toolchain probe discovers the documented Termux NDK default when native builds require it", async t => {
+  const state = await fixture(t);
+  const ndk = path.join(state.env.PREFIX, "opt", "android-ndk");
+  await fs.mkdir(path.join(ndk, "toolchains", "llvm", "prebuilt"), { recursive: true });
+  const report = await state.probe({ requireNdk: true });
+
+  assert.equal(report.ready, true);
+  assert.equal(
+    report.checks.find(item => item.name === "android-ndk").detected,
+    ndk
+  );
 });
 
 test("Android toolchain probe rejects conflicting Android SDK roots", async t => {
