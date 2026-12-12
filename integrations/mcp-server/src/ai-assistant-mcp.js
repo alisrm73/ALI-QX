@@ -3,6 +3,7 @@ import { withQXWorkspaceTools } from "./workspace-tools.js";
 
 const BASE_ALLOWED_TOOL_NAMES = Object.freeze([
   "qx_environment_list",
+  "qx_android_toolchain_probe",
   "qx_project_list",
   "qx_project_select",
   "qx_project_manifest_validate",
