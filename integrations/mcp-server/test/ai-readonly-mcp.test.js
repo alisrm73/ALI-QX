@@ -11,6 +11,7 @@ test("AI MCP facade exposes only the fixed read-only allowlist", () => {
 
   assert.deepEqual(names, [
     "qx_environment_list",
+    "qx_android_toolchain_probe",
     "qx_project_list",
     "qx_project_select",
     "qx_project_manifest_validate",
