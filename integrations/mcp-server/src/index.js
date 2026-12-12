@@ -118,6 +118,34 @@ const TOOL_DEFINITIONS = Object.freeze([
     }
   },
   {
+    name: "qx_android_build_debug_start",
+    description: "Start an asynchronous Debug APK build for an already approved Android project using the local Termux provider.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        providerId: { type: "string", minLength: 1, maxLength: 80 },
+        projectId: { type: "string", minLength: 1, maxLength: 128 },
+        expectedProjectDigest: { type: "string", minLength: 64, maxLength: 80 }
+      },
+      required: ["providerId", "projectId", "expectedProjectDigest"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "qx_android_build_debug_status",
+    description: "Read the status and verified artifact metadata for an asynchronous local Android Debug APK build.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        providerId: { type: "string", minLength: 1, maxLength: 80 },
+        projectId: { type: "string", minLength: 1, maxLength: 128 },
+        jobId: { type: "string", minLength: 36, maxLength: 36 }
+      },
+      required: ["providerId", "projectId", "jobId"],
+      additionalProperties: false
+    }
+  },
+  {
     name: "qx_environment_list",
     description: "List registered optional environment providers and their declared capabilities.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false }
@@ -334,7 +362,11 @@ function normalizeProvider(provider) {
       typeof provider.listProjects !== "function" ||
       typeof provider.openProject !== "function" ||
       (provider.capabilities.includes("android.toolchain.inspect") &&
-        typeof provider.inspectAndroidToolchain !== "function")) {
+        typeof provider.inspectAndroidToolchain !== "function") ||
+      (provider.capabilities.includes("android.build.debug.start") &&
+        typeof provider.startAndroidBuild !== "function") ||
+      (provider.capabilities.includes("android.build.debug.status") &&
+        typeof provider.getAndroidBuildJob !== "function")) {
     fail("QX_MCP_PROVIDER_INVALID", "Each environment provider must declare an id, name, capabilities, listProjects, and openProject");
   }
   return Object.freeze({
@@ -344,7 +376,11 @@ function normalizeProvider(provider) {
     listProjects: provider.listProjects,
     openProject: provider.openProject,
     ...(provider.capabilities.includes("android.toolchain.inspect")
-      ? { inspectAndroidToolchain: provider.inspectAndroidToolchain } : {})
+      ? { inspectAndroidToolchain: provider.inspectAndroidToolchain } : {}),
+    ...(provider.capabilities.includes("android.build.debug.start")
+      ? { startAndroidBuild: provider.startAndroidBuild } : {}),
+    ...(provider.capabilities.includes("android.build.debug.status")
+      ? { getAndroidBuildJob: provider.getAndroidBuildJob } : {})
   });
 }
 
@@ -572,6 +608,54 @@ export function createQXMCPServer({
           }
         });
       }
+    }
+
+    if (name === "qx_android_build_debug_start") {
+      const { provider, context } = await resolveProjectContext(
+        args.providerId, args.projectId, { signal }
+      );
+      requireCapability(provider, "android.build.debug.start");
+      const expectedProjectDigest = boundedText(
+        args.expectedProjectDigest, "expectedProjectDigest", 80
+      );
+      if (context.project.digest !== expectedProjectDigest) {
+        fail("QX_MCP_PROJECT_DIGEST_MISMATCH",
+          "The approved Android project changed before the build request");
+      }
+      if (context.project.target !== "android") {
+        fail("QX_ANDROID_BUILD_TARGET_UNSUPPORTED",
+          "Only approved Android projects can be built as APK");
+      }
+      const job = await provider.startAndroidBuild({
+        project: context.project,
+        expectedProjectDigest,
+        signal
+      });
+      if (!isPlainObject(job) || typeof job.jobId !== "string" ||
+          job.projectId !== context.project.projectId ||
+          job.projectDigest !== expectedProjectDigest || job.status !== "queued") {
+        fail("QX_MCP_PROVIDER_RESULT_INVALID",
+          "Android build provider returned an invalid job receipt");
+      }
+      return result(job);
+    }
+
+    if (name === "qx_android_build_debug_status") {
+      const provider = providerMap.get(boundedText(args.providerId, "providerId", 80));
+      if (!provider) fail("QX_MCP_PROVIDER_NOT_FOUND", "The requested environment provider is not registered");
+      requireCapability(provider, "android.build.debug.status");
+      const status = await provider.getAndroidBuildJob({
+        jobId: boundedText(args.jobId, "jobId", 36),
+        projectId: boundedText(args.projectId, "projectId", 128),
+        signal
+      });
+      throwIfAborted(signal);
+      if (!isPlainObject(status) || typeof status.status !== "string" ||
+          typeof status.jobId !== "string" || status.projectId !== args.projectId) {
+        fail("QX_MCP_PROVIDER_RESULT_INVALID",
+          "Android build provider returned an invalid job status");
+      }
+      return result(status);
     }
 
     if (name === "qx_android_toolchain_probe") {
