@@ -121,6 +121,55 @@ test("Android build host writes safely and hashes the APK bytes it actually rece
   ]);
 });
 
+test("Android build host verifies APK signature and 4-byte zip alignment when Termux tools are configured", async t => {
+  const state = await fixture(t, {
+    hostOptions: {
+      env: {
+        ...process.env,
+        QX_ANDROID_APKSIGNER: process.execPath,
+        QX_ANDROID_ZIPALIGN: process.execPath
+      }
+    }
+  });
+  const written = await state.host.writeProject({
+    projectDigest: state.projectDigest,
+    androidProject: state.androidProject
+  });
+  const result = await state.host.buildApk({
+    projectDirectory: written.projectDirectory,
+    projectDigest: state.projectDigest,
+    gradleArgs: ["--no-daemon", "--stacktrace", "assembleDebug"]
+  });
+
+  assert.equal(result.apkSignatureVerified, true);
+  assert.equal(result.apkZipalignVerified, true);
+  assert.ok(state.calls.some(call => call.args[0] === "verify"));
+  assert.ok(state.calls.some(call => call.args[0] === "-c"));
+  assert.ok(state.calls.every(call => call.shell === false));
+});
+
+test("Android build host rejects a partial APK verification configuration before Gradle", async t => {
+  const state = await fixture(t, {
+    hostOptions: {
+      env: { ...process.env, QX_ANDROID_APKSIGNER: process.execPath }
+    }
+  });
+  const written = await state.host.writeProject({
+    projectDigest: state.projectDigest,
+    androidProject: state.androidProject
+  });
+
+  await assert.rejects(
+    state.host.buildApk({
+      projectDirectory: written.projectDirectory,
+      projectDigest: state.projectDigest,
+      gradleArgs: ["--no-daemon", "--stacktrace", "assembleDebug"]
+    }),
+    error => error.code === "QX_ANDROID_APK_VERIFIER_CONFIG_INVALID"
+  );
+  assert.equal(state.calls.some(call => call.args.includes("assembleDebug")), false);
+});
+
 test("Android build host rejects path traversal before writing generated content", async t => {
   const state = await fixture(t);
   const malicious = {
