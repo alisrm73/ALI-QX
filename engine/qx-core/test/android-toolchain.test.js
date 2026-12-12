@@ -13,6 +13,7 @@ async function fixture(t, options = {}) {
   t.after(() => fs.rm(root, { recursive: true, force: true }));
 
   const prefix = path.join(root, "data", "data", "com.termux", "files", "usr");
+  await fs.mkdir(prefix, { recursive: true });
   const javaHome = path.join(root, "jdk");
   const javaPath = path.join(javaHome, "bin", "java");
   const gradlePath = path.join(root, "bin", "gradle");
