@@ -90,6 +90,17 @@ test("Android Debug build MCP tools start and read a project-scoped asynchronous
         status: "building",
         message: "Gradle is building the Debug APK"
       };
+    },
+    async getLatestAndroidBuildJob({ projectId }) {
+      assert.equal(projectId, project.projectId);
+      return {
+        schemaVersion: "QX_ANDROID_BUILD_JOB_V1",
+        jobId,
+        projectId,
+        projectDigest: project.digest,
+        status: "building",
+        message: "Gradle is building the Debug APK"
+      };
     }
   };
   const server = createQXMCPServer({ providers: [provider] });
