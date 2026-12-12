@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
 import { lstat, mkdir, open, readdir, realpath, rmdir, unlink } from "node:fs/promises";
 import path from "node:path";
-import { approveProjectDraft, assertProjectApproved, inspectAndroidToolchain, openProjectWorkspaceBridge } from "../../../engine/qx-core/src/index.js";
+import { approveProjectDraft, assertProjectApproved, inspectAndroidToolchain as inspectAndroidToolchainCore, openProjectWorkspaceBridge } from "../../../engine/qx-core/src/index.js";
 
 const RECORD_SCHEMA_VERSION = "1.0.0";
 const MAX_RECORD_BYTES = 256 * 1024;
@@ -277,8 +277,11 @@ export function createTermuxProjectProvider({ registryRoot, workspaceBridge = nu
       "project.list", "project.open", "android.toolchain.inspect",
       ...(workspaceBridge ? ["workspace.write"] : [])
     ]),
-    async inspectAndroidToolchain({ requireNdk = false } = {}) {
-      return inspectAndroidToolchain({ requireNdk });
+    async inspectAndroidToolchain({ requireNdk = false, signal } = {}) {
+      throwIfAborted(signal);
+      const report = await inspectAndroidToolchainCore({ requireNdk });
+      throwIfAborted(signal);
+      return report;
     },
     async listProjects({ signal } = {}) {
       throwIfAborted(signal);
