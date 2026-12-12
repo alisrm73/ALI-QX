@@ -155,6 +155,8 @@ function buildEnvironment(report, env) {
   nextEnv.GRADLE_BIN = gradle.path;
   nextEnv.JAVA_HOME = path.dirname(path.dirname(java.path));
   nextEnv.QX_ANDROID_AAPT2 = path.join(buildTools.path, "aapt2");
+  nextEnv.QX_ANDROID_APKSIGNER = path.join(buildTools.path, "apksigner");
+  nextEnv.QX_ANDROID_ZIPALIGN = path.join(buildTools.path, "zipalign");
   nextEnv.PATH = [buildTools.path, env.PATH ?? ""].filter(Boolean).join(path.delimiter);
   return Object.freeze({
     env: nextEnv,
@@ -243,7 +245,8 @@ export async function executeAndroidBuildJob({
     if (artifact?.status !== "ready" ||
         typeof artifact.apkPath !== "string" ||
         !/^[a-f0-9]{64}$/.test(artifact.apkSha256 ?? "") ||
-        !Number.isSafeInteger(artifact.apkSize) || artifact.apkSize <= 0) {
+        !Number.isSafeInteger(artifact.apkSize) || artifact.apkSize <= 0 ||
+        artifact.apkSignatureVerified !== true || artifact.apkZipalignVerified !== true) {
       fail("QX_ANDROID_APK_VERIFICATION_FAILED",
         "Android Build Host did not return a verified APK artifact");
     }
@@ -257,6 +260,8 @@ export async function executeAndroidBuildJob({
         path: artifact.apkPath,
         size: artifact.apkSize,
         sha256: artifact.apkSha256,
+        signatureVerified: artifact.apkSignatureVerified,
+        zipalignVerified: artifact.apkZipalignVerified,
         packageDigest: artifact.packageDigest,
         gradleVersion: artifact.gradleVersion,
         javaMajor: artifact.javaMajor,
