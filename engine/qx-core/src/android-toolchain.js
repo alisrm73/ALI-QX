@@ -181,7 +181,12 @@ export async function inspectAndroidToolchain({
       : version !== REQUIRED.gradleVersion ? "Gradle 9.9.2 is required" : null);
   }
 
-  const sdkHome = env.ANDROID_HOME || env.ANDROID_SDK_ROOT || null;
+  const explicitSdkHome = env.ANDROID_HOME || env.ANDROID_SDK_ROOT || null;
+  const termuxSdkFallback = typeof termuxRoot === "string"
+    ? path.join(termuxRoot, "opt", "android-sdk") : null;
+  const sdkFallbackExists = !explicitSdkHome && termuxSdkFallback
+    ? await directoryExists(termuxSdkFallback) : false;
+  const sdkHome = explicitSdkHome || (sdkFallbackExists ? termuxSdkFallback : null);
   const sdkRootMismatch = Boolean(env.ANDROID_HOME && env.ANDROID_SDK_ROOT &&
     path.resolve(env.ANDROID_HOME) !== path.resolve(env.ANDROID_SDK_ROOT));
   const sdkExists = typeof sdkHome === "string" && path.isAbsolute(sdkHome) &&
@@ -225,26 +230,36 @@ export async function inspectAndroidToolchain({
     true, buildToolsVersion ? { version: buildToolsVersion, path: buildToolsDirectory } : null,
     buildToolsVersion ? null : "A Build Tools version containing aapt2, apksigner, and zipalign is required");
 
-  const ndkRoot = env.ANDROID_NDK_HOME || env.ANDROID_NDK_ROOT ||
-    (sdkExists ? path.join(sdkHome, "ndk") : null);
+  const ndkCandidates = [
+    env.ANDROID_NDK_HOME,
+    env.ANDROID_NDK_ROOT,
+    sdkExists ? path.join(sdkHome, "ndk") : null,
+    typeof termuxRoot === "string" ? path.join(termuxRoot, "opt", "android-ndk") : null
+  ].filter((value, index, values) =>
+    typeof value === "string" && value.length > 0 && values.indexOf(value) === index);
   let ndkAvailable = false;
   let ndkDetected = null;
-  if (ndkRoot) {
-    if (await directoryExists(ndkRoot) && path.basename(ndkRoot) !== "ndk") {
-      ndkAvailable = await directoryExists(path.join(ndkRoot, "toolchains", "llvm", "prebuilt"));
-      ndkDetected = ndkAvailable ? path.resolve(ndkRoot) : null;
-    } else if (await directoryExists(ndkRoot)) {
-      let entries = [];
-      try { entries = await fs.readdir(ndkRoot, { withFileTypes: true }); } catch {}
-      for (const entry of entries.filter(item => item.isDirectory())) {
-        const candidate = path.join(ndkRoot, entry.name);
-        if (await directoryExists(path.join(candidate, "toolchains", "llvm", "prebuilt"))) {
-          ndkAvailable = true;
-          ndkDetected = candidate;
-          break;
-        }
+  for (const ndkRoot of ndkCandidates) {
+    if (!(await directoryExists(ndkRoot))) continue;
+    if (path.basename(ndkRoot) !== "ndk") {
+      if (await directoryExists(path.join(ndkRoot, "toolchains", "llvm", "prebuilt"))) {
+        ndkAvailable = true;
+        ndkDetected = path.resolve(ndkRoot);
+        break;
+      }
+      continue;
+    }
+    let entries = [];
+    try { entries = await fs.readdir(ndkRoot, { withFileTypes: true }); } catch {}
+    for (const entry of entries.filter(item => item.isDirectory())) {
+      const candidate = path.join(ndkRoot, entry.name);
+      if (await directoryExists(path.join(candidate, "toolchains", "llvm", "prebuilt"))) {
+        ndkAvailable = true;
+        ndkDetected = candidate;
+        break;
       }
     }
+    if (ndkAvailable) break;
   }
   addCheck(checks, "android-ndk", ndkAvailable ? "available" : "missing",
     requireNdk, ndkDetected,
