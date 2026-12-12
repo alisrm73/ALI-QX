@@ -365,6 +365,20 @@ export function createAndroidBuildHost({
         "Only the registered assembleDebug command is allowed");
     }
 
+    const apksignerExecutable = env.QX_ANDROID_APKSIGNER;
+    const zipalignExecutable = env.QX_ANDROID_ZIPALIGN;
+    const verificationConfigured = Boolean(apksignerExecutable || zipalignExecutable);
+    if (verificationConfigured &&
+        (typeof apksignerExecutable !== "string" ||
+          !path.isAbsolute(apksignerExecutable) ||
+          !(await isExecutable(apksignerExecutable)) ||
+          typeof zipalignExecutable !== "string" ||
+          !path.isAbsolute(zipalignExecutable) ||
+          !(await isExecutable(zipalignExecutable)))) {
+      fail("QX_ANDROID_APK_VERIFIER_CONFIG_INVALID",
+        "APK verification requires executable apksigner and zipalign paths");
+    }
+
     const javaResult = await runProcess(
       spawnProcess, javaExecutable, ["-version"], {
         cwd: projectDirectory,
@@ -452,10 +466,31 @@ export function createAndroidBuildHost({
         "SHA-256 could not be calculated from the APK bytes");
     }
 
+    let apkSignatureVerified = false;
+    let apkZipalignVerified = false;
+    if (verificationConfigured) {
+      await runProcess(
+        spawnProcess,
+        apksignerExecutable,
+        ["verify", "--verbose", "--print-certs", realApkPath],
+        { cwd: projectDirectory, env: gradleEnv, timeoutMs, signal }
+      );
+      apkSignatureVerified = true;
+      await runProcess(
+        spawnProcess,
+        zipalignExecutable,
+        ["-c", "-v", "4", realApkPath],
+        { cwd: projectDirectory, env: gradleEnv, timeoutMs, signal }
+      );
+      apkZipalignVerified = true;
+    }
+
     return Object.freeze({
       apkPath: realApkPath,
       apkSize: stat.size,
       apkSha256,
+      apkSignatureVerified,
+      apkZipalignVerified,
       gradleVersion,
       javaMajor,
       gradleSource: selected.source,
