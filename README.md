@@ -80,6 +80,8 @@
 - عقود المرحلة السادسة: [المكونات](QX/spec/PHASE-6-COMPONENT-CONTRACTS-DRAFT.md)، [البيانات](QX/spec/PHASE-6-DATA-CONTRACTS-DRAFT.md)، [الواجهات](QX/spec/PHASE-6-UI-CONTRACTS.md).
 - [مواصفة QIR V1 وإصداراتها](QX/spec/QIR-V1.md).
 - [توثيق ربط Termux وMCP مع QX Studio](docs/توثيق ربط Termux وMCP مع QX Studio.md).
+- [بيئة بناء QX Studio المحلية على Android عبر Termux](QX/spec/ANDROID-LOCAL-BUILD-ENVIRONMENT.md) — سجل الأدوات والإصدارات وفحوص APK والقيود المعروفة.
+- [قرار مزوّد بناء Android المحلي عبر Termux](QX/spec/TERMUX-LOCAL-ANDROID-BUILD-PROVIDER.md) — قرار معتمد لتشغيل بناء APK من QX تلقائياً عبر الجسر الموجود، مع فصل المنفذ حالياً عن المطلوب تنفيذه.
 لا توجد نسخة أرشيفية من مواصفات QX ضمن مجلد Mathematics؛ المرجع التفصيلي الحالي هو [الدستور الهندسي للغة QX — QX Geometric Language Specification](<الدستور الهندسي للغة QX — QX Geometric Language Specification.md>).
 
 ## 4. الدستور الهندسي للغة QX
