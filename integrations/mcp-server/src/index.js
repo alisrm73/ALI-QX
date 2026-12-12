@@ -661,13 +661,11 @@ export function createQXMCPServer({
       const provider = providerMap.get(boundedText(args.providerId, "providerId", 80));
       if (!provider) fail("QX_MCP_PROVIDER_NOT_FOUND", "The requested environment provider is not registered");
       requireCapability(provider, "android.build.debug.status");
-      const job = await provider.getLatestAndroidBuildJob({
-        projectId: boundedText(args.projectId, "projectId", 128),
-        signal
-      });
+      const projectId = boundedText(args.projectId, "projectId", 128);
+      const job = await provider.getLatestAndroidBuildJob({ projectId, signal });
       throwIfAborted(signal);
       if (job !== null && (!isPlainObject(job) ||
-          typeof job.jobId !== "string" || job.projectId !== args.projectId ||
+          typeof job.jobId !== "string" || job.projectId !== projectId ||
           typeof job.status !== "string")) {
         fail("QX_MCP_PROVIDER_RESULT_INVALID",
           "Android build provider returned an invalid latest job record");
@@ -679,14 +677,15 @@ export function createQXMCPServer({
       const provider = providerMap.get(boundedText(args.providerId, "providerId", 80));
       if (!provider) fail("QX_MCP_PROVIDER_NOT_FOUND", "The requested environment provider is not registered");
       requireCapability(provider, "android.build.debug.status");
+      const projectId = boundedText(args.projectId, "projectId", 128);
       const status = await provider.getAndroidBuildJob({
         jobId: boundedText(args.jobId, "jobId", 36),
-        projectId: boundedText(args.projectId, "projectId", 128),
+        projectId,
         signal
       });
       throwIfAborted(signal);
       if (!isPlainObject(status) || typeof status.status !== "string" ||
-          typeof status.jobId !== "string" || status.projectId !== args.projectId) {
+          typeof status.jobId !== "string" || status.projectId !== projectId) {
         fail("QX_MCP_PROVIDER_RESULT_INVALID",
           "Android build provider returned an invalid job status");
       }
