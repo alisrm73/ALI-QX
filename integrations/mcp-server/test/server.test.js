@@ -121,6 +121,13 @@ test("Android Debug build MCP tools start and read a project-scoped asynchronous
   });
   assert.equal(status.isError, false);
   assert.equal(status.structuredContent.status, "building");
+
+  const latest = await server.callTool("qx_android_build_debug_latest", {
+    providerId: "test-termux",
+    projectId: project.projectId
+  });
+  assert.equal(latest.isError, false);
+  assert.equal(latest.structuredContent.job.jobId, jobId);
 });
 
 test("Android Debug build MCP tool rejects stale digests and non-Android projects", async () => {
