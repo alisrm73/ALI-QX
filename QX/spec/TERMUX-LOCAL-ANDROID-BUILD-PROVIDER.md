@@ -132,6 +132,7 @@ QX Studio job status / logs / APK location
 
 - `engine/qx-core/src/android-toolchain.js`: الدالة `inspectAndroidToolchain()` لفحص Node.js وTermux وJava وGradle وAndroid SDK والمنصة `android-37.1` وأدوات Build Tools (`aapt2` و`apksigner` و`zipalign`).
 - الفحص لا يثبت أو يحذف أو يحدّث أي حزمة ولا يكتب إعدادات. يشغّل فقط أوامر قراءة الإصدارات باستخدام `spawn` مع `shell: false`، ويعيد تقريراً منظماً يميز المتاح والمفقود وغير المتوافق وغير المتحقق.
+- عند غياب `ANDROID_HOME` و`ANDROID_SDK_ROOT`، يفحص المسار القياسي المحلي `$PREFIX/opt/android-sdk`؛ وعند الحاجة إلى NDK يفحص أيضاً `$PREFIX/opt/android-ndk`. تُفضّل متغيرات البيئة الصريحة وتُبلّغ جذور SDK المتعارضة بدلاً من تعديلها.
 - NDK ليس شرطاً افتراضياً لمشروع Android الذي يولده Backend الحالي لأنه لا يضم حالياً بناء Native NDK؛ يصبح شرطاً عند طلب مشروع يحتاج Native ABI صراحة.
 - أُضيفت قدرة Termux المسماة `android.toolchain.inspect`، وأداة MCP المسماة `qx_android_toolchain_probe`، ودالة عميل Flutter `inspectAndroidToolchain()` في `TermuxMcpBridge`.
 - أُضيفت اختبارات وحدة للفحص واختبارات توجيه MCP. هذه اختبارات مصدرية؛ لا نسجل نجاحها قبل ظهور نتائج تشغيلها في CI أو تنفيذها محلياً.
