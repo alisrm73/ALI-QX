@@ -28,6 +28,10 @@ jobs:
           test -s assets/qx_core_mobile_modules.json
           test -s assets/qx_runtime_conformance.json
 
+      - name: Install MCP server dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund --package-lock=false
+        working-directory: integrations/mcp-server
+
       - name: Test MCP server
         run: npm test
         working-directory: integrations/mcp-server
