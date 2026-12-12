@@ -17,6 +17,7 @@ test("AI assistant facade exposes read, draft, review, and repair preparation to
   const names = server.listTools().map(tool => tool.name);
   assert.deepEqual(names, [
     "qx_environment_list",
+    "qx_android_toolchain_probe",
     "qx_project_list",
     "qx_project_select",
     "qx_project_manifest_validate",
