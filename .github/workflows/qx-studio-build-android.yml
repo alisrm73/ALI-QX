@@ -62,13 +62,14 @@ jobs:
           flutter config --enable-linux-desktop
           PACKAGE_EXAMPLE="$(find "${PUB_CACHE:-$HOME/.pub-cache}" -path '*/flutter_qjs_next-1.5.2/example/pubspec.yaml' -print -quit)"
           test -n "$PACKAGE_EXAMPLE"
-          cd "$(dirname "$PACKAGE_EXAMPLE")"
+          PACKAGE_ROOT="$(dirname "$(dirname "$PACKAGE_EXAMPLE")")"
+          cp -a "$PACKAGE_ROOT" "$RUNNER_TEMP/flutter_qjs_next"
+          cd "$RUNNER_TEMP/flutter_qjs_next/example"
           flutter pub get
           flutter build linux --debug
           QJS_LIBRARY="$(find build/linux -type f -name 'libflutter_qjs_next_plugin.so' -print -quit)"
           test -n "$QJS_LIBRARY"
           echo "FLUTTER_QJS_NEXT_LIBRARY=$PWD/$QJS_LIBRARY" >> "$GITHUB_ENV"
-
       - name: Analyze
         run: flutter analyze --no-fatal-infos
 
