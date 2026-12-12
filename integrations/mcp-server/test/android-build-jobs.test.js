@@ -101,7 +101,7 @@ test("Android build job store rejects web projects and stale project digests bef
   await assert.rejects(state.store.start({
     project: state.project,
     expectedProjectDigest: "sha256:" + "0".repeat(64)
-  }), { code: "QX_PROJECT_APPROVAL_REQUIRED" });
+  }), { code: "QX_PROJECT_BUILD_NOT_APPROVED" });
   assert.equal(state.calls.length, 0);
 });
 
