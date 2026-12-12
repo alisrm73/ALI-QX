@@ -366,6 +366,13 @@ class _QxProjectSetupPageState extends State<QxProjectSetupPage> {
                           ? 'جارٍ إرسال مهمة البناء...'
                           : 'بناء APK تجريبي عبر Termux'),
                     ),
+                    const Padding(
+                      padding: EdgeInsets.only(top: 6),
+                      child: Text(
+                        'يتطلب تفعيل وسيط مساحة العمل المحلية من إعدادات QX Studio. يبدأ Debug فقط؛ لا ينشر التطبيق ولا يثبته تلقائياً.',
+                        style: TextStyle(color: Color(0xFF9DA2B4), fontSize: 12),
+                      ),
+                    ),
                     if (_buildJob != null) ...[
                       const SizedBox(height: 10),
                       Card(
@@ -390,6 +397,10 @@ class _QxProjectSetupPageState extends State<QxProjectSetupPage> {
                                 SelectableText(
                                   'SHA-256: ${(_buildJob!['artifact'] as Map)['sha256']}',
                                   style: const TextStyle(fontSize: 11),
+                                ),
+                                Text(
+                                  'توقيع APK: ${(_buildJob!['artifact'] as Map)['signatureVerified'] == true ? 'متحقق' : 'غير متحقق'} · محاذاة ZIP: ${(_buildJob!['artifact'] as Map)['zipalignVerified'] == true ? 'متحققة' : 'غير متحققة'}',
+                                  style: const TextStyle(fontSize: 11, color: Color(0xFF9DA2B4)),
                                 ),
                               ],
                               if (_buildJob!['errorCode'] is String)
