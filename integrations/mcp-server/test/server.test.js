@@ -29,10 +29,10 @@ test("repair execution report renders partial outcomes and remaining paths for h
   assert.match(text, /المسارات المتبقية \/ Remaining paths/);
 });
 
-function approvedProject(projectId = "mcp-test-project") {
+function approvedProject(projectId = "mcp-test-project", target = "web") {
   const draft = createProjectDraft({
     projectId,
-    target: "web",
+    target,
     title: "MCP test project",
     description: "Project used to verify the MCP bridge contract",
     requirements: ["A home page is available"],
@@ -50,6 +50,120 @@ test("environment list is empty unless providers are explicitly registered", asy
   const response = await server.callTool("qx_environment_list", {});
   assert.equal(response.isError, false);
   assert.deepEqual(response.structuredContent, []);
+});
+
+test("Android Debug build MCP tools start and read a project-scoped asynchronous job", async () => {
+  const project = approvedProject("mcp-android-build-project", "android");
+  const jobId = "123e4567-e89b-42d3-a456-426614174000";
+  let startCalls = 0;
+  const provider = {
+    id: "test-termux",
+    name: "Test Termux",
+    capabilities: [
+      "project.list", "project.open",
+      "android.build.debug.start", "android.build.debug.status"
+    ],
+    async listProjects() { return []; },
+    async openProject(projectId) {
+      assert.equal(projectId, project.projectId);
+      return { project };
+    },
+    async startAndroidBuild({ project: approved, expectedProjectDigest }) {
+      startCalls += 1;
+      assert.equal(approved.digest, project.digest);
+      assert.equal(expectedProjectDigest, project.digest);
+      return {
+        jobId,
+        projectId: project.projectId,
+        projectDigest: project.digest,
+        status: "queued"
+      };
+    },
+    async getAndroidBuildJob({ jobId: requestedJobId, projectId }) {
+      assert.equal(requestedJobId, jobId);
+      assert.equal(projectId, project.projectId);
+      return {
+        schemaVersion: "QX_ANDROID_BUILD_JOB_V1",
+        jobId,
+        projectId,
+        projectDigest: project.digest,
+        status: "building",
+        message: "Gradle is building the Debug APK"
+      };
+    },
+    async getLatestAndroidBuildJob({ projectId }) {
+      assert.equal(projectId, project.projectId);
+      return {
+        schemaVersion: "QX_ANDROID_BUILD_JOB_V1",
+        jobId,
+        projectId,
+        projectDigest: project.digest,
+        status: "building",
+        message: "Gradle is building the Debug APK"
+      };
+    }
+  };
+  const server = createQXMCPServer({ providers: [provider] });
+  const started = await server.callTool("qx_android_build_debug_start", {
+    providerId: "test-termux",
+    projectId: project.projectId,
+    expectedProjectDigest: project.digest
+  });
+  assert.equal(started.isError, false);
+  assert.equal(started.structuredContent.status, "queued");
+  assert.equal(started.structuredContent.jobId, jobId);
+  assert.equal(startCalls, 1);
+
+  const status = await server.callTool("qx_android_build_debug_status", {
+    providerId: "test-termux",
+    projectId: project.projectId,
+    jobId
+  });
+  assert.equal(status.isError, false);
+  assert.equal(status.structuredContent.status, "building");
+
+  const latest = await server.callTool("qx_android_build_debug_latest", {
+    providerId: "test-termux",
+    projectId: project.projectId
+  });
+  assert.equal(latest.isError, false);
+  assert.equal(latest.structuredContent.job.jobId, jobId);
+});
+
+test("Android Debug build MCP tool rejects stale digests and non-Android projects", async () => {
+  let startCalls = 0;
+  const android = approvedProject("mcp-android-stale", "android");
+  const web = approvedProject("mcp-web-build", "web");
+  const provider = {
+    id: "test-termux",
+    name: "Test Termux",
+    capabilities: ["project.list", "project.open", "android.build.debug.start"],
+    async listProjects() { return []; },
+    async openProject(projectId) {
+      return { project: projectId === android.projectId ? android : web };
+    },
+    async startAndroidBuild() {
+      startCalls += 1;
+      return {};
+    }
+  };
+  const server = createQXMCPServer({ providers: [provider] });
+  const stale = await server.callTool("qx_android_build_debug_start", {
+    providerId: "test-termux",
+    projectId: android.projectId,
+    expectedProjectDigest: "sha256:" + "0".repeat(64)
+  });
+  assert.equal(stale.isError, true);
+  assert.equal(JSON.parse(stale.content[0].text).code, "QX_MCP_PROJECT_DIGEST_MISMATCH");
+
+  const wrongTarget = await server.callTool("qx_android_build_debug_start", {
+    providerId: "test-termux",
+    projectId: web.projectId,
+    expectedProjectDigest: web.digest
+  });
+  assert.equal(wrongTarget.isError, true);
+  assert.equal(JSON.parse(wrongTarget.content[0].text).code, "QX_ANDROID_BUILD_TARGET_UNSUPPORTED");
+  assert.equal(startCalls, 0);
 });
 
 test("Android toolchain probe delegates only to providers declaring the inspection capability", async () => {

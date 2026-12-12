@@ -4,6 +4,7 @@ import 'dart:io';
 import '../models/qx_project.dart';
 import 'termux_mcp_bridge.dart';
 import 'termux_mcp_settings_store.dart';
+import 'workspace_bridge_server.dart';
 import 'workspace_store.dart';
 
 class QxProjectReview {
@@ -32,6 +33,28 @@ class QxProjectManifestStore {
   final TermuxMcpSettingsStore _settingsStore;
   static const _fileName = '.qx-project.json';
 
+  Map<String, String>? _workspaceBridgeConfig() {
+    final workspace = WorkspaceBridgeServer.instance;
+    if (!workspace.isRunning ||
+        workspace.endpoint == null ||
+        workspace.token == null) {
+      return null;
+    }
+    return <String, String>{
+      'endpoint': workspace.endpoint!,
+      'token': workspace.token!,
+    };
+  }
+
+  void _requireWorkspaceBridge() {
+    if (_workspaceBridgeConfig() == null) {
+      throw StateError(
+        'فعّل وسيط مساحة العمل المحلية من إعدادات QX Studio قبل بناء APK؛ '
+        'يحتاج Termux إلى قراءة ملف المشروع المعتمد من مساحة QX الخاصة.',
+      );
+    }
+  }
+
   Future<TermuxMcpBridge> _bridge() async {
     final settings = await _settingsStore.read();
     if (settings == null) {
@@ -42,6 +65,7 @@ class QxProjectManifestStore {
     return TermuxMcpBridge(
       serverScriptPath: settings.serverScriptPath,
       workingDirectory: settings.workingDirectory,
+      workspaceBridgeConfig: _workspaceBridgeConfig(),
     );
   }
 
@@ -206,6 +230,47 @@ class QxProjectManifestStore {
       project: reviewed,
       diagnostics: List.unmodifiable(diagnostics),
     );
+  }
+
+  Future<Map<String, dynamic>> startAndroidDebugBuild(
+    QxProject project,
+  ) async {
+    _requireWorkspaceBridge();
+    final current = await load(project);
+    if (current == null ||
+        current['status'] != 'approved' ||
+        current['target'] != 'android') {
+      throw StateError(
+        'اعتمد مشروع Android أولاً قبل طلب بناء APK من QX Core.',
+      );
+    }
+    return (await _bridge()).startAndroidDebugBuild(
+      projectId: project.id,
+      expectedProjectDigest: current['digest'] as String,
+    );
+  }
+
+  Future<Map<String, dynamic>?> getAndroidDebugBuildStatus(
+    QxProject project,
+    String jobId,
+  ) async {
+    _requireWorkspaceBridge();
+    final result = await (await _bridge()).getAndroidDebugBuildStatus(
+      projectId: project.id,
+      jobId: jobId,
+    );
+    return result;
+  }
+
+  Future<Map<String, dynamic>?> getLatestAndroidDebugBuild(
+    QxProject project,
+  ) async {
+    _requireWorkspaceBridge();
+    final result = await (await _bridge()).getLatestAndroidDebugBuild(
+      projectId: project.id,
+    );
+    final job = result['job'];
+    return job is Map<String, dynamic> ? job : null;
   }
 
   Future<Map<String, dynamic>> approve(QxProject project) async {

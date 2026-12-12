@@ -3,6 +3,7 @@ import { constants as fsConstants } from "node:fs";
 import { lstat, mkdir, open, readdir, realpath, rmdir, unlink } from "node:fs/promises";
 import path from "node:path";
 import { approveProjectDraft, assertProjectApproved, inspectAndroidToolchain as inspectAndroidToolchainCore, openProjectWorkspaceBridge } from "../../../engine/qx-core/src/index.js";
+import { createAndroidBuildJobStore } from "./android-build-jobs.js";
 
 const RECORD_SCHEMA_VERSION = "1.0.0";
 const MAX_RECORD_BYTES = 256 * 1024;
@@ -268,13 +269,20 @@ export async function approveAndRegisterTermuxProject({
   });
 }
 
-export function createTermuxProjectProvider({ registryRoot, workspaceBridge = null } = {}) {
+export function createTermuxProjectProvider({ registryRoot, workspaceBridge = null, jobRoot, workerScriptPath, spawnProcess, env } = {}) {
   const configuredRoot = resolveRegistryRoot(registryRoot);
+  const androidBuildJobs = createAndroidBuildJobStore({
+    ...(jobRoot ? { jobRoot } : {}),
+    ...(workerScriptPath ? { workerScriptPath } : {}),
+    ...(spawnProcess ? { spawnProcess } : {}),
+    ...(env ? { env } : {})
+  });
   return Object.freeze({
     id: "termux-local",
     name: "Termux local approved-project registry",
     capabilities: Object.freeze([
       "project.list", "project.open", "android.toolchain.inspect",
+      "android.build.debug.start", "android.build.debug.status",
       ...(workspaceBridge ? ["workspace.write"] : [])
     ]),
     async inspectAndroidToolchain({ requireNdk = false, signal } = {}) {
@@ -282,6 +290,23 @@ export function createTermuxProjectProvider({ registryRoot, workspaceBridge = nu
       const report = await inspectAndroidToolchainCore({ requireNdk });
       throwIfAborted(signal);
       return report;
+    },
+    async startAndroidBuild({ project, expectedProjectDigest, signal } = {}) {
+      throwIfAborted(signal);
+      assertProjectApproved(project, { expectedDigest: expectedProjectDigest });
+      if (project.target !== "android") {
+        fail("QX_ANDROID_BUILD_TARGET_UNSUPPORTED",
+          "Only approved Android projects can be built by this provider");
+      }
+      return androidBuildJobs.start({ project, expectedProjectDigest });
+    },
+    async getAndroidBuildJob({ jobId, projectId, signal } = {}) {
+      throwIfAborted(signal);
+      return androidBuildJobs.get({ jobId, projectId });
+    },
+    async getLatestAndroidBuildJob({ projectId, signal } = {}) {
+      throwIfAborted(signal);
+      return androidBuildJobs.getLatest({ projectId });
     },
     async listProjects({ signal } = {}) {
       throwIfAborted(signal);

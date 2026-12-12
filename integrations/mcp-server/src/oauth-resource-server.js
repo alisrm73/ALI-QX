@@ -6,6 +6,10 @@ const MAX_AUTH_AGE_SECONDS = 12 * 60 * 60;
 const STEP_UP_METHODS = new Set(["mfa", "otp", "hwk", "fido", "webauthn"]);
 
 const TOOL_POLICIES = Object.freeze({
+  qx_android_toolchain_probe: { scopes: ["qx:read"] },
+  qx_android_build_debug_latest: { scopes: ["qx:read"] },
+  qx_android_build_debug_status: { scopes: ["qx:read"] },
+  qx_android_build_debug_start: { scopes: ["qx:build"] },
   qx_environment_list: { scopes: ["qx:read"] },
   qx_project_list: { scopes: ["qx:read"] },
   qx_project_select: { scopes: ["qx:read"] },
@@ -182,7 +186,7 @@ export function authorizeMcpTool(principal, toolName) {
 export function createProtectedResourceMetadata({
   resource,
   authorizationServer,
-  scopesSupported = ["qx:read", "qx:design", "qx:test", "qx:approve", "qx:repair"]
+  scopesSupported = ["qx:read", "qx:design", "qx:test", "qx:approve", "qx:repair", "qx:build"]
 } = {}) {
   const resourceUrl = secureUrl(resource, "resource");
   const authorizationServerUrl = secureUrl(authorizationServer, "authorizationServer");

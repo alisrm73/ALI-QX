@@ -110,6 +110,43 @@ class TermuxMcpBridge {
         },
       );
 
+  Future<Map<String, dynamic>> startAndroidDebugBuild({
+    required String projectId,
+    required String expectedProjectDigest,
+  }) => callToolStructured(
+        id: 'android-build-start-$projectId',
+        name: 'qx_android_build_debug_start',
+        arguments: <String, Object?>{
+          'providerId': 'termux-local',
+          'projectId': projectId,
+          'expectedProjectDigest': expectedProjectDigest,
+        },
+      );
+
+  Future<Map<String, dynamic>> getAndroidDebugBuildStatus({
+    required String projectId,
+    required String jobId,
+  }) => callToolStructured(
+        id: 'android-build-status-$jobId',
+        name: 'qx_android_build_debug_status',
+        arguments: <String, Object?>{
+          'providerId': 'termux-local',
+          'projectId': projectId,
+          'jobId': jobId,
+        },
+      );
+
+  Future<Map<String, dynamic>> getLatestAndroidDebugBuild({
+    required String projectId,
+  }) => callToolStructured(
+        id: 'android-build-latest-$projectId',
+        name: 'qx_android_build_debug_latest',
+        arguments: <String, Object?>{
+          'providerId': 'termux-local',
+          'projectId': projectId,
+        },
+      );
+
   Future<TermuxMcpResult> listEnvironments() => callTool(
         id: 'environment-list-1',
         name: 'qx_environment_list',
