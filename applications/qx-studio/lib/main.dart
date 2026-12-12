@@ -27,13 +27,13 @@ class QxStudioApp extends StatelessWidget {
       title: 'QX Studio',
       theme: ThemeData(
         useMaterial3: true,
-        brightness: Brightness.dark,
+        brightness: Brightness.light,
         colorScheme: ColorScheme.fromSeed(
           seedColor: seed,
-          brightness: Brightness.dark,
-          surface: const Color(0xFF11131B),
+          brightness: Brightness.light,
+          surface: const Color(0xFFFFFFFF),
         ),
-        scaffoldBackgroundColor: const Color(0xFF0B0D13),
+        scaffoldBackgroundColor: const Color(0xFFF5F7FC),
         fontFamily: 'Roboto',
       ),
       home: const Directionality(
@@ -377,7 +377,7 @@ class _TopBar extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(14),
                 gradient: const LinearGradient(
-                    colors: [Color(0xFF9587FF), Color(0xFF5544D8)]),
+                    colors: [Color(0xFF9B8CFF), Color(0xFF6B5CE7)]),
               ),
               child: const Icon(Icons.bubble_chart_rounded,
                   color: Colors.white, size: 25),
@@ -392,7 +392,7 @@ class _TopBar extends StatelessWidget {
                         fontWeight: FontWeight.w900,
                         letterSpacing: .2)),
                 Text('حوّل أفكارك إلى واقع',
-                    style: TextStyle(color: Color(0xFF9296A8), fontSize: 10)),
+                    style: TextStyle(color: Color(0xFF667085), fontSize: 10)),
               ],
             ),
             const Spacer(),
@@ -418,7 +418,7 @@ class _WelcomePanel extends StatelessWidget {
           gradient: const LinearGradient(
             begin: Alignment.topRight,
             end: Alignment.bottomLeft,
-            colors: [Color(0xFF29234F), Color(0xFF171A2B), Color(0xFF151923)],
+            colors: [Color(0xFFECEAFF), Color(0xFFF5F4FF), Color(0xFFFFFFFF)],
           ),
           border:
               Border.all(color: const Color(0xFF7165D8).withValues(alpha: .28)),
@@ -433,7 +433,7 @@ class _WelcomePanel extends StatelessWidget {
                   borderRadius: BorderRadius.circular(20)),
               child: const Text('من الفكرة إلى الإنجاز / From idea to delivery',
                   style: TextStyle(
-                      color: Color(0xFFC2BAFF),
+                      color: Color(0xFF5A4BC4),
                       fontSize: 10,
                       fontWeight: FontWeight.w700)),
             ),
@@ -444,7 +444,7 @@ class _WelcomePanel extends StatelessWidget {
             const Text(
                 'أنشئ مشاريعك ونظّم أفكارك / Create and manage projects in one place.',
                 style: TextStyle(
-                    color: Color(0xFFB4B7C7), fontSize: 12, height: 1.6)),
+                    color: Color(0xFF475467), fontSize: 12, height: 1.6)),
             const SizedBox(height: 15),
             FilledButton.icon(
               onPressed: onCreateProject,
@@ -481,9 +481,9 @@ class _FeatureCard extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: const Color(0xFF151923),
+              color: const Color(0xFFFFFFFF),
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: Colors.white.withValues(alpha: .065)),
+              border: Border.all(color: Colors.black.withValues(alpha: .07)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -505,7 +505,7 @@ class _FeatureCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        color: Color(0xFF969BAD), fontSize: 10)),
+                        color: Color(0xFF667085), fontSize: 10)),
               ],
             ),
           ),
@@ -534,9 +534,9 @@ class _SideRail extends StatelessWidget {
         margin: const EdgeInsets.fromLTRB(0, 10, 8, 10),
         padding: const EdgeInsets.symmetric(vertical: 13),
         decoration: BoxDecoration(
-          color: const Color(0xFF151823),
+          color: const Color(0xFFFFFFFF),
           borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: Colors.white.withValues(alpha: .06)),
+          border: Border.all(color: Colors.black.withValues(alpha: .07)),
         ),
         child: Column(
           children: [
@@ -556,9 +556,9 @@ class _SideRail extends StatelessWidget {
               borderRadius: BorderRadius.circular(20),
               child: const CircleAvatar(
                 radius: 15,
-                backgroundColor: Color(0xFF393451),
+                backgroundColor: Color(0xFFEAE7FF),
                 child: Icon(Icons.person_outline_rounded,
-                    size: 17, color: Color(0xFFD1CBFF)),
+                    size: 17, color: Color(0xFF6554C0)),
               ),
             ),
           ],
@@ -592,7 +592,7 @@ class _RailButton extends StatelessWidget {
             child: Icon(icon,
                 color: selected
                     ? const Color(0xFFAA9FFF)
-                    : const Color(0xFF85899B),
+                    : const Color(0xFF667085),
                 size: 21),
           ),
         ),
@@ -615,10 +615,10 @@ class _RoundAction extends StatelessWidget {
             width: 38,
             height: 38,
             decoration: BoxDecoration(
-                color: const Color(0xFF171A25),
+                color: const Color(0xFFF1F3F9),
                 borderRadius: BorderRadius.circular(13),
-                border: Border.all(color: Colors.white.withValues(alpha: .06))),
-            child: Icon(icon, color: const Color(0xFFB8BACC), size: 19),
+                border: Border.all(color: Colors.black.withValues(alpha: .07))),
+            child: Icon(icon, color: const Color(0xFF475467), size: 19),
           ),
         ),
       );
