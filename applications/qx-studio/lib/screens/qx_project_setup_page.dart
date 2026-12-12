@@ -25,6 +25,9 @@ class _QxProjectSetupPageState extends State<QxProjectSetupPage> {
   List<String> _diagnostics = [];
   bool _loading = true;
   bool _busy = false;
+  bool _buildBusy = false;
+  bool _pollingBuild = false;
+  Map<String, dynamic>? _buildJob;
   String? _error;
 
   @override
@@ -56,11 +59,25 @@ class _QxProjectSetupPageState extends State<QxProjectSetupPage> {
         }).join('\n');
         _status = manifest['status'] as String? ?? 'draft';
         _digest = manifest['digest'] as String?;
+        if (_status == 'approved' && _target == 'android') {
+          try {
+            _buildJob = await _store.getLatestAndroidDebugBuild(widget.project);
+          } catch (_) {
+            _buildJob = null;
+          }
+        }
       }
       setState(() {
         _loading = false;
         _error = null;
       });
+      final jobId = _buildJob?['jobId'] as String?;
+      final jobStatus = _buildJob?['status'] as String?;
+      if (jobId != null &&
+          (jobStatus == 'queued' || jobStatus == 'preparing' ||
+              jobStatus == 'building' || jobStatus == 'verifying')) {
+        _pollAndroidBuild(jobId);
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -169,6 +186,74 @@ class _QxProjectSetupPageState extends State<QxProjectSetupPage> {
     }
   }
 
+  Future<void> _buildAndroidDebugApk() async {
+    if (_busy || _buildBusy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('بناء APK تجريبي / Build Debug APK'),
+        content: const Text(
+          'سيبدأ QX بناء نسخة Debug لهذا المشروع المعتمد على جهازك عبر Termux. سيُحفظ ملف APK في مساحة بناء Termux الخاصة. لن يتم إنشاء نسخة Release أو نشر التطبيق.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('ابدأ البناء'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _buildBusy = true;
+      _error = null;
+    });
+    try {
+      final job = await _store.startAndroidDebugBuild(widget.project);
+      final jobId = job['jobId'] as String?;
+      if (jobId == null || job['status'] != 'queued') {
+        throw const FormatException('QX Core returned an invalid Android build job.');
+      }
+      if (!mounted) return;
+      setState(() => _buildJob = job);
+      await _pollAndroidBuild(jobId);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _buildBusy = false);
+    }
+  }
+
+  Future<void> _pollAndroidBuild(String jobId) async {
+    if (_pollingBuild) return;
+    _pollingBuild = true;
+    try {
+      for (var attempt = 0; attempt < 600; attempt++) {
+        await Future<void>.delayed(const Duration(seconds: 3));
+        if (!mounted) return;
+        final status = await _store.getAndroidDebugBuildStatus(
+          widget.project,
+          jobId,
+        );
+        if (status == null) continue;
+        setState(() => _buildJob = status);
+        final phase = status['status'];
+        if (phase == 'succeeded' || phase == 'failed') return;
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _error = 'تعذّرت متابعة بناء APK: $error');
+    } finally {
+      _pollingBuild = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
@@ -261,6 +346,68 @@ class _QxProjectSetupPageState extends State<QxProjectSetupPage> {
                       title: Text('المشروع معتمد في QX Core'),
                       subtitle: Text('أي تعديل للمحتوى سيحتاج إلى مراجعة واعتماد جديدين.'),
                     ),
+                  ],
+                  if (_status == 'approved' && _target == 'android') ...[
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: _busy || _buildBusy ? null : _buildAndroidDebugApk,
+                      icon: _buildBusy
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.android_rounded),
+                      label: Text(_buildBusy
+                          ? 'جارٍ إرسال مهمة البناء...'
+                          : 'بناء APK تجريبي عبر Termux'),
+                    ),
+                    if (_buildJob != null) ...[
+                      const SizedBox(height: 10),
+                      Card(
+                        color: const Color(0xFF151923),
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('حالة البناء: ${_buildJob!['status']}',
+                                  style: const TextStyle(fontWeight: FontWeight.w800)),
+                              if (_buildJob!['message'] is String)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 6),
+                                  child: Text(_buildJob!['message'] as String),
+                                ),
+                              if (_buildJob!['artifact'] is Map) ...[
+                                const SizedBox(height: 10),
+                                SelectableText(
+                                  'APK: ${(_buildJob!['artifact'] as Map)['path']}',
+                                ),
+                                SelectableText(
+                                  'SHA-256: ${(_buildJob!['artifact'] as Map)['sha256']}',
+                                  style: const TextStyle(fontSize: 11),
+                                ),
+                              ],
+                              if (_buildJob!['errorCode'] is String)
+                                Text(
+                                  'الخطأ: ${_buildJob!['errorCode']}',
+                                  style: const TextStyle(color: Colors.redAccent),
+                                ),
+                              if (_buildJob!['status'] == 'failed')
+                                Text(_buildJob!['message']?.toString() ?? ''),
+                              if (_buildJob!['status'] == 'queued' ||
+                                  _buildJob!['status'] == 'preparing' ||
+                                  _buildJob!['status'] == 'building' ||
+                                  _buildJob!['status'] == 'verifying')
+                                const Padding(
+                                  padding: EdgeInsets.only(top: 8),
+                                  child: LinearProgressIndicator(),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                   for (final diagnostic in _diagnostics)
                     ListTile(
