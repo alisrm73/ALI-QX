@@ -41,7 +41,7 @@ async function fixture(t, options = {}) {
     child.kill = () => true;
     queueMicrotask(() => {
       if (args[0] === "-version") {
-        child.stderr.write(`openjdk version " ${options.javaMajor ?? 21}.0.1"\n`);
+        child.stderr.write(`openjdk version "${options.javaMajor ?? 21}.0.1"\n`);
       } else if (args[0] === "--version") {
         child.stdout.write(`Gradle ${options.gradleVersion ?? "9.9.2"}\n`);
       } else {
