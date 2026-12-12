@@ -160,6 +160,7 @@ QX Studio job status / logs / APK location
 - `integrations/mcp-server/src/android-build-worker.js`: عامل البناء الذي يعيد التحقق من المشروع المعتمد وToolchain، وينشئ خطة Android ثابتة، ثم يستدعي `createAndroidBuildRuntime` الحالي.
 - أدوات MCP: `qx_android_build_debug_start` و`qx_android_build_debug_status` و`qx_android_build_debug_latest`.
 - أُضيفت واجهات Dart المقابلة، وأضيف زر «بناء APK تجريبي عبر Termux» في شاشة إعداد المشروع بعد اعتماد مشروع Android. يطلب الزر تأكيداً قبل بدء Debug build، ثم يتابع حالة المهمة ويستعيد آخر حالة عند فتح الشاشة مجدداً.
+- يعتمد فتح المشروع على `WorkspaceBridgeServer` الاختياري في QX Studio. يجب تفعيله مرة من إعدادات QX Studio؛ يمرر `TermuxMcpBridge` عنوان loopback ورمز الجلسة إلى `mobile-stdio.js`، فيقرأ Termux ملف `.qx-project.json` من مساحة التطبيق الخاصة دون نسخ المشروع إلى Download أو إلى سجل Termux.
 - تُحفظ بيانات المهام في `$HOME/.local/share/ali-qx/android-build-jobs`، ومخرجات البناء في `$HOME/.local/share/ali-qx/android-builds`، داخل مساحة Termux الخاصة وبصلاحيات مقيدة.
 - عند توفر `QX_ANDROID_APKSIGNER` و`QX_ANDROID_ZIPALIGN` ينفذ Android Build Host فحص توقيع APK ومحاذاته بعد حساب SHA-256. عامل Termux يشترط نجاح الفحصين قبل إعلان نجاح المهمة.
 
