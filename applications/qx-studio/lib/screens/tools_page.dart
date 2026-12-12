@@ -46,9 +46,9 @@ class _ToolsPageState extends State<ToolsPage> {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
           title: const Text('الأدوات / Tools'),
-          backgroundColor: const Color(0xFF0B0D13),
+          backgroundColor: const Color(0xFFF5F7FC),
         ),
-        backgroundColor: const Color(0xFF0B0D13),
+        backgroundColor: const Color(0xFFF5F7FC),
         body: FutureBuilder<List<QxProject>>(
           future: _projectsFuture,
           builder: (context, snapshot) {
@@ -85,7 +85,7 @@ class _ToolsPageState extends State<ToolsPage> {
                   const SizedBox(height: 12),
                   for (final project in projects)
                     Card(
-                      color: const Color(0xFF151923),
+                      color: const Color(0xFFFFFFFF),
                       child: ListTile(
                         leading: const Icon(
                           Icons.build_circle_outlined,
@@ -301,9 +301,9 @@ class _ProjectToolsPageState extends State<ProjectToolsPage> {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
           title: Text('أدوات المشروع / Project tools · ' + widget.project.name),
-          backgroundColor: const Color(0xFF0B0D13),
+          backgroundColor: const Color(0xFFF5F7FC),
         ),
-        backgroundColor: const Color(0xFF0B0D13),
+        backgroundColor: const Color(0xFFF5F7FC),
         body: FutureBuilder<List<WorkspaceEntry>>(
           future: _entriesFuture,
           builder: (context, snapshot) {
@@ -332,7 +332,7 @@ class _ProjectToolsPageState extends State<ProjectToolsPage> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   Card(
-                    color: const Color(0xFF151923),
+                    color: const Color(0xFFFFFFFF),
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Column(
@@ -363,7 +363,7 @@ class _ProjectToolsPageState extends State<ProjectToolsPage> {
                   const SizedBox(height: 12),
                   for (final tool in _toolRegistry.tools)
                     Card(
-                      color: const Color(0xFF17231F),
+                      color: const Color(0xFFEAF7F1),
                       child: ListTile(
                         leading: const Icon(Icons.play_circle_outline,
                             color: Color(0xFF55C99A)),
@@ -380,7 +380,7 @@ class _ProjectToolsPageState extends State<ProjectToolsPage> {
                     ),
                   if (_lastToolResult != null)
                     Card(
-                      color: const Color(0xFF151923),
+                      color: const Color(0xFFFFFFFF),
                       child: ListTile(
                         leading: Icon(
                           _lastToolResult!.success
@@ -396,7 +396,7 @@ class _ProjectToolsPageState extends State<ProjectToolsPage> {
                     ),
                   const SizedBox(height: 12),
                   Card(
-                    color: const Color(0xFF151923),
+                    color: const Color(0xFFFFFFFF),
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Column(
@@ -468,7 +468,7 @@ class _ProjectToolsPageState extends State<ProjectToolsPage> {
                   ),
                   const SizedBox(height: 12),
                   Card(
-                    color: const Color(0xFF14202A),
+                    color: const Color(0xFFEAF3FA),
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Column(
