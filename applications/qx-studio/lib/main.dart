@@ -1,8 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'services/telegram_settings_store.dart';
-import 'services/telegram_notification_service.dart';
-import 'services/telegram_notification_manager.dart';
 import 'dart:async';
 import 'services/project_store.dart';
 import 'screens/my_projects_page.dart';
@@ -332,17 +329,6 @@ Future<void> _showCreateProjectDialog(BuildContext context) async {
         type: input.type,
         description: input.description,
       );
-      final telegramSettings = TelegramSettingsStore();
-      final telegramManager = TelegramNotificationManager(
-        settingsStore: telegramSettings,
-        notificationService: TelegramNotificationService(
-          settingsStore: telegramSettings,
-        ),
-      );
-      unawaited(
-        telegramManager.notifyProjectCreated(eventId: project.id),
-      );
-
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
