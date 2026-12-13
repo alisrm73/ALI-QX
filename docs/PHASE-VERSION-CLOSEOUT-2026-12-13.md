@@ -1,9 +1,9 @@
 # إغلاق مرحلة Version — 2026-12-13
 
-**الحالة: Version implementation updated; acceptance pending CI verification.** لا تُعلن المرحلة مغلقة قبل نجاح اختبارات PR وفحوص ما بعد الدمج.
+**الحالة: Version CLOSED — 100% ضمن معايير القبول المحددة، ومُدمجة على main بعد نجاح PR CI وفحوص ما بعد الدمج.**
 
 - المستودع: `alisrm73/ALI-QX`
-- خط الأساس: `d328f4960eccf8ef5d8f2607265379512bad4b59`
+- خط الأساس: `d328f4960eccf8ef5d8f2607265379512bad4b59`\n- PR #219: https://github.com/alisrm73/ALI-QX/pull/219\n- PR head SHA: `47ea1e5411107b2046b070a80674202395848691`\n- Merge SHA / main: `1eb94ee53d63524c2849e7f6bd94f68679d224cc`
 - المرحلة: `compile → build → run → package → version → deploy`
 - Version لا تنشر ولا توزّع؛ تنتج سجل هوية/بصمة ثابتاً مربوطاً بالمشروع والحزمة.
 
