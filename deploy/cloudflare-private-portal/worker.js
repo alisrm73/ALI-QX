@@ -37,7 +37,7 @@ function page(kind = "login", error = "", status = 200, success = "") {
   const registering = kind === "register";
   const h = headers("text/html; charset=utf-8");
   h.set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
-  const emailPattern = "[^\\s@]+@[^\\s@]+\\.com";
+  const emailPattern = "[^@]+@[^@]+\\.com";
   const message = error ? '<p role="alert">' + error + '</p>' : success ? '<p role="status">' + success + '</p>' : "";
   const html = `<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
