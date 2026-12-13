@@ -1,6 +1,6 @@
 # إغلاق مرحلة Build — 2026-12-13
 
-**الحالة: مكتملة 100% ضمن معايير قبول Build — مثبتة على main بعد الدمج.**
+**الحالة: مكتملة 100% ضمن معايير قبول Build — مثبتة على main.**
 
 - المستودع: `alisrm73/ALI-QX`
 - خط أساس المصدر الذي جرى تدقيقه: `a6ebd9ee0b80057a885d3c140f646bb911c7d343`
@@ -43,8 +43,18 @@
 
 **Build: CLOSED — 100%.**
 
-المرحلة التالية حسب ترتيب دورة الحياة هي **Run**. لا يحتوي هذا الإغلاق على تنفيذ Run أو Package أو Version أو Deploy؛ ويبدأ جرد Run مستقلاً بعد تثبيت هذا الإغلاق على `main`.
+المرحلة التالية حسب ترتيب دورة الحياة هي **Run**. لا يحتوي هذا الإغلاق على تنفيذ Run أو Version أو Package أو Deploy؛ ويبدأ جرد Run مستقلاً بعد تثبيت هذا الإغلاق على `main`.
 
-## 5. سجل التثبيت
+## 5. سجل التثبيت على main
 
-يُستكمل هذا القسم ببيانات Pull Request وMerge SHA وفحوص ما بعد الدمج عند تثبيت الوثيقة على `main`.
+- Pull Request: [#210 — docs(build): close Build phase at 100%](https://github.com/alisrm73/ALI-QX/pull/210)
+- PR head SHA: `086bc3aa41a297d3dbbc7767da7beb9ff39deae9`
+- Merge method: squash
+- Merge SHA: `05b6f599cb1a38d11da73d153b64a4def073ca35`
+- تحقق الفرع المرجعي: GitHub `main` يشير إلى Merge SHA نفسه.
+- تحقق PR: الحالة closed، وmerged=true.
+- فحوص PR على head SHA: QX phase 3 QIR validation، QX phase 4 VM validation، QX phase 5 browser validation، QX Studio Flutter checks، وQX Release Engineering — جميعها completed/success.
+- فحوص ما بعد الدمج على حدث `push`: استعلام GitHub عن Merge SHA لم يُرجع أي workflow runs؛ لذلك لا توجد فحوص post-merge مستقلة يمكن تسجيلها على هذا الدمج. لا ندّعي تشغيلها أو نجاحها.
+- لم تُجرَ أي تغييرات على كود التنفيذ أو الاختبارات أو workflows ضمن PR #210.
+
+هذا السجل يثبت الدمج والتحقق من مرجع main، ويميّز بوضوح بين نجاح فحوص PR وعدم وجود تشغيل post-merge مستقل.
