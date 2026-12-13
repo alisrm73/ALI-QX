@@ -44,7 +44,7 @@ async function fixture(t, options = {}) {
       if (args[0] === "-version") {
         child.stderr.write(`openjdk version "${options.javaMajor ?? 21}.0.1"\n`);
       } else if (args[0] === "--version") {
-        child.stdout.write(`Gradle ${options.gradleVersion ?? "9.9.2"}\n`);
+        child.stdout.write(`Gradle ${options.gradleVersion ?? "9.9.4"}\n`);
       } else {
         child.stderr.write("unexpected command");
         child.emit("close", 2, null);
