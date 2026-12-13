@@ -102,6 +102,16 @@ jobs:
           {
             echo "APK size: $SIZE bytes"
             echo "SHA-256: $HASH"
+            echo "Source SHA: $GITHUB_SHA"
+            echo "Workflow run ID: $GITHUB_RUN_ID"
+            echo "Workflow run attempt: $GITHUB_RUN_ATTEMPT"
+            echo "Java major: 21"
+            echo "Gradle version: 9.9.4"
+            echo "Android Gradle Plugin: 9.5.3"
+            echo "Android SDK Platform: 37.1"
+            echo "Android SDK Build Tools: 36.0.0"
+            echo "APK signature verification: PASS"
+            echo "APK zipalign verification: PASS"
           } | tee "$RUNNER_TEMP/ali-qx-apk/SHA256.txt"
 
       - name: Upload verified Debug APK
