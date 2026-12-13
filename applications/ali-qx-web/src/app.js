@@ -72,7 +72,11 @@ document.querySelector("#emptyCreateProject")?.addEventListener("click", () => n
 document.querySelector("#profileButton")?.addEventListener("click", () => notify("إدارة الحساب غير مفعّلة بعد؛ لم يتم إنشاء نظام تسجيل دخول وهمي."));
 window.addEventListener("hashchange", () => {
   const view = window.location.hash.slice(1);
-  if (pageNames[view] && view !== "dashboard") showView(view);
+  if (view === "dashboard") {
+    window.location.reload();
+  } else if (pageNames[view]) {
+    showView(view);
+  }
 });
 
 const initialView = window.location.hash.slice(1);
