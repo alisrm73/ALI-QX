@@ -96,7 +96,7 @@ test("Android project pins SDK and build dependencies", () => {
   assert.match(result.files["app/build.gradle.kts"], /minorApiLevel = 1/);
   assert.match(result.files["app/build.gradle.kts"], /minSdk = 24/);
   assert.match(result.files["app/build.gradle.kts"], /targetSdk = 37/);
-  assert.match(result.files["app/build.gradle.kts"], /9\.5\.1/);
+  assert.match(result.files["app/build.gradle.kts"], /9\.5\.3/);
   assert.match(result.files["app/build.gradle.kts"], /webkit:1\.18\.0/);
 });
 
