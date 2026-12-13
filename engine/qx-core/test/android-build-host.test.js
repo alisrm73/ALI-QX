@@ -158,8 +158,11 @@ test("Android build host verifies APK signature and 4-byte zip alignment when Te
 });
 
 test("Android build host rejects missing APK verifiers before invoking Java or Gradle", async t => {
+  const env = { ...process.env };
+  delete env.QX_ANDROID_APKSIGNER;
+  delete env.QX_ANDROID_ZIPALIGN;
   const state = await fixture(t, {
-    hostOptions: { env: { ...process.env } }
+    hostOptions: { env }
   });
   const written = await state.host.writeProject({
     projectDigest: state.projectDigest,
@@ -178,10 +181,10 @@ test("Android build host rejects missing APK verifiers before invoking Java or G
 });
 
 test("Android build host rejects a partial APK verification configuration before Gradle", async t => {
+  const env = { ...process.env, QX_ANDROID_APKSIGNER: process.execPath };
+  delete env.QX_ANDROID_ZIPALIGN;
   const state = await fixture(t, {
-    hostOptions: {
-      env: { ...process.env, QX_ANDROID_APKSIGNER: process.execPath }
-    }
+    hostOptions: { env }
   });
   const written = await state.host.writeProject({
     projectDigest: state.projectDigest,
