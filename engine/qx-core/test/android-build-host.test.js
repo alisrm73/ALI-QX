@@ -35,7 +35,7 @@ async function fixture(t, options = {}) {
         return;
       }
       if (args[0] === "--version") {
-        child.stdout.write(`Gradle ${options.gradleVersion ?? "9.9.2"}\n`);
+        child.stdout.write(`Gradle ${options.gradleVersion ?? "9.9.4"}\n`);
         child.emit("close", 0, null);
         return;
       }
@@ -68,6 +68,11 @@ async function fixture(t, options = {}) {
     gradleExecutable: "gradle-test",
     javaExecutable: "java-test",
     spawnProcess,
+    env: {
+      ...process.env,
+      QX_ANDROID_APKSIGNER: process.execPath,
+      QX_ANDROID_ZIPALIGN: process.execPath
+    },
     ...options.hostOptions
   });
 
@@ -78,7 +83,7 @@ async function fixture(t, options = {}) {
     files: {
       "settings.gradle.kts": "rootProject.name = \"ALI-QX-Android\"\n",
       "gradle.properties": "android.useAndroidX=true\n",
-      "app/build.gradle.kts": 'plugins { id("com.android.application") version "9.5.1" }\n',
+      "app/build.gradle.kts": 'plugins { id("com.android.application") version "9.5.3" }\n',
       "app/src/main/AndroidManifest.xml": "<manifest />\n"
     }
   };
@@ -112,7 +117,7 @@ test("Android build host writes safely and hashes the APK bytes it actually rece
     result.apkSha256,
     createHash("sha256").update(state.apkBytes).digest("hex")
   );
-  assert.equal(result.gradleVersion, "9.9.2");
+  assert.equal(result.gradleVersion, "9.9.4");
   assert.equal(result.javaMajor, 21);
   assert.equal(result.gradleSource, "system-gradle");
   assert.ok(state.calls.every(call => call.shell === false));
@@ -146,6 +151,26 @@ test("Android build host verifies APK signature and 4-byte zip alignment when Te
   assert.ok(state.calls.some(call => call.args[0] === "verify"));
   assert.ok(state.calls.some(call => call.args[0] === "-c"));
   assert.ok(state.calls.every(call => call.shell === false));
+});
+
+test("Android build host rejects missing APK verifiers before invoking Java or Gradle", async t => {
+  const state = await fixture(t, {
+    hostOptions: { env: { ...process.env } }
+  });
+  const written = await state.host.writeProject({
+    projectDigest: state.projectDigest,
+    androidProject: state.androidProject
+  });
+
+  await assert.rejects(
+    state.host.buildApk({
+      projectDirectory: written.projectDirectory,
+      projectDigest: state.projectDigest,
+      gradleArgs: ["--no-daemon", "--stacktrace", "assembleDebug"]
+    }),
+    error => error.code === "QX_ANDROID_APK_VERIFIER_CONFIG_INVALID"
+  );
+  assert.equal(state.calls.length, 0);
 });
 
 test("Android build host rejects a partial APK verification configuration before Gradle", async t => {
