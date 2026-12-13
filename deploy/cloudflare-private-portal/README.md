@@ -17,7 +17,7 @@ Set these in the Cloudflare Worker settings; never commit them to Git:
 
 Generate the two random secrets locally with: openssl rand -base64 32. Do not paste secrets into chat or commit them.
 
-If any required setting is missing or invalid, the portal fails closed and does not serve assets. Changing the owner email or password invalidates existing sessions. The included login-attempt throttle is per Worker isolate and is best-effort, not a distributed rate limiter; use a long, unique password and do not reuse a password from another service.
+If any required setting is missing or invalid, the portal fails closed and does not serve assets. To change the login email, update OWNER_EMAIL in Worker Variables. To change the password, replace OWNER_PASSWORD in Worker Secrets. Either change invalidates existing sessions. Rotating SESSION_SIGNING_KEY also revokes all sessions. Sessions expire after 12 hours; visit /logout to end one manually. The included login-attempt throttle is per Worker isolate and is best-effort, not a distributed rate limiter; use a long, unique password and do not reuse a password from another service.
 
 ## Static assets
 
