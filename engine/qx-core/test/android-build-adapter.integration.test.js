@@ -16,7 +16,7 @@ import { createProjectLifecycleHost } from "../src/project-lifecycle-host.js";
 import { compileQXSource } from "../src/web-backend.js";
 import { runQIRAsync } from "../src/vm.js";
 
-async function fixture(t, suffix) {
+async function fixture(t, suffix, buildResultOverrides = {}) {
   const temp = await fs.mkdtemp(
     path.join(os.tmpdir(), `qx-android-${suffix}-`)
   );
@@ -110,7 +110,11 @@ async function fixture(t, suffix) {
           projectRoot,
           "app/build/outputs/apk/debug/app-debug.apk"
         ),
-        apkSha256: "a".repeat(64)
+        apkSha256: "a".repeat(64),
+        apkSize: 1024,
+        apkSignatureVerified: true,
+        apkZipalignVerified: true,
+        ...buildResultOverrides
       };
     }
   });
@@ -213,6 +217,24 @@ test("Android RUN failure prevents APK packaging and versioning", async t => {
 
   assert.equal(state.calls.writes, 1);
   assert.equal(state.calls.builds, 0);
+});
+
+test("Android package rejects APK artifacts without successful signature and alignment verification", async t => {
+  const state = await fixture(t, "verification-failure", {
+    apkSignatureVerified: false
+  });
+  const orchestrator = createBuildOrchestrator({
+    adapters: { android: state.adapter }
+  });
+
+  await assert.rejects(
+    orchestrator.run({
+      project: state.project,
+      buildPlan: state.buildPlan
+    }),
+    error => error.code === "QX_BUILD_PHASE_FAILED"
+  );
+  assert.equal(state.calls.builds, 1);
 });
 
 test("Android APK build failure prevents version creation", async t => {
