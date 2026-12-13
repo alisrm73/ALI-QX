@@ -651,3 +651,68 @@ test("browser runtime executes geometric condition chains and FINISH inside IF",
     .map(node => [node.children[0].textContent, node.children[1].textContent]));
   assert.equal(values.get("result"), '"outside-process"');
 });
+
+
+test("browser runtime executes UI commands and ACTION_CALL on QIR 2.6", () => {
+  const tree = JSON.stringify({
+    schema: "QX.UI.TREE",
+    version: "1.0",
+    children: [{
+      kind: "component",
+      id: "title",
+      type: "UI.HEADING",
+      version: "1.0.0",
+      props: { level: 1 },
+      children: [{ kind: "text", value: "tree-marker" }]
+    }]
+  });
+
+  const source = [
+    "⬢⃝()", "⬟()", "⬤()", "⬣⃝()", "⬦()", "⬥()",
+    `UI.TREE(${JSON.stringify(tree)})`,
+    'UI.TEXT("text-marker")',
+    'UI.SHOW("show-marker")',
+    '⧮("UI.DISPLAY", "action-marker")'
+  ].join("\n");
+
+  const ast = parse(source);
+  const semantic = analyze(ast);
+  assert.equal(semantic.valid, true, JSON.stringify(semantic.diagnostics));
+  const module = lowerToQIR(ast, semantic);
+  assert.equal(module.version, "2.6");
+
+  const project = buildWebProject(source, {
+    uiLock: createDefaultUILock(),
+    grantedPermissions: ["ui.display"]
+  });
+
+  const makeNode = tag => ({
+    tag, children: [], textContent: "", className: "",
+    append(...items) { this.children.push(...items); }
+  });
+  const nodes = new Map([
+    ["qx-output", makeNode("root")],
+    ["qx-status", makeNode("status")]
+  ]);
+  const document = {
+    getElementById: id => nodes.get(id),
+    createElement: tag => makeNode(tag),
+    createTextNode: value => ({ nodeType: 3, textContent: value })
+  };
+
+  vm.runInNewContext(project.files["app.js"], { document, TextEncoder });
+  assert.equal(nodes.get("qx-status").textContent, "Execution completed");
+
+  const leafTexts = [];
+  const visit = node => {
+    if (node.children?.length) node.children.forEach(visit);
+    else if (node.textContent) leafTexts.push(node.textContent);
+  };
+  visit(nodes.get("qx-output"));
+
+  const markers = ["tree-marker", "text-marker", "show-marker", "action-marker"];
+  const positions = markers.map(marker => leafTexts.indexOf(marker));
+  assert.ok(positions.every(position => position >= 0),
+    `Missing browser output: ${JSON.stringify({ markers, leafTexts })}`);
+  assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
+});
