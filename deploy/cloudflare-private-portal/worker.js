@@ -38,6 +38,8 @@ function page(kind = "login", error = "", status = 200, success = "") {
   const h = headers("text/html; charset=utf-8");
   h.set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
   const emailPattern = "[^@]+@[^@]+\\.com";
+  const csrfToken = createCsrfToken();
+  h.append("Set-Cookie", csrfCookie(csrfToken));
   const message = error ? '<p role="alert">' + error + '</p>' : success ? '<p role="status">' + success + '</p>' : "";
   const html = `<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -55,6 +57,7 @@ a{color:#263f80} [role=alert]{color:#a12626}[role=status]{color:#176b3a}
 <p>${registering ? "أنشئ حسابك بالبريد الإلكتروني وكلمة مرور من 8 أحرف أو أرقام إنجليزية." : "أدخل بيانات حسابك للمتابعة."}</p>
 ${message}
 <form method="post" action="${registering ? "/auth/register" : "/auth/login"}" autocomplete="on">
+<input type="hidden" name="_csrf" value="${csrfToken}">
 <label for="email">البريد الإلكتروني</label>
 <input id="email" name="email" type="email" autocomplete="email" maxlength="254" pattern="${emailPattern}" title="أدخل بريداً إلكترونياً ينتهي بـ .com" required>
 <label for="password">كلمة المرور</label>
@@ -100,15 +103,21 @@ function configurationReady(env) {
 function validEmail(value) {
   return typeof value === "string" && value.length <= 254 && EMAIL_PATTERN.test(value);
 }
-function cookieValue(request) {
+function cookieValue(request, name = SESSION_COOKIE) {
   for (const part of (request.headers.get("Cookie") || "").split(";")) {
     const i = part.indexOf("=");
-    if (i >= 0 && part.slice(0, i).trim() === SESSION_COOKIE) return part.slice(i + 1).trim();
+    if (i >= 0 && part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
   }
   return null;
 }
 function sessionCookie(token) {
   return `${SESSION_COOKIE}=${token}; Path=/; Max-Age=${SESSION_TTL_SECONDS}; Secure; HttpOnly; SameSite=Strict`;
+}
+function csrfCookie(token) {
+  return `__Host-aliqx_csrf=${token}; Path=/; Secure; HttpOnly; SameSite=Strict`;
+}
+function createCsrfToken() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 function clearedCookie() {
   return `${SESSION_COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict`;
@@ -192,10 +201,28 @@ async function hasValidSession(request, env, now = Math.floor(Date.now() / 1000)
 }
 async function authenticate(request, url, env, action) {
   if (request.method !== "POST") return textResponse("Method not allowed", 405, { Allow: "POST" });
-  if (!sameOrigin(request, url)) return textResponse("Forbidden", 403);
   if (!configurationReady(env)) return textResponse("Registration service is not configured", 503);
   const form = await readForm(request);
   if (!form) return textResponse("Invalid request", 400);
+  const origin = request.headers.get("Origin");
+  if (origin !== null) {
+    try {
+      if (new URL(origin).origin !== url.origin) return textResponse("Forbidden", 403);
+    } catch {
+      return textResponse("Forbidden", 403);
+    }
+  } else {
+    const fetchSite = request.headers.get("Sec-Fetch-Site");
+    const referer = request.headers.get("Referer");
+    const metadataAllows = fetchSite === "same-origin" || (referer && (() => {
+      try { return new URL(referer).origin === url.origin; } catch { return false; }
+    })());
+    const cookieToken = cookieValue(request, "__Host-aliqx_csrf");
+    const formToken = form.get("_csrf") || "";
+    if (!metadataAllows && (!cookieToken || !constantTimeEqual(cookieToken, formToken))) {
+      return textResponse("Forbidden", 403);
+    }
+  }
   const email = (form.get("email") || "").trim().toLowerCase();
   const password = form.get("password") || "";
   if (!validEmail(email) || !PASSWORD_PATTERN.test(password)) {
