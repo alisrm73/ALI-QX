@@ -3,6 +3,11 @@ main = "worker.js"
 compatibility_date = "2026-12-13"
 workers_dev = true
 
+[[d1_databases]]
+binding = "USERS_DB"
+database_name = "ali-qx-users"
+database_id = "99cc4f29-d89e-4366-8d3a-10a9cca2c697"
+
 [assets]
 directory = "./public"
 binding = "ASSETS"
