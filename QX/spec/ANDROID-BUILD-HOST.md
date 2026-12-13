@@ -179,11 +179,11 @@ packaging, signing, or release acceptance.
 The master integrated plan section 3.2 and decision record section 26 define the approved model:
 
 - Generated Android projects contain the Gradle build files, but do not embed Gradle Wrapper scripts, wrapper JAR, or wrapper properties.
-- The trusted build host invokes the pre-installed system Gradle and validates Java 21, Gradle 9.9.2, and Android Gradle Plugin 9.5.1 before building.
+- The trusted build host invokes the pre-installed system Gradle and validates Java 21, Gradle 9.9.4, and Android Gradle Plugin 9.5.3 before building.
 - The host does not download, install, upgrade, or configure Java or Gradle. An existing executable Wrapper may be used only when it declares the required Gradle version and that exact distribution is already cached locally; otherwise the host uses system Gradle.
 - The generated APK has no runtime dependency on Gradle, its Wrapper, Node.js, or Termux.
 
-This decision deliberately supersedes the former requirement that every generated Android project include a Gradle Wrapper. It matches the real compile-only CI gate and the recorded local Termux build, both using the pinned system-Gradle path. No source-code change is required to close this documentation alignment item.
+This decision deliberately supersedes the former requirement that every generated Android project include a Gradle Wrapper. The current system-Gradle pins are 9.9.4 and AGP 9.5.3. Package additionally requires mandatory APK signature and alignment verification as defined in the current Package gate above. Earlier build records in this document remain historical and are not acceptance evidence for the current Package run.
 
 **Acceptance boundary:** this closes the Wrapper-versus-host architecture mismatch. It does not claim release signing, AAB production, deployment, or device testing beyond the separately recorded evidence.
 
