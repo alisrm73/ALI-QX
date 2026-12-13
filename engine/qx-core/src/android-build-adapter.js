@@ -194,24 +194,41 @@ export function createAndroidBuildAdapter({
         "package"
       );
 
+      const expectedPackageDigest = sha256(JSON.stringify({
+        projectDigest,
+        apkSha256: packaged.apkSha256
+      }));
+
       if (packaged.projectDigest !== projectDigest ||
-          !packaged.apkSha256) {
+          !/^[a-f0-9]{64}$/.test(packaged.apkSha256 ?? "") ||
+          !Number.isSafeInteger(packaged.apkSize) || packaged.apkSize <= 0 ||
+          packaged.apkSignatureVerified !== true ||
+          packaged.apkZipalignVerified !== true ||
+          packaged.packageDigest !== expectedPackageDigest) {
         throw new Error("QX_ANDROID_VERSION_PACKAGE_NOT_READY");
       }
 
-      const versionDigest = sha256(JSON.stringify({
+      const versionManifest = Object.freeze({
+        format: "QX_ANDROID_VERSION_V1",
         projectId: project.projectId,
         revision: project.revision,
         projectDigest,
-        packageDigest: packaged.packageDigest
-      }));
+        packageDigest: packaged.packageDigest,
+        apkSha256: packaged.apkSha256,
+        apkSize: packaged.apkSize,
+        apkSignatureVerified: packaged.apkSignatureVerified,
+        apkZipalignVerified: packaged.apkZipalignVerified,
+        javaMajor: packaged.javaMajor,
+        gradleVersion: packaged.gradleVersion,
+        gradleSource: packaged.gradleSource,
+        gradlePluginVersion: packaged.gradlePluginVersion
+      });
+      const versionDigest = sha256(JSON.stringify(versionManifest));
 
       return Object.freeze({
-        projectDigest,
+        ...versionManifest,
         versionId: "qxv1-android-" + versionDigest,
-        versionDigest,
-        packageDigest: packaged.packageDigest,
-        apkSha256: packaged.apkSha256
+        versionDigest
       });
     }
   });
