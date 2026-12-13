@@ -7,6 +7,20 @@ on:
       - main
     paths:
       - .github/workflows/ali-qx-android-build-host.yml
+      - engine/qx-core/src/android-build-host.js
+      - engine/qx-core/src/android-build-adapter.js
+      - engine/qx-core/src/android-build-runtime.js
+      - engine/qx-core/src/android-toolchain.js
+      - engine/qx-core/src/android-backend.js
+      - engine/qx-core/scripts/android-build-host-smoke.mjs
+      - engine/qx-core/test/android-build-host.test.js
+      - engine/qx-core/test/android-build-adapter.integration.test.js
+      - engine/qx-core/test/android-toolchain.test.js
+      - engine/qx-core/test/android-backend.test.js
+      - integrations/mcp-server/src/android-build-jobs.js
+      - integrations/mcp-server/test/android-build-jobs.test.js
+      - QX/spec/ANDROID-BUILD-HOST.md
+      - QX/spec/ALI-QX-MASTER-INTEGRATED-PLAN.md
 
 permissions:
   contents: read
