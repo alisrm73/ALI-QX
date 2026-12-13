@@ -5,8 +5,8 @@ const MAX_FAILED_ATTEMPTS = 8;
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const failedAttempts = new Map();
 const encoder = new TextEncoder();
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.com$/i;
-const PASSWORD_PATTERN = /^[A-Za-z0-9]{8}$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
+const PASSWORD_PATTERN = /^[^\s]{8}$/u;
 
 function headers(type = "text/plain; charset=utf-8") {
   return new Headers({
@@ -37,7 +37,6 @@ function page(kind = "login", error = "", status = 200, success = "") {
   const registering = kind === "register";
   const h = headers("text/html; charset=utf-8");
   h.set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
-  const emailPattern = "[^@]+@[^@]+\\.com";
   const csrfToken = createCsrfToken();
   h.append("Set-Cookie", csrfCookie(csrfToken));
   const message = error ? '<p role="alert">' + error + '</p>' : success ? '<p role="status">' + success + '</p>' : "";
@@ -54,14 +53,14 @@ button{width:100%;margin-top:20px;padding:12px;border:0;border-radius:9px;backgr
 a{color:#263f80} [role=alert]{color:#a12626}[role=status]{color:#176b3a}
 </style></head><body><main>
 <h1>${registering ? "إنشاء حساب جديد" : "تسجيل الدخول إلى ALI-QX"}</h1>
-<p>${registering ? "أنشئ حسابك بالبريد الإلكتروني وكلمة مرور من 8 أحرف أو أرقام إنجليزية." : "أدخل بيانات حسابك للمتابعة."}</p>
+<p>${registering ? "أنشئ حسابك بأي بريد إلكتروني صالح وكلمة مرور من 8 محارف دون مسافات." : "أدخل بيانات حسابك للمتابعة."}</p>
 ${message}
 <form method="post" action="${registering ? "/auth/register" : "/auth/login"}" autocomplete="on">
 <input type="hidden" name="_csrf" value="${csrfToken}">
 <label for="email">البريد الإلكتروني</label>
-<input id="email" name="email" type="email" autocomplete="email" maxlength="254" pattern="${emailPattern}" title="أدخل بريداً إلكترونياً ينتهي بـ .com" required>
+<input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
 <label for="password">كلمة المرور</label>
-<input id="password" name="password" type="password" autocomplete="${registering ? "new-password" : "current-password"}" minlength="8" maxlength="8" pattern="[A-Za-z0-9]{8}" title="8 أحرف أو أرقام إنجليزية فقط" required>
+<input id="password" name="password" type="password" autocomplete="${registering ? "new-password" : "current-password"}" pattern="[^\\s]{8}" title="ثمانية محارف دون مسافات" required>
 <button type="submit">${registering ? "إنشاء الحساب" : "تسجيل الدخول"}</button>
 </form>
 <p>${registering ? 'لديك حساب؟ <a href="/login">تسجيل الدخول</a>' : 'ليس لديك حساب؟ <a href="/register">إنشاء حساب جديد</a>'}</p>
@@ -223,7 +222,7 @@ async function authenticate(request, url, env, action) {
   const email = (form.get("email") || "").trim().toLowerCase();
   const password = form.get("password") || "";
   if (!validEmail(email) || !PASSWORD_PATTERN.test(password)) {
-    return page(action, "تحقق من البريد المنتهي بـ .com وكلمة المرور (8 أحرف أو أرقام إنجليزية).", 400);
+    return page(action, "تحقق من صحة البريد الإلكتروني واستخدم كلمة مرور من 8 محارف دون مسافات.", 400);
   }
   const rate = rateLimit(request);
   if (rate.blocked) {
