@@ -19,6 +19,7 @@
 | عقود الرموز | [سجل العقود JSON](../QX/spec/GEOMETRIC-SYMBOL-CONTRACTS-V1.json) | الحالة العليا DRAFT؛ افحص كل رمز على حدة |
 | توافق اللغة والمحرك | [مصفوفة التوافق](../QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md) | تحدد حدود الطبقات |
 | قواعد العمل | [التعليمات الهندسية](governance/PROJECT-ENGINEERING-RULES.md) | حدود الصلاحيات وحماية الإنجازات |
+| إغلاق المراحل والدمج | [قاعدة الإكمال 100%](governance/PROJECT-ENGINEERING-RULES.md#24-قاعدة-الإكمال-الإلزامي-بنسبة-100-والدمج-والتثبيت) | لا انتقال قبل الإصلاح والاختبار والتوثيق والدمج والتحقق بعده |
 | بيئة Android/Termux | [قفل بيئة Android وAPK](guides/ANDROID-TERMUX-ENVIRONMENT-LOCK.md) | سجل تاريخي خاص ببيئة المالك |
 
 ## وثائق التدقيق والحالة
