@@ -35,21 +35,17 @@ function showView(view) {
 
   pageContent.replaceChildren();
   const section = document.createElement("section");
-  section.className = "panel";
-  section.style.minHeight = "360px";
-  section.style.display = "grid";
-  section.style.placeContent = "center";
-  section.style.textAlign = "center";
+  section.className = "panel placeholder-page";
 
   const heading = document.createElement("h1");
   heading.textContent = title;
-  heading.style.cssText = "font-size:22px;margin:0 0 8px;color:#263650";
+  heading.className = "placeholder-title";
   const message = document.createElement("p");
   message.textContent = "هذه الوحدة ضمن خريطة المنتج المعتمدة، ولم يتم ربط وظائفها بعد. لن نعرض عناصر شكلية على أنها وظائف مكتملة.";
-  message.style.cssText = "max-width:520px;line-height:2;font-size:12px;color:#7b899e;margin:0";
+  message.className = "placeholder-copy";
   const state = document.createElement("span");
   state.textContent = "قيد التنفيذ — غير متصلة";
-  state.style.cssText = "font-size:10px;color:#9a7627;background:#fff5d9;padding:7px 12px;border-radius:20px;margin:16px auto 0";
+  state.className = "placeholder-state";
   section.append(heading, message, state);
   pageContent.append(section);
   window.location.hash = view;
