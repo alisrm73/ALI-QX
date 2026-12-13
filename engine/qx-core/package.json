@@ -4,8 +4,11 @@
   "private": true,
   "type": "module",
   "description": "Platform-independent QX V1 lexer and parser",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "build:web": "node scripts/build-web.mjs"
   }
 }
