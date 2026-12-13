@@ -36,10 +36,10 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Gradle 9.9.2
+      - name: Set up Gradle 9.9.4
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.9.2'
+          gradle-version: '9.9.4'
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
@@ -51,6 +51,18 @@ jobs:
             "platforms;android-37.1" \
             "build-tools;36.0.0"
           sdkmanager --list_installed
+
+      - name: Configure mandatory APK verification tools
+        run: |
+          set -euo pipefail
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          ZIPALIGN="$ANDROID_HOME/build-tools/36.0.0/zipalign"
+          test -x "$APKSIGNER"
+          test -x "$ZIPALIGN"
+          echo "QX_ANDROID_APKSIGNER=$APKSIGNER" >> "$GITHUB_ENV"
+          echo "QX_ANDROID_ZIPALIGN=$ZIPALIGN" >> "$GITHUB_ENV"
+          "$APKSIGNER" version
+          "$ZIPALIGN" -h
 
       - name: Verify toolchain
         run: |
@@ -77,6 +89,8 @@ jobs:
             -print -quit)"
           test -n "$APK"
           test -s "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -v 4 "$APK"
           mkdir -p "$RUNNER_TEMP/ali-qx-apk"
           cp "$APK" "$RUNNER_TEMP/ali-qx-apk/ALI-QX-debug.apk"
           SIZE="$(stat -c '%s' "$APK")"
