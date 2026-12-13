@@ -8,7 +8,7 @@ Serve a generated Web application and Android APK behind an account-based login.
 
 ## Account storage and security
 
-User records are stored in the Cloudflare D1 database bound as `USERS_DB`. Passwords are never stored in plain text: each account gets a random 16-byte salt and a PBKDF2-HMAC-SHA-256 derived hash. Sessions are signed with `SESSION_SIGNING_KEY`, stored in Secure/HttpOnly/SameSite=Strict cookies, and expire after 12 hours. Changing a user's stored password hash invalidates existing sessions.
+User records are stored in the Cloudflare D1 database bound as `USERS_DB`. Passwords are never stored in plain text: each account gets a random 16-byte salt and a PBKDF2-HMAC-SHA-256 derived hash (20,000 iterations, selected to stay within the Workers Free CPU budget). Sessions are signed with `SESSION_SIGNING_KEY`, stored in Secure/HttpOnly/SameSite=Strict cookies, and expire after 12 hours. Changing a user's stored password hash invalidates existing sessions.
 
 Set `SESSION_SIGNING_KEY` as a Worker secret (at least 32 characters). Never commit it to Git or paste it into chat. The D1 database is `ali-qx-users`, jurisdiction EU. Do not delete it while accounts must remain available.
 
