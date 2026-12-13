@@ -146,8 +146,9 @@ export function createAndroidBuildAdapter({
 
       if (!result || typeof result.apkPath !== "string" ||
           !/^[a-f0-9]{64}$/.test(result.apkSha256 ?? "") ||
-          (result.apkSize !== undefined &&
-            (!Number.isSafeInteger(result.apkSize) || result.apkSize <= 0))) {
+          !Number.isSafeInteger(result.apkSize) || result.apkSize <= 0 ||
+          result.apkSignatureVerified !== true ||
+          result.apkZipalignVerified !== true) {
         throw new Error("QX_ANDROID_APK_VERIFICATION_FAILED");
       }
 
