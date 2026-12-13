@@ -2,13 +2,13 @@
 
 ## تحديث الحالة المعتمد — 2026-12-13
 
-- **SHA مصدر APK المثبت:** `47f87dd4359794ba4a822640b36d9195861ef35d`
+- **SHA مصدر APK المثبت:** `d328f4960eccf8ef5d8f2607265379512bad4b59`
 - **Compile:** CLOSED — 100% ضمن معاييرها.
 - **Build:** CLOSED — 100% ضمن معاييرها.
 - **Run:** CLOSED — 100% ضمن معاييرها.
 - **Package:** CLOSED — 100% ضمن معاييرها، مع بناء Debug APK حقيقي والتحقق الإلزامي من التوقيع والمحاذاة.
 
-**دليل Package الحالي:** [workflow run 49105218688](https://github.com/alisrm73/ALI-QX/actions/runs/49105218688) — completed/success على SHA أعلاه. APK بحجم 1,371,368 bytes، SHA-256 `63be9f961a41736dd905d361195f561a5282963370a366afd5d05b42e6d7e05b`. اجتاز `apksigner verify` و`zipalign -c -v 4`. Artifacts: [Debug APK](https://api.github.com/repos/alisrm73/ALI-QX/actions/artifacts/16672297496/zip) و[checksum](https://api.github.com/repos/alisrm73/ALI-QX/actions/artifacts/16672746122/zip).
+**دليل Package الحالي:** [workflow run 49106057878](https://github.com/alisrm73/ALI-QX/actions/runs/49106057878) — completed/success على SHA أعلاه. APK بحجم 1,371,368 bytes، SHA-256 `4b78613592aad2cc5b8eb5ddc3844408e3425556183db5f9ec498e991f2b0c7f`. اجتاز `apksigner verify` و`zipalign -c -v 4`. Artifacts: [Debug APK](https://api.github.com/repos/alisrm73/ALI-QX/actions/artifacts/16672891611/zip) و[checksum](https://api.github.com/repos/alisrm73/ALI-QX/actions/artifacts/16671934728/zip).
 
 **حدود الإثبات:** هذا Debug APK موقّع بشهادة Android Debug؛ لا يدّعي Release signing أو AAB أو تثبيتاً وتشغيلاً على جهاز فعلي أو نشرًا خارجياً. المرحلة التالية حسب ترتيب دورة الحياة هي Version. راجع [إغلاق Package](PHASE-PACKAGE-CLOSEOUT-2026-12-13.md).
 
