@@ -1,7 +1,7 @@
 # Deploy Platform Independence Decision
 
 Date: 2026-12-13
-Scope: ALI-QX Deploy — Web and Android
+Scope: ALI-QX Deploy — generated Web and Android applications (not a Flutter Web port of QX Studio)
 Status: Accepted implementation constraint
 
 ## Owner requirement
@@ -23,30 +23,29 @@ ALI-QX and QX Studio must remain usable without requiring the user to install, s
 
 The current QX Studio app uses `flutter_qjs_next` for its embedded QX runtime. The package is based on native Dart FFI and its published platform list excludes Web. Therefore the existing Android runtime cannot simply be imported into a Flutter Web build.
 
-The Web implementation must use the existing platform-independent QX source / browser backend in this repository (or another owner-approved open-source implementation), not a mandatory remote service or proprietary companion app. Android must continue using its existing native runtime unless tests prove a safe equivalent.
+The generated Web target must use the existing platform-independent QX source and browser backend in this repository, not a mandatory remote service or proprietary companion app. The generated Android target must continue using its existing Android backend. This Deploy scope does not require converting the separate QX Studio Flutter host application into a browser application.
 
 ## Required implementation boundaries
 
-- A platform capability interface separates core product behavior from host-specific capabilities.
-- Android retains filesystem, secure storage, WebView, native approval, and optional Termux/MCP host adapters.
-- Web uses browser storage, browser networking, and browser preview implementations. It must not attempt to start a loopback `HttpServer`, access a native filesystem, or invoke Android MethodChannels.
-- Unsupported native-only integrations on Web are marked unavailable independently; core project creation, QX execution, and browser-supported project workflows remain available.
+- A platform capability interface separates the ALI-QX core and generated target backends from optional host integrations.
+- The separate QX Studio Flutter host remains an Android integration target in this Deploy scope; its existing embedded QX runtime remains independent of Termux.
+- Web generation uses the existing browser backend and produces static browser assets. It must not require Termux, an MCP companion, a proprietary provider, or a paid remote runtime.
+- Android generation uses the existing Android backend and trusted build host. A Termux provider may be used as an optional host implementation, but its absence must not disable core language execution or unrelated product features.
+- Unsupported host integrations are reported as unavailable only for the feature that needs them; they must not block app startup or unrelated project work.
 - Optional integrations are loaded or invoked only when explicitly requested by the user.
 
 ## Deploy acceptance gates
 
 ### Web
-- Flutter Web compiles without native-only imports or plugin registration failures.
-- App starts with no Termux, Telegram, AI provider, or MCP companion installed/configured.
-- Core QX execution uses a local/browser implementation and requires no paid API.
-- Project metadata and supported workspace data persist in browser storage with documented size limits and export/backup path.
-- Unsupported capabilities fail locally and clearly without blocking unrelated features.
-- Browser smoke tests cover startup, project creation, reload persistence, QX core execution, workspace operations, and safe preview.
+- The generated Web package contains the complete validated static asset set and can be served without a Node.js runtime or paid API.
+- The generated Web package passes the existing real-browser smoke suite, including user-triggered execution, safe rendering, repeat execution, and error reporting.
+- Deploy does not require Termux, Telegram, an AI provider, an MCP companion, or a proprietary service.
+- Unsupported host-only operations are rejected before side effects and do not block the generated Web application.
 - No public deployment until the personal-access boundary is verified.
 
 ### Android
-- Existing Android behavior and native QX runtime remain intact.
-- Termux/MCP remains optional and does not gate app startup or embedded QX execution.
+- The generated Android project builds through the existing Android backend and produces a real APK.
+- The build host is an explicit adapter; Termux is not a product-wide dependency and its absence must not block embedded QX execution or unrelated app features.
 - Release APK signing uses an owner-approved key; no debug-key or unapproved signing substitution.
 - Installation, startup, and core smoke tests pass on Android.
 
