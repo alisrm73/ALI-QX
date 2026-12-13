@@ -93,6 +93,10 @@ async function serveStatic(request, response, pathname) {
   }
 
   const relative = decoded === "/" ? "index.html" : decoded.replace(/^\/+/, "");
+  if (!STATIC_FILES.has(relative)) {
+    sendJson(response, 404, { error: "NOT_FOUND" });
+    return;
+  }
   const candidate = resolve(APP_ROOT, relative);
   if (candidate !== APP_ROOT && !candidate.startsWith(APP_ROOT + sep)) {
     sendJson(response, 404, { error: "NOT_FOUND" });
