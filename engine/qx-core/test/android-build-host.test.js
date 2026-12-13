@@ -124,7 +124,8 @@ test("Android build host writes safely and hashes the APK bytes it actually rece
   assert.equal(result.javaMajor, 21);
   assert.equal(result.gradleSource, "system-gradle");
   assert.ok(state.calls.every(call => call.shell === false));
-  assert.deepEqual(state.calls.at(-1).args, [
+  const gradleBuildCall = state.calls.find(call => call.args.includes("assembleDebug"));
+  assert.deepEqual(gradleBuildCall.args, [
     "--no-daemon", "--stacktrace", "assembleDebug"
   ]);
 });
@@ -280,7 +281,9 @@ test("Android build host uses a configured local AAPT2 and removes only Termux p
         ...process.env,
         PREFIX: "/data/data/com.termux/files/usr",
         LD_PRELOAD: termuxPreload + path.delimiter + otherPreload,
-        QX_ANDROID_AAPT2: process.execPath
+        QX_ANDROID_AAPT2: process.execPath,
+        QX_ANDROID_APKSIGNER: process.execPath,
+        QX_ANDROID_ZIPALIGN: process.execPath
       }
     }
   });
@@ -318,7 +321,12 @@ test("Android build host uses a configured local AAPT2 and removes only Termux p
 test("Android build host rejects a configured AAPT2 path that is not executable", async t => {
   const state = await fixture(t, {
     hostOptions: {
-      env: { ...process.env, QX_ANDROID_AAPT2: path.join(os.tmpdir(), "missing-aapt2") }
+      env: {
+        ...process.env,
+        QX_ANDROID_AAPT2: path.join(os.tmpdir(), "missing-aapt2"),
+        QX_ANDROID_APKSIGNER: process.execPath,
+        QX_ANDROID_ZIPALIGN: process.execPath
+      }
     }
   });
   const written = await state.host.writeProject({
