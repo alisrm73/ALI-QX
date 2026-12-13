@@ -65,7 +65,7 @@ test("login page has owner-only credentials and no public registration", async (
   assert.match(body, /name="password"/);
   assert.match(body, /minlength="8"/);
   assert.match(body, /maxlength="8"/);
-  assert.match(body, /pattern="\\[A-Za-z0-9\\]\\{8\\}"/);
+  assert.match(body, /pattern="\[A-Za-z0-9\]\{8\}"/);
   assert.doesNotMatch(body, /register|sign up|create account/i);
   assert.match(response.headers.get("Content-Security-Policy"), /frame-ancestors 'none'/);
 });
