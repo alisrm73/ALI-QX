@@ -1,12 +1,8 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
 import '../services/qx_core_engine_service.dart';
-import '../services/telegram_settings_store.dart';
-import '../services/telegram_notification_service.dart';
-import '../services/telegram_notification_manager.dart';
 import '../models/qx_project.dart';
 import '../services/project_store.dart';
 import '../services/workspace_store.dart';
@@ -31,8 +27,6 @@ class QxCorePage extends StatefulWidget {
 class _QxCorePageState extends State<QxCorePage> {
   late final ProjectStore _store;
   late final WorkspaceStore _workspaceStore;
-  late final TelegramSettingsStore _telegramSettings;
-  late final TelegramNotificationManager _telegramManager;
   late final QxCoreEngineService _engineService;
   late Future<List<({QxProject project, WorkspaceAnalysis analysis})>> _report;
   final TextEditingController _sourceController = TextEditingController();
@@ -47,13 +41,6 @@ class _QxCorePageState extends State<QxCorePage> {
     _store = widget.store ?? ProjectStore();
     _workspaceStore = widget.workspaceStore ?? WorkspaceStore();
     _engineService = widget.engineService ?? QxCoreEngineService();
-    _telegramSettings = TelegramSettingsStore();
-    _telegramManager = TelegramNotificationManager(
-      settingsStore: _telegramSettings,
-      notificationService: TelegramNotificationService(
-        settingsStore: _telegramSettings,
-      ),
-    );
     _report = _loadReport();
   }
 
@@ -65,11 +52,6 @@ class _QxCorePageState extends State<QxCorePage> {
     for (final project in projects) {
       final analysis = await _workspaceStore.analyzeWorkspace(project);
       results.add((project: project, analysis: analysis));
-      unawaited(
-        _telegramManager.notifyAnalysisCompleted(
-          eventId: 'analysis:$analysisRunId:${project.id}',
-        ),
-      );
     }
     return results;
   }
