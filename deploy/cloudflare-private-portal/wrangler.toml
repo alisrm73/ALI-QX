@@ -1,15 +1,3 @@
-name = "ali-qx-private-deploy"
-main = "worker.js"
-compatibility_date = "2026-12-13"
-workers_dev = true
-
-[[d1_databases]]
-binding = "USERS_DB"
-database_name = "ali-qx-users"
-database_id = "99cc4f29-d89e-4366-8d3a-10a9cca2c697"
-migrations_dir = "./migrations"
-
-[assets]
-directory = "./public"
-binding = "ASSETS"
-run_worker_first = true
+# FORBIDDEN — Cloudflare deployment is retired for ALI-QX.
+# Do not restore Worker, D1, secrets, or Wrangler deployment from this directory.
+# Approved static hosting target: GitHub Pages. See docs/DEPLOYMENT.md.
