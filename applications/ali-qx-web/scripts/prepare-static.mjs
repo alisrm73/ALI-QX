@@ -84,10 +84,10 @@ async function main() {
     await writeFile(destination, content);
   }
 
-  process.stdout.write("Prepared static publish output: index.html, styles.css, src/app.js\\n");
+  process.stdout.write("Prepared static publish output: index.html, styles.css, src/app.js\n");
 }
 
 main().catch((error) => {
-  process.stderr.write(`Static publish preparation failed: ${error.message}\\n`);
+  process.stderr.write(`Static publish preparation failed: ${error.message}\n`);
   process.exitCode = 1;
 });
