@@ -93,7 +93,7 @@ test("Android toolchain probe reports an incompatible Gradle version", async t =
 
   assert.equal(report.ready, false);
   assert.equal(report.checks.find(item => item.name === "gradle").status, "incompatible");
-  assert.match(report.checks.find(item => item.name === "gradle").reason, /9\.9\.2/);
+  assert.match(report.checks.find(item => item.name === "gradle").reason, /9\.9\.4/);
 });
 
 test("Android toolchain probe requires the pinned Android SDK Build Tools version", async t => {
