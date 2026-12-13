@@ -69,9 +69,8 @@ test("login and registration pages expose the requested simple fields", async ()
   assert.equal(register.status, 200);
   assert.match(loginHtml, /action="\/auth\/login"/);
   assert.match(registerHtml, /action="\/auth\/register"/);
-  assert.match(registerHtml, /pattern="\[A-Za-z0-9\]\{8\}"/);
-  assert.match(registerHtml, /\.com/);
-  assert.equal(registerHtml.includes('pattern="[^@]+@[^@]+\\.com"'), true);
+  assert.match(registerHtml, /pattern="\[\^\\\\s\]\{8\}"/);
+  assert.doesNotMatch(registerHtml, /ends in \.com/);
   assert.match(loginHtml, /href="\/register"/);
   assert.match(registerHtml, /href="\/login"/);
   assert.match(register.headers.get("Content-Security-Policy"), /frame-ancestors 'none'/);
@@ -91,17 +90,26 @@ test("new account registration stores a salted password hash and starts a sessio
   assert.equal(row.password_salt.length, 32);
 });
 
-test("registration rejects email addresses that do not end in .com", async () => {
+test("registration accepts valid email addresses with different top-level domains", async () => {
   const env = makeEnv();
-  const response = await submit(env, "register", "person@example.org", "Ab12Cd34", "198.51.100.22");
-  assert.equal(response.status, 400);
-  assert.equal(env.USERS_DB.users.size, 0);
+  const response = await submit(env, "register", "person@example.org", "Ab12.Cd!", "198.51.100.22");
+  assert.equal(response.status, 303);
+  assert.equal(env.USERS_DB.users.size, 1);
 });
 
-test("registration accepts only exactly eight English letters or digits", async () => {
+test("registration accepts exactly eight non-whitespace Unicode characters, including symbols", async () => {
   const env = makeEnv();
-  for (const password of ["Ab12Cd3", "Ab12Cd345", "Ab12.Cd4", "Ab12عd34"]) {
-    const response = await submit(env, "register", "person@example.com", password, `198.51.100.${30 + password.length}`);
+  for (const [index, password] of ["Ab12.Cd!", "Ab12.عx!", "Ab12.😊x!"].entries()) {
+    const response = await submit(env, "register", `person${index}@example.net`, password, `198.51.100.${30 + index}`);
+    assert.equal(response.status, 303);
+  }
+  assert.equal(env.USERS_DB.users.size, 3);
+});
+
+test("registration rejects passwords that are not exactly eight non-whitespace Unicode characters", async () => {
+  const env = makeEnv();
+  for (const [index, password] of ["Ab12.Cd", "Ab12.Cd!!", "Ab12 Cd!"].entries()) {
+    const response = await submit(env, "register", `invalid${index}@example.net`, password, `198.51.100.${40 + index}`);
     assert.equal(response.status, 400);
   }
   assert.equal(env.USERS_DB.users.size, 0);
