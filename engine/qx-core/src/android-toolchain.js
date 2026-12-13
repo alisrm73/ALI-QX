@@ -6,7 +6,8 @@ import { spawn } from "node:child_process";
 const REQUIRED = Object.freeze({
   nodeMajor: 22,
   javaMajor: 21,
-  gradleVersion: "9.9.2",
+  gradleVersion: "9.9.4",
+  androidBuildTools: "36.0.0",
   androidPlatform: "android-37.1"
 });
 const MAX_OUTPUT = 64 * 1024;
@@ -178,7 +179,7 @@ export async function inspectAndroidToolchain({
       ? "available" : result.ok ? "incompatible" : "unverified", true,
     { path: gradlePath, version },
     !result.ok ? "Gradle version command failed: " + result.reason
-      : version !== REQUIRED.gradleVersion ? "Gradle 9.9.2 is required" : null);
+      : version !== REQUIRED.gradleVersion ? "Gradle 9.9.4 is required" : null);
   }
 
   const explicitSdkHome = env.ANDROID_HOME || env.ANDROID_SDK_ROOT || null;
@@ -206,21 +207,15 @@ export async function inspectAndroidToolchain({
     )) && await fileExists(path.join(
       sdkHome, "platforms", REQUIRED.androidPlatform, "android.jar"
     ));
-    const buildToolsRoot = path.join(sdkHome, "build-tools");
-    let entries = [];
-    try { entries = await fs.readdir(buildToolsRoot, { withFileTypes: true }); } catch {}
-    const versions = entries.filter(entry => entry.isDirectory())
-      .map(entry => entry.name).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
-    for (const version of versions) {
-      const candidate = path.join(buildToolsRoot, version);
-      const requiredFiles = ["aapt2", "apksigner", "zipalign"];
-      const found = await Promise.all(requiredFiles.map(name =>
-        executableExists(path.join(candidate, name))));
-      if (found.every(Boolean)) {
-        buildToolsVersion = version;
-        buildToolsDirectory = candidate;
-        break;
-      }
+    const candidate = path.join(
+      sdkHome, "build-tools", REQUIRED.androidBuildTools
+    );
+    const requiredFiles = ["aapt2", "apksigner", "zipalign"];
+    const found = await Promise.all(requiredFiles.map(name =>
+      executableExists(path.join(candidate, name))));
+    if (found.every(Boolean)) {
+      buildToolsVersion = REQUIRED.androidBuildTools;
+      buildToolsDirectory = candidate;
     }
   }
   addCheck(checks, "android-platform", platformAvailable ? "available" : "missing",
@@ -228,7 +223,7 @@ export async function inspectAndroidToolchain({
     platformAvailable ? null : "Android platform android-37.1 (including android.jar) is required");
   addCheck(checks, "android-build-tools", buildToolsVersion ? "available" : "missing",
     true, buildToolsVersion ? { version: buildToolsVersion, path: buildToolsDirectory } : null,
-    buildToolsVersion ? null : "A Build Tools version containing aapt2, apksigner, and zipalign is required");
+    buildToolsVersion ? null : "Android SDK Build Tools 36.0.0 with executable aapt2, apksigner, and zipalign is required");
 
   const ndkCandidates = [
     env.ANDROID_NDK_HOME,
