@@ -1,4 +1,4 @@
-# ALI-QX — الحالة الرسمية ونقطة التوقف
+# تحديث Version — 2026-12-13 (فرع عمل، لا يُعد حالة main بعد)\n\n- Package CLOSED على main عند SHA `d328f4960eccf8ef5d8f2607265379512bad4b59`.\n- Version يجري تحسينه ليتحقق من APK SHA-256 والحجم والتوقيع والمحاذاة واتساق packageDigest، ويصدر `QX_ANDROID_VERSION_V1` manifest مرتبطاً ببصمة المشروع والحزمة وأداة البناء.\n- الكود والاختبار والتوثيق موجودة على فرع `feat/version-phase-verified-manifest`؛ لم تُثبت بعد على main.\n- لا تُعلن Version مغلقة قبل CI success وmerge وpost-merge checks.\n- لا يشمل Version نشر خارجي أو Release signing أو AAB أو device testing.\n\n---\n\n# ALI-QX — الحالة الرسمية ونقطة التوقف
 
 ## تحديث الحالة المعتمد — 2026-12-13
 
