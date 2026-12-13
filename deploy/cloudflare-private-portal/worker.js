@@ -65,7 +65,7 @@ ${error}
 <label for="email">البريد الإلكتروني</label>
 <input id="email" name="email" type="email" autocomplete="username" maxlength="254" required>
 <label for="password">كلمة المرور</label>
-<input id="password" name="password" type="password" autocomplete="current-password" minlength="16" maxlength="256" required>
+<input id="password" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="8" pattern="[A-Za-z0-9]{8}" title="8 أحرف أو أرقام إنجليزية فقط" required>
 <button type="submit">تسجيل الدخول</button>
 </form>
 </main></body></html>`;
@@ -118,7 +118,7 @@ function constantTimeEqual(left, right) {
 function configurationReady(env) {
   return typeof env.OWNER_EMAIL === "string" &&
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(env.OWNER_EMAIL) &&
-    typeof env.OWNER_PASSWORD === "string" && env.OWNER_PASSWORD.length >= 16 &&
+    typeof env.OWNER_PASSWORD === "string" && /^[A-Za-z0-9]{8}$/.test(env.OWNER_PASSWORD) &&
     typeof env.LOGIN_PEPPER === "string" && env.LOGIN_PEPPER.length >= 32 &&
     typeof env.SESSION_SIGNING_KEY === "string" && env.SESSION_SIGNING_KEY.length >= 32;
 }
@@ -225,7 +225,7 @@ async function login(request, url, env) {
   const form = new URLSearchParams(body);
   const email = (form.get("email") || "").trim().toLowerCase();
   const password = form.get("password") || "";
-  if (email.length > 254 || password.length < 16 || password.length > 256) {
+  if (email.length > 254 || !/^[A-Za-z0-9]{8}$/.test(password)) {
     rate.entry.count++;
     return loginPage(true, 401);
   }
