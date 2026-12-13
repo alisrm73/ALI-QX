@@ -69,7 +69,7 @@ test("login and registration pages expose the requested simple fields", async ()
   assert.equal(register.status, 200);
   assert.match(loginHtml, /action="\/auth\/login"/);
   assert.match(registerHtml, /action="\/auth\/register"/);
-  assert.match(registerHtml, /pattern="\[\^\\\\s\]\{8\}"/);
+  assert.match(registerHtml, /pattern="\[\^\\s\]\{8\}"/);
   assert.doesNotMatch(registerHtml, /ends in \.com/);
   assert.match(loginHtml, /href="\/register"/);
   assert.match(registerHtml, /href="\/login"/);
