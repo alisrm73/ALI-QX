@@ -268,6 +268,25 @@ SHA:
    then publishes the APK and a checksum record tied to the workflow run and
    source SHA.
 
-A passing mocked unit test is necessary for host behavior but is not evidence
-of a real APK. Package remains open until the current-source workflow produces
-the real artifact and both independent verifier commands pass.
+## Package closeout — 2026-12-13
+
+The current-source workflow completed successfully on main:
+
+- Source SHA: `47f87dd4359794ba4a822640b36d9195861ef35d`
+- Workflow: [49105218688](https://github.com/alisrm73/ALI-QX/actions/runs/49105218688)
+- Result: `completed / success`
+- Android Build Host tests: 11 passed, 0 failed, 0 skipped.
+- Real `assembleDebug`: success.
+- `apksigner verify --verbose --print-certs`: `Verification successful`; APK Signature Scheme v2 verified.
+- `zipalign -c -v 4`: success on the staged APK.
+- APK size: 1,371,368 bytes.
+- APK SHA-256: `63be9f961a41736dd905d361195f561a5282963370a366afd5d05b42e6d7e05b`.
+- Checksum record includes the source SHA and workflow run ID.
+- Artifacts: [Debug APK](https://api.github.com/repos/alisrm73/ALI-QX/actions/artifacts/16672297496/zip) and [checksum record](https://api.github.com/repos/alisrm73/ALI-QX/actions/artifacts/16672746122/zip).
+
+The artifact is a Debug APK signed by the Android Debug certificate. This is
+not production Release signing. Device installation/launch, AAB, and external
+publication are not included in this Package closeout.
+
+**Package: CLOSED — 100% within the acceptance criteria above.** See
+[Package phase closeout](../../docs/PHASE-PACKAGE-CLOSEOUT-2026-12-13.md).
