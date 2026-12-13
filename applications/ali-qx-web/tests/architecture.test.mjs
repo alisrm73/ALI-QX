@@ -41,6 +41,14 @@ test("unimplemented services are not represented as connected", async () => {
   assert.match(js, /إدارة الحساب غير مفعّلة بعد/);
 });
 
+test("workspace connects to the same-origin QX build API and renders returned data as text", async () => {
+  const js = await read("src/app.js");
+  assert.match(js, /fetch\("\/api\/qx\/build"/);
+  assert.match(js, /diagnostic\.message \|\| "تفاصيل التشخيص غير متاحة"/);
+  assert.match(js, /anchor\.download = filename/);
+  assert.doesNotMatch(js, /innerHTML\s*=/);
+});
+
 test("web application has no Cloudflare integration or external runtime dependency", async () => {
   const html = await read("index.html");
   const css = await read("styles.css");
