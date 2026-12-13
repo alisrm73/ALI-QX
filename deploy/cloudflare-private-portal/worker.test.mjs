@@ -184,6 +184,25 @@ test("same-origin registration works when browser omits Origin and Fetch Metadat
   assert.equal(env.USERS_DB.users.size, 1);
 });
 
+test("same-origin CSRF token permits browser opaque Origin value", async () => {
+  const env = makeEnv();
+  const page = await worker.fetch(req("/register"), env);
+  const html = await page.text();
+  const token = html.match(/name="_csrf" value="([a-f0-9]{64})"/)?.[1];
+  const csrfCookie = page.headers.get("Set-Cookie")?.split(";", 1)[0];
+  const response = await worker.fetch(req("/auth/register", {
+    method: "POST",
+    headers: {
+      Origin: "null",
+      Cookie: csrfCookie,
+      "Content-Type": "application/x-www-form-urlencoded"
+    },
+    body: new URLSearchParams({ _csrf: token, email: "opaque@example.com", password: "Ab12Cd34" })
+  }), env);
+  assert.equal(response.status, 303);
+  assert.equal(env.USERS_DB.users.size, 1);
+});
+
 test("registration without Origin, Fetch Metadata, or a valid CSRF token is rejected", async () => {
   const env = makeEnv();
   const response = await worker.fetch(req("/auth/register", {
