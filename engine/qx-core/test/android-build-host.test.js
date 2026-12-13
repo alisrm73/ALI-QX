@@ -118,6 +118,9 @@ test("Android build host writes safely and hashes the APK bytes it actually rece
     createHash("sha256").update(state.apkBytes).digest("hex")
   );
   assert.equal(result.gradleVersion, "9.9.4");
+  assert.equal(result.gradlePluginVersion, "9.5.3");
+  assert.equal(result.apkSignatureVerified, true);
+  assert.equal(result.apkZipalignVerified, true);
   assert.equal(result.javaMajor, 21);
   assert.equal(result.gradleSource, "system-gradle");
   assert.ok(state.calls.every(call => call.shell === false));
