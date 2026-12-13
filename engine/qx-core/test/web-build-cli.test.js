@@ -71,6 +71,6 @@ test("rejects invalid QX before creating an output directory", async () => {
     const result = runBuild(sourcePath, outputPath);
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /QX_WEB_SEMANTIC_ERROR/);
-    await assert.rejects(readFile(outputPath), { code: "EISDIR" });
+    await assert.rejects(readFile(outputPath), { code: "ENOENT" });
   });
 });
