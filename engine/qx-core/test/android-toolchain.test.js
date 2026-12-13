@@ -44,7 +44,7 @@ async function fixture(t, options = {}) {
       if (args[0] === "-version") {
         child.stderr.write(`openjdk version "${options.javaMajor ?? 21}.0.1"\n`);
       } else if (args[0] === "--version") {
-        child.stdout.write(`Gradle ${options.gradleVersion ?? "9.9.2"}\n`);
+        child.stdout.write(`Gradle ${options.gradleVersion ?? "9.9.4"}\n`);
       } else {
         child.stderr.write("unexpected command");
         child.emit("close", 2, null);
@@ -93,7 +93,19 @@ test("Android toolchain probe reports an incompatible Gradle version", async t =
 
   assert.equal(report.ready, false);
   assert.equal(report.checks.find(item => item.name === "gradle").status, "incompatible");
-  assert.match(report.checks.find(item => item.name === "gradle").reason, /9\.9\.2/);
+  assert.match(report.checks.find(item => item.name === "gradle").reason, /9\.9\.4/);
+});
+
+test("Android toolchain probe requires the pinned Android SDK Build Tools version", async t => {
+  const state = await fixture(t);
+  const buildToolsRoot = path.join(state.env.ANDROID_HOME, "build-tools");
+  const current = path.join(buildToolsRoot, "36.0.0");
+  const unexpected = path.join(buildToolsRoot, "36.0.1");
+  await fs.rename(current, unexpected);
+  const report = await state.probe();
+
+  assert.equal(report.ready, false);
+  assert.equal(report.checks.find(item => item.name === "android-build-tools").status, "missing");
 });
 
 test("Android toolchain probe fails closed when the required Android platform is missing", async t => {

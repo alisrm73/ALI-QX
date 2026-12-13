@@ -224,7 +224,7 @@ kotlin.code.style=official
 
     "app/build.gradle.kts": `
 plugins {
-    id("com.android.application") version "9.5.1"
+    id("com.android.application") version "9.5.3"
 }
 
 android {
@@ -293,8 +293,8 @@ dependencies {
       compileSdkMinor: 1,
       targetSdk: 37,
       minSdk: 24,
-      gradleVersion: "9.9.2",
-      androidGradlePlugin: "9.5.1",
+      gradleVersion: "9.9.4",
+      androidGradlePlugin: "9.5.3",
       webkitVersion: "1.18.0",
       bridge: "QX_ANDROID_BRIDGE_V1",
       networkAccess: false

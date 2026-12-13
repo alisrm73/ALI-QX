@@ -36,8 +36,20 @@ implementations.
 - A Gradle Wrapper is used only when it is executable, declares the required
   Gradle version, and that exact distribution is already cached locally.
   Otherwise the host uses the system Gradle executable.
-- Java 21, Gradle 9.9.2, and Android Gradle Plugin 9.5.1 are checked before
+- Java 21, Gradle 9.9.4, and Android Gradle Plugin 9.5.3 are checked before
   building. Incompatible versions produce an explicit error.
+- Android SDK Platform 37.1 and SDK Build Tools 36.0.0 are provisioned by the
+  trusted CI build environment; the host itself never installs or updates tools.
+- APK verification is mandatory: the host requires executable absolute paths
+  in `QX_ANDROID_APKSIGNER` and `QX_ANDROID_ZIPALIGN`. Missing, partial, or
+  invalid configuration fails before Gradle starts.
+- After `assembleDebug`, the host runs
+  `apksigner verify --verbose --print-certs` and
+  `zipalign -c -v 4` against the exact APK file. Either non-zero exit status
+  fails Package; success flags are returned only after both commands pass.
+- The generated Debug APK is expected to use Android Gradle Plugin's debug
+  signing configuration. This is not production/release signing and does not
+  use a private release keystore.
 - Gradle is launched with an argument array and `shell: false`; the build task
   is fixed to `assembleDebug`.
 - The APK must exist at the expected debug output path, be a non-empty regular
@@ -66,7 +78,10 @@ test-only and is not evidence of an actual Android build.
 From the repository root, run:
 
 ```bash
-QX_ANDROID_AAPT2="$PREFIX/bin/aapt2" node engine/qx-core/scripts/android-build-host-smoke.mjs
+QX_ANDROID_AAPT2="$PREFIX/bin/aapt2" \
+QX_ANDROID_APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner" \
+QX_ANDROID_ZIPALIGN="$ANDROID_HOME/build-tools/36.0.0/zipalign" \
+node engine/qx-core/scripts/android-build-host-smoke.mjs
 ```
 
 This creates a small approved demonstration project, runs the complete
@@ -164,11 +179,11 @@ packaging, signing, or release acceptance.
 The master integrated plan section 3.2 and decision record section 26 define the approved model:
 
 - Generated Android projects contain the Gradle build files, but do not embed Gradle Wrapper scripts, wrapper JAR, or wrapper properties.
-- The trusted build host invokes the pre-installed system Gradle and validates Java 21, Gradle 9.9.2, and Android Gradle Plugin 9.5.1 before building.
+- The trusted build host invokes the pre-installed system Gradle and validates Java 21, Gradle 9.9.4, and Android Gradle Plugin 9.5.3 before building.
 - The host does not download, install, upgrade, or configure Java or Gradle. An existing executable Wrapper may be used only when it declares the required Gradle version and that exact distribution is already cached locally; otherwise the host uses system Gradle.
 - The generated APK has no runtime dependency on Gradle, its Wrapper, Node.js, or Termux.
 
-This decision deliberately supersedes the former requirement that every generated Android project include a Gradle Wrapper. It matches the real compile-only CI gate and the recorded local Termux build, both using the pinned system-Gradle path. No source-code change is required to close this documentation alignment item.
+This decision deliberately supersedes the former requirement that every generated Android project include a Gradle Wrapper. The current system-Gradle pins are 9.9.4 and AGP 9.5.3. Package additionally requires mandatory APK signature and alignment verification as defined in the current Package gate above. Earlier build records in this document remain historical and are not acceptance evidence for the current Package run.
 
 **Acceptance boundary:** this closes the Wrapper-versus-host architecture mismatch. It does not claim release signing, AAB production, deployment, or device testing beyond the separately recorded evidence.
 
@@ -221,3 +236,38 @@ Termux preload isolation, not the optional local AAPT2 override.
   release signing, AAB generation, or publication.
 - The APK is a local Debug smoke artifact under
   `$HOME/ALI-QX-Android-Builds`; it is not a release deliverable.
+
+
+## Current Package gate — 2026-12-13
+
+The current acceptance baseline is the implementation introduced by branch
+`feat/package-current-toolchain-mandatory-apk-verification`; earlier dated
+build records in this document are historical evidence only and are not used
+to accept the current Package phase.
+
+Current stable toolchain pins:
+- Java 21 (LTS runtime supported by the selected toolchain).
+- Gradle 9.9.4 (current stable patch).
+- Android Gradle Plugin 9.5.3 (current stable patch).
+- Android SDK Platform 37.1.
+- Android SDK Build Tools 36.0.0, providing the pinned `apksigner` and
+  `zipalign` executables.
+
+Package acceptance requires all of the following on the exact current source
+SHA:
+1. The generated project declares AGP 9.5.3 and the host accepts only that pin.
+2. The host verifies Java 21 and Gradle 9.9.4 before invoking
+   `assembleDebug`.
+3. Both APK verifier paths are mandatory, absolute, and executable.
+4. `apksigner verify --verbose --print-certs` exits successfully on the
+   produced APK.
+5. `zipalign -c -v 4` exits successfully on that same APK.
+6. The host confirms the APK is a non-empty regular file in the expected
+   output directory and computes SHA-256 from its actual bytes.
+7. The workflow independently repeats signature and alignment verification,
+   then publishes the APK and a checksum record tied to the workflow run and
+   source SHA.
+
+A passing mocked unit test is necessary for host behavior but is not evidence
+of a real APK. Package remains open until the current-source workflow produces
+the real artifact and both independent verifier commands pass.

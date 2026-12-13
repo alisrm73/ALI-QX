@@ -48,6 +48,9 @@ if (result.status !== "completed" ||
     result.completedPhases.join(",") !==
       "compile,build,run,package,version" ||
     packaged.status !== "ready" ||
+    packaged.apkSignatureVerified !== true ||
+    packaged.apkZipalignVerified !== true ||
+    !Number.isSafeInteger(packaged.apkSize) || packaged.apkSize <= 0 ||
     !/^[a-f0-9]{64}$/.test(packaged.apkSha256 ?? "")) {
   throw new Error("QX_ANDROID_HOST_SMOKE_VERIFICATION_FAILED");
 }
@@ -59,6 +62,9 @@ console.log(JSON.stringify({
   apkPath: packaged.apkPath,
   apkSize: packaged.apkSize,
   apkSha256: packaged.apkSha256,
+  apkSignatureVerified: packaged.apkSignatureVerified,
+  apkZipalignVerified: packaged.apkZipalignVerified,
+  gradlePluginVersion: packaged.gradlePluginVersion,
   gradleVersion: packaged.gradleVersion,
   javaMajor: packaged.javaMajor,
   gradleSource: packaged.gradleSource

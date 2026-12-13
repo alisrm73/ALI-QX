@@ -6,6 +6,8 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 
 const REQUIRED_JAVA_MAJOR = 21;
+const REQUIRED_GRADLE_VERSION = "9.9.4";
+const REQUIRED_AGP_VERSION = "9.5.3";
 const DEFAULT_TIMEOUT_MS = 30 * 60 * 1000;
 const MAX_CAPTURE_BYTES = 1024 * 1024;
 const APK_RELATIVE_PATH = path.join(
@@ -367,14 +369,12 @@ export function createAndroidBuildHost({
 
     const apksignerExecutable = env.QX_ANDROID_APKSIGNER;
     const zipalignExecutable = env.QX_ANDROID_ZIPALIGN;
-    const verificationConfigured = Boolean(apksignerExecutable || zipalignExecutable);
-    if (verificationConfigured &&
-        (typeof apksignerExecutable !== "string" ||
-          !path.isAbsolute(apksignerExecutable) ||
-          !(await isExecutable(apksignerExecutable)) ||
-          typeof zipalignExecutable !== "string" ||
-          !path.isAbsolute(zipalignExecutable) ||
-          !(await isExecutable(zipalignExecutable)))) {
+    if (typeof apksignerExecutable !== "string" ||
+        !path.isAbsolute(apksignerExecutable) ||
+        !(await isExecutable(apksignerExecutable)) ||
+        typeof zipalignExecutable !== "string" ||
+        !path.isAbsolute(zipalignExecutable) ||
+        !(await isExecutable(zipalignExecutable))) {
       fail("QX_ANDROID_APK_VERIFIER_CONFIG_INVALID",
         "APK verification requires executable apksigner and zipalign paths");
     }
@@ -404,12 +404,12 @@ export function createAndroidBuildHost({
       fail("QX_ANDROID_GRADLE_PLUGIN_VERSION_MISSING",
         "Generated Android Gradle Plugin version could not be verified");
     }
-    if (versionMatch[1] !== "9.5.1") {
+    if (versionMatch[1] !== REQUIRED_AGP_VERSION) {
       fail("QX_ANDROID_GRADLE_PLUGIN_VERSION_UNSUPPORTED",
-        "Generated Android Gradle Plugin must be 9.5.1");
+        "Generated Android Gradle Plugin must be " + REQUIRED_AGP_VERSION);
     }
 
-    const metadataVersion = "9.9.2";
+    const metadataVersion = REQUIRED_GRADLE_VERSION;
     const aapt2Override = await configureAapt2Override(projectDirectory, env);
     const gradleEnv = createGradleEnvironment(env);
     const selected = await resolveGradle(
@@ -468,7 +468,7 @@ export function createAndroidBuildHost({
 
     let apkSignatureVerified = false;
     let apkZipalignVerified = false;
-    if (verificationConfigured) {
+    {
       await runProcess(
         spawnProcess,
         apksignerExecutable,

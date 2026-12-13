@@ -166,7 +166,7 @@ test("Android build worker records a successful APK result after all lifecycle p
         apkSignatureVerified: true,
         apkZipalignVerified: true,
         packageDigest: "b".repeat(64),
-        gradleVersion: "9.9.2",
+        gradleVersion: "9.9.4",
         javaMajor: 21,
         gradleSource: "system-gradle"
       }
