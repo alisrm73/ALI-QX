@@ -55,3 +55,15 @@ The generated Web target must use the existing platform-independent QX source an
 - No forced Telegram, AI provider, Termux, MCP server, or proprietary connector.
 - No mandatory cloud account for local core functionality.
 - No new dependency, paid service, GitHub Actions workflow, main-branch change, public deployment, or merge as part of this decision record.
+
+
+## Owner decision — Cloudflare excluded (2026-12-14)
+
+The owner explicitly rejected Cloudflare for ALI-QX. This is a binding decision for the replacement Web application and its deployment path:
+
+- Cloudflare Workers, Pages, D1, Wrangler, Cloudflare account authentication, and Cloudflare-specific deployment adapters are not approved for this product.
+- No Cloudflare resource, database, Worker, secret, domain, or deployment configuration is to be created, modified, or deployed for this work.
+- The previous `deploy/cloudflare-private-portal/` implementation is retired from this replacement branch; it is not the target architecture.
+- No alternative hosting provider is selected by this decision. Hosting and private access must be evaluated separately against the owner's free-only requirement before implementation.
+- The Web application must remain provider-independent. Do not introduce a replacement vendor, paid service, or new dependency without a documented comparison and the owner's approval.
+- The requested personal email/password account flow remains a product requirement to design and implement with a trusted backend; this decision does not authorize public registration or pretend that client-only authentication is secure.
