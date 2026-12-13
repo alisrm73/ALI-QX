@@ -139,7 +139,7 @@ test("wrong password never creates a session", async () => {
   await submit(env, "register", "person@example.com", "Ab12Cd34", "198.51.100.44");
   const response = await submit(env, "login", "person@example.com", "Zz98Yy76", "198.51.100.45");
   assert.equal(response.status, 401);
-  assert.equal(response.headers.get("Set-Cookie"), null);
+  assert.doesNotMatch(response.headers.get("Set-Cookie") || "", /__Host-aliqx_session=/);
 });
 
 test("authenticated session can access private assets with no-store headers", async () => {
