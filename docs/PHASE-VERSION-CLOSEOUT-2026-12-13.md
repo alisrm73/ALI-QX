@@ -1,9 +1,9 @@
 # إغلاق مرحلة Version — 2026-12-13
 
-**الحالة: Version implementation updated; acceptance pending CI verification.** لا تُعلن المرحلة مغلقة قبل نجاح اختبارات PR وفحوص ما بعد الدمج.
+**الحالة: Version CLOSED — 100% ضمن معايير القبول المحددة، ومُدمجة على main بعد نجاح PR CI وفحوص ما بعد الدمج.**
 
 - المستودع: `alisrm73/ALI-QX`
-- خط الأساس: `d328f4960eccf8ef5d8f2607265379512bad4b59`
+- خط الأساس: `d328f4960eccf8ef5d8f2607265379512bad4b59`\n- PR #219: https://github.com/alisrm73/ALI-QX/pull/219\n- PR head SHA: `47ea1e5411107b2046b070a80674202395848691`\n- Merge SHA / main: `1eb94ee53d63524c2849e7f6bd94f68679d224cc`
 - المرحلة: `compile → build → run → package → version → deploy`
 - Version لا تنشر ولا توزّع؛ تنتج سجل هوية/بصمة ثابتاً مربوطاً بالمشروع والحزمة.
 
@@ -41,4 +41,14 @@
 ## الأدلة
 
 - PR: يُضاف الرابط ورقم التشغيل ونتيجة CI وMerge SHA بعد تحققها.
-- لا تُعلن Version CLOSED قبل نجاح كل الفحوص المطلوبة ودمج التوثيق على main وفحوص ما بعد الدمج.
+## سجل التحقق النهائي
+
+- PR #219 checks: جميعها completed/success على head `47ea1e5411107b2046b070a80674202395848691`.
+- Merge SHA / main وقت التحقق: `1eb94ee53d63524c2849e7f6bd94f68679d224cc`.
+- Post-merge Core Validation `49108834328`: success.
+- Post-merge Android Backend Compile `49108834298`: success.
+- Post-merge Android Build Host APK `49108834276`: success.
+- Post-merge Flutter checks `49108834237`: success.
+- Post-merge Release Engineering `49108834290`: success؛ `release-helper-tests` و`android-gradle-lock-smoke` كلاهما success.
+- وثيقة هذا الإغلاق وتحديث PROJECT-STATUS يُثبتان عبر PR #220؛ بعد دمجهما والتحقق من main وفحوصه، تُغلق Version ضمن النطاق أعلاه.
+
