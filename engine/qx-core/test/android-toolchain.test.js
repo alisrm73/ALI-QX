@@ -96,6 +96,18 @@ test("Android toolchain probe reports an incompatible Gradle version", async t =
   assert.match(report.checks.find(item => item.name === "gradle").reason, /9\.9\.2/);
 });
 
+test("Android toolchain probe requires the pinned Android SDK Build Tools version", async t => {
+  const state = await fixture(t);
+  const buildToolsRoot = path.join(state.env.ANDROID_HOME, "build-tools");
+  const current = path.join(buildToolsRoot, "36.0.0");
+  const unexpected = path.join(buildToolsRoot, "36.0.1");
+  await fs.rename(current, unexpected);
+  const report = await state.probe();
+
+  assert.equal(report.ready, false);
+  assert.equal(report.checks.find(item => item.name === "android-build-tools").status, "missing");
+});
+
 test("Android toolchain probe fails closed when the required Android platform is missing", async t => {
   const state = await fixture(t);
   await fs.rm(path.join(state.env.ANDROID_HOME, "platforms", "android-37.1"), {
