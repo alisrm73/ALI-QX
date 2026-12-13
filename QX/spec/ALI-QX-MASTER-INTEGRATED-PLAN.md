@@ -936,4 +936,8 @@ User / QX Studio (واجهة مستقلة)
 
 ### 26.5 تحديث سلسلة أدوات Package — 2026-12-13
 
-تم تحديث مصفوفة Android إلى Gradle 9.9.4 وAGP 9.5.3، مع إبقاء Java 21 وSDK Platform 37.1 وBuild Tools 36.0.0. هذا التحديث يعتمد أحدث الإصدارات المستقرة المنشورة وقت التحديث، لا الإصدارات التجريبية أو nightly. ويظل قرار قبول Package مشروطاً ببناء حقيقي جديد على SHA الحالي، وفحص توقيع APK ومحاذاته إلزامياً؛ لا تُنقل نتائج البناء التاريخية إلى هذا الخط الأساس.
+تم تحديث مصفوفة Android إلى Gradle 9.9.4 وAGP 9.5.3، مع Java 21 وSDK Platform 37.1 وBuild Tools 36.0.0. هذه هي الإصدارات المستقرة المثبتة التي نجح بها بناء Package الحقيقي على main.
+
+**Package CLOSED — 100% ضمن معايير القبول:** workflow run [49105218688](https://github.com/alisrm73/ALI-QX/actions/runs/49105218688) على SHA `47f87dd4359794ba4a822640b36d9195861ef35d` اكتمل بنجاح. أنتج Debug APK بحجم 1,371,368 bytes وبصمة SHA-256 `63be9f961a41736dd905d361195f561a5282963370a366afd5d05b42e6d7e05b`. اجتاز `apksigner verify --verbose --print-certs` (APK Signature Scheme v2) و`zipalign -c -v 4`، وتم رفع APK وسجل checksum مرتبطين بـSource SHA وWorkflow Run ID.
+
+الملف Debug-signed بشهادة Android Debug؛ هذا الإغلاق لا يدّعي Release signing أو AAB أو تثبيت/تشغيل على جهاز أو نشر خارجي. راجع `docs/PHASE-PACKAGE-CLOSEOUT-2026-12-13.md` لمعايير القبول والأدلة وروابط Artifacts. المرحلة التالية حسب ترتيب المنسق هي Version، ولا يُعاد فتح Package إلا عند ظهور خلل محدد أو تغيير في تنفيذها.
