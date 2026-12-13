@@ -114,7 +114,25 @@ function clearedCookie() {
   return `${SESSION_COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict`;
 }
 function sameOrigin(request, url) {
-  return request.headers.get("Origin") === url.origin;
+  const origin = request.headers.get("Origin");
+  if (origin !== null) {
+    try {
+      return new URL(origin).origin === url.origin;
+    } catch {
+      return false;
+    }
+  }
+  const fetchSite = request.headers.get("Sec-Fetch-Site");
+  if (fetchSite) return fetchSite === "same-origin";
+  const referer = request.headers.get("Referer");
+  if (referer) {
+    try {
+      return new URL(referer).origin === url.origin;
+    } catch {
+      return false;
+    }
+  }
+  return false;
 }
 function rateLimit(request) {
   const key = request.headers.get("CF-Connecting-IP") || "unknown";
