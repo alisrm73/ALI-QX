@@ -28,13 +28,16 @@ test("health endpoint reports QX Core without claiming auth or persistence", asy
   });
 });
 
-test("static app entry is served with a restrictive content policy", async () => {
+test("static app entry is served with a restrictive policy and private source files stay hidden", async () => {
   await withServer(async (base) => {
     const response = await fetch(base + "/");
     const html = await response.text();
     assert.equal(response.status, 200);
     assert.match(html, /lang="ar" dir="rtl"/);
     assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+    assert.equal((await fetch(base + "/server.mjs")).status, 404);
+    assert.equal((await fetch(base + "/README.md")).status, 404);
+    assert.equal((await fetch(base + "/tests/server.test.mjs")).status, 404);
   });
 });
 
