@@ -7,7 +7,7 @@ const BASE = "https://private-ali-qx.example.workers.dev";
 function makeEnv(overrides = {}) {
   return {
     OWNER_EMAIL: "owner@example.com",
-    OWNER_PASSWORD: "this-is-a-long-owner-password",
+    OWNER_PASSWORD: "Ab7Cd9Ef",
     LOGIN_PEPPER: "p".repeat(40),
     SESSION_SIGNING_KEY: "s".repeat(40),
     ASSETS: {
@@ -31,7 +31,7 @@ function request(path, options = {}) {
 async function login(env, ip = "198.51.100.10", credentials = {}) {
   const body = new URLSearchParams({
     email: credentials.email ?? "owner@example.com",
-    password: credentials.password ?? "this-is-a-long-owner-password"
+    password: credentials.password ?? "Ab7Cd9Ef"
   });
   return worker.fetch(request("/auth/login", {
     method: "POST",
@@ -63,7 +63,9 @@ test("login page has owner-only credentials and no public registration", async (
   assert.equal(response.status, 200);
   assert.match(body, /name="email"/);
   assert.match(body, /name="password"/);
-  assert.match(body, /minlength="16"/);
+  assert.match(body, /minlength="8"/);
+  assert.match(body, /maxlength="8"/);
+  assert.match(body, /pattern="\\[A-Za-z0-9\\]\\{8\\}"/);
   assert.doesNotMatch(body, /register|sign up|create account/i);
   assert.match(response.headers.get("Content-Security-Policy"), /frame-ancestors 'none'/);
 });
@@ -78,6 +80,18 @@ test("valid owner login creates a signed secure HttpOnly session", async () => {
   assert.match(cookie, /Secure/);
   assert.match(cookie, /HttpOnly/);
   assert.match(cookie, /SameSite=Strict/);
+});
+
+test("owner password policy accepts exactly eight ASCII letters and digits", async () => {
+  const response = await login(makeEnv(), "198.51.100.111", { password: "Ab7Cd9Ef" });
+  assert.equal(response.status, 303);
+});
+
+test("owner password policy rejects non-alphanumeric and non-eight-character passwords", async () => {
+  for (const password of ["Ab7Cd9E", "Ab7Cd9Ef0", "Ab7Cd9!f", "abcdefgh"]) {
+    const response = await login(makeEnv(), `198.51.100.${120 + password.length}`, { password });
+    assert.equal(response.status, 401);
+  }
 });
 
 test("wrong owner credentials never create a session", async () => {
@@ -129,7 +143,7 @@ test("login rejects cross-origin requests", async () => {
       Origin: "https://attacker.example",
       "Content-Type": "application/x-www-form-urlencoded"
     },
-    body: new URLSearchParams({ email: "owner@example.com", password: "this-is-a-long-owner-password" })
+    body: new URLSearchParams({ email: "owner@example.com", password: "Ab7Cd9Ef" })
   }), env);
   assert.equal(response.status, 403);
 });
