@@ -40,7 +40,9 @@
 
 ## الأدلة
 
-- PR: يُضاف الرابط ورقم التشغيل ونتيجة CI وMerge SHA بعد تحققها.
+- PR #219: https://github.com/alisrm73/ALI-QX/pull/219 — التنفيذ.
+- PR #220: https://github.com/alisrm73/ALI-QX/pull/220 — توثيق الإغلاق والحالة.
+- Documentation merge SHA / main: `e952b3d3e22f0a233af9a5bdadb2f1e78b690a56`.
 ## سجل التحقق النهائي
 
 - PR #219 checks: جميعها completed/success على head `47ea1e5411107b2046b070a80674202395848691`.
@@ -50,5 +52,5 @@
 - Post-merge Android Build Host APK `49108834276`: success.
 - Post-merge Flutter checks `49108834237`: success.
 - Post-merge Release Engineering `49108834290`: success؛ `release-helper-tests` و`android-gradle-lock-smoke` كلاهما success.
-- وثيقة هذا الإغلاق وتحديث PROJECT-STATUS يُثبتان عبر PR #220؛ بعد دمجهما والتحقق من main وفحوصه، تُغلق Version ضمن النطاق أعلاه.
+- توثيق الإغلاق وتحديث PROJECT-STATUS دُمجا عبر PR #220 على main عند `e952b3d3e22f0a233af9a5bdadb2f1e78b690a56`؛ فحوص ما بعد الدمج للتوثيق ناجحة: Flutter `49109862990` وRelease Engineering `49109862931`، بما فيها helper tests وGradle lock smoke.
 
