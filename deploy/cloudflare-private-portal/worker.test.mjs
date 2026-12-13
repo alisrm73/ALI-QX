@@ -7,7 +7,7 @@ const BASE = "https://private-ali-qx.example.workers.dev";
 function makeEnv(overrides = {}) {
   return {
     OWNER_EMAIL: "owner@example.com",
-    OWNER_PASSWORD: "Ab7Cd9Ef",
+    OWNER_PASSWORD: "Ab7.Cd!9",
     LOGIN_PEPPER: "p".repeat(40),
     SESSION_SIGNING_KEY: "s".repeat(40),
     ASSETS: {
@@ -31,7 +31,7 @@ function request(path, options = {}) {
 async function login(env, ip = "198.51.100.10", credentials = {}) {
   const body = new URLSearchParams({
     email: credentials.email ?? "owner@example.com",
-    password: credentials.password ?? "Ab7Cd9Ef"
+    password: credentials.password ?? "Ab7.Cd!9"
   });
   return worker.fetch(request("/auth/login", {
     method: "POST",
@@ -65,7 +65,7 @@ test("login page has owner-only credentials and no public registration", async (
   assert.match(body, /name="password"/);
   assert.match(body, /minlength="8"/);
   assert.match(body, /maxlength="8"/);
-  assert.match(body, /pattern="\[A-Za-z0-9\]\{8\}"/);
+  assert.match(body, /pattern="\[ -~\]\{8\}"/);
   assert.doesNotMatch(body, /register|sign up|create account/i);
   assert.match(response.headers.get("Content-Security-Policy"), /frame-ancestors 'none'/);
 });
@@ -82,13 +82,13 @@ test("valid owner login creates a signed secure HttpOnly session", async () => {
   assert.match(cookie, /SameSite=Strict/);
 });
 
-test("owner password policy accepts exactly eight ASCII letters and digits", async () => {
-  const response = await login(makeEnv(), "198.51.100.111", { password: "Ab7Cd9Ef" });
+test("owner password policy accepts exactly eight printable ASCII characters including symbols", async () => {
+  const response = await login(makeEnv(), "198.51.100.111", { password: "Ab7.Cd!9" });
   assert.equal(response.status, 303);
 });
 
-test("owner password policy rejects non-alphanumeric and non-eight-character passwords", async () => {
-  for (const password of ["Ab7Cd9E", "Ab7Cd9Ef0", "Ab7Cd9!f", "abcdefgh"]) {
+test("owner password policy rejects non-eight-character and non-ASCII passwords", async () => {
+  for (const password of ["Ab7.Cd!", "Ab7.Cd!90", "Ab7.Cd!ع"]) {
     const response = await login(makeEnv(), `198.51.100.${120 + password.length}`, { password });
     assert.equal(response.status, 401);
   }
@@ -143,7 +143,7 @@ test("login rejects cross-origin requests", async () => {
       Origin: "https://attacker.example",
       "Content-Type": "application/x-www-form-urlencoded"
     },
-    body: new URLSearchParams({ email: "owner@example.com", password: "Ab7Cd9Ef" })
+    body: new URLSearchParams({ email: "owner@example.com", password: "Ab7.Cd!9" })
   }), env);
   assert.equal(response.status, 403);
 });
@@ -198,7 +198,7 @@ test("changing the owner password invalidates existing sessions", async () => {
   const env = makeEnv();
   const signedIn = await login(env, "198.51.100.19");
   const cookie = cookieFrom(signedIn);
-  env.OWNER_PASSWORD = "a-different-owner-password";
+  env.OWNER_PASSWORD = "N3w!Pass";
   const response = await worker.fetch(request("/app.js", { headers: { Cookie: cookie } }), env);
   assert.equal(response.status, 401);
 });
