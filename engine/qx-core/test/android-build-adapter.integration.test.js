@@ -172,6 +172,17 @@ test("Android lifecycle: compile, build, run, package and version", async t => {
     state.project.digest
   );
 
+  assert.equal(result.results.version.format, "QX_ANDROID_VERSION_V1");
+  assert.equal(result.results.version.apkSha256, result.results.package.apkSha256);
+  assert.equal(result.results.version.apkSize, result.results.package.apkSize);
+  assert.equal(result.results.version.apkSignatureVerified, true);
+  assert.equal(result.results.version.apkZipalignVerified, true);
+  assert.equal(result.results.version.packageDigest, result.results.package.packageDigest);
+  assert.match(result.results.version.versionDigest, /^[a-f0-9]{64}$/);
+  assert.match(result.results.version.versionId, new RegExp(
+    "^qxv1-android-" + result.results.version.versionDigest + "$"
+  ));
+
   assert.equal(state.calls.writes, 1);
   assert.equal(state.calls.builds, 1);
 
