@@ -8,7 +8,6 @@ import 'package:qx_studio/screens/settings_page.dart';
 import 'package:qx_studio/services/local_profile_store.dart';
 import 'package:qx_studio/services/project_store.dart';
 import 'package:qx_studio/services/qx_core_engine_service.dart';
-import 'package:qx_studio/services/telegram_settings_store.dart';
 import 'package:qx_studio/services/termux_mcp_settings_store.dart';
 import 'package:qx_studio/services/workspace_store.dart';
 
@@ -107,7 +106,6 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: SettingsPage(
         store: _MemoryProfileStore(),
-        telegramStore: _MemoryTelegramSettingsStore(),
         mcpSettingsStore: mcpStore,
       ),
     ));
@@ -131,7 +129,6 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: SettingsPage(
         store: store,
-        telegramStore: _MemoryTelegramSettingsStore(),
         mcpSettingsStore: _MemoryTermuxMcpSettingsStore(),
       ),
     ));
@@ -181,20 +178,6 @@ class _MemoryProfileStore extends LocalProfileStore {
     saved = LocalProfile(displayName: profile.displayName.trim());
     return saved;
   }
-}
-
-class _MemoryTelegramSettingsStore extends TelegramSettingsStore {
-  @override
-  Future<TelegramSettings?> read() async => null;
-
-  @override
-  Future<void> save({
-    required String botToken,
-    required String chatId,
-  }) async {}
-
-  @override
-  Future<void> clear() async {}
 }
 
 class _MemoryTermuxMcpSettingsStore extends TermuxMcpSettingsStore {
