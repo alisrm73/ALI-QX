@@ -1,5 +1,20 @@
 # ALI-QX — الحالة الرسمية ونقطة التوقف
 
+## تحديث الحالة المعتمد — 2026-12-13
+
+- **SHA مصدر APK المثبت:** `47f87dd4359794ba4a822640b36d9195861ef35d`
+- **Compile:** CLOSED — 100% ضمن معاييرها.
+- **Build:** CLOSED — 100% ضمن معاييرها.
+- **Run:** CLOSED — 100% ضمن معاييرها.
+- **Package:** CLOSED — 100% ضمن معاييرها، مع بناء Debug APK حقيقي والتحقق الإلزامي من التوقيع والمحاذاة.
+
+**دليل Package الحالي:** [workflow run 49105218688](https://github.com/alisrm73/ALI-QX/actions/runs/49105218688) — completed/success على SHA أعلاه. APK بحجم 1,371,368 bytes، SHA-256 `63be9f961a41736dd905d361195f561a5282963370a366afd5d05b42e6d7e05b`. اجتاز `apksigner verify` و`zipalign -c -v 4`. Artifacts: [Debug APK](https://api.github.com/repos/alisrm73/ALI-QX/actions/artifacts/16672297496/zip) و[checksum](https://api.github.com/repos/alisrm73/ALI-QX/actions/artifacts/16672746122/zip).
+
+**حدود الإثبات:** هذا Debug APK موقّع بشهادة Android Debug؛ لا يدّعي Release signing أو AAB أو تثبيتاً وتشغيلاً على جهاز فعلي أو نشرًا خارجياً. المرحلة التالية حسب ترتيب دورة الحياة هي Version. راجع [إغلاق Package](PHASE-PACKAGE-CLOSEOUT-2026-12-13.md).
+
+> بقية محتوى هذه الصفحة أدناه لقطة تاريخية بتاريخ 2026-12-12 وSHA مختلف. لا تستخدمها كمرجع للحالة الراهنة عند تعارضها مع هذا التحديث أو مع وثائق إغلاق المراحل المؤرخة في 2026-12-13.
+
+
 **تاريخ اللقطة:** 2026-12-12  
 **المستودع:** alisrm73/ALI-QX  
 **الفرع المرجعي:** main  
