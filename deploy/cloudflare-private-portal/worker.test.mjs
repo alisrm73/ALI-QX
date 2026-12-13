@@ -163,6 +163,41 @@ test("logout expires the session and redirects to login", async () => {
   assert.match(response.headers.get("Set-Cookie"), /Max-Age=0/);
 });
 
+test("same-origin registration works when browser omits Origin and Fetch Metadata using CSRF token", async () => {
+  const env = makeEnv();
+  const page = await worker.fetch(req("/register"), env);
+  const html = await page.text();
+  const token = html.match(/name="_csrf" value="([a-f0-9]{64})"/)?.[1];
+  const csrfCookie = page.headers.get("Set-Cookie")?.split(";", 1)[0];
+  assert.ok(token);
+  assert.match(page.headers.get("Set-Cookie"), /__Host-aliqx_csrf=/);
+  const response = await worker.fetch(req("/auth/register", {
+    method: "POST",
+    headers: {
+      Cookie: csrfCookie,
+      "Content-Type": "application/x-www-form-urlencoded",
+      "CF-Connecting-IP": "198.51.100.55"
+    },
+    body: new URLSearchParams({ _csrf: token, email: "person@example.com", password: "Ab12Cd34" })
+  }), env);
+  assert.equal(response.status, 303);
+  assert.equal(env.USERS_DB.users.size, 1);
+});
+
+test("registration without Origin, Fetch Metadata, or a valid CSRF token is rejected", async () => {
+  const env = makeEnv();
+  const response = await worker.fetch(req("/auth/register", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      "CF-Connecting-IP": "198.51.100.56"
+    },
+    body: new URLSearchParams({ email: "person@example.com", password: "Ab12Cd34" })
+  }), env);
+  assert.equal(response.status, 403);
+  assert.equal(env.USERS_DB.users.size, 0);
+});
+
 test("same-origin registration works when the browser omits Origin but sends Fetch Metadata", async () => {
   const env = makeEnv();
   const response = await worker.fetch(req("/auth/register", {
