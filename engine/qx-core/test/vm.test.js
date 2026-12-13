@@ -595,3 +595,49 @@ test("allows the trusted build adapter to run the already-planned QIR without re
   const result = runQIR(module, { skipProjectLifecycle: true });
   assert.equal(result.projectLifecycle, undefined);
 });
+
+
+test("executes UI commands and ACTION_CALL on QIR 2.6", async () => {
+  const tree = JSON.stringify({
+    schema: "QX.UI.TREE",
+    version: "1.0",
+    children: [{
+      kind: "component",
+      id: "title",
+      type: "UI.HEADING",
+      version: "1.0.0",
+      props: { level: 1 },
+      children: [{ kind: "text", value: "tree-marker" }]
+    }]
+  });
+
+  const source = [
+    "⬢⃝()", "⬟()", "⬤()", "⬣⃝()", "⬦()", "⬥()",
+    `UI.TREE(${JSON.stringify(tree)})`,
+    'UI.TEXT("text-marker")',
+    'UI.SHOW("show-marker")',
+    '⧮("UI.DISPLAY", "action-marker")'
+  ].join("\n");
+
+  const module = compile(source);
+  assert.equal(module.version, "2.6");
+
+  const host = {
+    async execute(request) {
+      return { status: "completed", completedPhases: [...request.phases] };
+    }
+  };
+
+  const result = await runQIRAsync(module, {
+    projectLifecycleHost: host,
+    uiLock: createDefaultUILock(),
+    grantedPermissions: ["ui.display"]
+  });
+
+  assert.deepEqual(result.outputs.map(item => item.component),
+    ["TREE", "TEXT", "SHOW", "SHOW"]);
+  assert.equal(result.outputs[0].tree.children[0].type, "UI.HEADING");
+  assert.equal(result.outputs[0].tree.children[0].children[0].value, "tree-marker");
+  assert.deepEqual(result.outputs.slice(1).map(item => item.value),
+    ["text-marker", "show-marker", "action-marker"]);
+});
