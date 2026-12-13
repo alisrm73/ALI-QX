@@ -157,22 +157,20 @@ changes to the generated Android backend without producing an APK or AAB. It:
 This is a compile/integration gate, not device-runtime verification, APK
 packaging, signing, or release acceptance.
 
-## Open alignment item: generated Gradle Wrapper
+## Resolved architecture decision: trusted-host system Gradle
 
-The master integrated plan section 3.2 says generated Android projects include
-a Gradle Wrapper. The current `generateAndroidProject` output does not contain
-the wrapper scripts, wrapper JAR, or wrapper properties. The production host
-can use a valid cached wrapper when one exists, but otherwise deliberately
-uses the pinned system Gradle 9.9.2 and does not download or install tools.
+**Status: CLOSED — Android V1 architecture aligned with the implemented production host.**
 
-Therefore, the current generated-project path has a documented plan gap:
-**the pinned system-Gradle path is verified, but the generated-project
-Gradle-Wrapper requirement is not yet implemented.** Do not mark this
-requirement complete or silently change the approved architecture. Closing
-it requires either adding a reproducible, integrity-verified wrapper to
-generated projects or obtaining an explicit owner decision to retain the
-trusted-host system-Gradle model.
+The master integrated plan section 3.2 and decision record section 26 define the approved model:
 
+- Generated Android projects contain the Gradle build files, but do not embed Gradle Wrapper scripts, wrapper JAR, or wrapper properties.
+- The trusted build host invokes the pre-installed system Gradle and validates Java 21, Gradle 9.9.2, and Android Gradle Plugin 9.5.1 before building.
+- The host does not download, install, upgrade, or configure Java or Gradle. An existing executable Wrapper may be used only when it declares the required Gradle version and that exact distribution is already cached locally; otherwise the host uses system Gradle.
+- The generated APK has no runtime dependency on Gradle, its Wrapper, Node.js, or Termux.
+
+This decision deliberately supersedes the former requirement that every generated Android project include a Gradle Wrapper. It matches the real compile-only CI gate and the recorded local Termux build, both using the pinned system-Gradle path. No source-code change is required to close this documentation alignment item.
+
+**Acceptance boundary:** this closes the Wrapper-versus-host architecture mismatch. It does not claim release signing, AAB production, deployment, or device testing beyond the separately recorded evidence.
 
 ## Local Termux verification — 2026-12-12
 
