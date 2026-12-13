@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'dart:async';
 import 'services/project_store.dart';
 import 'screens/my_projects_page.dart';
 import 'screens/workspace_page.dart';
