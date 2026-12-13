@@ -71,6 +71,7 @@ test("login and registration pages expose the requested simple fields", async ()
   assert.match(registerHtml, /action="\/auth\/register"/);
   assert.match(registerHtml, /pattern="\[A-Za-z0-9\]\{8\}"/);
   assert.match(registerHtml, /\.com/);
+  assert.equal(registerHtml.includes('pattern="[^@]+@[^@]+\\.com"'), true);
   assert.match(loginHtml, /href="\/register"/);
   assert.match(registerHtml, /href="\/login"/);
   assert.match(register.headers.get("Content-Security-Policy"), /frame-ancestors 'none'/);
