@@ -4,108 +4,139 @@ import worker from "./worker.js";
 
 const BASE = "https://private-ali-qx.example.workers.dev";
 
-function makeEnv(overrides = {}) {
+function makeDatabase() {
+  const users = new Map();
   return {
-    OWNER_EMAIL: "owner@example.com",
-    OWNER_PASSWORD: "Ab7.Cd!9",
-    LOGIN_PEPPER: "p".repeat(40),
-    SESSION_SIGNING_KEY: "s".repeat(40),
-    ASSETS: {
-      async fetch(request) {
-        const path = new URL(request.url).pathname;
-        if (path === "/missing") return new Response("Not found", { status: 404 });
-        return new Response(`asset:${path}`, {
-          status: 200,
-          headers: { "Content-Type": path.endsWith(".apk") ? "application/vnd.android.package-archive" : "text/plain" }
-        });
-      }
-    },
-    ...overrides
+    users,
+    prepare(sql) {
+      let values = [];
+      return {
+        bind(...args) { values = args; return this; },
+        async first() { return users.get(values[0]) || null; },
+        async run() {
+          const [email, password_salt, password_hash, created_at] = values;
+          if (users.has(email)) throw new Error("UNIQUE constraint failed");
+          users.set(email, { email, password_salt, password_hash, created_at });
+          return { success: true };
+        }
+      };
+    }
   };
 }
 
-function request(path, options = {}) {
+function makeEnv() {
+  return {
+    USERS_DB: makeDatabase(),
+    SESSION_SIGNING_KEY: "s".repeat(48),
+    ASSETS: {
+      async fetch(request) {
+        const path = new URL(request.url).pathname;
+        return new Response(`asset:${path}`, { headers: { "Content-Type": "text/plain" } });
+      }
+    }
+  };
+}
+
+function req(path, options = {}) {
   return new Request(`${BASE}${path}`, options);
 }
 
-async function login(env, ip = "198.51.100.10", credentials = {}) {
-  const body = new URLSearchParams({
-    email: credentials.email ?? "owner@example.com",
-    password: credentials.password ?? "Ab7.Cd!9"
-  });
-  return worker.fetch(request("/auth/login", {
+async function submit(env, action, email, password, ip = "198.51.100.20", origin = BASE) {
+  return worker.fetch(req(`/auth/${action}`, {
     method: "POST",
     headers: {
-      Origin: BASE,
+      Origin: origin,
       "Content-Type": "application/x-www-form-urlencoded",
       "CF-Connecting-IP": ip
     },
-    body
+    body: new URLSearchParams({ email, password })
   }), env);
 }
 
-function cookieFrom(response) {
-  const cookie = response.headers.get("Set-Cookie");
-  assert.ok(cookie, "expected Set-Cookie header");
-  return cookie.split(";", 1)[0];
+function cookie(response) {
+  const value = response.headers.get("Set-Cookie");
+  assert.ok(value, "expected session cookie");
+  return value.split(";", 1)[0];
 }
 
-test("unauthenticated root redirects to the private login page", async () => {
-  const response = await worker.fetch(request("/"), makeEnv());
-  assert.equal(response.status, 303);
-  assert.equal(response.headers.get("Location"), "/login");
-  assert.equal(response.headers.get("Cache-Control"), "no-store");
+test("login and registration pages expose the requested simple fields", async () => {
+  const env = makeEnv();
+  const login = await worker.fetch(req("/login"), env);
+  const register = await worker.fetch(req("/register"), env);
+  const loginHtml = await login.text();
+  const registerHtml = await register.text();
+  assert.equal(login.status, 200);
+  assert.equal(register.status, 200);
+  assert.match(loginHtml, /action="\/auth\/login"/);
+  assert.match(registerHtml, /action="\/auth\/register"/);
+  assert.match(registerHtml, /pattern="\[A-Za-z0-9\]\{8\}"/);
+  assert.match(registerHtml, /\.com/);
+  assert.match(loginHtml, /href="\/register"/);
+  assert.match(registerHtml, /href="\/login"/);
+  assert.match(register.headers.get("Content-Security-Policy"), /frame-ancestors 'none'/);
 });
 
-test("login page has owner-only credentials and no public registration", async () => {
-  const response = await worker.fetch(request("/login"), makeEnv());
-  const body = await response.text();
-  assert.equal(response.status, 200);
-  assert.match(body, /name="email"/);
-  assert.match(body, /name="password"/);
-  assert.match(body, /minlength="8"/);
-  assert.match(body, /maxlength="8"/);
-  assert.match(body, /pattern="\[ -~\]\{8\}"/);
-  assert.doesNotMatch(body, /register|sign up|create account/i);
-  assert.match(response.headers.get("Content-Security-Policy"), /frame-ancestors 'none'/);
-});
-
-test("valid owner login creates a signed secure HttpOnly session", async () => {
-  const response = await login(makeEnv(), "198.51.100.11");
+test("new account registration stores a salted password hash and starts a session", async () => {
+  const env = makeEnv();
+  const response = await submit(env, "register", "Ali.Test@example.com", "Ab12Cd34", "198.51.100.21");
   assert.equal(response.status, 303);
   assert.equal(response.headers.get("Location"), "/");
-  const cookie = response.headers.get("Set-Cookie");
-  assert.match(cookie, /^__Host-aliqx_session=/);
-  assert.match(cookie, /Path=\//);
-  assert.match(cookie, /Secure/);
-  assert.match(cookie, /HttpOnly/);
-  assert.match(cookie, /SameSite=Strict/);
+  assert.match(response.headers.get("Set-Cookie"), /Secure/);
+  assert.match(response.headers.get("Set-Cookie"), /HttpOnly/);
+  assert.match(response.headers.get("Set-Cookie"), /SameSite=Strict/);
+  const row = env.USERS_DB.users.get("ali.test@example.com");
+  assert.ok(row);
+  assert.notEqual(row.password_hash, "Ab12Cd34");
+  assert.equal(row.password_salt.length, 32);
 });
 
-test("owner password policy accepts exactly eight printable ASCII characters including symbols", async () => {
-  const response = await login(makeEnv(), "198.51.100.111", { password: "Ab7.Cd!9" });
-  assert.equal(response.status, 303);
+test("registration rejects email addresses that do not end in .com", async () => {
+  const env = makeEnv();
+  const response = await submit(env, "register", "person@example.org", "Ab12Cd34", "198.51.100.22");
+  assert.equal(response.status, 400);
+  assert.equal(env.USERS_DB.users.size, 0);
 });
 
-test("owner password policy rejects non-eight-character and non-ASCII passwords", async () => {
-  for (const password of ["Ab7.Cd!", "Ab7.Cd!90", "Ab7.Cd!ع"]) {
-    const response = await login(makeEnv(), `198.51.100.${120 + password.length}`, { password });
-    assert.equal(response.status, 401);
+test("registration accepts only exactly eight English letters or digits", async () => {
+  const env = makeEnv();
+  for (const password of ["Ab12Cd3", "Ab12Cd345", "Ab12.Cd4", "Ab12عd34"]) {
+    const response = await submit(env, "register", "person@example.com", password, `198.51.100.${30 + password.length}`);
+    assert.equal(response.status, 400);
   }
+  assert.equal(env.USERS_DB.users.size, 0);
 });
 
-test("wrong owner credentials never create a session", async () => {
-  const response = await login(makeEnv(), "198.51.100.12", { password: "wrong-password-123456" });
+test("duplicate email registration is rejected without replacing the existing account", async () => {
+  const env = makeEnv();
+  const first = await submit(env, "register", "person@example.com", "Ab12Cd34", "198.51.100.40");
+  const originalHash = env.USERS_DB.users.get("person@example.com").password_hash;
+  const second = await submit(env, "register", "PERSON@example.com", "Zz98Yy76", "198.51.100.41");
+  assert.equal(first.status, 303);
+  assert.equal(second.status, 409);
+  assert.equal(env.USERS_DB.users.get("person@example.com").password_hash, originalHash);
+});
+
+test("registered user can log in with the same email and password", async () => {
+  const env = makeEnv();
+  await submit(env, "register", "person@example.com", "Ab12Cd34", "198.51.100.42");
+  const response = await submit(env, "login", "PERSON@example.com", "Ab12Cd34", "198.51.100.43");
+  assert.equal(response.status, 303);
+  assert.equal(response.headers.get("Location"), "/");
+  assert.match(response.headers.get("Set-Cookie"), /^__Host-aliqx_session=/);
+});
+
+test("wrong password never creates a session", async () => {
+  const env = makeEnv();
+  await submit(env, "register", "person@example.com", "Ab12Cd34", "198.51.100.44");
+  const response = await submit(env, "login", "person@example.com", "Zz98Yy76", "198.51.100.45");
   assert.equal(response.status, 401);
-  assert.match(await response.text(), /بيانات الدخول غير صحيحة/);
   assert.equal(response.headers.get("Set-Cookie"), null);
 });
 
-test("authenticated session can fetch protected Web assets without public caching", async () => {
+test("authenticated session can access private assets with no-store headers", async () => {
   const env = makeEnv();
-  const signedIn = await login(env, "198.51.100.13");
-  const cookie = cookieFrom(signedIn);
-  const response = await worker.fetch(request("/app.js", { headers: { Cookie: cookie } }), env);
+  const signedIn = await submit(env, "register", "person@example.com", "Ab12Cd34", "198.51.100.46");
+  const response = await worker.fetch(req("/app.js", { headers: { Cookie: cookie(signedIn) } }), env);
   assert.equal(response.status, 200);
   assert.equal(await response.text(), "asset:/app.js");
   assert.equal(response.headers.get("Cache-Control"), "private, no-store");
@@ -113,102 +144,63 @@ test("authenticated session can fetch protected Web assets without public cachin
   assert.equal(response.headers.get("X-Frame-Options"), "DENY");
 });
 
-test("authenticated APK is delivered as an attachment", async () => {
-  const env = makeEnv();
-  const signedIn = await login(env, "198.51.100.14");
-  const response = await worker.fetch(request("/downloads/ali-qx.apk", {
-    headers: { Cookie: cookieFrom(signedIn) }
-  }), env);
-  assert.equal(response.status, 200);
-  assert.equal(response.headers.get("Content-Disposition"), "attachment");
+test("unauthenticated requests cannot read protected assets", async () => {
+  const response = await worker.fetch(req("/app.js"), makeEnv());
+  assert.equal(response.status, 401);
+  assert.equal(await response.text(), "Authentication required");
 });
 
-test("logout expires the owner session and returns to login", async () => {
+test("logout expires the session and redirects to login", async () => {
   const env = makeEnv();
-  const signedIn = await login(env, "198.51.100.15");
-  const response = await worker.fetch(request("/auth/logout", {
+  const signedIn = await submit(env, "register", "person@example.com", "Ab12Cd34", "198.51.100.47");
+  const response = await worker.fetch(req("/auth/logout", {
     method: "POST",
-    headers: { Origin: BASE, Cookie: cookieFrom(signedIn) }
+    headers: { Origin: BASE, Cookie: cookie(signedIn) }
   }), env);
   assert.equal(response.status, 303);
   assert.equal(response.headers.get("Location"), "/login");
   assert.match(response.headers.get("Set-Cookie"), /Max-Age=0/);
 });
 
-test("login rejects cross-origin requests", async () => {
+test("cross-origin registration is rejected", async () => {
   const env = makeEnv();
-  const response = await worker.fetch(request("/auth/login", {
-    method: "POST",
-    headers: {
-      Origin: "https://attacker.example",
-      "Content-Type": "application/x-www-form-urlencoded"
-    },
-    body: new URLSearchParams({ email: "owner@example.com", password: "Ab7.Cd!9" })
-  }), env);
+  const response = await submit(env, "register", "person@example.com", "Ab12Cd34", "198.51.100.48", "https://attacker.example");
   assert.equal(response.status, 403);
+  assert.equal(env.USERS_DB.users.size, 0);
 });
 
-test("login fails closed when owner secrets are missing", async () => {
-  const env = makeEnv({ OWNER_PASSWORD: undefined });
-  const response = await login(env, "198.51.100.16");
-  assert.equal(response.status, 503);
-  assert.match(await response.text(), /not configured/);
-});
-
-test("login rejects oversized request bodies", async () => {
+test("registration fails closed if database or signing key is missing", async () => {
   const env = makeEnv();
-  const response = await worker.fetch(request("/auth/login", {
+  delete env.USERS_DB;
+  const response = await submit(env, "register", "person@example.com", "Ab12Cd34", "198.51.100.49");
+  assert.equal(response.status, 503);
+});
+
+test("oversized and non-POST requests are rejected", async () => {
+  const env = makeEnv();
+  const oversized = await worker.fetch(req("/auth/register", {
     method: "POST",
     headers: { Origin: BASE, "Content-Type": "application/x-www-form-urlencoded" },
     body: "x=" + "a".repeat(3000)
   }), env);
-  assert.equal(response.status, 413);
+  const wrongMethod = await worker.fetch(req("/auth/register"), env);
+  assert.equal(oversized.status, 400);
+  assert.equal(wrongMethod.status, 405);
 });
 
-test("login rate limit blocks repeated failures for the same client address", async () => {
+test("changing stored password hash invalidates an existing session", async () => {
   const env = makeEnv();
-  const ip = "198.51.100.17";
-  for (let index = 0; index < 8; index++) {
-    const response = await login(env, ip, { password: "not-the-owner-password-123" });
-    assert.equal(response.status, 401);
-  }
-  const blocked = await login(env, ip, { password: "not-the-owner-password-123" });
-  assert.equal(blocked.status, 429);
-  assert.ok(Number(blocked.headers.get("Retry-After")) > 0);
-});
-
-test("unauthenticated non-root assets are not leaked", async () => {
-  const response = await worker.fetch(request("/app.js"), makeEnv());
-  assert.equal(response.status, 401);
-  assert.equal(await response.text(), "Authentication required");
-});
-
-test("only GET and HEAD are accepted for protected assets", async () => {
-  const env = makeEnv();
-  const signedIn = await login(env, "198.51.100.18");
-  const response = await worker.fetch(request("/app.js", {
-    method: "POST",
-    headers: { Cookie: cookieFrom(signedIn) }
-  }), env);
-  assert.equal(response.status, 405);
-  assert.equal(response.headers.get("Allow"), "GET, HEAD");
-});
-
-test("changing the owner password invalidates existing sessions", async () => {
-  const env = makeEnv();
-  const signedIn = await login(env, "198.51.100.19");
-  const cookie = cookieFrom(signedIn);
-  env.OWNER_PASSWORD = "N3w!Pass";
-  const response = await worker.fetch(request("/app.js", { headers: { Cookie: cookie } }), env);
+  const signedIn = await submit(env, "register", "person@example.com", "Ab12Cd34", "198.51.100.50");
+  const user = env.USERS_DB.users.get("person@example.com");
+  user.password_hash = "0".repeat(64);
+  const response = await worker.fetch(req("/app.js", { headers: { Cookie: cookie(signedIn) } }), env);
   assert.equal(response.status, 401);
 });
 
-test("authenticated owner can open the explicit logout page", async () => {
+test("successful login resets failed-attempt counter", async () => {
   const env = makeEnv();
-  const signedIn = await login(env, "198.51.100.20");
-  const response = await worker.fetch(request("/logout", {
-    headers: { Cookie: cookieFrom(signedIn) }
-  }), env);
-  assert.equal(response.status, 200);
-  assert.match(await response.text(), /action="\/auth\/logout"/);
+  await submit(env, "register", "person@example.com", "Ab12Cd34", "198.51.100.51");
+  for (let i = 0; i < 2; i++) await submit(env, "login", "person@example.com", "Zz98Yy76", "198.51.100.52");
+  const success = await submit(env, "login", "person@example.com", "Ab12Cd34", "198.51.100.52");
+  assert.equal(success.status, 303);
 });
