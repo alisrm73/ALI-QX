@@ -1,9 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../services/telegram_settings_store.dart';
-import '../services/telegram_notification_service.dart';
-import '../services/telegram_notification_manager.dart';
-import 'dart:async';
 import '../models/qx_project.dart';
 import '../services/project_store.dart';
 import '../services/workspace_store.dart';
@@ -143,8 +139,6 @@ class _ProjectToolsPageState extends State<ProjectToolsPage> {
   List<Map<String, dynamic>> _workspaceMcpProjects = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> _workspaceMcpEntries = <Map<String, dynamic>>[];
   Map<String, dynamic>? _workspaceMcpAnalysis;
-  late final TelegramSettingsStore _telegramSettings;
-  late final TelegramNotificationManager _telegramManager;
 
   Future<void> _runTool(String toolId) async {
     setState(() => _isRunningTool = true);
@@ -155,14 +149,6 @@ class _ProjectToolsPageState extends State<ProjectToolsPage> {
       );
       if (!mounted) return;
       setState(() => _lastToolResult = result);
-      if (result.success) {
-        unawaited(
-          _telegramManager.notifyToolExecuted(
-            eventId:
-                'tool:${widget.project.id}:$toolId:${DateTime.now().microsecondsSinceEpoch}',
-          ),
-        );
-      }
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -282,13 +268,6 @@ class _ProjectToolsPageState extends State<ProjectToolsPage> {
   @override
   void initState() {
     super.initState();
-    _telegramSettings = TelegramSettingsStore();
-    _telegramManager = TelegramNotificationManager(
-      settingsStore: _telegramSettings,
-      notificationService: TelegramNotificationService(
-        settingsStore: _telegramSettings,
-      ),
-    );
     _entriesFuture = widget.store.listEntries(widget.project);
   }
 
