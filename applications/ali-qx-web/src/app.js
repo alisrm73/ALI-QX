@@ -127,7 +127,7 @@ function renderWorkspace() {
           anchor.href = url;
           anchor.download = filename;
           anchor.click();
-          URL.revokeObjectURL(url);
+          window.setTimeout(() => URL.revokeObjectURL(url), 1000);
         });
         row.append(name, download);
         artifacts.append(row);
