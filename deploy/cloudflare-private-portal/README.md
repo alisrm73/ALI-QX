@@ -11,13 +11,13 @@ Serve a generated Web application and an Android APK from one personal-only port
 Set these in the Cloudflare Worker settings; never commit them to Git:
 
 - OWNER_EMAIL — owner login email (ordinary variable; change it to change the login email).
-- OWNER_PASSWORD — owner password secret, at least 16 characters (change it to rotate the password).
+- OWNER_PASSWORD — owner password secret, exactly 8 ASCII letters and digits (change it to rotate the password).
 - LOGIN_PEPPER — random secret, at least 32 characters.
 - SESSION_SIGNING_KEY — independent random secret, at least 32 characters.
 
 Generate the two random secrets locally with: openssl rand -base64 32. Do not paste secrets into chat or commit them.
 
-If any required setting is missing or invalid, the portal fails closed and does not serve assets. To change the login email, update OWNER_EMAIL in Worker Variables. To change the password, replace OWNER_PASSWORD in Worker Secrets. Either change invalidates existing sessions. Rotating SESSION_SIGNING_KEY also revokes all sessions. Sessions expire after 12 hours; visit /logout to end one manually. The included login-attempt throttle is per Worker isolate and is best-effort, not a distributed rate limiter; use a long, unique password and do not reuse a password from another service.
+If any required setting is missing or invalid, the portal fails closed and does not serve assets. To change the login email, update OWNER_EMAIL in Worker Variables. To change the password, replace OWNER_PASSWORD in Worker Secrets. Either change invalidates existing sessions. Rotating SESSION_SIGNING_KEY also revokes all sessions. Sessions expire after 12 hours; visit /logout to end one manually. The included login-attempt throttle is per Worker isolate and is best-effort, not a distributed rate limiter; an 8-character password has limited resistance to guessing; use a unique letters-and-digits password, do not reuse it, and understand that the in-isolate throttle is best-effort rather than a distributed rate limiter.
 
 ## Static assets
 
