@@ -91,6 +91,6 @@ async function main() {
 }
 
 main().catch(error => {
-  process.stderr.write("[QX_WEB_EXPORT_FAILED] " + (error?.message || String(error)) + "\n");
+  const code = error?.code ? error.code + ": " : "";\n  process.stderr.write("[QX_WEB_EXPORT_FAILED] " + code + (error?.message || String(error)) + "\n");
   process.exitCode = 1;
 });
