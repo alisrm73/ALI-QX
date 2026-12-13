@@ -205,24 +205,21 @@ async function authenticate(request, url, env, action) {
   const form = await readForm(request);
   if (!form) return textResponse("Invalid request", 400);
   const origin = request.headers.get("Origin");
+  let originMatches = false;
   if (origin !== null) {
-    try {
-      if (new URL(origin).origin !== url.origin) return textResponse("Forbidden", 403);
-    } catch {
-      return textResponse("Forbidden", 403);
-    }
-  } else {
-    const fetchSite = request.headers.get("Sec-Fetch-Site");
-    const referer = request.headers.get("Referer");
-    const metadataAllows = fetchSite === "same-origin" || (referer && (() => {
-      try { return new URL(referer).origin === url.origin; } catch { return false; }
-    })());
-    const cookieToken = cookieValue(request, "__Host-aliqx_csrf");
-    const formToken = form.get("_csrf") || "";
-    if (!metadataAllows && (!cookieToken || !constantTimeEqual(cookieToken, formToken))) {
-      return textResponse("Forbidden", 403);
-    }
+    try { originMatches = new URL(origin).origin === url.origin; } catch { originMatches = false; }
   }
+  const fetchSite = request.headers.get("Sec-Fetch-Site");
+  const referer = request.headers.get("Referer");
+  let refererMatches = false;
+  if (referer) {
+    try { refererMatches = new URL(referer).origin === url.origin; } catch { refererMatches = false; }
+  }
+  const metadataAllows = fetchSite === "same-origin" || refererMatches;
+  const cookieToken = cookieValue(request, "__Host-aliqx_csrf");
+  const formToken = form.get("_csrf") || "";
+  const csrfMatches = !!cookieToken && constantTimeEqual(cookieToken, formToken);
+  if (!originMatches && !metadataAllows && !csrfMatches) return textResponse("Forbidden", 403);
   const email = (form.get("email") || "").trim().toLowerCase();
   const password = form.get("password") || "";
   if (!validEmail(email) || !PASSWORD_PATTERN.test(password)) {
