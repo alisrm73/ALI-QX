@@ -1,17 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../services/local_profile_store.dart';
-import '../services/telegram_notification_service.dart';
-import '../services/telegram_settings_store.dart';
 import '../services/termux_mcp_bridge.dart';
 import '../services/termux_mcp_settings_store.dart';
 import '../services/workspace_bridge_server.dart';
 
 class SettingsPage extends StatefulWidget {
-  const SettingsPage({super.key, this.store, this.telegramStore, this.mcpSettingsStore});
+  const SettingsPage({super.key, this.store, this.mcpSettingsStore});
 
   final LocalProfileStore? store;
-  final TelegramSettingsStore? telegramStore;
   final TermuxMcpSettingsStore? mcpSettingsStore;
 
   @override
@@ -20,21 +17,13 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   late final LocalProfileStore _store;
-  late final TelegramSettingsStore _telegramStore;
   late final TermuxMcpSettingsStore _mcpSettingsStore;
-  late final TelegramNotificationService _telegramService;
 
   final _nameController = TextEditingController();
-  final _tokenController = TextEditingController();
-  final _chatIdController = TextEditingController();
 
   bool _loading = true;
   bool _saving = false;
-  bool _telegramBusy = false;
-  bool _telegramConfigured = false;
   String? _error;
-  String? _telegramMessage;
-  String? _savedBotToken;
   final _mcpScriptPathController = TextEditingController();
   final _mcpWorkingDirectoryController = TextEditingController();
   bool _mcpBusy = false;
@@ -48,11 +37,7 @@ class _SettingsPageState extends State<SettingsPage> {
   void initState() {
     super.initState();
     _store = widget.store ?? LocalProfileStore();
-    _telegramStore = widget.telegramStore ?? TelegramSettingsStore();
     _mcpSettingsStore = widget.mcpSettingsStore ?? TermuxMcpSettingsStore();
-    _telegramService = TelegramNotificationService(
-      settingsStore: _telegramStore,
-    );
     _load();
   }
 
@@ -64,17 +49,6 @@ class _SettingsPageState extends State<SettingsPage> {
     } catch (_) {
       if (!mounted) return;
       _error = 'تعذّر تحميل الملف المحلي / Could not load local profile';
-    }
-
-    try {
-      final settings = await _telegramStore.read();
-      if (!mounted) return;
-      _savedBotToken = settings?.botToken;
-      _chatIdController.text = settings?.chatId ?? '';
-      _telegramConfigured = settings?.isConfigured ?? false;
-    } catch (_) {
-      if (!mounted) return;
-      _telegramMessage = 'تعذّر قراءة إعدادات Telegram المحفوظة';
     }
 
     try {
@@ -141,120 +115,6 @@ class _SettingsPageState extends State<SettingsPage> {
       if (mounted) setState(() => _saving = false);
     }
   }
-
-  Future<void> _saveTelegramSettings() async {
-    final token = _tokenController.text.trim().isNotEmpty
-        ? _tokenController.text.trim()
-        : (_savedBotToken ?? '');
-    final chatId = _chatIdController.text.trim();
-
-    if (token.isEmpty || chatId.isEmpty) {
-      setState(() {
-        _telegramMessage = 'أدخل Bot Token و Chat ID أولاً';
-      });
-      return;
-    }
-
-    setState(() {
-      _telegramBusy = true;
-      _telegramMessage = null;
-    });
-    try {
-      await _telegramStore.save(botToken: token, chatId: chatId);
-      if (!mounted) return;
-      setState(() {
-        _savedBotToken = token;
-        _tokenController.clear();
-        _telegramConfigured = true;
-        _telegramMessage = 'تم حفظ إعدادات Telegram بأمان';
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _telegramMessage = 'تعذّر حفظ إعدادات Telegram';
-      });
-    } finally {
-      if (mounted) setState(() => _telegramBusy = false);
-    }
-  }
-
-  Future<void> _testTelegram() async {
-    setState(() {
-      _telegramBusy = true;
-      _telegramMessage = null;
-    });
-    try {
-      final result = await _telegramService.sendMessage(
-        'اختبار اتصال Telegram من QX Studio',
-      );
-      if (!mounted) return;
-
-      final message = switch (result.status) {
-        TelegramNotificationStatus.sent => 'نجح الاتصال وتم إرسال رسالة الاختبار',
-        TelegramNotificationStatus.notConfigured => 'احفظ Bot Token و Chat ID أولاً',
-        TelegramNotificationStatus.invalidMessage => 'رسالة الاختبار غير صالحة',
-        TelegramNotificationStatus.rejected => 'رفض Telegram الطلب. تحقق من Token و Chat ID',
-        TelegramNotificationStatus.invalidResponse => 'استجابة Telegram غير صالحة',
-        TelegramNotificationStatus.timedOut => 'انتهت مهلة الاتصال. حاول مرة أخرى',
-        TelegramNotificationStatus.networkError => 'تعذّر الاتصال بالشبكة أو بخدمة Telegram',
-      };
-
-      setState(() => _telegramMessage = message);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _telegramMessage = 'تعذّر اختبار اتصال Telegram';
-      });
-    } finally {
-      if (mounted) setState(() => _telegramBusy = false);
-    }
-  }
-
-  Future<void> _deleteTelegramSettings() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('حذف إعدادات Telegram؟'),
-        content: const Text('سيتم حذف Bot Token و Chat ID من التخزين الآمن على هذا الجهاز.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('إلغاء'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('حذف'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true) return;
-
-    setState(() {
-      _telegramBusy = true;
-      _telegramMessage = null;
-    });
-    try {
-      await _telegramStore.clear();
-      if (!mounted) return;
-      setState(() {
-        _savedBotToken = null;
-        _tokenController.clear();
-        _chatIdController.clear();
-        _telegramConfigured = false;
-        _telegramMessage = 'تم حذف إعدادات Telegram';
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _telegramMessage = 'تعذّر حذف إعدادات Telegram';
-      });
-    } finally {
-      if (mounted) setState(() => _telegramBusy = false);
-    }
-  }
-
 
   Future<TermuxMcpBridge> _createMcpBridge({bool aiReadOnly = false}) async {
     final workspaceConfig = _workspaceBridge.isRunning
@@ -433,8 +293,6 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   void dispose() {
     _nameController.dispose();
-    _tokenController.dispose();
-    _chatIdController.dispose();
     _mcpScriptPathController.dispose();
     _mcpWorkingDirectoryController.dispose();
     super.dispose();
@@ -478,67 +336,6 @@ class _SettingsPageState extends State<SettingsPage> {
                     icon: const Icon(Icons.save_outlined),
                     label: Text(_saving ? 'جارٍ الحفظ / Saving' : 'حفظ على الهاتف / Save locally'),
                   ),
-                  const SizedBox(height: 32),
-                  const Divider(color: Color(0xFF343849)),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'إعدادات Telegram',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _telegramConfigured
-                        ? 'الإعدادات محفوظة بأمان على هذا الجهاز'
-                        : 'أدخل بيانات بوت Telegram لحفظها على هذا الجهاز',
-                    style: const TextStyle(color: Color(0xFF9DA2B4)),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _tokenController,
-                    obscureText: true,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    decoration: InputDecoration(
-                      labelText: 'Bot Token',
-                      hintText: _telegramConfigured ? 'محفوظ — اتركه فارغاً للإبقاء عليه' : null,
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _chatIdController,
-                    keyboardType: TextInputType.text,
-                    decoration: const InputDecoration(
-                      labelText: 'Chat ID',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  FilledButton.icon(
-                    onPressed: _telegramBusy ? null : _saveTelegramSettings,
-                    icon: const Icon(Icons.lock_outline),
-                    label: const Text('حفظ إعدادات Telegram'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: _telegramBusy || !_telegramConfigured ? null : _testTelegram,
-                    icon: const Icon(Icons.send_outlined),
-                    label: const Text('اختبار الاتصال وإرسال رسالة'),
-                  ),
-                  TextButton.icon(
-                    onPressed: _telegramBusy || !_telegramConfigured
-                        ? null
-                        : _deleteTelegramSettings,
-                    icon: const Icon(Icons.delete_outline),
-                    label: const Text('حذف إعدادات Telegram'),
-                  ),
-                  if (_telegramMessage != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      _telegramMessage!,
-                      style: const TextStyle(color: Color(0xFFAA9FFF)),
-                    ),
-                  ],
-
                   const SizedBox(height: 32),
                   const Divider(color: Color(0xFF343849)),
                   const SizedBox(height: 16),
