@@ -46,7 +46,7 @@
 
 ## 3. APK الناتج — الدليل النهائي
 
-<badge>Debug APK — signed and verified</badge>
+**Debug APK — signed and verified**
 
 - اسم الملف: `ALI-QX-debug.apk`
 - المسار الناتج داخل بيئة البناء: `app/build/outputs/apk/debug/app-debug.apk`
