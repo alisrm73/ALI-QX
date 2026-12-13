@@ -7,6 +7,7 @@ import { buildWebProject, QXWebBuildError } from "../../engine/qx-core/src/web-b
 const APP_ROOT = fileURLToPath(new URL(".", import.meta.url));
 const MAX_JSON_BYTES = 1024 * 1024;
 const MAX_SOURCE_CHARS = 100_000;
+const STATIC_FILES = new Set(["index.html", "styles.css", "src/app.js"]);
 const CONTENT_TYPES = Object.freeze({
   ".css": "text/css; charset=utf-8",
   ".html": "text/html; charset=utf-8",
