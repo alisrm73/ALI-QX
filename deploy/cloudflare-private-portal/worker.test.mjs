@@ -162,6 +162,36 @@ test("logout expires the session and redirects to login", async () => {
   assert.match(response.headers.get("Set-Cookie"), /Max-Age=0/);
 });
 
+test("same-origin registration works when the browser omits Origin but sends Fetch Metadata", async () => {
+  const env = makeEnv();
+  const response = await worker.fetch(req("/auth/register", {
+    method: "POST",
+    headers: {
+      "Sec-Fetch-Site": "same-origin",
+      "Content-Type": "application/x-www-form-urlencoded",
+      "CF-Connecting-IP": "198.51.100.53"
+    },
+    body: new URLSearchParams({ email: "person@example.com", password: "Ab12Cd34" })
+  }), env);
+  assert.equal(response.status, 303);
+  assert.equal(env.USERS_DB.users.size, 1);
+});
+
+test("cross-site registration without Origin is rejected by Fetch Metadata", async () => {
+  const env = makeEnv();
+  const response = await worker.fetch(req("/auth/register", {
+    method: "POST",
+    headers: {
+      "Sec-Fetch-Site": "cross-site",
+      "Content-Type": "application/x-www-form-urlencoded",
+      "CF-Connecting-IP": "198.51.100.54"
+    },
+    body: new URLSearchParams({ email: "person@example.com", password: "Ab12Cd34" })
+  }), env);
+  assert.equal(response.status, 403);
+  assert.equal(env.USERS_DB.users.size, 0);
+});
+
 test("cross-origin registration is rejected", async () => {
   const env = makeEnv();
   const response = await submit(env, "register", "person@example.com", "Ab12Cd34", "198.51.100.48", "https://attacker.example");
