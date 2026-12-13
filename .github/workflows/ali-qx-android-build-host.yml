@@ -63,7 +63,6 @@ jobs:
           echo "QX_ANDROID_APKSIGNER=$APKSIGNER" >> "$GITHUB_ENV"
           echo "QX_ANDROID_ZIPALIGN=$ZIPALIGN" >> "$GITHUB_ENV"
           "$APKSIGNER" version
-          "$ZIPALIGN" -h
 
       - name: Verify toolchain
         run: |
