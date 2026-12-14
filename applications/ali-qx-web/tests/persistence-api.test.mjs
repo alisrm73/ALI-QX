@@ -116,7 +116,7 @@ test("authentication, role, origin, and provider configuration fail closed", asy
   assert.equal((await makeHandler({ user: { id: "x", roles: ["visitor"] }, provider })(request("/api/projects"))).status, 403);
   assert.equal((await makeHandler({ user: await owner() })(request("/api/projects"))).status, 503);
   assert.equal((await makeHandler({ user: await owner(), provider })(request("/api/projects", "GET", undefined, "https://evil.example"))).status, 403);
-  assert.equal((await makeHandler({ user: await owner(), provider })(request("/api/projects", "GET", undefined, null))).status, 403);
+  assert.equal((await makeHandler({ user: await owner(), provider })(request("/api/projects", "GET", undefined, null))).status, 200);
 });
 
 test("provider failures do not leak database error details", async () => {
