@@ -45,4 +45,42 @@ CREATE TABLE IF NOT EXISTS qx_project_revisions (
 );
 CREATE INDEX IF NOT EXISTS qx_project_revisions_owner_project_idx
   ON qx_project_revisions (owner_id, project_id, revision DESC);
+-- Dedicated application policy role. Provision a separate LOGIN role and grant it
+-- membership in qx_app; never use the schema/table owner as DATABASE_URL credentials.
+DO $
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qx_app') THEN
+    CREATE ROLE qx_app NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
+  END IF;
+END
+$;
+ALTER ROLE qx_app NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+GRANT USAGE ON SCHEMA public TO qx_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON qx_projects, qx_project_files, qx_project_revisions TO qx_app;
+
+ALTER TABLE qx_projects ENABLE ROW LEVEL SECURITY;
+ALTER TABLE qx_projects FORCE ROW LEVEL SECURITY;
+ALTER TABLE qx_project_files ENABLE ROW LEVEL SECURITY;
+ALTER TABLE qx_project_files FORCE ROW LEVEL SECURITY;
+ALTER TABLE qx_project_revisions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE qx_project_revisions FORCE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS qx_projects_owner_policy ON qx_projects;
+CREATE POLICY qx_projects_owner_policy ON qx_projects
+  TO qx_app
+  USING (owner_id = NULLIF(current_setting('app.owner_id', true), ''))
+  WITH CHECK (owner_id = NULLIF(current_setting('app.owner_id', true), ''));
+
+DROP POLICY IF EXISTS qx_project_files_owner_policy ON qx_project_files;
+CREATE POLICY qx_project_files_owner_policy ON qx_project_files
+  TO qx_app
+  USING (owner_id = NULLIF(current_setting('app.owner_id', true), ''))
+  WITH CHECK (owner_id = NULLIF(current_setting('app.owner_id', true), ''));
+
+DROP POLICY IF EXISTS qx_project_revisions_owner_policy ON qx_project_revisions;
+CREATE POLICY qx_project_revisions_owner_policy ON qx_project_revisions
+  TO qx_app
+  USING (owner_id = NULLIF(current_setting('app.owner_id', true), ''))
+  WITH CHECK (owner_id = NULLIF(current_setting('app.owner_id', true), ''));
+
 COMMIT;
