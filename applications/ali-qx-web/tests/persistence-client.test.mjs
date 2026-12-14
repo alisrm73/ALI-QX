@@ -34,3 +34,14 @@ test("persistence client preserves conflict status for optimistic concurrency UI
     error.code === "REVISION_CONFLICT" && error.status === 409
   );
 });
+
+test("persistence client retrieves a portable project export", async () => {
+  let requestedPath = "";
+  const exported = { format: "ALI_QX_PROJECT_EXPORT_V1", files: [] };
+  const client = createPersistenceClient(async (path) => {
+    requestedPath = path;
+    return new Response(JSON.stringify({ export: exported }), { status: 200 });
+  });
+  assert.deepEqual(await client.exportProject("project-id"), exported);
+  assert.equal(requestedPath, "/api/projects/project-id/export");
+});
