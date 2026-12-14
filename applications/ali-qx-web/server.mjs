@@ -4,7 +4,7 @@ import { extname, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildWebProject, QXWebBuildError } from "../../engine/qx-core/src/web-backend.js";
 
-const APP_ROOT = fileURLToPath(new URL(".", import.meta.url));
+const APP_ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)));
 const MAX_JSON_BYTES = 1024 * 1024;
 const MAX_SOURCE_CHARS = 100_000;
 const STATIC_FILES = new Set(["index.html", "styles.css", "src/app.js"]);

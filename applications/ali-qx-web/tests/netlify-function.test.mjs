@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import handler from "../../netlify/functions/qx-build.mjs";
+import handler from "../../../netlify/functions/qx-build.mjs";
 
 const base = "https://ali-qx.example";
 
