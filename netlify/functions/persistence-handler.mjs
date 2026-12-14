@@ -91,7 +91,7 @@ function validatePath(value) {
 }
 
 function validateFiles(files) {
-  if (!Array.isArray(files) || files.length < 1 || files.length > MAX_FILES_PER_SAVE) return false;
+  if (!Array.isArray(files) || files.length > MAX_FILES_PER_SAVE) return false;
   const paths = new Set();
   for (const file of files) {
     if (!file || typeof file !== "object" || Array.isArray(file) ||
