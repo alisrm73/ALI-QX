@@ -88,6 +88,10 @@ test("file saves require expected revision and safe unique relative paths", asyn
   assert.equal(good.status, 200);
   assert.deepEqual(calls[0].args[0], "trusted-owner-id");
   assert.equal(calls[0].args[2].expectedRevision, 3);
+  const emptySnapshot = await handler(request("/api/projects/" + projectId + "/files", "PUT", {
+    expectedRevision: 4, files: []
+  }));
+  assert.equal(emptySnapshot.status, 200);
 
   for (const path of ["../secret", "/root", "src\\..\\secret", "a//b"]) {
     const bad = await handler(request("/api/projects/" + projectId + "/files", "PUT", {
