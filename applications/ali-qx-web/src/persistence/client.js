@@ -49,6 +49,10 @@ export function createPersistenceClient(fetchImpl = globalThis.fetch) {
       const result = await request(projectPath(id), "DELETE", { expectedRevision });
       return result.deleted === true;
     },
+    async exportProject(id) {
+      const result = await request(projectPath(id) + "/export");
+      return result.export;
+    },
     async getFiles(id) {
       const result = await request(projectPath(id) + "/files");
       return result.files;
