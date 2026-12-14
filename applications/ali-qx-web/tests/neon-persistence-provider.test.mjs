@@ -16,6 +16,7 @@ function revisionKey(projectId, revision) { return projectId + ":" + revision; }
 class FakePool {
   constructor() {
     this.state = { projects: new Map(), files: new Map(), revisions: new Map() };
+    this.failPath = null;
   }
 
   async connect() {
@@ -86,6 +87,11 @@ class FakePool {
       return { rows:[] };
     }
     if (sql.startsWith("INSERT INTO qx_project_files")) {
+      if (p[2] === this.failPath) {
+        const error = new Error("simulated database constraint failure");
+        error.code = "23514";
+        throw error;
+      }
       const file={project_id:p[0],owner_id:p[1],path:p[2],content:p[3]};
       state.files.set(fileKey(p[0],p[2]),file);
       return { rows:[] };
@@ -196,4 +202,24 @@ test("Neon provider exports a portable owner-scoped project snapshot", async () 
   assert.deepEqual(exported.files,[{path:"main.qx",content:"DATA.CREATE(x, 1)"}]);
   assert.equal(exported.revisions.length,2);
   assert.equal(await provider.exportProject("owner-b",project.id),null);
+});
+
+test("Neon provider rolls back the entire file snapshot when any insert fails", async () => {
+  const pool = new FakePool();
+  const provider = createNeonPersistenceProvider({ pool });
+  const project = await provider.createProject("owner-a", { name:"Atomic", description:"", language:"qx" });
+  pool.failPath = "z-invalid.qx";
+  await assert.rejects(
+    provider.saveFiles("owner-a", project.id, {
+      expectedRevision: 1,
+      files: [
+        { path:"a.qx", content:"first" },
+        { path:"z-invalid.qx", content:"fails" }
+      ]
+    }),
+    error => error.code === "INVALID_INPUT"
+  );
+  assert.equal((await provider.getProject("owner-a", project.id)).revision, 1);
+  assert.deepEqual(await provider.getFiles("owner-a", project.id), []);
+  assert.deepEqual((await provider.getRevisions("owner-a", project.id)).map(x=>x.revision), [1]);
 });
