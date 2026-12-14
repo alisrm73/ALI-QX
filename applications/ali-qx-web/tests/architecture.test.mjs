@@ -65,7 +65,8 @@ test("web application has no remote runtime scripts or Cloudflare integration", 
 test("account signup does not treat an unconfirmed registration as an authenticated session", async () => {
   const auth = await read("src/auth.js");
   assert.match(auth, /await signup\(email\.input\.value\.trim\(\), password\.input\.value\);/);
-  assert.match(auth, /setUser\(null\);\s*setStatus\(tr\("signupSent"\)/);
+  assert.match(auth, /if \(authenticatedUser\) \{\s*setUser\(authenticatedUser\);\s*render\("account"\);/);
+  assert.match(auth, /else \{\s*setUser\(null\);\s*setStatus\(tr\("signupSent"\)/);
   assert.doesNotMatch(auth, /if \(created\) setUser\(created\)/);
 });
 
@@ -94,4 +95,16 @@ test("account refresh reports lookup failures and callers handle them explicitly
   assert.match(auth, /const refreshUser = async \(\) => \{\s*try \{\s*setUser\(await getUser\(\)\);\s*return true;\s*\} catch \{\s*return false;\s*\}\s*\};/);
   assert.equal((auth.match(/const refreshed = await refreshUser\(\);/g) || []).length, 2);
   assert.match(auth, /if \(!refreshed\) \{\s*setStatus\(tr\("refreshFailed"\), "error"\);/);
+});
+
+
+test("account signup recognizes an immediately authenticated user", async () => {
+  const auth = await read("src/auth.js");
+  assert.match(auth, /authenticatedUser = await getUser\(\)/);
+  assert.match(auth, /if \(authenticatedUser\) \{\s*setUser\(authenticatedUser\);\s*render\("account"\);\s*setStatus\(tr\("loginSuccess"\)/);
+});
+
+test("account signup fails closed when session lookup fails", async () => {
+  const auth = await read("src/auth.js");
+  assert.match(auth, /catch \{\s*setUser\(null\);\s*setStatus\(tr\("refreshFailed"\), "error"\);\s*return;/);
 });

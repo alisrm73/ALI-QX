@@ -241,8 +241,23 @@ export function initializeAccountUI(profileButton) {
           submit.disabled = true;
           try {
             await signup(email.input.value.trim(), password.input.value);
-            setUser(null);
-            setStatus(tr("signupSent"), "success");
+            let authenticatedUser = null;
+            try {
+              authenticatedUser = await getUser();
+            } catch {
+              setUser(null);
+              setStatus(tr("refreshFailed"), "error");
+              return;
+            }
+
+            if (authenticatedUser) {
+              setUser(authenticatedUser);
+              render("account");
+              setStatus(tr("loginSuccess"), "success");
+            } else {
+              setUser(null);
+              setStatus(tr("signupSent"), "success");
+            }
           } catch { setStatus(tr("failed"), "error"); }
           finally { submit.disabled = false; }
         });
