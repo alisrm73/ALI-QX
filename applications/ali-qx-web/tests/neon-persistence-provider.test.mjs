@@ -62,6 +62,13 @@ class FakePool {
     if (sql.startsWith("SELECT path, content FROM qx_project_files")) {
       return { rows:[...state.files.values()].filter(x=>x.project_id===p[0] && x.owner_id===p[1]).sort((a,b)=>a.path.localeCompare(b.path)).map(x=>({path:x.path,content:x.content})) };
     }
+    if (sql.startsWith("SELECT p.id, p.name, p.description, p.language, p.status, p.revision")) {
+      const project=state.projects.get(p[0]);
+      if(!project || project.owner_id!==p[1]) return {rows:[]};
+      const files=[...state.files.values()].filter(x=>x.project_id===p[0] && x.owner_id===p[1]).map(x=>({path:x.path,content:x.content}));
+      const revisions=[...state.revisions.values()].filter(x=>x.project_id===p[0] && x.owner_id===p[1]).map(x=>({revision:x.revision,createdAt:x.created_at}));
+      return {rows:[{...structuredClone(project),files,revisions}]};
+    }
     if (sql.startsWith("SELECT revision, created_at FROM qx_project_revisions")) {
       return { rows:[...state.revisions.values()].filter(x=>x.project_id===p[0] && x.owner_id===p[1]).sort((a,b)=>b.revision-a.revision).map(x=>({revision:x.revision,created_at:x.created_at})) };
     }
@@ -177,4 +184,16 @@ test("Neon provider refuses cross-owner deletion and checks revision before dele
   assert.ok(await provider.getProject("owner-a", project.id));
   assert.equal(await provider.deleteProject("owner-a", project.id, {expectedRevision:1}), true);
   assert.equal(await provider.getProject("owner-a", project.id), null);
+});
+
+test("Neon provider exports a portable owner-scoped project snapshot", async () => {
+  const provider=createNeonPersistenceProvider({pool:new FakePool()});
+  const project=await provider.createProject("owner-a",{name:"Portable",description:"export me",language:"qx"});
+  await provider.saveFiles("owner-a",project.id,{expectedRevision:1,files:[{path:"main.qx",content:"DATA.CREATE(x, 1)"}]});
+  const exported=await provider.exportProject("owner-a",project.id);
+  assert.equal(exported.format,"ALI_QX_PROJECT_EXPORT_V1");
+  assert.equal(exported.project.name,"Portable");
+  assert.deepEqual(exported.files,[{path:"main.qx",content:"DATA.CREATE(x, 1)"}]);
+  assert.equal(exported.revisions.length,2);
+  assert.equal(await provider.exportProject("owner-b",project.id),null);
 });
