@@ -17,28 +17,47 @@ class FakePool {
   constructor() {
     this.state = { projects: new Map(), files: new Map(), revisions: new Map() };
     this.failPath = null;
+    this.transactionsStarted = 0;
+    this.ownerContextsSet = 0;
   }
 
   async connect() {
     const pool = this;
     let working = null;
+    let ownerContext = null;
     return {
       async query(sql, params = []) {
         const statement = sql.replace(/\s+/g, " ").trim();
-        if (statement === "BEGIN") { working = cloneState(pool.state); return { rows: [] }; }
-        if (statement === "COMMIT") { pool.state = working; working = null; return { rows: [] }; }
-        if (statement === "ROLLBACK") { working = null; return { rows: [] }; }
-        return pool.execute(working || pool.state, statement, params);
+        if (statement === "BEGIN") { working = cloneState(pool.state); ownerContext = null; pool.transactionsStarted++; return { rows: [] }; }
+        if (statement === "COMMIT") { pool.state = working; working = null; ownerContext = null; return { rows: [] }; }
+        if (statement === "ROLLBACK") { working = null; ownerContext = null; return { rows: [] }; }
+        if (statement === "SELECT set_config('app.owner_id', $1, true)") {
+          if (!working || typeof params[0] !== "string" || !params[0].trim()) throw new Error("invalid owner context");
+          ownerContext = params[0];
+          pool.ownerContextsSet++;
+          return { rows: [{ set_config: ownerContext }] };
+        }
+        if (!working || !ownerContext) throw new Error("RLS owner context missing");
+        return pool.execute(working, statement, params, ownerContext);
       },
       release() {}
     };
   }
 
-  async query(sql, params = []) {
-    return this.execute(this.state, sql.replace(/\s+/g, " ").trim(), params);
+  async query() {
+    throw new Error("Direct pool.query is forbidden; use an owner-scoped transaction.");
   }
 
-  execute(state, sql, p) {
+  execute(state, sql, p, ownerContext) {
+    if (!ownerContext) throw new Error("RLS owner context missing");
+    const ownerParam = sql.startsWith("INSERT INTO qx_projects") ? p[1]
+      : sql.startsWith("SELECT id, name, description, language, status, revision, created_at, updated_at FROM qx_projects WHERE owner_id") ? p[0]
+      : sql.startsWith("SELECT p.id, p.name") ? p[1]
+      : (sql.includes("owner_id = $2") || sql.includes("owner_id = $2")) ? p[1]
+      : sql.startsWith("INSERT INTO qx_project_revisions") ? p[1]
+      : sql.startsWith("INSERT INTO qx_project_files") ? p[1]
+      : null;
+    if (ownerParam !== null && ownerParam !== ownerContext) throw new Error("RLS owner context mismatch");
     const row = (project) => project ? structuredClone(project) : null;
     if (sql.startsWith("INSERT INTO qx_projects")) {
       const project = {
