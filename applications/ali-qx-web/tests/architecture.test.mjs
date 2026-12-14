@@ -44,7 +44,7 @@ test("unimplemented services are not represented as connected", async () => {
 test("workspace connects to the same-origin QX build API and renders returned data as text", async () => {
   const js = await read("src/app.js");
   assert.match(js, /fetch\("\/api\/qx\/build"/);
-  assert.match(js, /diagnostic\.message \|\| "تفاصيل التشخيص غير متاحة"/);
+  assert.match(js, /diagnostic\.message \|\| tr\("تفاصيل التشخيص غير متاحة"\)/);
   assert.match(js, /anchor\.download = filename/);
   assert.doesNotMatch(js, /innerHTML\s*=/);
 });
