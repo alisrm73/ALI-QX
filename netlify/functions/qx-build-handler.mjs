@@ -1,4 +1,14 @@
-import { buildWebProject, QXWebBuildError } from "@ali-qx/core/src/web-backend.js";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+let qxWebBackendPromise;
+function loadQxWebBackend() {
+  qxWebBackendPromise ||= import(pathToFileURL(resolve(
+    process.cwd(),
+    "engine/qx-core/src/web-backend.js"
+  )).href);
+  return qxWebBackendPromise;
+}
 
 const MAX_JSON_BYTES = 1024 * 1024;
 const MAX_SOURCE_CHARS = 100_000;
@@ -179,6 +189,7 @@ export function createQxBuildHandler({ getUser, getIdentityConfig, verifyRequest
     }
 
     try {
+      const { buildWebProject, QXWebBuildError } = await loadQxWebBackend();
       const result = buildWebProject(input.source, {
         ...(input.title === undefined ? {} : { title: input.title }),
         ...(input.uiLock === undefined ? {} : { uiLock: input.uiLock }),
