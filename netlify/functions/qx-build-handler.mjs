@@ -1,12 +1,8 @@
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+const QX_WEB_BACKEND_URL = new URL("../../engine/qx-core/src/web-backend.js", import.meta.url);
 
 let qxWebBackendPromise;
 function loadQxWebBackend() {
-  qxWebBackendPromise ||= import(pathToFileURL(resolve(
-    process.cwd(),
-    "engine/qx-core/src/web-backend.js"
-  )).href);
+  qxWebBackendPromise ||= import(QX_WEB_BACKEND_URL.href);
   return qxWebBackendPromise;
 }
 
