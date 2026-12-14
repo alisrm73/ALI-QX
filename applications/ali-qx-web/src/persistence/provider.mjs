@@ -13,7 +13,8 @@
  * getFiles(ownerId, projectId)
  * getRevisions(ownerId, projectId)
  * restoreRevision(ownerId, projectId, { revision, expectedRevision })
- * deleteProject(ownerId, projectId, { expectedRevision })\n * exportProject(ownerId, projectId) // portable current project snapshot and revision metadata
+ * deleteProject(ownerId, projectId, { expectedRevision })
+ * exportProject(ownerId, projectId) // portable current project snapshot and revision metadata
  *
  * Multi-file replacement, revision increment, and snapshot insertion must be
  * committed in one database transaction. Every query must be owner-scoped.
