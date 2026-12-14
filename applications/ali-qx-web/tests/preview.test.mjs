@@ -9,7 +9,7 @@ const html = [
   '<link rel="stylesheet" href="./styles.css">',
   '<script defer src="./app.js"></script>',
   "</head><body><main id=\"qx-output\"></main></body></html>"
-].join("\\n");
+].join("\n");
 
 test("embeds generated CSS and JavaScript without external asset URLs", () => {
   const document = createSandboxedPreviewDocument(html, "body { color: red; }", "document.body.textContent = 'ready';");
@@ -18,7 +18,7 @@ test("embeds generated CSS and JavaScript without external asset URLs", () => {
   assert.ok(document.includes("</style>"));
   assert.ok(document.includes("document.body.textContent = 'ready';"));
   assert.ok(document.includes("</script>"));
-  assert.doesNotMatch(document, /href="\\.\\/styles\\.css"|src="\\.\\/app\\.js"/);
+  assert.doesNotMatch(document, /href="\.\/styles\.css"|src="\.\/app\.js"/);
 });
 
 test("preview CSP denies network, forms, nested frames, and external resources", () => {
@@ -31,13 +31,13 @@ test("preview CSP denies network, forms, nested frames, and external resources",
 
 test("closing raw-text tags in assets cannot escape their inline element", () => {
   const document = createSandboxedPreviewDocument(html, "x{content:'</style><script>'}", "const value = '</script><img src=x>';");
-  assert.ok(document.includes("<\\\\/style"));
-  assert.ok(document.includes("<\\\\/script"));
+  assert.ok(document.includes("<\\/style"));
+  assert.ok(document.includes("<\\/script"));
 });
 
 test("the parent iframe enables scripts only and does not grant origin or navigation privileges", async () => {
   const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
-  assert.match(app, /setAttribute\\("sandbox", "allow-scripts"\\)/);
+  assert.match(app, /setAttribute\("sandbox", "allow-scripts"\)/);
   assert.doesNotMatch(app, /allow-same-origin|allow-top-navigation|allow-popups/);
 });
 
