@@ -148,7 +148,7 @@ export function createNeonPersistenceProvider({ pool }) {
           [projectId, ownerId]
         );
         const files = await snapshotFiles(client, ownerId, projectId);
-        await insertRevision(client, ownerId, projectId, updated.rows[0].revision, files);
+        await insertRevision(client, ownerId, updated.rows[0], updated.rows[0].revision, files);
         return { project: projectRow(updated.rows[0]), files };
       });
     },
