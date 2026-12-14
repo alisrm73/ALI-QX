@@ -45,18 +45,33 @@ CREATE TABLE IF NOT EXISTS qx_project_revisions (
 );
 CREATE INDEX IF NOT EXISTS qx_project_revisions_owner_project_idx
   ON qx_project_revisions (owner_id, project_id, revision DESC);
--- Dedicated application policy role. Provision a separate LOGIN role and grant it
--- membership in qx_app; never use the schema/table owner as DATABASE_URL credentials.
+
+-- Create the non-login policy role when absent. If it already exists, verify it is safe.
+-- Do not try to ALTER SUPERUSER/BYPASSRLS attributes: Neon restricts those changes.
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qx_app') THEN
-    CREATE ROLE qx_app NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
+    CREATE ROLE qx_app NOLOGIN NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT NOBYPASSRLS;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM pg_roles
+    WHERE rolname = 'qx_app'
+      AND (rolsuper OR rolbypassrls OR rolcanlogin)
+  ) THEN
+    RAISE EXCEPTION 'qx_app must be NOLOGIN, NOSUPERUSER, and NOBYPASSRLS';
+  END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM pg_auth_members m
+    JOIN pg_roles granted_role ON granted_role.oid = m.roleid
+    JOIN pg_roles member_role ON member_role.oid = m.member
+    WHERE granted_role.rolname = 'neon_superuser'
+      AND member_role.rolname = 'qx_app'
+  ) THEN
+    RAISE EXCEPTION 'qx_app must not inherit neon_superuser membership';
   END IF;
 END
 $$;
-ALTER ROLE qx_app NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
--- Neon Console/API-created roles may inherit neon_superuser; remove that membership.
-REVOKE neon_superuser FROM qx_app;
 GRANT USAGE ON SCHEMA public TO qx_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON qx_projects, qx_project_files, qx_project_revisions TO qx_app;
 
