@@ -1,7 +1,7 @@
 
 const translations = {
   "لوحة التحكم":"Dashboard","المشاريع":"Projects","المحرر":"Editor","نواة QX":"QX Core","مركز البناء":"Build Center","الأدوات":"Tools","المكتبة":"Library","التكاملات":"Integrations","الأمان والصلاحيات":"Security & Permissions","الإعدادات":"Settings","أدوات التطوير":"Development tools","النظام":"System",
-  "الوضع الحالي":"Current status","المشاريع الأخيرة":"Recent projects","حالة المنظومة":"System status","مساحة العمل الشخصية":"Personal workspace","بيئة محلية":"Local environment","مساحة العمل":"Workspace","واجهة أولية · الخدمات غير موصولة":"Initial interface · services not connected","فتح القائمة":"Open menu","بيئة تطوير":"Development environment","حساب المالك":"Owner account",
+  "ALI-QX الرئيسية":"ALI-QX home","التنقل الرئيسي":"Main navigation","الإشعارات":"Notifications","الوضع الحالي":"Current status","المشاريع الأخيرة":"Recent projects","حالة المنظومة":"System status","مساحة العمل الشخصية":"Personal workspace","بيئة محلية":"Local environment","مساحة العمل":"Workspace","واجهة أولية · الخدمات غير موصولة":"Initial interface · services not connected","فتح القائمة":"Open menu","بيئة تطوير":"Development environment","حساب المالك":"Owner account",
   "نظرة عامة على بيئة تطوير ALI-QX وحالة مكوناتها.":"Overview of the ALI-QX development environment and its components.","فتح المحرر":"Open editor","＋ مشروع جديد":"＋ New project","نسخة تأسيسية قيد التطوير":"Foundational version in development",
   "هذه واجهة التطبيق الفعلية الأولية. لم يتم بعد ربطها بمحرك QX أو خدمات الحساب والتخزين والبناء؛ لذلك لن تعرض أي خدمة غير متصلة على أنها تعمل.":"This is the initial application interface. QX Core, account, storage, and build services are not connected yet; disconnected services will not be shown as operational.",
   "بانتظار ربط مخزن المشاريع":"Waiting for project storage integration","حالة محرك QX":"QX Core status","غير متصل":"Disconnected","لم يتم تحميل Runtime":"Runtime not loaded","آخر عملية بناء":"Last build","لا توجد عمليات مسجلة بعد":"No operations recorded yet","0 متصل":"0 connected","تحتاج إلى موفّرات موثوقة":"Trusted providers required",
@@ -21,6 +21,14 @@ function applyLanguage(language) {
   document.documentElement.dir = selected === "ar" ? "rtl" : "ltr";
   document.querySelectorAll("[data-i18n]").forEach((node) => {
     node.textContent = selected === "en" ? (translations[node.dataset.i18n] || node.dataset.i18n) : node.dataset.i18n;
+  });
+  document.querySelectorAll("[data-i18n-aria-label]").forEach((node) => {
+    const key = node.dataset.i18nAriaLabel;
+    node.setAttribute("aria-label", selected === "en" ? (translations[key] || key) : key);
+  });
+  document.querySelectorAll("[data-i18n-title]").forEach((node) => {
+    const key = node.dataset.i18nTitle;
+    node.setAttribute("title", selected === "en" ? (translations[key] || key) : key);
   });
   document.title = selected === "en" ? "ALI-QX | Workspace" : "ALI-QX | مساحة العمل";
   const description = document.querySelector('meta[name="description"]');
@@ -79,7 +87,7 @@ function renderWorkspace() {
   editor.id = "qxSource";
   editor.dir = "ltr";
   editor.spellcheck = false;
-  editor.setAttribute("aria-label", "QX source editor");
+  editor.setAttribute("aria-label", currentLanguage() === "en" ? "QX source editor" : "محرر مصدر QX");
   editor.value = 'DATA.CREATE(total, 4 + 5)';
 
   const actions = makeNode("div", "editor-actions");
