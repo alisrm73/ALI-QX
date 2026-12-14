@@ -17,6 +17,10 @@ const copy = {
     loginSuccess:"تم تسجيل الدخول.", signupSent:"تم إرسال طلب إنشاء الحساب. تحقق من بريدك لتأكيده قبل تسجيل الدخول.",
     recoverySent:"إذا كان البريد مسجلاً، ستصلك رسالة استعادة.",
     emailPending:"تم طلب تغيير البريد. أكّد العنوان الجديد من الرسالة.",
+    emailChanged:"تم تأكيد تغيير البريد الإلكتروني بنجاح.",
+    emailAndPasswordPending:"تم تحديث كلمة المرور وطلب تغيير البريد. أكّد البريد الجديد من الرسالة.",
+    passwordSavedEmailFailed:"تم تحديث كلمة المرور، لكن تعذّر تغيير البريد. يمكنك إعادة المحاولة.",
+    refreshFailed:"تم تنفيذ طلب التحديث، لكن تعذّر تحديث حالة الحساب. أعد فتح النافذة للتحقق.",
     saved:"تم تحديث بيانات الحساب.", passwordSaved:"تم تحديث كلمة المرور.",
     failed:"تعذّر إكمال العملية. تحقق من البيانات وحالة خدمة الحساب ثم حاول مجدداً.",
     recoveryPrompt:"أدخل كلمة مرور جديدة لإكمال استعادة الحساب."
@@ -34,6 +38,10 @@ const copy = {
     loginSuccess:"You are signed in.", signupSent:"Signup request sent. Check your email to confirm the account before signing in.",
     recoverySent:"If the email is registered, a recovery message will be sent.",
     emailPending:"Email change requested. Confirm the new address from the email message.",
+    emailChanged:"Email address changed successfully.",
+    emailAndPasswordPending:"Password updated and email change requested. Confirm the new address from your email.",
+    passwordSavedEmailFailed:"Password was updated, but the email change failed. You can retry it.",
+    refreshFailed:"The update request was processed, but the account state could not be refreshed. Reopen the dialog to verify.",
     saved:"Account details updated.", passwordSaved:"Password updated.",
     failed:"The operation could not be completed. Check the details and account service, then try again.",
     recoveryPrompt:"Enter a new password to finish recovering your account."
@@ -82,6 +90,14 @@ export function initializeAccountUI(profileButton) {
     const label = profileButton.querySelector("[data-i18n]");
     if (label) label.textContent = user?.email || (lang() === "en" ? "My account" : "حسابي");
     profileButton.setAttribute("aria-label", user?.email || tr("account"));
+  };
+  const refreshUser = async () => {
+    try {
+      setUser(await getUser());
+      return true;
+    } catch {
+      return false;
+    }
   };
   const field = (labelText, type, name, options = {}) => {
     const wrap = el("label", "account-field");
@@ -133,19 +149,37 @@ export function initializeAccountUI(profileButton) {
         if (newPassword && !validPassword(newPassword)) return setStatus(tr("rule"), "error");
         const submit = form.querySelector('button[type="submit"]');
         submit.disabled = true;
+        let passwordUpdated = false;
         try {
-          if (newPassword) await updateUser({ password:newPassword });
-          if (newEmail && newEmail !== user?.email) {
+          if (newPassword) {
+            await updateUser({ password:newPassword });
+            passwordUpdated = true;
+          }
+          const changingEmail = Boolean(newEmail && newEmail !== user?.email);
+          if (changingEmail) {
             await updateUser({ email:newEmail });
-            setStatus(tr("emailPending"), "success");
-          } else {
-            setStatus(newPassword ? tr("passwordSaved") : tr("saved"), "success");
           }
           password.input.value = "";
           email.input.value = "";
-          setUser(await getUser());
-        } catch { setStatus(tr("failed"), "error"); }
-        finally { submit.disabled = false; }
+          const refreshed = await refreshUser();
+          if (!refreshed) {
+            setStatus(tr("refreshFailed"), "error");
+            return;
+          }
+
+          if (changingEmail && passwordUpdated) {
+            setStatus(tr("emailAndPasswordPending"), "success");
+          } else if (changingEmail) {
+            setStatus(tr("emailPending"), "success");
+          } else {
+            setStatus(passwordUpdated ? tr("passwordSaved") : tr("saved"), "success");
+          }
+        } catch {
+          setStatus(
+            passwordUpdated ? tr("passwordSavedEmailFailed") : tr("failed"),
+            "error"
+          );
+        } finally { submit.disabled = false; }
       });
       content.append(form);
       return;
@@ -164,7 +198,12 @@ export function initializeAccountUI(profileButton) {
         submit.disabled = true;
         try {
           await updateUser({ password:password.input.value });
-          setUser(await getUser());
+          const refreshed = await refreshUser();
+          if (!refreshed) {
+            setStatus(tr("refreshFailed"), "error");
+            submit.disabled = false;
+            return;
+          }
           setStatus(tr("passwordSaved"), "success");
           window.setTimeout(() => dialog.close(), 800);
         } catch { setStatus(tr("failed"), "error"); submit.disabled = false; }
@@ -201,8 +240,8 @@ export function initializeAccountUI(profileButton) {
           const submit = form.querySelector('button[type="submit"]');
           submit.disabled = true;
           try {
-            const created = await signup(email.input.value.trim(), password.input.value);
-            if (created) setUser(created);
+            await signup(email.input.value.trim(), password.input.value);
+            setUser(null);
             setStatus(tr("signupSent"), "success");
           } catch { setStatus(tr("failed"), "error"); }
           finally { submit.disabled = false; }
@@ -241,9 +280,17 @@ export function initializeAccountUI(profileButton) {
   profileButton.addEventListener("click", async () => {
     enabled = Boolean(getIdentityConfig());
     if (enabled) {
-      setUser(await getUser());
-      render(user ? "account" : "login");
-    } else render("login");
+      try {
+        setUser(await getUser());
+        render(user ? "account" : "login");
+      } catch {
+        setUser(null);
+        render("login");
+        setStatus(tr("failed"), "error");
+      }
+    } else {
+      render("login");
+    }
     dialog.showModal();
   });
 
@@ -254,7 +301,14 @@ export function initializeAccountUI(profileButton) {
       if (result?.type === "recovery") {
         render("reset");
         dialog.showModal();
-      } else if (result?.user) setUser(result.user);
+      } else if (result?.type === "email_change" && result.user) {
+        setUser(result.user);
+        render("account");
+        dialog.showModal();
+        setStatus(tr("emailChanged"), "success");
+      } else if (result?.user) {
+        setUser(result.user);
+      }
     }).catch(() => {
       if (window.location.hash.includes("token")) {
         render("login");

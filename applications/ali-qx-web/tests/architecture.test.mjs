@@ -60,3 +60,38 @@ test("web application has no remote runtime scripts or Cloudflare integration", 
   assert.doesNotMatch(html, /<script[^>]+src="https?:/i);
   assert.doesNotMatch(css, /@import\s+url\(["']https?:/i);
 });
+
+
+test("account signup does not treat an unconfirmed registration as an authenticated session", async () => {
+  const auth = await read("src/auth.js");
+  assert.match(auth, /await signup\(email\.input\.value\.trim\(\), password\.input\.value\);/);
+  assert.match(auth, /setUser\(null\);\s*setStatus\(tr\("signupSent"\)/);
+  assert.doesNotMatch(auth, /if \(created\) setUser\(created\)/);
+});
+
+test("account callback explicitly handles confirmed email changes", async () => {
+  const auth = await read("src/auth.js");
+  assert.match(auth, /result\?\.type === "email_change" && result\.user/);
+  assert.match(auth, /setStatus\(tr\("emailChanged"\), "success"\)/);
+});
+
+test("account dialog handles identity lookup failures without an unhandled rejection", async () => {
+  const auth = await read("src/auth.js");
+  assert.match(auth, /try \{\s*setUser\(await getUser\(\)\);\s*render\(user \? "account" : "login"\);\s*\} catch \{/);
+  assert.match(auth, /setUser\(null\);\s*render\("login"\);\s*setStatus\(tr\("failed"\), "error"\);/);
+});
+
+test("account updates report a successful password change if the subsequent email change fails", async () => {
+  const auth = await read("src/auth.js");
+  assert.match(auth, /let passwordUpdated = false/);
+  assert.match(auth, /passwordUpdated \? tr\("passwordSavedEmailFailed"\) : tr\("failed"\)/);
+  assert.match(auth, /emailAndPasswordPending/);
+});
+
+
+test("account refresh reports lookup failures and callers handle them explicitly", async () => {
+  const auth = await read("src/auth.js");
+  assert.match(auth, /const refreshUser = async \(\) => \{\s*try \{\s*setUser\(await getUser\(\)\);\s*return true;\s*\} catch \{\s*return false;\s*\}\s*\};/);
+  assert.equal((auth.match(/const refreshed = await refreshUser\(\);/g) || []).length, 2);
+  assert.match(auth, /if \(!refreshed\) \{\s*setStatus\(tr\("refreshFailed"\), "error"\);/);
+});
