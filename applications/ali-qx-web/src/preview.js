@@ -5,15 +5,15 @@ export function createSandboxedPreviewDocument(html, css, js) {
     throw new TypeError("Preview assets must be strings");
   }
 
-  const stylesheet = /<link\\s+rel="stylesheet"\\s+href="\\.\\/styles\\.css"\\s*>/i;
-  const script = /<script\\s+defer\\s+src="\\.\\/app\\.js"\\s*>\\s*<\\/script>/i;
-  const policy = /<meta\\s+http-equiv="Content-Security-Policy"[^>]*>/i;
+  const stylesheet = /<link\s+rel="stylesheet"\s+href="\.\/styles\.css"\s*>/i;
+  const script = /<script\s+defer\s+src="\.\/app\.js"\s*>\s*<\/script>/i;
+  const policy = /<meta\s+http-equiv="Content-Security-Policy"[^>]*>/i;
   if (!stylesheet.test(html) || !script.test(html) || !policy.test(html)) {
     throw new TypeError("QX build output does not match the supported preview template");
   }
 
   return html
     .replace(policy, '<meta http-equiv="Content-Security-Policy" content="' + PREVIEW_CSP + '">')
-    .replace(stylesheet, '<style>\\n' + css.replace(/<\\/style/gi, '<\\\\/style') + '\\n</style>')
-    .replace(script, '<script>\\n' + js.replace(/<\\/script/gi, '<\\\\/script') + '\\n</script>');
+    .replace(stylesheet, '<style>\n' + css.replace(/<\/style/gi, '<\\/style') + '\n</style>')
+    .replace(script, '<script>\n' + js.replace(/<\/script/gi, '<\\/script') + '\n</script>');
 }
