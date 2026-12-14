@@ -60,10 +60,19 @@ export function createNeonPersistenceProvider({ pool }) {
     return result.rows.map((row) => ({ path: row.path, content: row.content }));
   }
 
-  async function insertRevision(client, ownerId, projectId, revision, files) {
+  async function insertRevision(client, ownerId, project, revision, files) {
+    const snapshot = {
+      project: {
+        name: project.name,
+        description: project.description,
+        language: project.language,
+        status: project.status
+      },
+      files
+    };
     await client.query(
       "INSERT INTO qx_project_revisions (project_id, owner_id, revision, snapshot) VALUES ($1, $2, $3, $4::jsonb)",
-      [projectId, ownerId, revision, JSON.stringify({ files })]
+      [project.id, ownerId, revision, JSON.stringify(snapshot)]
     );
   }
 
@@ -75,7 +84,7 @@ export function createNeonPersistenceProvider({ pool }) {
           "INSERT INTO qx_projects (id, owner_id, name, description, language) VALUES ($1, $2, $3, $4, $5) RETURNING id, name, description, language, status, revision, created_at, updated_at",
           [id, ownerId, input.name, input.description, input.language]
         );
-        await insertRevision(client, ownerId, id, 1, []);
+        await insertRevision(client, ownerId, result.rows[0], 1, []);
         return projectRow(result.rows[0]);
       });
     },
@@ -110,7 +119,7 @@ export function createNeonPersistenceProvider({ pool }) {
           [projectId, ownerId, input.name ?? null, input.description ?? null, input.status ?? null]
         );
         const files = await snapshotFiles(client, ownerId, projectId);
-        await insertRevision(client, ownerId, projectId, updated.rows[0].revision, files);
+        await insertRevision(client, ownerId, updated.rows[0], updated.rows[0].revision, files);
         return projectRow(updated.rows[0]);
       });
     },
@@ -178,8 +187,14 @@ export function createNeonPersistenceProvider({ pool }) {
           error.code = "PROJECT_NOT_FOUND";
           throw error;
         }
-        const files = selected.rows[0].snapshot?.files;
-        if (!Array.isArray(files)) {
+        const snapshot = selected.rows[0].snapshot;
+        const files = snapshot?.files;
+        const metadata = snapshot?.project;
+        if (!Array.isArray(files) || !metadata ||
+            typeof metadata.name !== "string" ||
+            typeof metadata.description !== "string" ||
+            typeof metadata.language !== "string" ||
+            !["active", "archived"].includes(metadata.status)) {
           const error = new Error("Invalid stored revision");
           error.code = "INVALID_INPUT";
           throw error;
@@ -195,11 +210,11 @@ export function createNeonPersistenceProvider({ pool }) {
           );
         }
         const updated = await client.query(
-          "UPDATE qx_projects SET revision = revision + 1, updated_at = now() WHERE id = $1 AND owner_id = $2 RETURNING id, name, description, language, status, revision, created_at, updated_at",
-          [projectId, ownerId]
+          "UPDATE qx_projects SET name = $3, description = $4, language = $5, status = $6, revision = revision + 1, updated_at = now() WHERE id = $1 AND owner_id = $2 RETURNING id, name, description, language, status, revision, created_at, updated_at",
+          [projectId, ownerId, metadata.name, metadata.description, metadata.language, metadata.status]
         );
         const currentFiles = await snapshotFiles(client, ownerId, projectId);
-        await insertRevision(client, ownerId, projectId, updated.rows[0].revision, currentFiles);
+        await insertRevision(client, ownerId, updated.rows[0], updated.rows[0].revision, currentFiles);
         return projectRow(updated.rows[0]);
       });
     },
