@@ -107,6 +107,7 @@ function validateFiles(files) {
 
 function providerError(error) {
   if (error?.code === "PROJECT_NOT_FOUND") return response(404, { error: "PROJECT_NOT_FOUND" });
+  if (error?.code === "REVISION_NOT_FOUND") return response(404, { error: "REVISION_NOT_FOUND" });
   if (error?.code === "REVISION_CONFLICT") return response(409, { error: "REVISION_CONFLICT" });
   if (error?.code === "INVALID_INPUT") return response(400, { error: "INVALID_INPUT" });
   return response(503, { error: "PERSISTENCE_UNAVAILABLE" });
