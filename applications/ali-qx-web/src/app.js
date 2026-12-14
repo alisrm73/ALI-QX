@@ -1,3 +1,4 @@
+import { createSandboxedPreviewDocument } from "./preview.js";
 
 const translations = {
   "لوحة التحكم":"Dashboard","المشاريع":"Projects","المحرر":"Editor","نواة QX":"QX Core","مركز البناء":"Build Center","الأدوات":"Tools","المكتبة":"Library","التكاملات":"Integrations","الأمان والصلاحيات":"Security & Permissions","الإعدادات":"Settings","أدوات التطوير":"Development tools","النظام":"System",
@@ -9,7 +10,8 @@ const translations = {
   "حالة الاتصال الفعلية للمكونات":"Live component connection status","مباشر محلياً":"Live locally","لم يتم الربط":"Not connected","تخزين المشاريع":"Project storage","طبقة التخزين غير منفذة":"Storage layer not implemented","قيد التطوير":"In development","مساعد الذكاء الاصطناعي":"AI assistant","لا يوجد مزود مضبوط":"No provider configured","موفّر MCP":"MCP provider","لا توجد جلسة نشطة":"No active session",
   "مسارات التطوير":"Development workflow","المراحل الأساسية في دورة عمل ALI-QX":"Core stages in the ALI-QX workflow","تحليل الفكرة":"Idea analysis","مخطط المشروع":"Project blueprint","الموافقة والبنية":"Approval and structure","التحرير":"Editing","مصدر QX":"QX source","التحقق والبناء":"Validation and build","اختبارات ومخرجات":"Tests and artifacts","التسليم":"Delivery","تصدير موثّق":"Verified export",
   "واجهة تأسيسية · لا يوجد اتصال بخدمات خارجية":"Foundational interface · no external services connected","الإصدار الأولي 0.1.0":"Initial release 0.1.0",
-  "محرر QX":"QX Editor","اكتب مصدر QX ثم اطلب بناء أصول Web عبر محرك QX الحالي.":"Write QX source and build Web assets through the existing QX engine.","QX SOURCE WORKSPACE":"QX SOURCE WORKSPACE","ENGINEERING OVERVIEW":"ENGINEERING OVERVIEW","QX V1":"QX V1","بناء مشروع Web":"Build Web project","الحد الأقصى للمصدر 100,000 محرف":"Maximum source length: 100,000 characters","جارٍ البناء…":"Building…","بانتظار تشغيل عملية البناء.":"Waiting for build to start.","يتم إرسال المصدر إلى QX Core والتحقق منه.":"Sending source to QX Core for validation.","فشل البناء.":"Build failed.","تفاصيل التشخيص غير متاحة":"Diagnostic details unavailable","نجح بناء أصول Web والتحقق من QIR.":"Web assets built and QIR validation passed.","تم توليد 3 ملفات مستقلة. نزّلها إلى مجلد واحد للحفاظ على روابط الملفات.":"Three separate files were generated. Download them into one folder to preserve file references.","تنزيل":"Download","تعذّر الوصول إلى خادم ALI-QX المحلي. شغّل server.mjs ثم أعد المحاولة.":"Cannot reach the local ALI-QX server. Start server.mjs and try again.","QX Core متصل · لا توجد تبعيات خارجية":"QX Core connected · no external dependencies","خادم API غير متصل · شغّل server.mjs":"API server disconnected · start server.mjs",
+  "محرر QX":"QX Editor","اكتب مصدر QX ثم اطلب بناء أصول Web عبر محرك QX الحالي.":"Write QX source and build Web assets through the existing QX engine.","QX SOURCE WORKSPACE":"QX SOURCE WORKSPACE","ENGINEERING OVERVIEW":"ENGINEERING OVERVIEW","QX V1":"QX V1","بناء مشروع Web":"Build Web project","الحد الأقصى للمصدر 100,000 محرف":"Maximum source length: 100,000 characters","جارٍ البناء…":"Building…","بانتظار تشغيل عملية البناء.":"Waiting for build to start.","يتم إرسال المصدر إلى QX Core والتحقق منه.":"Sending source to QX Core for validation.","فشل البناء.":"Build failed.","تفاصيل التشخيص غير متاحة":"Diagnostic details unavailable","نجح بناء أصول Web والتحقق من QIR.":"Web assets built and QIR validation passed.",
+  "معاينة المشروع":"Project preview","معاينة مشروع QX الناتج":"Preview of generated QX project","المعاينة داخل إطار معزول؛ موارد الشبكة الخارجية وطلبات الاتصال محظورة.":"The preview runs in an isolated frame; external network resources and connection requests are blocked.","تعذر إنشاء المعاينة الآمنة.":"Unable to create the secure preview.","تم توليد 3 ملفات مستقلة. نزّلها إلى مجلد واحد للحفاظ على روابط الملفات.":"Three separate files were generated. Download them into one folder to preserve file references.","تنزيل":"Download","تعذّر الوصول إلى خادم ALI-QX المحلي. شغّل server.mjs ثم أعد المحاولة.":"Cannot reach the local ALI-QX server. Start server.mjs and try again.","QX Core متصل · لا توجد تبعيات خارجية":"QX Core connected · no external dependencies","خادم API غير متصل · شغّل server.mjs":"API server disconnected · start server.mjs",
   "هذه الوحدة ضمن خريطة المنتج المعتمدة، ولم يتم ربط وظائفها بعد. لن نعرض عناصر شكلية على أنها وظائف مكتملة.":"This module is part of the approved product map, but its functions are not connected yet. Placeholder elements will not be presented as completed features.","قيد التنفيذ — غير متصلة":"In progress — not connected",
   "إنشاء المشروع سيتاح بعد تنفيذ نموذج المشروع والتخزين.":"Project creation will be available after the project model and storage are implemented.","إدارة الحساب غير مفعّلة بعد؛ لم يتم إنشاء نظام تسجيل دخول وهمي.":"Account management is not enabled; no fake sign-in flow has been created."
 };
@@ -118,8 +120,25 @@ function renderWorkspace() {
   artifacts.id = "qxBuildArtifacts";
   resultPanel.append(resultHeading, status, diagnostics, artifacts);
 
+  const previewPanel = makeNode("section", "panel preview-panel");
+  previewPanel.id = "qxPreviewPanel";
+  previewPanel.hidden = true;
+  const previewHeading = makeNode("div", "panel-heading");
+  const previewHeadingText = makeNode("div", "");
+  previewHeadingText.append(
+    makeNode("h2", "", tr("معاينة المشروع")),
+    makeNode("p", "preview-note", tr("المعاينة معزولة ولا يمكنها الوصول إلى الشبكة أو المنصة."))
+  );
+  previewHeading.append(previewHeadingText, makeNode("span", "live-label", tr("معاينة المشروع")));
+  const previewFrame = makeNode("iframe", "qx-preview-frame");
+  previewFrame.id = "qxPreviewFrame";
+  previewFrame.setAttribute("sandbox", "allow-scripts");
+  previewFrame.setAttribute("title", tr("معاينة مشروع QX الناتج"));
+  previewFrame.setAttribute("referrerpolicy", "no-referrer");
+  previewPanel.append(previewHeading, previewFrame);
+
   workspace.append(editorPanel, resultPanel);
-  pageContent.append(heading, workspace);
+  pageContent.append(heading, workspace, previewPanel);
 
   buildButton.addEventListener("click", async () => {
     buildButton.disabled = true;
@@ -128,6 +147,8 @@ function renderWorkspace() {
     status.textContent = tr("يتم إرسال المصدر إلى QX Core والتحقق منه.");
     diagnostics.replaceChildren();
     artifacts.replaceChildren();
+    previewPanel.hidden = true;
+    previewFrame.removeAttribute("srcdoc");
 
     try {
       const response = await fetch("/api/qx/build", {
@@ -137,6 +158,8 @@ function renderWorkspace() {
       });
       const result = await response.json();
       if (!response.ok) {
+        previewPanel.hidden = true;
+        previewFrame.removeAttribute("srcdoc");
         status.className = "build-status error";
         status.textContent = result.message || result.error || tr("فشل البناء.");
         if (Array.isArray(result.diagnostics)) {
@@ -154,6 +177,15 @@ function renderWorkspace() {
 
       status.className = "build-status success";
       status.textContent = tr("نجح بناء أصول Web والتحقق من QIR.");
+      try {
+        previewFrame.srcdoc = createSandboxedPreviewDocument(result.files?.["index.html"], result.files?.["styles.css"], result.files?.["app.js"]);
+        previewPanel.hidden = false;
+      } catch {
+        previewFrame.removeAttribute("srcdoc");
+        status.className = "build-status error";
+        status.textContent = tr("تعذر إنشاء المعاينة الآمنة.");
+        return;
+      }
       artifacts.append(makeNode("p", "artifact-summary", tr("تم توليد 3 ملفات مستقلة. نزّلها إلى مجلد واحد للحفاظ على روابط الملفات.")));
       for (const [filename, content] of Object.entries(result.files || {})) {
         const row = makeNode("div", "artifact-row");
@@ -173,6 +205,8 @@ function renderWorkspace() {
         artifacts.append(row);
       }
     } catch {
+      previewPanel.hidden = true;
+      previewFrame.removeAttribute("srcdoc");
       status.className = "build-status error";
       status.textContent = tr("تعذّر الوصول إلى خادم ALI-QX المحلي. شغّل server.mjs ثم أعد المحاولة.");
     } finally {

@@ -23,3 +23,7 @@ html[dir="ltr"] .app-footer{direction:ltr}
 .language-toggle{min-width:72px;padding:7px 11px;font-size:10px}
 
 @media(max-width:700px){html[dir="ltr"] .sidebar{left:0;right:auto;transform:translateX(-105%);box-shadow:12px 0 35px #20365612}html[dir="ltr"] .sidebar.open{transform:translateX(0)}}
+
+/* Isolated QX project preview. */
+.preview-panel[hidden]{display:none}.preview-panel{margin-top:15px}.qx-preview-frame{display:block;width:100%;min-height:520px;border:1px solid var(--line);border-radius:10px;background:#fff}.preview-note{font-size:9px;color:var(--muted);line-height:1.7}
+@media(max-width:700px){.qx-preview-frame{min-height:460px}}
