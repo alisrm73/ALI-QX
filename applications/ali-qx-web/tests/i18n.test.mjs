@@ -20,7 +20,7 @@ test("every localized HTML key has an English translation", async () => {
   const [html, js] = await Promise.all([read("index.html"), read("src/app.js")]);
   const dictionary = js.match(/const translations = \{([\s\S]*?)\n\};/)?.[1];
   assert.ok(dictionary, "translation dictionary must exist");
-  const keys = [...new Set([...html.matchAll(/data-i18n="([^"]+)"/g)].map((match) => match[1]))];
+  const keys = [...new Set([...html.matchAll(/data-i18n(?:-aria-label|-title)?="([^"]+)"/g)].map((match) => match[1]))];
   for (const key of keys) {
     assert.ok(dictionary.includes(JSON.stringify(key) + ":"), `missing English translation: ${key}`);
   }
