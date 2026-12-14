@@ -1,4 +1,4 @@
-import { buildWebProject, QXWebBuildError } from "../../engine/qx-core/src/web-backend.js";
+import { buildWebProject, QXWebBuildError } from "@ali-qx/core/src/web-backend.js";
 
 const MAX_JSON_BYTES = 1024 * 1024;
 const MAX_SOURCE_CHARS = 100_000;
