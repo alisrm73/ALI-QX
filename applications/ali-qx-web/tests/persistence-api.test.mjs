@@ -131,3 +131,13 @@ test("provider failures do not leak database error details", async () => {
   assert.equal(result.status, 503);
   assert.deepEqual(await result.json(), { error: "PERSISTENCE_UNAVAILABLE" });
 });
+
+test("project export is owner-scoped and available only through the authenticated provider", async () => {
+  const exported = { format: "ALI_QX_PROJECT_EXPORT_V1", project: { id: projectId }, files: [], revisions: [] };
+  const { provider, calls } = makeProvider({ exportProject: async (...args) => { calls.push({ method:"exportProject", args }); return exported; } });
+  const handler = makeHandler({ user: await owner(), provider });
+  const result = await handler(request("/api/projects/" + projectId + "/export"));
+  assert.equal(result.status, 200);
+  assert.deepEqual((await result.json()).export, exported);
+  assert.deepEqual(calls[0].args, ["trusted-owner-id", projectId]);
+});
