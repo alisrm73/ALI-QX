@@ -1,4 +1,4 @@
-import { getIdentityConfig, getUser, verifyRequestOrigin } from "@netlify/identity";
+import { getIdentityConfig, getUser, verifyRequestOrigin } from "./netlify-auth-provider.mjs";
 import { createQxBuildHandler } from "./qx-build-handler.mjs";
 
 export default createQxBuildHandler({ getIdentityConfig, getUser, verifyRequestOrigin });

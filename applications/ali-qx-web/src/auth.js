@@ -1,7 +1,7 @@
 import {
   getIdentityConfig, getUser, handleAuthCallback, login, logout,
   onAuthChange, requestPasswordRecovery, signup, updateUser
-} from "@netlify/identity";
+} from "./auth-provider.js";
 
 const copy = {
   ar: {
@@ -61,6 +61,7 @@ export function initializeAccountUI(profileButton) {
   if (!profileButton) return;
   let user = null;
   let enabled = Boolean(getIdentityConfig());
+  const isLoginPage = () => window.location.pathname === "/login.html";
 
   const dialog = el("dialog", "account-dialog");
   const shell = el("div", "account-dialog-shell");
@@ -137,8 +138,15 @@ export function initializeAccountUI(profileButton) {
       const signout = button(tr("signout"), "button button-secondary", "button");
       signout.addEventListener("click", async () => {
         signout.disabled = true;
-        try { await logout(); setUser(null); dialog.close(); }
-        catch { setStatus(tr("failed"), "error"); signout.disabled = false; }
+        try {
+          await logout();
+          setUser(null);
+          if (!isLoginPage()) window.location.replace("/login.html");
+          else dialog.close();
+        } catch {
+          setStatus(tr("failed"), "error");
+          signout.disabled = false;
+        }
       });
       form.append(signout);
       form.addEventListener("submit", async (event) => {
@@ -252,6 +260,10 @@ export function initializeAccountUI(profileButton) {
 
             if (authenticatedUser) {
               setUser(authenticatedUser);
+              if (isLoginPage()) {
+                window.location.replace("/");
+                return;
+              }
               render("account");
               setStatus(tr("loginSuccess"), "success");
             } else {
@@ -268,7 +280,12 @@ export function initializeAccountUI(profileButton) {
           const submit = form.querySelector('button[type="submit"]');
           submit.disabled = true;
           try {
-            setUser(await login(email.input.value.trim(), password.input.value));
+            const authenticatedUser = await login(email.input.value.trim(), password.input.value);
+            setUser(authenticatedUser);
+            if (isLoginPage()) {
+              window.location.replace("/");
+              return;
+            }
             setStatus(tr("loginSuccess"), "success");
             window.setTimeout(() => dialog.close(), 500);
           } catch { setStatus(tr("failed"), "error"); submit.disabled = false; }
@@ -297,6 +314,10 @@ export function initializeAccountUI(profileButton) {
     if (enabled) {
       try {
         setUser(await getUser());
+        if (user && isLoginPage()) {
+          window.location.replace("/");
+          return;
+        }
         render(user ? "account" : "login");
       } catch {
         setUser(null);
@@ -310,8 +331,16 @@ export function initializeAccountUI(profileButton) {
   });
 
   if (enabled) {
-    onAuthChange((event, value) => setUser(event === "logout" ? null : value));
-    getUser().then(setUser).catch(() => setUser(null));
+    onAuthChange((event, value) => {
+      setUser(event === "logout" ? null : value);
+      if (event === "logout" && !isLoginPage()) {
+        window.location.replace("/login.html");
+      }
+    });
+    getUser().then((value) => {
+      setUser(value);
+      if (value && isLoginPage()) window.location.replace("/");
+    }).catch(() => setUser(null));
     handleAuthCallback().then((result) => {
       if (result?.type === "recovery") {
         render("reset");
@@ -323,6 +352,10 @@ export function initializeAccountUI(profileButton) {
         setStatus(tr("emailChanged"), "success");
       } else if (result?.user) {
         setUser(result.user);
+        if (isLoginPage() &&
+            ["confirmation", "oauth", "invite"].includes(result.type)) {
+          window.location.replace("/");
+        }
       }
     }).catch(() => {
       if (window.location.hash.includes("token")) {

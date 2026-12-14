@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createQxBuildHandler } from "../../../netlify/functions/qx-build-handler.mjs";
+import identityHandler from "../../../netlify/functions/identity.mjs";
 
 const base = "https://ali-qx.example";
 const identityConfig = () => ({ url: base + "/.netlify/identity" });
-const owner = async () => ({ id: "test-user", email: "owner@example.test" });
+const owner = async () => ({ id: "test-user", email: "owner@example.test", roles: ["member"] });
 const verifyOrigin = (request) => {
   const origin = request.headers.get("origin");
   if (!origin || new URL(origin).origin !== new URL(request.url).origin) {
@@ -56,6 +57,21 @@ test("build rejects unauthenticated users", async () => {
   const response = await makeHandler()(buildRequest({ source: "DATA.CREATE(total, 1)" }));
   assert.equal(response.status, 401);
   assert.equal((await response.json()).error, "AUTHENTICATION_REQUIRED");
+});
+
+test("build rejects authenticated users without the member role", async () => {
+  const users = [
+    { id: "unprivileged-user", email: "other@example.test" },
+    { id: "unprivileged-user", roles: ["visitor"] }
+  ];
+
+  for (const user of users) {
+    const response = await makeHandler({ user })(
+      buildRequest({ source: "DATA.CREATE(total, 1)" })
+    );
+    assert.equal(response.status, 403);
+    assert.equal((await response.json()).error, "INSUFFICIENT_ROLE");
+  }
 });
 
 test("build fails closed when server-side Identity verification errors", async () => {
@@ -132,4 +148,14 @@ test("API rejects build requests without an Origin header", async () => {
     body: JSON.stringify({ source: "DATA.CREATE(total, 1)" })
   }));
   assert.equal(response.status, 403);
+});
+
+
+test("signup preserves existing metadata without granting member automatically", () => {
+  const user = { id: "new-user", appMetadata: { roles: ["visitor"] } };
+  const result = identityHandler.userSignup({ user });
+
+  assert.deepEqual(result.user, user);
+  assert.deepEqual(result.user.appMetadata.roles, ["visitor"]);
+  assert.equal(result.user.appMetadata.roles.includes("member"), false);
 });

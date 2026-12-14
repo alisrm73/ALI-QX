@@ -157,6 +157,12 @@ export function createQxBuildHandler({ getUser, getIdentityConfig, verifyRequest
       return jsonResponse(401, { error: "AUTHENTICATION_REQUIRED" });
     }
 
+    const roles = Array.isArray(user.roles) ? user.roles : [];
+
+    if (!roles.includes("member")) {
+      return jsonResponse(403, { error: "INSUFFICIENT_ROLE" });
+    }
+
     let input;
     try {
       input = await readJson(request);

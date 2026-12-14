@@ -125,6 +125,6 @@ test("Netlify protects both application entry routes with member role and login 
   for (const block of [rootRole, rootFallback, indexRole, indexFallback]) {
     assert.match(block, /force = true/);
   }
-  assert.match(config, /from = "\/login\.html"/);
+  assert.match(config, /to = "\/login\.html"/);
   assert.equal(blocks.some((block) => /from = "\/login\.html"/.test(block) && /conditions = \{Role/.test(block)), false, "login page must remain publicly reachable");
 });

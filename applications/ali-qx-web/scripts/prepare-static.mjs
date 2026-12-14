@@ -8,9 +8,11 @@ const outputRoot = resolve(appRoot, "dist");
 
 const allowedFiles = [
   ["index.html", resolve(appRoot, "index.html")],
+  ["login.html", resolve(appRoot, "login.html")],
   ["styles.css", resolve(appRoot, "styles.css")]
 ];
 const appEntry = resolve(appRoot, "src/app.js");
+const loginEntry = resolve(appRoot, "src/login.js");
 
 async function assertRegularFile(path, description) {
   const info = await lstat(path);
@@ -32,7 +34,7 @@ async function validateExistingOutput() {
     throw error;
   }
 
-  const allowedRoot = new Set(["index.html", "styles.css", "src"]);
+  const allowedRoot = new Set(["index.html", "login.html", "login.js", "styles.css", "src"]);
   for (const entry of rootEntries) {
     if (!allowedRoot.has(entry.name)) {
       throw new Error(`Unexpected file in publish output; refusing to publish: ${entry.name}`);
@@ -66,6 +68,7 @@ async function validateExistingOutput() {
 
 async function main() {
   await assertRegularFile(appEntry, "application entry point");
+  await assertRegularFile(loginEntry, "login entry point");
   const files = [];
   for (const [relativePath, sourcePath] of allowedFiles) {
     await assertRegularFile(sourcePath, "source file");
@@ -98,7 +101,19 @@ async function main() {
     legalComments: "none"
   });
 
-  process.stdout.write("Prepared static publish output: index.html, styles.css, bundled src/app.js\n");
+  await build({
+    entryPoints: [loginEntry],
+    bundle: true,
+    platform: "browser",
+    format: "esm",
+    target: ["es2022"],
+    outfile: resolve(outputRoot, "login.js"),
+    sourcemap: false,
+    minify: true,
+    legalComments: "none"
+  });
+
+  process.stdout.write("Prepared static publish output: index.html, login.html, login.js, styles.css, bundled src/app.js\\n");
 }
 
 main().catch((error) => {
