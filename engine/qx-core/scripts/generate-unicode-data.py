@@ -112,8 +112,12 @@ def main():
     encoded = base64.b64encode(gzip.compress(bytes(packed), compresslevel=9, mtime=0)).decode()
     module = (
         "// Generated from Unicode Character Database 18.0.0. Do not edit by hand.\n"
-        'import { gunzipSync } from "node:zlib";\nconst encoded = "' + encoded + '";\n'
-        + 'const bytes = gunzipSync(Buffer.from(encoded, "base64"));\nlet offset = 0;\n'
+        'const encoded = "' + encoded + '";\n'
+        + 'const compressedBytes = Uint8Array.from(atob(encoded), character => character.charCodeAt(0));\n'
+        + 'const stream = new Blob([compressedBytes]).stream().pipeThrough(new DecompressionStream("gzip"));\n'
+        + 'const reader = stream.getReader();\nconst chunks = []; let size = 0;\n'
+        + 'while (true) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); size += value.byteLength; }\n'
+        + 'const bytes = new Uint8Array(size); let byteOffset = 0; for (const chunk of chunks) { bytes.set(chunk, byteOffset); byteOffset += chunk.byteLength; }\nlet offset = 0;\n'
         + 'function readVarint() { let value = 0, shift = 0; while (true) { const byte = bytes[offset++]; value += (byte & 0x7F) * (2 ** shift); if ((byte & 0x80) === 0) return value; shift += 7; } }\n'
         + 'function readRanges() { const count = readVarint(), ranges = []; let previousEnd = -1; for (let i = 0; i < count; i++) { const start = previousEnd + 1 + readVarint(); const end = start + readVarint(); ranges.push(start, end); previousEnd = end; } return Object.freeze(ranges); }\n'
         + 'export const UNICODE_VERSION = "18.0.0";\n'

@@ -716,3 +716,54 @@ test("browser runtime executes UI commands and ACTION_CALL on QIR 2.6", () => {
     `Missing browser output: ${JSON.stringify({ markers, leafTexts })}`);
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
 });
+
+
+test("browser runtime rejects registered ACTION handlers without support and performs no UI side effect", () => {
+  const project = buildWebProject(
+    '⧮("UI.DISPLAY", "must-not-render")',
+    { grantedPermissions: ["ui.display"] }
+  );
+
+  const app = project.files["app.js"].replace(
+    '"handler":"UI.SHOW"',
+    '"handler":"TEST.UNSUPPORTED"'
+  );
+  assert.notEqual(app, project.files["app.js"], "test action handler must be replaced");
+
+  const makeNode = () => ({
+    children: [],
+    textContent: "",
+    className: "",
+    listeners: {},
+    append(...items) { this.children.push(...items); },
+    replaceChildren(...items) { this.children = items; },
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+  });
+
+  const nodes = new Map([
+    ["qx-output", makeNode()],
+    ["qx-status", makeNode()],
+    ["qx-run-button", makeNode()],
+    ["qx-inputs", makeNode()]
+  ]);
+
+  const document = {
+    getElementById: id => nodes.get(id),
+    createElement: () => makeNode()
+  };
+
+  vm.runInNewContext(app, { document });
+
+  assert.equal(nodes.get("qx-status").textContent, "Ready to run");
+  nodes.get("qx-run-button").listeners.click();
+
+  assert.equal(nodes.get("qx-status").textContent, "Execution failed");
+  const error = nodes.get("qx-output").children.find(node => node.className === "qx-error");
+  assert.ok(error);
+  assert.match(error.textContent, /QX_VM_ACTION_NOT_SUPPORTED/);
+  assert.equal(
+    nodes.get("qx-output").children.some(node => node.className === "qx-ui-show"),
+    false,
+    "unsupported action must not produce UI output"
+  );
+});

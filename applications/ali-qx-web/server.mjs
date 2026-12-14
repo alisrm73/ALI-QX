@@ -1,0 +1,242 @@
+import { createServer } from "node:http";
+import { readFile, realpath, stat } from "node:fs/promises";
+import { extname, resolve, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { buildWebProject, QXWebBuildError } from "../../engine/qx-core/src/web-backend.js";
+
+const APP_ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)));
+const MAX_JSON_BYTES = 1024 * 1024;
+const MAX_SOURCE_CHARS = 100_000;
+const STATIC_FILES = new Set(["index.html", "styles.css", "src/app.js"]);
+const CONTENT_TYPES = Object.freeze({
+  ".css": "text/css; charset=utf-8",
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".txt": "text/plain; charset=utf-8"
+});
+
+function securityHeaders() {
+  return {
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'"
+  };
+}
+
+function send(response, status, body, headers = {}) {
+  const payload = Buffer.isBuffer(body) ? body : Buffer.from(body);
+  response.writeHead(status, {
+    ...securityHeaders(),
+    "Content-Type": "application/octet-stream",
+    "Content-Length": String(payload.length),
+    ...headers
+  });
+  response.end(payload);
+}
+
+function sendJson(response, status, value) {
+  send(response, status, JSON.stringify(value), {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store"
+  });
+}
+
+async function readJson(request) {
+  const contentType = String(request.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+  if (contentType !== "application/json") {
+    const error = new Error("Content-Type must be application/json");
+    error.status = 415;
+    throw error;
+  }
+
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > MAX_JSON_BYTES) {
+      request.resume();
+      const error = new Error("Request body exceeds the 1 MiB limit");
+      error.status = 413;
+      throw error;
+    }
+    chunks.push(chunk);
+  }
+  try {
+    const value = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      throw new Error("JSON body must be an object");
+    }
+    return value;
+  } catch (error) {
+    if (error.status) throw error;
+    const invalid = new Error("Request body must contain valid JSON object data");
+    invalid.status = 400;
+    throw invalid;
+  }
+}
+
+async function serveStatic(request, response, pathname) {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    sendJson(response, 405, { error: "METHOD_NOT_ALLOWED" });
+    return;
+  }
+
+  let decoded;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    sendJson(response, 400, { error: "INVALID_PATH" });
+    return;
+  }
+
+  const relative = decoded === "/" ? "index.html" : decoded.replace(/^\/+/, "");
+  if (!STATIC_FILES.has(relative)) {
+    sendJson(response, 404, { error: "NOT_FOUND" });
+    return;
+  }
+  const candidate = resolve(APP_ROOT, relative);
+  if (candidate !== APP_ROOT && !candidate.startsWith(APP_ROOT + sep)) {
+    sendJson(response, 404, { error: "NOT_FOUND" });
+    return;
+  }
+
+  try {
+    const actual = await realpath(candidate);
+    if (actual !== APP_ROOT && !actual.startsWith(APP_ROOT + sep)) {
+      sendJson(response, 404, { error: "NOT_FOUND" });
+      return;
+    }
+    const info = await stat(actual);
+    if (!info.isFile()) {
+      sendJson(response, 404, { error: "NOT_FOUND" });
+      return;
+    }
+    const content = await readFile(actual);
+    const headers = {
+      "Content-Type": CONTENT_TYPES[extname(actual)] || "application/octet-stream",
+      "Cache-Control": "no-cache"
+    };
+    if (request.method === "HEAD") {
+      response.writeHead(200, { ...securityHeaders(), ...headers, "Content-Length": String(info.size) });
+      response.end();
+      return;
+    }
+    send(response, 200, content, headers);
+  } catch {
+    sendJson(response, 404, { error: "NOT_FOUND" });
+  }
+}
+
+async function handleApi(request, response, pathname) {
+  if (pathname === "/api/health") {
+    if (request.method !== "GET") {
+      sendJson(response, 405, { error: "METHOD_NOT_ALLOWED" });
+      return;
+    }
+    sendJson(response, 200, {
+      status: "ok",
+      service: "ali-qx-web",
+      qxCore: "available",
+      authentication: "not-configured",
+      persistence: "not-configured"
+    });
+    return;
+  }
+
+  if (pathname === "/api/qx/build") {
+    if (request.method !== "POST") {
+      sendJson(response, 405, { error: "METHOD_NOT_ALLOWED" });
+      return;
+    }
+    let input;
+    try {
+      input = await readJson(request);
+    } catch (error) {
+      sendJson(response, error.status || 400, { error: "INVALID_REQUEST", message: error.message });
+      return;
+    }
+
+    const allowedKeys = new Set(["source", "title", "uiLock", "grantedPermissions"]);
+    if (Object.keys(input).some((key) => !allowedKeys.has(key)) ||
+        typeof input.source !== "string" ||
+        input.source.length === 0 ||
+        input.source.length > MAX_SOURCE_CHARS ||
+        (input.title !== undefined && typeof input.title !== "string") ||
+        (input.grantedPermissions !== undefined && !Array.isArray(input.grantedPermissions))) {
+      sendJson(response, 400, { error: "INVALID_BUILD_INPUT" });
+      return;
+    }
+
+    try {
+      const result = buildWebProject(input.source, {
+        ...(input.title === undefined ? {} : { title: input.title }),
+        ...(input.uiLock === undefined ? {} : { uiLock: input.uiLock }),
+        ...(input.grantedPermissions === undefined ? {} : { grantedPermissions: input.grantedPermissions })
+      });
+      sendJson(response, 200, {
+        status: "built",
+        format: result.format,
+        files: result.files,
+        metadata: result.metadata
+      });
+    } catch (error) {
+      if (error instanceof QXWebBuildError) {
+        sendJson(response, 422, {
+          error: error.code,
+          message: error.message,
+          diagnostics: error.diagnostics
+        });
+        return;
+      }
+      sendJson(response, 500, { error: "QX_BUILD_INTERNAL_ERROR" });
+    }
+    return;
+  }
+
+  sendJson(response, 404, { error: "NOT_FOUND" });
+}
+
+export function createAppServer() {
+  return createServer(async (request, response) => {
+    const origin = request.headers.origin;
+    if (origin) {
+      const host = request.headers.host;
+      let originHost = "";
+      try { originHost = new URL(origin).host; } catch {}
+      if (!host || originHost !== host) {
+        sendJson(response, 403, { error: "CROSS_ORIGIN_REQUEST_DENIED" });
+        return;
+      }
+    }
+
+    let url;
+    try {
+      url = new URL(request.url || "/", "http://localhost");
+    } catch {
+      sendJson(response, 400, { error: "INVALID_URL" });
+      return;
+    }
+
+    if (url.pathname.startsWith("/api/")) {
+      await handleApi(request, response, url.pathname);
+      return;
+    }
+    await serveStatic(request, response, url.pathname);
+  });
+}
+
+const invokedPath = process.argv[1] ? pathToFileURL(resolve(process.argv[1])).href : "";
+if (invokedPath === import.meta.url) {
+  const host = process.env.HOST || "127.0.0.1";
+  const port = Number(process.env.PORT || 4173);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error("PORT must be an integer between 1 and 65535");
+  }
+  const serverInstance = createAppServer();
+  serverInstance.listen(port, host, () => {
+    process.stdout.write(`ALI-QX Web listening on http://${host}:${port}\n`);
+  });
+}
