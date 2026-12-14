@@ -38,4 +38,4 @@
   force = true
 
 [functions."qx-build"]
-  external_node_modules = ["@ali-qx/core"]
+  included_files = ["engine/qx-core/**"]
