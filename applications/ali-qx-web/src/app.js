@@ -1,3 +1,35 @@
+
+const translations = {
+  "لوحة التحكم":"Dashboard","المشاريع":"Projects","المحرر":"Editor","نواة QX":"QX Core","مركز البناء":"Build Center","الأدوات":"Tools","المكتبة":"Library","التكاملات":"Integrations","الأمان والصلاحيات":"Security & Permissions","الإعدادات":"Settings",
+  "مساحة العمل الشخصية":"Personal workspace","بيئة محلية":"Local environment","مساحة العمل":"Workspace","واجهة أولية · الخدمات غير موصولة":"Initial interface · services not connected","فتح القائمة":"Open menu","بيئة تطوير":"Development environment","حساب المالك":"Owner account",
+  "نظرة عامة على بيئة تطوير ALI-QX وحالة مكوناتها.":"Overview of the ALI-QX development environment and its components.","فتح المحرر":"Open editor","＋ مشروع جديد":"＋ New project","نسخة تأسيسية قيد التطوير":"Foundational version in development",
+  "هذه واجهة التطبيق الفعلية الأولية. لم يتم بعد ربطها بمحرك QX أو خدمات الحساب والتخزين والبناء؛ لذلك لن تعرض أي خدمة غير متصلة على أنها تعمل.":"This is the initial application interface. QX Core, account, storage, and build services are not connected yet; disconnected services will not be shown as operational.",
+  "بانتظار ربط مخزن المشاريع":"Waiting for project storage integration","حالة محرك QX":"QX Core status","غير متصل":"Disconnected","لم يتم تحميل Runtime":"Runtime not loaded","آخر عملية بناء":"Last build","لا توجد عمليات مسجلة بعد":"No operations recorded yet","0 متصل":"0 connected","تحتاج إلى موفّرات موثوقة":"Trusted providers required",
+  "المشاريع المحفوظة في مساحة العمل":"Projects saved in the workspace","عرض الكل ←":"View all →","لا توجد مشاريع معروضة":"No projects to display","سيظهر هنا سجل المشاريع بعد تنفيذ طبقة التخزين وربطها.":"Projects will appear here after the storage layer is implemented and connected.","إنشاء مشروع":"Create project",
+  "حالة الاتصال الفعلية للمكونات":"Live component connection status","مباشر محلياً":"Live locally","لم يتم الربط":"Not connected","تخزين المشاريع":"Project storage","طبقة التخزين غير منفذة":"Storage layer not implemented","قيد التطوير":"In development","مساعد الذكاء الاصطناعي":"AI assistant","لا يوجد مزود مضبوط":"No provider configured","موفّر MCP":"MCP provider","لا توجد جلسة نشطة":"No active session",
+  "مسارات التطوير":"Development workflow","المراحل الأساسية في دورة عمل ALI-QX":"Core stages in the ALI-QX workflow","تحليل الفكرة":"Idea analysis","مخطط المشروع":"Project blueprint","الموافقة والبنية":"Approval and structure","التحرير":"Editing","مصدر QX":"QX source","التحقق والبناء":"Validation and build","اختبارات ومخرجات":"Tests and artifacts","التسليم":"Delivery","تصدير موثّق":"Verified export",
+  "واجهة تأسيسية · لا يوجد اتصال بخدمات خارجية":"Foundational interface · no external services connected","الإصدار الأولي 0.1.0":"Initial release 0.1.0",
+  "محرر QX":"QX Editor","اكتب مصدر QX ثم اطلب بناء أصول Web عبر محرك QX الحالي.":"Write QX source and build Web assets through the existing QX engine.","QX SOURCE WORKSPACE":"QX SOURCE WORKSPACE","QX V1":"QX V1",tr("بناء مشروع Web"):"Build Web project","الحد الأقصى للمصدر 100,000 محرف":"Maximum source length: 100,000 characters",tr("جارٍ البناء…"):"Building…",tr("بانتظار تشغيل عملية البناء."):"Waiting for build to start.",tr("يتم إرسال المصدر إلى QX Core والتحقق منه."):"Sending source to QX Core for validation.",tr("فشل البناء."):"Build failed.",tr("تفاصيل التشخيص غير متاحة"):"Diagnostic details unavailable",tr("نجح بناء أصول Web والتحقق من QIR."):"Web assets built and QIR validation passed.",tr("تم توليد 3 ملفات مستقلة. نزّلها إلى مجلد واحد للحفاظ على روابط الملفات."):"Three separate files were generated. Download them into one folder to preserve file references.",tr("تنزيل"):"Download",tr("تعذّر الوصول إلى خادم ALI-QX المحلي. شغّل server.mjs ثم أعد المحاولة."):"Cannot reach the local ALI-QX server. Start server.mjs and try again.",tr("QX Core متصل · لا توجد تبعيات خارجية"):"QX Core connected · no external dependencies",tr("خادم API غير متصل · شغّل server.mjs"):"API server disconnected · start server.mjs",
+  tr("هذه الوحدة ضمن خريطة المنتج المعتمدة، ولم يتم ربط وظائفها بعد. لن نعرض عناصر شكلية على أنها وظائف مكتملة."):"This module is part of the approved product map, but its functions are not connected yet. Placeholder elements will not be presented as completed features.",tr("قيد التنفيذ — غير متصلة"):"In progress — not connected",
+  tr("إنشاء المشروع سيتاح بعد تنفيذ نموذج المشروع والتخزين."):"Project creation will be available after the project model and storage are implemented.",tr("إدارة الحساب غير مفعّلة بعد؛ لم يتم إنشاء نظام تسجيل دخول وهمي."):"Account management is not enabled; no fake sign-in flow has been created."
+};
+const currentLanguage = () => document.documentElement.lang === "en" ? "en" : "ar";
+const tr = (value) => currentLanguage() === "en" ? (translations[value] || value) : value;
+function applyLanguage(language) {
+  const selected = language === "en" ? "en" : "ar";
+  document.documentElement.lang = selected;
+  document.documentElement.dir = selected === "ar" ? "rtl" : "ltr";
+  document.querySelectorAll("[data-i18n]").forEach((node) => {
+    node.textContent = selected === "en" ? (translations[node.dataset.i18n] || node.dataset.i18n) : node.dataset.i18n;
+  });
+  document.title = selected === "en" ? "ALI-QX | Workspace" : "ALI-QX | مساحة العمل";
+  const description = document.querySelector('meta[name="description"]');
+  if (description) description.content = selected === "en" ? "ALI-QX — Engineering workspace for the QX language" : "ALI-QX — بيئة العمل الهندسية للغة QX";
+  const toggle = document.querySelector("#languageToggle");
+  if (toggle) { toggle.textContent = selected === "en" ? "العربية" : "English"; toggle.setAttribute("aria-label", selected === "en" ? "Switch language to Arabic" : "تغيير اللغة إلى الإنجليزية"); }
+  try { localStorage.setItem("ali-qx-language", selected); } catch {}
+}
+
 const pageNames = {
   dashboard: "لوحة التحكم", projects: "المشاريع", workspace: "المحرر",
   core: "نواة QX", build: "مركز البناء", tools: "الأدوات",
@@ -32,15 +64,15 @@ function renderWorkspace() {
   const heading = makeNode("div", "workspace-heading");
   heading.append(
     makeNode("div", "eyebrow", "QX SOURCE WORKSPACE"),
-    makeNode("h1", "workspace-title", "محرر QX"),
-    makeNode("p", "muted", "اكتب مصدر QX ثم اطلب بناء أصول Web عبر محرك QX الحالي.")
+    makeNode("h1", "workspace-title", tr("محرر QX")),
+    makeNode("p", "muted", tr("اكتب مصدر QX ثم اطلب بناء أصول Web عبر محرك QX الحالي."))
   );
 
   const workspace = makeNode("div", "workspace-layout");
   const editorPanel = makeNode("section", "panel workspace-editor-panel");
   const editorTop = makeNode("div", "editor-toolbar");
   const fileLabel = makeNode("span", "editor-file-label", "main.qx");
-  const languageLabel = makeNode("span", "editor-language-label", "QX V1");
+  const languageLabel = makeNode("span", "editor-language-label", tr("QX V1"));
   editorTop.append(fileLabel, languageLabel);
 
   const editor = makeNode("textarea", "qx-source-editor");
@@ -51,10 +83,10 @@ function renderWorkspace() {
   editor.value = 'DATA.CREATE(total, 4 + 5)';
 
   const actions = makeNode("div", "editor-actions");
-  const buildButton = makeNode("button", "button button-primary", "بناء مشروع Web");
+  const buildButton = makeNode("button", "button button-primary", tr("بناء مشروع Web"));
   buildButton.type = "button";
   buildButton.id = "qxBuildButton";
-  const hint = makeNode("span", "editor-hint", "الحد الأقصى للمصدر 100,000 محرف");
+  const hint = makeNode("span", "editor-hint", tr("الحد الأقصى للمصدر 100,000 محرف"));
   actions.append(hint, buildButton);
   editorPanel.append(editorTop, editor, actions);
 
@@ -62,11 +94,11 @@ function renderWorkspace() {
   const resultHeading = makeNode("div", "panel-heading");
   resultHeading.append(
     makeNode("div", "", ""),
-    makeNode("span", "live-label", "نتيجة البناء")
+    makeNode("span", "live-label", currentLanguage() === "en" ? "Build result" : "نتيجة البناء")
   );
   resultHeading.firstChild.append(
-    makeNode("h2", "", "مخرجات QX"),
-    makeNode("p", "", "التحليل والترجمة والتحقق من QIR وتوليد أصول Web")
+    makeNode("h2", "", currentLanguage() === "en" ? "QX output" : "مخرجات QX"),
+    makeNode("p", "", currentLanguage() === "en" ? "Analysis, compilation, QIR validation, and Web asset generation" : "التحليل والترجمة والتحقق من QIR وتوليد أصول Web")
   );
   const status = makeNode("div", "build-status", "بانتظار تشغيل عملية البناء.");
   status.id = "qxBuildStatus";
@@ -153,7 +185,7 @@ function renderWorkspace() {
 }
 
 function showView(view) {
-  const title = pageNames[view] || pageNames.dashboard;
+  const title = tr(pageNames[view] || pageNames.dashboard);
   breadcrumb.textContent = title;
   document.querySelectorAll("[data-view]").forEach((item) => {
     item.classList.toggle("active", item.dataset.view === view);
@@ -215,3 +247,14 @@ window.addEventListener("hashchange", () => {
 
 const initialView = window.location.hash.slice(1);
 if (pageNames[initialView] && initialView !== "dashboard") showView(initialView);
+
+document.querySelector("#languageToggle")?.addEventListener("click", () => {
+  const next = currentLanguage() === "ar" ? "en" : "ar";
+  applyLanguage(next);
+  const view = window.location.hash.slice(1);
+  if (view === "workspace") renderWorkspace();
+  else if (pageNames[view]) showView(view);
+});
+let savedLanguage = "ar";
+try { savedLanguage = localStorage.getItem("ali-qx-language") || "ar"; } catch {}
+applyLanguage(savedLanguage);
