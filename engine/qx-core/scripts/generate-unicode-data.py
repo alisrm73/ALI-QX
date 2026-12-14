@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate QX's pinned Unicode 18.0.0 tables from an extracted official UCD."""
 from pathlib import Path
-import argparse, base64, gzip, hashlib, json
+import argparse, base64, hashlib, json
 
 
 def merge(ranges):
@@ -109,11 +109,13 @@ def main():
         write(ccc)
         previous = cp
 
-    encoded = base64.b64encode(gzip.compress(bytes(packed), compresslevel=9, mtime=0)).decode()
+    encoded = base64.b64encode(bytes(packed)).decode()
     module = (
         "// Generated from Unicode Character Database 18.0.0. Do not edit by hand.\n"
-        'import { gunzipSync } from "node:zlib";\nconst encoded = "' + encoded + '";\n'
-        + 'const bytes = gunzipSync(Buffer.from(encoded, "base64"));\nlet offset = 0;\n'
+        'const encoded = "' + encoded + '";\n'
+        + 'const compressedBytes = Uint8Array.from(atob(encoded), character => character.charCodeAt(0));\n'
+        + 'const stream = new Blob([compressedBytes]).stream().pipeThrough(new DecompressionStream("gzip"));\n'
+        + 'const bytes = new Uint8Array(await new Response(stream).arrayBuffer());\nlet offset = 0;\n'
         + 'function readVarint() { let value = 0, shift = 0; while (true) { const byte = bytes[offset++]; value += (byte & 0x7F) * (2 ** shift); if ((byte & 0x80) === 0) return value; shift += 7; } }\n'
         + 'function readRanges() { const count = readVarint(), ranges = []; let previousEnd = -1; for (let i = 0; i < count; i++) { const start = previousEnd + 1 + readVarint(); const end = start + readVarint(); ranges.push(start, end); previousEnd = end; } return Object.freeze(ranges); }\n'
         + 'export const UNICODE_VERSION = "18.0.0";\n'
