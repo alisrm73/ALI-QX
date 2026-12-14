@@ -18,13 +18,13 @@ ownerId is trusted server context, never a client-supplied ownership field. Ever
 
 - qx_projects: project metadata and current optimistic-concurrency revision.
 - qx_project_files: UTF-8 text files, unique by project and path.
-- qx_project_revisions: immutable JSON snapshots indexed by project revision.
+- qx_project_revisions: immutable JSON snapshots of project metadata and files, indexed by project revision.
 
 The initial schema limits each text file to 1 MiB. This is not a total-project quota; aggregate request and project limits must be enforced by the API before production use. Binary files and build artifacts are deliberately excluded from this first schema.
 
 ## Concurrency and atomicity
 
-A file-save operation treats the supplied file list as the complete project file snapshot: it replaces the previous file set, increments the project revision, and records the resulting snapshot in one database transaction. An empty list clears all project files. A mismatch against expectedRevision returns a conflict and must not overwrite newer data. Metadata updates also increment the revision and record a snapshot. Restore is a new revision, not destructive history rewriting.
+A file-save operation treats the supplied file list as the complete project file snapshot: it replaces the previous file set, increments the project revision, and records the resulting snapshot in one database transaction. An empty list clears all project files. A mismatch against expectedRevision returns a conflict and must not overwrite newer data. Metadata updates also increment the revision and record a snapshot. Each revision stores both project metadata and the complete file set. Restore reapplies both and creates a new revision; it never rewrites historical rows.
 
 ## Required API behavior
 
