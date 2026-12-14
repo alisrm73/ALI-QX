@@ -44,7 +44,7 @@ test("initial PostgreSQL schema binds child records to project ownership", async
 
 test("migration is explicit and does not embed credentials or provider URLs", async () => {
   const sql = await readFile(resolve(root, "../../netlify/migrations/0001_persistence.sql"), "utf8");
-  assert.match(sql, /^--[^\\n]*\\n(?:--[^\\n]*\\n)*BEGIN;/);
+  assert.match(sql, /^(?:--[^\r\n]*\r?\n\s*)*BEGIN;/);
   assert.match(sql, /COMMIT;\s*$/);
   assert.doesNotMatch(sql, /postgres(?:ql)?:\/\/|neon\.tech|password\s*=/i);
 });
