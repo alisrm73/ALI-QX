@@ -38,7 +38,7 @@ test("unimplemented services are not represented as connected", async () => {
   assert.match(html, /لم يتم بعد ربطها بمحرك QX/);
   assert.match(html, /0 متصل/);
   assert.match(js, /لم يتم ربط وظائفها بعد/);
-  assert.match(js, /إدارة الحساب غير مفعّلة بعد/);
+  assert.match(js, /initializeAccountUI/);
 });
 
 test("workspace connects to the same-origin QX build API and renders returned data as text", async () => {
@@ -49,11 +49,82 @@ test("workspace connects to the same-origin QX build API and renders returned da
   assert.doesNotMatch(js, /innerHTML\s*=/);
 });
 
-test("web application has no Cloudflare integration or external runtime dependency", async () => {
+test("web application has no remote runtime scripts or Cloudflare integration", async () => {
   const html = await read("index.html");
   const css = await read("styles.css");
   const js = await read("src/app.js");
-  assert.doesNotMatch(html + css + js, /cloudflare|wrangler|workers\.dev|cdnjs|unpkg\.com/i);
+  const packageJson = await readFile(resolve(root, "../../package.json"), "utf8");
+  assert.match(packageJson, /"@netlify\/identity": "2\.0\.1"/);
+  assert.match(packageJson, /"esbuild": "0\.28\.2"/);
+  assert.doesNotMatch(html + css + js + packageJson, /cloudflare|wrangler|workers\.dev|cdnjs|unpkg\.com/i);
   assert.doesNotMatch(html, /<script[^>]+src="https?:/i);
   assert.doesNotMatch(css, /@import\s+url\(["']https?:/i);
+});
+
+
+test("account signup does not treat an unconfirmed registration as an authenticated session", async () => {
+  const auth = await read("src/auth.js");
+  assert.match(auth, /await signup\(email\.input\.value\.trim\(\), password\.input\.value\);/);
+  assert.match(auth, /if \(authenticatedUser\) \{[\s\S]*?setUser\(authenticatedUser\);[\s\S]*?render\("account"\);/);
+  assert.match(auth, /else \{\s*setUser\(null\);\s*setStatus\(tr\("signupSent"\)/);
+  assert.doesNotMatch(auth, /if \(created\) setUser\(created\)/);
+});
+
+test("account callback explicitly handles confirmed email changes", async () => {
+  const auth = await read("src/auth.js");
+  assert.match(auth, /result\?\.type === "email_change" && result\.user/);
+  assert.match(auth, /setStatus\(tr\("emailChanged"\), "success"\)/);
+});
+
+test("account dialog handles identity lookup failures without an unhandled rejection", async () => {
+  const auth = await read("src/auth.js");
+  assert.match(auth, /profileButton\.addEventListener\("click", async \(\) => \{[\s\S]*?try \{[\s\S]*?setUser\(await getUser\(\)\);[\s\S]*?render\(user \? "account" : "login"\);[\s\S]*?\} catch \{/);
+  assert.match(auth, /setUser\(null\);\s*render\("login"\);\s*setStatus\(tr\("failed"\), "error"\);/);
+});
+
+test("account updates report a successful password change if the subsequent email change fails", async () => {
+  const auth = await read("src/auth.js");
+  assert.match(auth, /let passwordUpdated = false/);
+  assert.match(auth, /passwordUpdated \? tr\("passwordSavedEmailFailed"\) : tr\("failed"\)/);
+  assert.match(auth, /emailAndPasswordPending/);
+});
+
+
+test("account refresh reports lookup failures and callers handle them explicitly", async () => {
+  const auth = await read("src/auth.js");
+  assert.match(auth, /const refreshUser = async \(\) => \{\s*try \{\s*setUser\(await getUser\(\)\);\s*return true;\s*\} catch \{\s*return false;\s*\}\s*\};/);
+  assert.equal((auth.match(/const refreshed = await refreshUser\(\);/g) || []).length, 2);
+  assert.match(auth, /if \(!refreshed\) \{\s*setStatus\(tr\("refreshFailed"\), "error"\);/);
+});
+
+
+test("account signup recognizes an immediately authenticated user", async () => {
+  const auth = await read("src/auth.js");
+  assert.match(auth, /authenticatedUser = await getUser\(\)/);
+  assert.match(auth, /authenticatedUser = await getUser\(\);[\s\S]*?if \(authenticatedUser\) \{[\s\S]*?setUser\(authenticatedUser\);[\s\S]*?render\("account"\);[\s\S]*?setStatus\(tr\("loginSuccess"\)/);
+});
+
+test("account signup fails closed when session lookup fails", async () => {
+  const auth = await read("src/auth.js");
+  assert.match(auth, /catch \{\s*setUser\(null\);\s*setStatus\(tr\("refreshFailed"\), "error"\);\s*return;/);
+});
+
+
+test("Netlify protects both application entry routes with member role and login fallbacks", async () => {
+  const config = await readFile(resolve(root, "../..", "netlify.toml"), "utf8");
+  const blocks = config.split(/\[\[redirects\]\]/).slice(1);
+  const rootRole = blocks.find((block) => /from = "\/"/.test(block) && /conditions = \{Role = \["member"\]\}/.test(block));
+  const rootFallback = blocks.find((block) => /from = "\/"/.test(block) && /to = "\/login\.html"/.test(block));
+  const indexRole = blocks.find((block) => /from = "\/index\.html"/.test(block) && /conditions = \{Role = \["member"\]\}/.test(block));
+  const indexFallback = blocks.find((block) => /from = "\/index\.html"/.test(block) && /to = "\/login\.html"/.test(block));
+
+  assert.ok(rootRole, "root route must require the member role");
+  assert.ok(rootFallback, "root route must have a login fallback");
+  assert.ok(indexRole, "index.html must require the member role");
+  assert.ok(indexFallback, "index.html must have a login fallback");
+  for (const block of [rootRole, rootFallback, indexRole, indexFallback]) {
+    assert.match(block, /force = true/);
+  }
+  assert.match(config, /to = "\/login\.html"/);
+  assert.equal(blocks.some((block) => /from = "\/login\.html"/.test(block) && /conditions = \{Role/.test(block)), false, "login page must remain publicly reachable");
 });
