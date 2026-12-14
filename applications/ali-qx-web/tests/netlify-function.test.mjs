@@ -159,3 +159,15 @@ test("signup preserves existing metadata without granting member automatically",
   assert.deepEqual(result.user.appMetadata.roles, ["visitor"]);
   assert.equal(result.user.appMetadata.roles.includes("member"), false);
 });
+
+test("health reports persistence configuration from the server environment adapter", async () => {
+  const handler = createQxBuildHandler({
+    getIdentityConfig: identityConfig,
+    getUser: async () => await owner(),
+    verifyRequestOrigin: verifyOrigin,
+    isPersistenceConfigured: () => true
+  });
+  const response = await handler(new Request(base + "/api/health"));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).persistence, "configured");
+});
