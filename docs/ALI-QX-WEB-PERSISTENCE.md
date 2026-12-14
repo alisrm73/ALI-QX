@@ -40,15 +40,15 @@ The initial PostgreSQL schema is netlify/migrations/0001_persistence.sql. It is 
 ## Operational safeguards still required
 
 - The concrete Neon provider and a transactional fake-provider test suite are now present; live database verification remains pending.
-- Implement authenticated API handlers and request validation.
-- Enforce aggregate request/project limits and safe path normalization.
-- Run the provider contract and API/provider tests in the repository's supported Node 22 environment.
+- Authenticated Netlify API handlers, owner-scoped provider queries, request validation, request-size limits, file-count limits, and relative-path validation are implemented.
+- A separate aggregate database-wide quota and automated backup/export verification remain outstanding.
+- Run the provider contract, API, client, and provider tests in the repository's supported Node 22 environment.
 - Verify export/backup and recovery procedures.
 - Verify provider free-tier quotas and configure fail-closed behavior before live use.
 
 
 ## Runtime connection lifecycle
 
-The Netlify function reads DATABASE_URL only from its server-side environment. It creates a Neon Pool for the current function invocation, runs transactional provider operations, and closes the pool before returning. When DATABASE_URL is absent, the API returns PERSISTENCE_NOT_CONFIGURED and does not fall back to local or browser storage.
+The Netlify function reads DATABASE_URL only from its server-side environment. It initializes the Neon Pool lazily after authentication and closes the pool before returning. The official Neon driver supports WebSocket-backed interactive transactions in Node; the project pins Node 22. When DATABASE_URL is absent, the API returns PERSISTENCE_NOT_CONFIGURED and does not fall back to local or browser storage.
 
 The project file API accepts a complete snapshot of up to 100 text files per request, with a 1 MiB request ceiling and a 1 MiB per-file database ceiling. Binary files and generated build artifacts are out of scope.
