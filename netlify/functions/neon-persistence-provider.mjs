@@ -219,6 +219,22 @@ export function createNeonPersistenceProvider({ pool }) {
       });
     },
 
+    async exportProject(ownerId, projectId) {
+      const result = await pool.query(
+        "SELECT p.id, p.name, p.description, p.language, p.status, p.revision, p.created_at, p.updated_at, COALESCE((SELECT jsonb_agg(jsonb_build_object('path', f.path, 'content', f.content) ORDER BY f.path) FROM qx_project_files f WHERE f.project_id = p.id AND f.owner_id = p.owner_id), '[]'::jsonb) AS files, COALESCE((SELECT jsonb_agg(jsonb_build_object('revision', r.revision, 'createdAt', r.created_at) ORDER BY r.revision DESC) FROM qx_project_revisions r WHERE r.project_id = p.id AND r.owner_id = p.owner_id), '[]'::jsonb) AS revisions FROM qx_projects p WHERE p.id = $1 AND p.owner_id = $2",
+        [projectId, ownerId]
+      );
+      const row = result.rows[0];
+      if (!row) return null;
+      return {
+        format: "ALI_QX_PROJECT_EXPORT_V1",
+        exportedAt: new Date().toISOString(),
+        project: projectRow(row),
+        files: row.files,
+        revisions: row.revisions
+      };
+    },
+
     async deleteProject(ownerId, projectId, input) {
       return transaction(async (client) => {
         const current = await lockProject(client, ownerId, projectId);
