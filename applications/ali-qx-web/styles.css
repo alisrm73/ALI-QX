@@ -38,7 +38,7 @@ html[dir="ltr"] .app-footer{direction:ltr}
 .account-dialog-body{padding:19px 20px 16px}
 .account-form{display:grid;gap:12px}
 .account-field{display:grid;gap:6px;color:#63728a;font-size:10px;font-weight:600}
-.account-input{width:100%;min-height:40px;padding:9px 11px;border:1px solid #dfe6f0;border-radius:8px;background:#fbfcfe;color:#263650;font:12px inherit;direction:ltr;text-align:left;outline:0}
+.account-input{width:100%;min-height:40px;padding:9px 11px;border:1px solid #dfe6f0;border-radius:8px;background:#fbfcfe;color:#263650;font:inherit;font-size:12px;direction:ltr;text-align:left;outline:0}
 .account-input:focus{border-color:#8eafe9;box-shadow:0 0 0 3px #2864d714}
 .account-form>.button{width:100%;min-height:39px}
 .account-links{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:3px}

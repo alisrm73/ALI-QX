@@ -14,7 +14,7 @@ const copy = {
     create:"إنشاء حساب جديد", forgot:"نسيت كلمة المرور؟", close:"إغلاق",
     rule:"كلمة المرور يجب أن تتضمن 8 محارف Unicode غير بيضاء على الأقل.",
     mismatch:"تأكيد كلمة المرور غير مطابق.", noChanges:"أدخل بريداً جديداً أو كلمة مرور جديدة.",
-    signupSent:"تم إرسال طلب إنشاء الحساب. تحقق من بريدك لتأكيده قبل تسجيل الدخول.",
+    loginSuccess:"تم تسجيل الدخول.", signupSent:"تم إرسال طلب إنشاء الحساب. تحقق من بريدك لتأكيده قبل تسجيل الدخول.",
     recoverySent:"إذا كان البريد مسجلاً، ستصلك رسالة استعادة.",
     emailPending:"تم طلب تغيير البريد. أكّد العنوان الجديد من الرسالة.",
     saved:"تم تحديث بيانات الحساب.", passwordSaved:"تم تحديث كلمة المرور.",
@@ -31,7 +31,7 @@ const copy = {
     create:"Create a new account", forgot:"Forgot password?", close:"Close",
     rule:"Password must contain at least 8 non-whitespace Unicode characters.",
     mismatch:"Password confirmation does not match.", noChanges:"Enter a new email or password.",
-    signupSent:"Signup request sent. Check your email to confirm the account before signing in.",
+    loginSuccess:"You are signed in.", signupSent:"Signup request sent. Check your email to confirm the account before signing in.",
     recoverySent:"If the email is registered, a recovery message will be sent.",
     emailPending:"Email change requested. Confirm the new address from the email message.",
     saved:"Account details updated.", passwordSaved:"Password updated.",
@@ -215,7 +215,7 @@ export function initializeAccountUI(profileButton) {
           submit.disabled = true;
           try {
             setUser(await login(email.input.value.trim(), password.input.value));
-            setStatus(tr("login"), "success");
+            setStatus(tr("loginSuccess"), "success");
             window.setTimeout(() => dialog.close(), 500);
           } catch { setStatus(tr("failed"), "error"); submit.disabled = false; }
         });
