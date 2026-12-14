@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate QX's pinned Unicode 18.0.0 tables from an extracted official UCD."""
 from pathlib import Path
-import argparse, base64, hashlib, json
+import argparse, base64, gzip, hashlib, json
 
 
 def merge(ranges):
@@ -109,7 +109,7 @@ def main():
         write(ccc)
         previous = cp
 
-    encoded = base64.b64encode(bytes(packed)).decode()
+    encoded = base64.b64encode(gzip.compress(bytes(packed), compresslevel=9, mtime=0)).decode()
     module = (
         "// Generated from Unicode Character Database 18.0.0. Do not edit by hand.\n"
         'const encoded = "' + encoded + '";\n'
