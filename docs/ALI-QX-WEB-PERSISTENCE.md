@@ -1,11 +1,11 @@
 # ALI-QX Web Persistence
 
-Status: implementation in progress. This document describes the first storage contract and PostgreSQL schema; it does not claim that a live database is configured.
+Status: persistence schema and live PostgreSQL row-level security are provisioned and verified on the Neon free project. The web application is not yet connected to this database: DATABASE_URL has not been configured as a Netlify secret, and no deployment has been performed.
 
 ## Architecture
 
 - The application calls a same-origin Persistence API.
-- API handlers authenticate the request through the first Netlify Identity adapter and derive the owner identifier from that trusted identity. The identity adapter is injected separately from the storage provider so another client or identity system can be integrated without changing the data model.
+- API handlers authenticate requests through the Netlify Identity adapter and derive the owner identifier from that trusted identity. The identity adapter is injected separately from the storage provider so another client or identity system can be integrated without changing the data model.
 - A server-only storage provider implements the persistence contract.
 - Neon PostgreSQL is the first provider adapter, implemented with the official @neondatabase/serverless driver. The API and data model do not depend on Neon-specific types.
 - Credentials are supplied only through server-side environment configuration; they must never be committed or sent to the browser.
@@ -14,9 +14,9 @@ Status: implementation in progress. This document describes the first storage co
 
 ownerId is trusted server context, never a client-supplied ownership field. Every project, file, revision lookup and mutation must be scoped by both project identifier and authenticated owner identifier. Unknown, malformed, or unauthorized identifiers must fail closed. Database foreign keys additionally bind child rows to the same owner as their parent project.
 
-PostgreSQL row-level security is enabled and forced on all three tables. Policies are granted only to the non-login `qx_app` role and compare `owner_id` with the transaction-local `app.owner_id` setting. The provider starts a transaction and sets that value from the authenticated server-side owner identifier before every read or write. Missing context therefore returns no visible rows and rejects writes. The application connection must use a separate LOGIN role that is not a table owner, superuser, or `BYPASSRLS` role and is granted membership in `qx_app`. Never use the migration/table-owner credentials for normal application traffic.
+PostgreSQL row-level security is enabled and forced on all three tables. Policies are granted only to the non-login qx_app role and compare owner_id with the transaction-local app.owner_id setting. The provider starts a transaction and sets that value from the authenticated server-side owner identifier before every read or write. Missing context therefore returns no visible rows and rejects writes. The application connection must use a separate LOGIN role that is not a table owner, superuser, or BYPASSRLS role and is granted membership in qx_app. Never use the migration/table-owner credentials for normal application traffic.
 
-This is defense in depth against missing owner predicates and pooled-connection context leakage; it does not protect against an attacker who has stolen the application database credentials and can execute arbitrary SQL as that role, because that role can set its own custom session variable. Protect `DATABASE_URL` as a server-only secret.
+This is defense in depth against missing owner predicates and pooled-connection context leakage; it does not protect against an attacker who has stolen the application database credentials and can execute arbitrary SQL as that role, because that role can set its own custom session variable. Protect DATABASE_URL as a server-only secret.
 
 ## Data model
 
@@ -37,20 +37,33 @@ createProject, listProjects, getProject, updateProject, saveFiles, getFiles, get
 
 No endpoint may report a successful save until the database transaction commits.
 
-## Migration
+## Migration and database roles
 
-The initial PostgreSQL schema and RLS policies are in netlify/migrations/0001_persistence.sql. It is not automatically applied. The migration creates the non-login `qx_app` policy role, explicitly removes any inherited `neon_superuser` membership from it (important if the role existed before as a Console/API-created role), and grants it only the table operations required by the provider. During deliberate database provisioning, create a separate login role, verify it is not a superuser/table owner and has no `BYPASSRLS`, then grant it membership in `qx_app`; configure `DATABASE_URL` to use that login. Applying the migration requires a sufficiently privileged administrative connection (including role-management privileges). A migration must only be run after a database is deliberately provisioned, its connection is stored as a server-side secret, and the migration plan is reviewed. No database or secret is created by this change.
+The initial PostgreSQL schema and RLS policies are in netlify/migrations/0001_persistence.sql. The migration creates qx_app as a non-login, non-superuser, non-BYPASSRLS policy role when absent. If the role already exists, it validates those safety attributes and rejects an unsafe role or inherited neon_superuser membership instead of trying to ALTER privileged role attributes that Neon restricts. The migration grants qx_app only the table operations required by the provider.
+
+A separate LOGIN role must be provisioned for application connections, scoped to this database and schema, then granted membership in qx_app. Configure DATABASE_URL to use that login only after the application secret setup is explicitly approved. Never use qx_owner for application traffic: it is the database owner and has BYPASSRLS.
+
+## Live Neon provisioning and RLS verification
+
+- Project: ALI-QX (Neon free plan), PostgreSQL 17, Frankfurt region.
+- Database: qx.
+- Policy role: qx_app (NOLOGIN, NOSUPERUSER, NOBYPASSRLS).
+- Runtime login: qx_runtime (LOGIN, NOSUPERUSER, NOBYPASSRLS, not a member of neon_superuser; member of qx_app).
+- The three tables and all three FORCE ROW LEVEL SECURITY policies were applied transactionally to the live database.
+- Live checks confirmed that owner A can create and read its project; owner B cannot read owner A's project, files, or revisions; a cross-owner insert is rejected by WITH CHECK; and missing owner context exposes no rows.
+- Test project, file, and revision records were deleted after verification. No real user project data was inserted.
+- DATABASE_URL has not been configured in Netlify, no secret has been written to GitHub, and no deploy or merge has been performed.
 
 ## Operational safeguards still required
 
-- The concrete Neon provider wraps every operation, including reads and exports, in a transaction-local owner context; the fake-provider suite rejects direct pool queries and missing owner context. Live PostgreSQL/Neon RLS verification remains pending.
+- Complete the end-to-end live API integration after the runtime connection secret is configured; do not claim the web application is connected before that test passes.
+- The concrete Neon provider wraps every operation, including reads and exports, in a transaction-local owner context; the fake-provider suite rejects direct pool queries and missing owner context.
 - Authenticated Netlify API handlers, owner-scoped provider queries, request validation, request-size limits, file-count limits, and relative-path validation are implemented.
 - The authenticated project export endpoint and browser download action are implemented. They export current metadata and files plus revision metadata; historical snapshot contents are not included in that download.
 - Database-wide quotas, a revision-retention policy, and end-to-end export/recovery verification remain outstanding. Revision snapshots currently accumulate until a retention policy is chosen; do not treat the free tier as unlimited.
-- Run the provider contract, API, client, and provider tests in the repository's supported Node 22 environment.
+- Run the provider contract, API, client, and provider tests in the repository's supported Node 22 environment after the latest migration/test changes.
 - Verify export/backup and recovery procedures.
 - Verify provider free-tier quotas and configure fail-closed behavior before live use.
-
 
 ## Runtime connection lifecycle
 
