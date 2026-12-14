@@ -184,7 +184,7 @@ export function createNeonPersistenceProvider({ pool }) {
         );
         if (!selected.rows[0]) {
           const error = new Error("Revision not found");
-          error.code = "PROJECT_NOT_FOUND";
+          error.code = "REVISION_NOT_FOUND";
           throw error;
         }
         const snapshot = selected.rows[0].snapshot;
