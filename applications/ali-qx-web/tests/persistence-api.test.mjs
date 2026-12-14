@@ -48,7 +48,7 @@ function makeHandler({ user = null, configured = true, provider, getUser } = {})
   return createPersistenceHandler({
     getIdentityConfig: configured ? identityConfig : () => null,
     getUser: getUser || (async () => user),
-    verifyRequestOrigin,
+    verifyRequestOrigin: verifyOrigin,
     provider
   });
 }
