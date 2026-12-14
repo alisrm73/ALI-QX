@@ -38,7 +38,7 @@ test("unimplemented services are not represented as connected", async () => {
   assert.match(html, /لم يتم بعد ربطها بمحرك QX/);
   assert.match(html, /0 متصل/);
   assert.match(js, /لم يتم ربط وظائفها بعد/);
-  assert.match(js, /إدارة الحساب غير مفعّلة بعد/);
+  assert.match(js, /initializeAccountUI/);
 });
 
 test("workspace connects to the same-origin QX build API and renders returned data as text", async () => {
@@ -49,11 +49,14 @@ test("workspace connects to the same-origin QX build API and renders returned da
   assert.doesNotMatch(js, /innerHTML\s*=/);
 });
 
-test("web application has no Cloudflare integration or external runtime dependency", async () => {
+test("web application has no remote runtime scripts or Cloudflare integration", async () => {
   const html = await read("index.html");
   const css = await read("styles.css");
   const js = await read("src/app.js");
-  assert.doesNotMatch(html + css + js, /cloudflare|wrangler|workers\.dev|cdnjs|unpkg\.com/i);
+  const packageJson = await readFile(resolve(root, "../../package.json"), "utf8");
+  assert.match(packageJson, /"@netlify\\/identity": "2\\.0\\.1"/);
+  assert.match(packageJson, /"esbuild": "0\\.28\\.2"/);
+  assert.doesNotMatch(html + css + js + packageJson, /cloudflare|wrangler|workers\\.dev|cdnjs|unpkg\\.com/i);
   assert.doesNotMatch(html, /<script[^>]+src="https?:/i);
   assert.doesNotMatch(css, /@import\s+url\(["']https?:/i);
 });

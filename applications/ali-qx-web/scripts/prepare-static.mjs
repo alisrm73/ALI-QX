@@ -1,19 +1,20 @@
 import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
 
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const outputRoot = resolve(appRoot, "dist");
 
 const allowedFiles = [
   ["index.html", resolve(appRoot, "index.html")],
-  ["styles.css", resolve(appRoot, "styles.css")],
-  ["src/app.js", resolve(appRoot, "src/app.js")]
+  ["styles.css", resolve(appRoot, "styles.css")]
 ];
+const appEntry = resolve(appRoot, "src/app.js");
 
 async function assertRegularFile(path, description) {
-  const stat = await lstat(path);
-  if (!stat.isFile() || stat.isSymbolicLink()) {
+  const info = await lstat(path);
+  if (!info.isFile() || info.isSymbolicLink()) {
     throw new Error(`Refusing non-regular ${description}: ${path}`);
   }
 }
@@ -21,8 +22,8 @@ async function assertRegularFile(path, description) {
 async function validateExistingOutput() {
   let rootEntries;
   try {
-    const stat = await lstat(outputRoot);
-    if (!stat.isDirectory() || stat.isSymbolicLink()) {
+    const info = await lstat(outputRoot);
+    if (!info.isDirectory() || info.isSymbolicLink()) {
       throw new Error("Publish output must be a real directory, not a file or symlink.");
     }
     rootEntries = await readdir(outputRoot, { withFileTypes: true });
@@ -49,8 +50,8 @@ async function validateExistingOutput() {
 
   const srcPath = resolve(outputRoot, "src");
   try {
-    const srcStat = await lstat(srcPath);
-    if (!srcStat.isDirectory() || srcStat.isSymbolicLink()) {
+    const srcInfo = await lstat(srcPath);
+    if (!srcInfo.isDirectory() || srcInfo.isSymbolicLink()) {
       throw new Error("Publish output src must be a real directory.");
     }
     for (const entry of await readdir(srcPath, { withFileTypes: true })) {
@@ -64,6 +65,7 @@ async function validateExistingOutput() {
 }
 
 async function main() {
+  await assertRegularFile(appEntry, "application entry point");
   const files = [];
   for (const [relativePath, sourcePath] of allowedFiles) {
     await assertRegularFile(sourcePath, "source file");
@@ -71,7 +73,7 @@ async function main() {
   }
 
   const html = files.find(([name]) => name === "index.html")[1].toString("utf8");
-  if (!html.includes('./styles.css') || !html.includes('./src/app.js')) {
+  if (!html.includes("./styles.css") || !html.includes("./src/app.js")) {
     throw new Error("index.html does not reference the expected local assets.");
   }
 
@@ -84,7 +86,19 @@ async function main() {
     await writeFile(destination, content);
   }
 
-  process.stdout.write("Prepared static publish output: index.html, styles.css, src/app.js\n");
+  await build({
+    entryPoints: [appEntry],
+    bundle: true,
+    platform: "browser",
+    format: "esm",
+    target: ["es2022"],
+    outfile: resolve(outputRoot, "src/app.js"),
+    sourcemap: false,
+    minify: true,
+    legalComments: "none"
+  });
+
+  process.stdout.write("Prepared static publish output: index.html, styles.css, bundled src/app.js\n");
 }
 
 main().catch((error) => {

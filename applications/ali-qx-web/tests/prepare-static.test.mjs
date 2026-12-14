@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
@@ -12,6 +12,7 @@ async function makeFixture() {
   const root = await mkdtemp(join(tmpdir(), "ali-qx-static-publish-"));
   await mkdir(join(root, "scripts"), { recursive: true });
   await mkdir(join(root, "src"), { recursive: true });
+  await symlink(resolve(here, "../../../node_modules"), join(root, "node_modules"), "dir");
   await writeFile(join(root, "scripts", "prepare-static.mjs"), await readFile(scriptSource));
   await writeFile(join(root, "index.html"), '<link rel="stylesheet" href="./styles.css"><script type="module" src="./src/app.js"></script>');
   await writeFile(join(root, "styles.css"), "body { color: black; }");
@@ -34,7 +35,9 @@ test("prepares only the explicit static publish allowlist", async (t) => {
   assert.deepEqual(await readdir(join(output, "src")), ["app.js"]);
   assert.equal(await readFile(join(output, "index.html"), "utf8"), await readFile(join(root, "index.html"), "utf8"));
   assert.equal(await readFile(join(output, "styles.css"), "utf8"), await readFile(join(root, "styles.css"), "utf8"));
-  assert.equal(await readFile(join(output, "src", "app.js"), "utf8"), await readFile(join(root, "src", "app.js"), "utf8"));
+  const bundled = await readFile(join(output, "src", "app.js"), "utf8");
+  assert.match(bundled, /fixture/);
+  assert.equal(bundled.includes("@netlify/identity"), false);
 });
 
 test("refuses an output directory containing files outside the allowlist", async (t) => {

@@ -1,10 +1,11 @@
 import { createServer } from "node:http";
-import { readFile, realpath, stat } from "node:fs/promises";
+import { lstat, readFile, realpath, stat } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildWebProject, QXWebBuildError } from "../../engine/qx-core/src/web-backend.js";
 
 const APP_ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)));
+const PUBLISH_ROOT = resolve(APP_ROOT, "dist");
 const MAX_JSON_BYTES = 1024 * 1024;
 const MAX_SOURCE_CHARS = 100_000;
 const STATIC_FILES = new Set(["index.html", "styles.css", "src/app.js"]);
@@ -97,15 +98,30 @@ async function serveStatic(request, response, pathname) {
     sendJson(response, 404, { error: "NOT_FOUND" });
     return;
   }
-  const candidate = resolve(APP_ROOT, relative);
-  if (candidate !== APP_ROOT && !candidate.startsWith(APP_ROOT + sep)) {
+  let staticRoot = APP_ROOT;
+  try {
+    const publishInfo = await lstat(PUBLISH_ROOT);
+    if (!publishInfo.isDirectory() || publishInfo.isSymbolicLink()) {
+      sendJson(response, 404, { error: "NOT_FOUND" });
+      return;
+    }
+    staticRoot = PUBLISH_ROOT;
+  } catch (error) {
+    if (error.code !== "ENOENT") {
+      sendJson(response, 404, { error: "NOT_FOUND" });
+      return;
+    }
+  }
+
+  const candidate = resolve(staticRoot, relative);
+  if (candidate !== staticRoot && !candidate.startsWith(staticRoot + sep)) {
     sendJson(response, 404, { error: "NOT_FOUND" });
     return;
   }
 
   try {
     const actual = await realpath(candidate);
-    if (actual !== APP_ROOT && !actual.startsWith(APP_ROOT + sep)) {
+    if (actual !== staticRoot && !actual.startsWith(staticRoot + sep)) {
       sendJson(response, 404, { error: "NOT_FOUND" });
       return;
     }

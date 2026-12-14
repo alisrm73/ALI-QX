@@ -1,29 +1,79 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import handler from "../../../netlify/functions/qx-build.mjs";
+import { createQxBuildHandler } from "../../../netlify/functions/qx-build-handler.mjs";
 
 const base = "https://ali-qx.example";
+const identityConfig = () => ({ url: base + "/.netlify/identity" });
+const owner = async () => ({ id: "test-user", email: "owner@example.test" });
+const verifyOrigin = (request) => {
+  const origin = request.headers.get("origin");
+  if (!origin || new URL(origin).origin !== new URL(request.url).origin) {
+    throw new Error("Untrusted origin");
+  }
+};
 
-test("health route reports the existing QX Core without claiming auth or persistence", async () => {
-  const response = await handler(new Request(base + "/api/health"));
+function makeHandler({ user = null, configured = true, verify = verifyOrigin } = {}) {
+  return createQxBuildHandler({
+    getIdentityConfig: configured ? identityConfig : () => null,
+    getUser: async () => user,
+    verifyRequestOrigin: verify
+  });
+}
+
+function buildRequest(input, headers = {}) {
+  return new Request(base + "/api/qx/build", {
+    method: "POST",
+    headers: { origin: base, "content-type": "application/json", ...headers },
+    body: JSON.stringify(input)
+  });
+}
+
+test("health reports Identity configuration without claiming persistence", async () => {
+  const response = await makeHandler()(new Request(base + "/api/health"));
   const body = await response.json();
-
   assert.equal(response.status, 200);
   assert.equal(body.qxCore, "available");
-  assert.equal(body.authentication, "not-configured");
+  assert.equal(body.authentication, "configured");
   assert.equal(body.persistence, "not-configured");
   assert.equal(response.headers.get("cache-control"), "no-store");
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
 });
 
-test("build route compiles valid QX source through the existing Web Backend", async () => {
-  const response = await handler(new Request(base + "/api/qx/build", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ source: "DATA.CREATE(total, 4 + 5)", title: "Test Project" })
-  }));
-  const body = await response.json();
+test("health reports Identity as not configured when absent", async () => {
+  const response = await makeHandler({ configured: false })(new Request(base + "/api/health"));
+  assert.equal((await response.json()).authentication, "not-configured");
+});
 
+test("build fails closed when Identity is not configured", async () => {
+  const response = await makeHandler({ configured: false, user: await owner() })(
+    buildRequest({ source: "DATA.CREATE(total, 1)" })
+  );
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error, "AUTHENTICATION_NOT_CONFIGURED");
+});
+
+test("build rejects unauthenticated users", async () => {
+  const response = await makeHandler()(buildRequest({ source: "DATA.CREATE(total, 1)" }));
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).error, "AUTHENTICATION_REQUIRED");
+});
+
+test("build fails closed when server-side Identity verification errors", async () => {
+  const handler = createQxBuildHandler({
+    getIdentityConfig: identityConfig,
+    getUser: async () => { throw new Error("Identity unavailable"); },
+    verifyRequestOrigin: verifyOrigin
+  });
+  const response = await handler(buildRequest({ source: "DATA.CREATE(total, 1)" }));
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error, "AUTHENTICATION_UNAVAILABLE");
+});
+
+test("authenticated build compiles valid QX source through the existing Web Backend", async () => {
+  const response = await makeHandler({ user: await owner() })(
+    buildRequest({ source: "DATA.CREATE(total, 4 + 5)", title: "Test Project" })
+  );
+  const body = await response.json();
   assert.equal(response.status, 200);
   assert.equal(body.status, "built");
   assert.equal(body.format, "QX_WEB_PROJECT_V1");
@@ -33,53 +83,52 @@ test("build route compiles valid QX source through the existing Web Backend", as
   assert.equal(body.metadata.networkAccess, false);
 });
 
-test("invalid QX source returns structured diagnostics", async () => {
-  const response = await handler(new Request(base + "/api/qx/build", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ source: "THIS IS NOT VALID QX" })
-  }));
+test("authenticated build returns structured diagnostics for invalid QX source", async () => {
+  const response = await makeHandler({ user: await owner() })(
+    buildRequest({ source: "THIS IS NOT VALID QX" })
+  );
   const body = await response.json();
-
   assert.equal(response.status, 422);
   assert.equal(typeof body.error, "string");
   assert.equal(Array.isArray(body.diagnostics), true);
 });
 
-test("build route rejects wrong methods, content types, and unknown fields", async () => {
+test("build rejects wrong methods, content types, and unknown fields", async () => {
+  const handler = makeHandler({ user: await owner() });
   assert.equal((await handler(new Request(base + "/api/qx/build"))).status, 405);
-
   const wrongType = await handler(new Request(base + "/api/qx/build", {
-    method: "POST",
-    body: "source"
+    method: "POST", headers: { origin: base }, body: "source"
   }));
   assert.equal(wrongType.status, 415);
-
-  const unknownField = await handler(new Request(base + "/api/qx/build", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ source: "DATA.CREATE(total, 1)", admin: true })
-  }));
-  assert.equal(unknownField.status, 400);
+  const unknown = await handler(buildRequest({ source: "DATA.CREATE(total, 1)", admin: true }));
+  assert.equal(unknown.status, 400);
 });
 
-test("build route enforces the 1 MiB request limit", async () => {
-  const body = JSON.stringify({ source: "x".repeat(1024 * 1024) });
+test("build enforces the 1 MiB request limit", async () => {
+  const handler = makeHandler({ user: await owner() });
   const response = await handler(new Request(base + "/api/qx/build", {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body
+    headers: { origin: base, "content-type": "application/json" },
+    body: JSON.stringify({ source: "x".repeat(1024 * 1024) })
   }));
   assert.equal(response.status, 413);
 });
 
 test("API rejects cross-origin requests", async () => {
+  const handler = makeHandler({ user: await owner() });
   const response = await handler(new Request(base + "/api/qx/build", {
     method: "POST",
-    headers: {
-      origin: "https://untrusted.example",
-      "content-type": "application/json"
-    },
+    headers: { origin: "https://untrusted.example", "content-type": "application/json" },
+    body: JSON.stringify({ source: "DATA.CREATE(total, 1)" })
+  }));
+  assert.equal(response.status, 403);
+});
+
+test("API rejects build requests without an Origin header", async () => {
+  const handler = makeHandler({ user: await owner() });
+  const response = await handler(new Request(base + "/api/qx/build", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
     body: JSON.stringify({ source: "DATA.CREATE(total, 1)" })
   }));
   assert.equal(response.status, 403);

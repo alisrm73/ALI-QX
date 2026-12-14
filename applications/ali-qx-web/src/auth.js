@@ -1,0 +1,266 @@
+import {
+  getIdentityConfig, getUser, handleAuthCallback, login, logout,
+  onAuthChange, requestPasswordRecovery, signup, updateUser
+} from "@netlify/identity";
+
+const copy = {
+  ar: {
+    login:"تسجيل الدخول", signup:"إنشاء حساب", recovery:"استعادة كلمة المرور",
+    reset:"تعيين كلمة مرور جديدة", account:"إعدادات الحساب", unavailable:"خدمة الحساب غير مفعّلة. يجب تفعيل Netlify Identity للمشروع أولاً.",
+    email:"البريد الإلكتروني", password:"كلمة المرور", confirm:"تأكيد كلمة المرور",
+    newEmail:"البريد الجديد", newPassword:"كلمة المرور الجديدة", currentEmail:"البريد الحالي",
+    submitLogin:"دخول", submitSignup:"إنشاء الحساب", sendRecovery:"إرسال رابط الاستعادة",
+    save:"حفظ التغييرات", signout:"تسجيل الخروج", back:"العودة لتسجيل الدخول",
+    create:"إنشاء حساب جديد", forgot:"نسيت كلمة المرور؟", close:"إغلاق",
+    rule:"كلمة المرور يجب أن تتضمن 8 محارف Unicode غير بيضاء على الأقل.",
+    mismatch:"تأكيد كلمة المرور غير مطابق.", noChanges:"أدخل بريداً جديداً أو كلمة مرور جديدة.",
+    signupSent:"تم إرسال طلب إنشاء الحساب. تحقق من بريدك لتأكيده قبل تسجيل الدخول.",
+    recoverySent:"إذا كان البريد مسجلاً، ستصلك رسالة استعادة.",
+    emailPending:"تم طلب تغيير البريد. أكّد العنوان الجديد من الرسالة.",
+    saved:"تم تحديث بيانات الحساب.", passwordSaved:"تم تحديث كلمة المرور.",
+    failed:"تعذّر إكمال العملية. تحقق من البيانات وحالة خدمة الحساب ثم حاول مجدداً.",
+    recoveryPrompt:"أدخل كلمة مرور جديدة لإكمال استعادة الحساب."
+  },
+  en: {
+    login:"Sign in", signup:"Create account", recovery:"Password recovery",
+    reset:"Set a new password", account:"Account settings", unavailable:"Account service is not enabled. Enable Netlify Identity for this project first.",
+    email:"Email address", password:"Password", confirm:"Confirm password",
+    newEmail:"New email", newPassword:"New password", currentEmail:"Current email",
+    submitLogin:"Sign in", submitSignup:"Create account", sendRecovery:"Send recovery link",
+    save:"Save changes", signout:"Sign out", back:"Back to sign in",
+    create:"Create a new account", forgot:"Forgot password?", close:"Close",
+    rule:"Password must contain at least 8 non-whitespace Unicode characters.",
+    mismatch:"Password confirmation does not match.", noChanges:"Enter a new email or password.",
+    signupSent:"Signup request sent. Check your email to confirm the account before signing in.",
+    recoverySent:"If the email is registered, a recovery message will be sent.",
+    emailPending:"Email change requested. Confirm the new address from the email message.",
+    saved:"Account details updated.", passwordSaved:"Password updated.",
+    failed:"The operation could not be completed. Check the details and account service, then try again.",
+    recoveryPrompt:"Enter a new password to finish recovering your account."
+  }
+};
+const lang = () => document.documentElement.lang === "en" ? "en" : "ar";
+const tr = (key) => copy[lang()][key] || key;
+const el = (tag, cls, value) => {
+  const item = document.createElement(tag);
+  if (cls) item.className = cls;
+  if (value !== undefined) item.textContent = value;
+  return item;
+};
+const validPassword = (value) => Array.from(value).filter((character) => !/\s/u.test(character)).length >= 8;
+
+export function initializeAccountUI(profileButton) {
+  if (!profileButton) return;
+  let user = null;
+  let enabled = Boolean(getIdentityConfig());
+
+  const dialog = el("dialog", "account-dialog");
+  const shell = el("div", "account-dialog-shell");
+  const header = el("header", "account-dialog-header");
+  const title = el("h2", "", "");
+  title.id = "accountDialogTitle";
+  const close = el("button", "account-dialog-close", "×");
+  close.type = "button";
+  close.setAttribute("aria-label", tr("close"));
+  close.addEventListener("click", () => dialog.close());
+  header.append(title, close);
+  const content = el("div", "account-dialog-body");
+  const status = el("p", "account-status");
+  status.setAttribute("role", "status");
+  status.setAttribute("aria-live", "polite");
+  shell.append(header, content, status);
+  dialog.append(shell);
+  dialog.setAttribute("aria-labelledby", "accountDialogTitle");
+  document.body.append(dialog);
+
+  const setStatus = (message, kind = "") => {
+    status.textContent = message;
+    status.className = "account-status" + (kind ? " is-" + kind : "");
+  };
+  const setUser = (value) => {
+    user = value || null;
+    const label = profileButton.querySelector("[data-i18n]");
+    if (label) label.textContent = user?.email || (lang() === "en" ? "My account" : "حسابي");
+    profileButton.setAttribute("aria-label", user?.email || tr("account"));
+  };
+  const field = (labelText, type, name, options = {}) => {
+    const wrap = el("label", "account-field");
+    wrap.append(el("span", "", labelText));
+    const input = el("input", "account-input");
+    input.type = type;
+    input.name = name;
+    input.required = Boolean(options.required);
+    input.autocomplete = options.autocomplete || "off";
+    if (options.value) input.value = options.value;
+    if (options.readOnly) input.readOnly = true;
+    if (options.minLength) input.minLength = options.minLength;
+    wrap.append(input);
+    return { wrap, input };
+  };
+  const button = (label, cls = "button button-primary", type = "submit") => {
+    const item = el("button", cls, label);
+    item.type = type;
+    return item;
+  };
+
+  function render(mode) {
+    content.replaceChildren();
+    setStatus("");
+    title.textContent = tr(mode);
+    if (!enabled) {
+      content.append(el("p", "account-unavailable", tr("unavailable")));
+      return;
+    }
+
+    const form = el("form", "account-form");
+    if (mode === "account") {
+      const current = field(tr("currentEmail"), "email", "currentEmail", { value:user?.email || "", readOnly:true });
+      const email = field(tr("newEmail"), "email", "newEmail", { autocomplete:"email" });
+      const password = field(tr("newPassword"), "password", "newPassword", { autocomplete:"new-password" });
+      form.append(current.wrap, email.wrap, password.wrap, button(tr("save")));
+      const signout = button(tr("signout"), "button button-secondary", "button");
+      signout.addEventListener("click", async () => {
+        signout.disabled = true;
+        try { await logout(); setUser(null); dialog.close(); }
+        catch { setStatus(tr("failed"), "error"); signout.disabled = false; }
+      });
+      form.append(signout);
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const newEmail = email.input.value.trim();
+        const newPassword = password.input.value;
+        if (!newEmail && !newPassword) return setStatus(tr("noChanges"), "error");
+        if (newPassword && !validPassword(newPassword)) return setStatus(tr("rule"), "error");
+        const submit = form.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        try {
+          if (newPassword) await updateUser({ password:newPassword });
+          if (newEmail && newEmail !== user?.email) {
+            await updateUser({ email:newEmail });
+            setStatus(tr("emailPending"), "success");
+          } else {
+            setStatus(newPassword ? tr("passwordSaved") : tr("saved"), "success");
+          }
+          password.input.value = "";
+          email.input.value = "";
+          setUser(await getUser());
+        } catch { setStatus(tr("failed"), "error"); }
+        finally { submit.disabled = false; }
+      });
+      content.append(form);
+      return;
+    }
+
+    if (mode === "reset") {
+      form.append(el("p", "account-help", tr("recoveryPrompt")));
+      const password = field(tr("newPassword"), "password", "password", { required:true, autocomplete:"new-password", minLength:8 });
+      const confirm = field(tr("confirm"), "password", "confirm", { required:true, autocomplete:"new-password", minLength:8 });
+      form.append(password.wrap, confirm.wrap, button(tr("reset")));
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!validPassword(password.input.value)) return setStatus(tr("rule"), "error");
+        if (password.input.value !== confirm.input.value) return setStatus(tr("mismatch"), "error");
+        const submit = form.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        try {
+          await updateUser({ password:password.input.value });
+          setUser(await getUser());
+          setStatus(tr("passwordSaved"), "success");
+          window.setTimeout(() => dialog.close(), 800);
+        } catch { setStatus(tr("failed"), "error"); submit.disabled = false; }
+      });
+      content.append(form);
+      return;
+    }
+
+    const email = field(tr("email"), "email", "email", { required:true, autocomplete:"email" });
+    form.append(email.wrap);
+    if (mode === "recovery") {
+      form.append(button(tr("sendRecovery")));
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const submit = form.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        try { await requestPasswordRecovery(email.input.value.trim()); setStatus(tr("recoverySent"), "success"); }
+        catch { setStatus(tr("failed"), "error"); }
+        finally { submit.disabled = false; }
+      });
+    } else {
+      const password = field(tr("password"), "password", "password", {
+        required:true, autocomplete:mode === "signup" ? "new-password" : "current-password",
+        minLength:mode === "signup" ? 8 : undefined
+      });
+      form.append(password.wrap);
+      if (mode === "signup") {
+        const confirm = field(tr("confirm"), "password", "confirm", { required:true, autocomplete:"new-password", minLength:8 });
+        form.append(confirm.wrap, button(tr("submitSignup")));
+        form.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          if (!validPassword(password.input.value)) return setStatus(tr("rule"), "error");
+          if (password.input.value !== confirm.input.value) return setStatus(tr("mismatch"), "error");
+          const submit = form.querySelector('button[type="submit"]');
+          submit.disabled = true;
+          try {
+            const created = await signup(email.input.value.trim(), password.input.value);
+            if (created) setUser(created);
+            setStatus(tr("signupSent"), "success");
+          } catch { setStatus(tr("failed"), "error"); }
+          finally { submit.disabled = false; }
+        });
+      } else {
+        form.append(button(tr("submitLogin")));
+        form.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          const submit = form.querySelector('button[type="submit"]');
+          submit.disabled = true;
+          try {
+            setUser(await login(email.input.value.trim(), password.input.value));
+            setStatus(tr("login"), "success");
+            window.setTimeout(() => dialog.close(), 500);
+          } catch { setStatus(tr("failed"), "error"); submit.disabled = false; }
+        });
+      }
+    }
+
+    const links = el("div", "account-links");
+    if (mode === "login") {
+      const create = button(tr("create"), "account-link", "button");
+      create.addEventListener("click", () => render("signup"));
+      const forgot = button(tr("forgot"), "account-link", "button");
+      forgot.addEventListener("click", () => render("recovery"));
+      links.append(create, forgot);
+    } else {
+      const back = button(tr("back"), "account-link", "button");
+      back.addEventListener("click", () => render("login"));
+      links.append(back);
+    }
+    form.append(links);
+    content.append(form);
+  }
+
+  profileButton.addEventListener("click", async () => {
+    enabled = Boolean(getIdentityConfig());
+    if (enabled) {
+      setUser(await getUser());
+      render(user ? "account" : "login");
+    } else render("login");
+    dialog.showModal();
+  });
+
+  if (enabled) {
+    onAuthChange((event, value) => setUser(event === "logout" ? null : value));
+    getUser().then(setUser).catch(() => setUser(null));
+    handleAuthCallback().then((result) => {
+      if (result?.type === "recovery") {
+        render("reset");
+        dialog.showModal();
+      } else if (result?.user) setUser(result.user);
+    }).catch(() => {
+      if (window.location.hash.includes("token")) {
+        render("login");
+        dialog.showModal();
+        setStatus(tr("failed"), "error");
+      }
+    });
+  }
+}

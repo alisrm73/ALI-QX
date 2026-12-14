@@ -1,0 +1,19 @@
+{
+  "name": "ali-qx-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build:web": "node applications/ali-qx-web/scripts/prepare-static.mjs",
+    "test:web": "npm run build:web && node --test applications/ali-qx-web/tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@netlify/identity": "2.0.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

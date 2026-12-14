@@ -1,4 +1,5 @@
 import { createSandboxedPreviewDocument } from "./preview.js";
+import { initializeAccountUI } from "./auth.js";
 
 const translations = {
   "لوحة التحكم":"Dashboard","المشاريع":"Projects","المحرر":"Editor","نواة QX":"QX Core","مركز البناء":"Build Center","الأدوات":"Tools","المكتبة":"Library","التكاملات":"Integrations","الأمان والصلاحيات":"Security & Permissions","الإعدادات":"Settings","أدوات التطوير":"Development tools","النظام":"System",
@@ -277,7 +278,7 @@ document.querySelector("#menuToggle")?.addEventListener("click", () => {
 document.querySelector("#openWorkspace")?.addEventListener("click", () => showView("workspace"));
 document.querySelector("#newProject")?.addEventListener("click", () => notify(tr(tr("إنشاء المشروع سيتاح بعد تنفيذ نموذج المشروع والتخزين."))));
 document.querySelector("#emptyCreateProject")?.addEventListener("click", () => notify(tr("إنشاء المشروع سيتاح بعد تنفيذ نموذج المشروع والتخزين.")));
-document.querySelector("#profileButton")?.addEventListener("click", () => notify(tr(tr("إدارة الحساب غير مفعّلة بعد؛ لم يتم إنشاء نظام تسجيل دخول وهمي."))));
+initializeAccountUI(document.querySelector("#profileButton"));
 window.addEventListener("hashchange", () => {
   const view = window.location.hash.slice(1);
   if (view === "dashboard") {
