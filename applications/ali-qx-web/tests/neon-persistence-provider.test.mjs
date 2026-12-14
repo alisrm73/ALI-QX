@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createNeonPersistenceProvider } from "../../netlify/functions/neon-persistence-provider.mjs";
+import { createNeonPersistenceProvider } from "../../../netlify/functions/neon-persistence-provider.mjs";
 
 function cloneState(state) {
   return {
@@ -74,6 +74,10 @@ class FakePool {
     }
     if (sql.startsWith("SELECT id, name, description, language, status, revision, created_at, updated_at FROM qx_projects WHERE owner_id = $1")) {
       return { rows:[...state.projects.values()].filter(x=>x.owner_id===p[0]).map(row) };
+    }
+    if (sql.startsWith("SELECT id FROM qx_projects WHERE id = $1 AND owner_id = $2")) {
+      const project=state.projects.get(p[0]);
+      return { rows:project && project.owner_id===p[1] ? [{id:project.id}] : [] };
     }
     if (sql.startsWith("SELECT id, name, description, language, status, revision, created_at, updated_at FROM qx_projects WHERE id = $1 AND owner_id = $2")) {
       const project=state.projects.get(p[0]);
@@ -241,4 +245,19 @@ test("Neon provider rolls back the entire file snapshot when any insert fails", 
   assert.equal((await provider.getProject("owner-a", project.id)).revision, 1);
   assert.deepEqual(await provider.getFiles("owner-a", project.id), []);
   assert.deepEqual((await provider.getRevisions("owner-a", project.id)).map(x=>x.revision), [1]);
+});
+
+
+test("Neon provider requires a trusted owner context and never uses unscoped pool queries", async () => {
+  const pool = new FakePool();
+  const provider = createNeonPersistenceProvider({ pool });
+  await assert.rejects(
+    provider.listProjects(""),
+    error => error.code === "OWNER_CONTEXT_REQUIRED"
+  );
+  assert.equal(pool.transactionsStarted, 0);
+  const projects = await provider.listProjects("owner-a");
+  assert.deepEqual(projects, []);
+  assert.equal(pool.transactionsStarted, 1);
+  assert.equal(pool.ownerContextsSet, 1);
 });
