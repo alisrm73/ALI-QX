@@ -35,8 +35,8 @@ test("navigation only advertises known product areas", async () => {
 test("unimplemented services are not represented as connected", async () => {
   const html = await read("index.html");
   const js = await read("src/app.js");
-  assert.match(html, /لم يتم بعد ربطها بمحرك QX/);
-  assert.match(html, /0 متصل/);
+  assert.match(html, /لم يتم الربط/);
+  assert.match(html, /غير متصل/);
   assert.match(js, /لم يتم ربط وظائفها بعد/);
   assert.match(js, /initializeAccountUI/);
 });
