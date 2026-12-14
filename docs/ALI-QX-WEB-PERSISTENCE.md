@@ -14,6 +14,10 @@ Status: implementation in progress. This document describes the first storage co
 
 ownerId is trusted server context, never a client-supplied ownership field. Every project, file, revision lookup and mutation must be scoped by both project identifier and authenticated owner identifier. Unknown, malformed, or unauthorized identifiers must fail closed. Database foreign keys additionally bind child rows to the same owner as their parent project.
 
+PostgreSQL row-level security is enabled and forced on all three tables. Policies are granted only to the non-login `qx_app` role and compare `owner_id` with the transaction-local `app.owner_id` setting. The provider starts a transaction and sets that value from the authenticated server-side owner identifier before every read or write. Missing context therefore returns no visible rows and rejects writes. The application connection must use a separate LOGIN role that is not a table owner, superuser, or `BYPASSRLS` role and is granted membership in `qx_app`. Never use the migration/table-owner credentials for normal application traffic.
+
+This is defense in depth against missing owner predicates and pooled-connection context leakage; it does not protect against an attacker who has stolen the application database credentials and can execute arbitrary SQL as that role, because that role can set its own custom session variable. Protect `DATABASE_URL` as a server-only secret.
+
 ## Data model
 
 - qx_projects: project metadata and current optimistic-concurrency revision.
@@ -35,11 +39,11 @@ No endpoint may report a successful save until the database transaction commits.
 
 ## Migration
 
-The initial PostgreSQL schema is netlify/migrations/0001_persistence.sql. It is not automatically applied. A migration must only be run after a database is deliberately provisioned, its connection is stored as a server-side secret, and the migration plan is reviewed. No database or secret is created by this change.
+The initial PostgreSQL schema and RLS policies are in netlify/migrations/0001_persistence.sql. It is not automatically applied. The migration creates the non-login `qx_app` policy role and grants it only the table operations required by the provider. During deliberate database provisioning, create a separate login role, verify it is not a superuser/table owner and has no `BYPASSRLS`, then grant it membership in `qx_app`; configure `DATABASE_URL` to use that login. Applying the migration requires a sufficiently privileged administrative connection (including role-management privileges). A migration must only be run after a database is deliberately provisioned, its connection is stored as a server-side secret, and the migration plan is reviewed. No database or secret is created by this change.
 
 ## Operational safeguards still required
 
-- The concrete Neon provider and a transactional fake-provider test suite are now present; live database verification remains pending.
+- The concrete Neon provider wraps every operation, including reads and exports, in a transaction-local owner context; the fake-provider suite rejects direct pool queries and missing owner context. Live PostgreSQL/Neon RLS verification remains pending.
 - Authenticated Netlify API handlers, owner-scoped provider queries, request validation, request-size limits, file-count limits, and relative-path validation are implemented.
 - The authenticated project export endpoint and browser download action are implemented. They export current metadata and files plus revision metadata; historical snapshot contents are not included in that download.
 - Database-wide quotas, a revision-retention policy, and end-to-end export/recovery verification remain outstanding. Revision snapshots currently accumulate until a retention policy is chosen; do not treat the free tier as unlimited.
