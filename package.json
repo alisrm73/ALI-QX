@@ -11,6 +11,7 @@
     "test:web": "npm run build:web && node --test applications/ali-qx-web/tests/*.test.mjs"
   },
   "dependencies": {
+    "@ali-qx/core": "file:engine/qx-core",
     "@netlify/identity": "2.0.1",
     "@neondatabase/serverless": "1.2.2"
   },
