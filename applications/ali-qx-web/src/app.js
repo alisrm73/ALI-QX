@@ -58,6 +58,7 @@ let activeProjectId = null;
 let activeProject = null;
 let activeProjectFiles = [];
 let activeFilePath = "main.qx";
+let skipNextHashChange = false;
 
 function notify(message) {
   toastRegion.replaceChildren();
@@ -68,6 +69,12 @@ function notify(message) {
   window.setTimeout(() => toast.remove(), 2800);
 }
 
+
+function setRouteHash(route) {
+  if (window.location.hash.slice(1) === route) return;
+  skipNextHashChange = true;
+  window.location.hash = route;
+}
 
 function makeNode(tag, className, text) {
   const node = document.createElement(tag);
@@ -486,19 +493,19 @@ function showView(view, projectId = null) {
   sidebar.classList.remove("open");
 
   if (view === "dashboard") {
-    window.location.hash = "dashboard";
+    setRouteHash("dashboard");
     window.location.reload();
     return;
   }
   if (view === "workspace") {
     renderWorkspace(projectId || activeProjectId);
     const route = activeProjectId ? "workspace/" + encodeURIComponent(activeProjectId) : "workspace";
-    if (window.location.hash.slice(1) !== route) window.location.hash = route;
+    setRouteHash(route);
     return;
   }
   if (view === "projects") {
     renderProjects();
-    window.location.hash = view;
+    setRouteHash(view);
     return;
   }
 
@@ -543,6 +550,10 @@ function readRoute() {
 }
 
 window.addEventListener("hashchange", () => {
+  if (skipNextHashChange) {
+    skipNextHashChange = false;
+    return;
+  }
   const { view, projectId } = readRoute();
   if (view === "dashboard") {
     window.location.reload();
