@@ -55,6 +55,8 @@ BEGIN
 END
 $$;
 ALTER ROLE qx_app NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+-- Neon Console/API-created roles may inherit neon_superuser; remove that membership.
+REVOKE neon_superuser FROM qx_app;
 GRANT USAGE ON SCHEMA public TO qx_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON qx_projects, qx_project_files, qx_project_revisions TO qx_app;
 
