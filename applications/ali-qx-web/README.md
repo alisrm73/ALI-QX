@@ -61,7 +61,6 @@ npm run test:web
 node --test applications/ali-qx-web/tests/*.test.mjs
 ```
 
-
 ## اللغات واتجاه الواجهة
 
 - الواجهة تدعم العربية والإنجليزية عبر مفتاح اللغة في الشريط العلوي.
@@ -80,13 +79,13 @@ node --test applications/ali-qx-web/tests/*.test.mjs
 - The sidebar, navigation, notices, and workspace layout adapt to the active direction.
 - No translation libraries, remote fonts, or external services were added.
 
-
 ## Application access boundary
 
 - The application shell at `/` and `/index.html` is gated at Netlify's CDN using the Identity `member` role.
 - Unauthenticated visitors receive the dedicated public `/login.html` entry point; the main application bundle is not loaded by that page.
-- The Identity `userSignup` event assigns the `member` role after signup confirmation. Existing accounts, if any, must be assigned the role before the gate is enabled.
+- The `userSignup` event handler deliberately preserves the user record without granting the `member` role. New users do not receive application access automatically.
+- The current Netlify Identity registration mode is Invite only. The authorized owner account must be assigned the `member` role explicitly through Netlify's administrative controls before it can access the application.
 - Static JavaScript and CSS assets remain publicly retrievable; they contain client code only and must never contain secrets or private user data.
 - The QX build API retains its independent server-side Identity verification.
 - Netlify Identity must be enabled in the Netlify project settings before real account flows can work.
-- The CDN redirect behavior, confirmation callback, and login/logout transitions must be verified on a real Deploy Preview before production deployment. Local Node tests do not prove CDN enforcement.
+- The CDN redirect behavior, invitation acceptance, confirmation callback, and login/logout transitions must be verified on a real Deploy Preview before production deployment. Local Node tests do not prove CDN enforcement.
