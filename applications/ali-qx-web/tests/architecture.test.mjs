@@ -108,3 +108,23 @@ test("account signup fails closed when session lookup fails", async () => {
   const auth = await read("src/auth.js");
   assert.match(auth, /catch \{\s*setUser\(null\);\s*setStatus\(tr\("refreshFailed"\), "error"\);\s*return;/);
 });
+
+
+test("Netlify protects both application entry routes with member role and login fallbacks", async () => {
+  const config = await readFile(resolve(root, "../../..", "netlify.toml"), "utf8");
+  const blocks = config.split(/\[\[redirects\]\]/).slice(1);
+  const rootRole = blocks.find((block) => /from = "\/"/.test(block) && /conditions = \{Role = \["member"\]\}/.test(block));
+  const rootFallback = blocks.find((block) => /from = "\/"/.test(block) && /to = "\/login\.html"/.test(block));
+  const indexRole = blocks.find((block) => /from = "\/index\.html"/.test(block) && /conditions = \{Role = \["member"\]\}/.test(block));
+  const indexFallback = blocks.find((block) => /from = "\/index\.html"/.test(block) && /to = "\/login\.html"/.test(block));
+
+  assert.ok(rootRole, "root route must require the member role");
+  assert.ok(rootFallback, "root route must have a login fallback");
+  assert.ok(indexRole, "index.html must require the member role");
+  assert.ok(indexFallback, "index.html must have a login fallback");
+  for (const block of [rootRole, rootFallback, indexRole, indexFallback]) {
+    assert.match(block, /force = true/);
+  }
+  assert.match(config, /from = "\/login\.html"/);
+  assert.doesNotMatch(config, /from = "\/login\.html"[\s\S]*?conditions = \{Role/);
+});
