@@ -83,7 +83,7 @@ function renderWorkspace() {
   editor.value = 'DATA.CREATE(total, 4 + 5)';
 
   const actions = makeNode("div", "editor-actions");
-  const buildButton = makeNode("button", "button button-primary", tr("بناء مشروع Web"));
+  const buildButton = makeNode("button", "button button-primary", tr(tr("بناء مشروع Web")));
   buildButton.type = "button";
   buildButton.id = "qxBuildButton";
   const hint = makeNode("span", "editor-hint", tr("الحد الأقصى للمصدر 100,000 محرف"));
@@ -100,7 +100,7 @@ function renderWorkspace() {
     makeNode("h2", "", currentLanguage() === "en" ? "QX output" : "مخرجات QX"),
     makeNode("p", "", currentLanguage() === "en" ? "Analysis, compilation, QIR validation, and Web asset generation" : "التحليل والترجمة والتحقق من QIR وتوليد أصول Web")
   );
-  const status = makeNode("div", "build-status", "بانتظار تشغيل عملية البناء.");
+  const status = makeNode("div", "build-status", tr("بانتظار تشغيل عملية البناء."));
   status.id = "qxBuildStatus";
   status.setAttribute("role", "status");
   status.setAttribute("aria-live", "polite");
@@ -115,9 +115,9 @@ function renderWorkspace() {
 
   buildButton.addEventListener("click", async () => {
     buildButton.disabled = true;
-    buildButton.textContent = "جارٍ البناء…";
+    buildButton.textContent = tr("جارٍ البناء…");
     status.className = "build-status pending";
-    status.textContent = "يتم إرسال المصدر إلى QX Core والتحقق منه.";
+    status.textContent = tr("يتم إرسال المصدر إلى QX Core والتحقق منه.");
     diagnostics.replaceChildren();
     artifacts.replaceChildren();
 
@@ -130,13 +130,13 @@ function renderWorkspace() {
       const result = await response.json();
       if (!response.ok) {
         status.className = "build-status error";
-        status.textContent = result.message || result.error || "فشل البناء.";
+        status.textContent = result.message || result.error || tr("فشل البناء.");
         if (Array.isArray(result.diagnostics)) {
           for (const diagnostic of result.diagnostics) {
             const item = makeNode("div", "diagnostic-item");
             item.append(
               makeNode("b", "", diagnostic.code || "QX_DIAGNOSTIC"),
-              makeNode("span", "", diagnostic.message || "تفاصيل التشخيص غير متاحة")
+              makeNode("span", "", diagnostic.message || tr("تفاصيل التشخيص غير متاحة"))
             );
             diagnostics.append(item);
           }
@@ -145,12 +145,12 @@ function renderWorkspace() {
       }
 
       status.className = "build-status success";
-      status.textContent = "نجح بناء أصول Web والتحقق من QIR.";
-      artifacts.append(makeNode("p", "artifact-summary", "تم توليد 3 ملفات مستقلة. نزّلها إلى مجلد واحد للحفاظ على روابط الملفات."));
+      status.textContent = tr("نجح بناء أصول Web والتحقق من QIR.");
+      artifacts.append(makeNode("p", "artifact-summary", tr("تم توليد 3 ملفات مستقلة. نزّلها إلى مجلد واحد للحفاظ على روابط الملفات.")));
       for (const [filename, content] of Object.entries(result.files || {})) {
         const row = makeNode("div", "artifact-row");
         const name = makeNode("span", "artifact-name", filename);
-        const download = makeNode("button", "button button-secondary artifact-download", "تنزيل");
+        const download = makeNode("button", "button button-secondary artifact-download", tr("تنزيل"));
         download.type = "button";
         download.addEventListener("click", () => {
           const blob = new Blob([content], { type: filename.endsWith(".html") ? "text/html" : filename.endsWith(".css") ? "text/css" : "text/javascript" });
@@ -166,10 +166,10 @@ function renderWorkspace() {
       }
     } catch {
       status.className = "build-status error";
-      status.textContent = "تعذّر الوصول إلى خادم ALI-QX المحلي. شغّل server.mjs ثم أعد المحاولة.";
+      status.textContent = tr("تعذّر الوصول إلى خادم ALI-QX المحلي. شغّل server.mjs ثم أعد المحاولة.");
     } finally {
       buildButton.disabled = false;
-      buildButton.textContent = "بناء مشروع Web";
+      buildButton.textContent = tr("بناء مشروع Web");
     }
   });
 
@@ -178,9 +178,9 @@ function renderWorkspace() {
     return response.json();
   }).then((health) => {
     if (health.qxCore !== "available") throw new Error("QX Core unavailable");
-    hint.textContent = "QX Core متصل · لا توجد تبعيات خارجية";
+    hint.textContent = tr("QX Core متصل · لا توجد تبعيات خارجية");
   }).catch(() => {
-    hint.textContent = "خادم API غير متصل · شغّل server.mjs";
+    hint.textContent = tr("خادم API غير متصل · شغّل server.mjs");
   });
 }
 
@@ -211,10 +211,10 @@ function showView(view) {
   heading.textContent = title;
   heading.className = "placeholder-title";
   const message = document.createElement("p");
-  message.textContent = "هذه الوحدة ضمن خريطة المنتج المعتمدة، ولم يتم ربط وظائفها بعد. لن نعرض عناصر شكلية على أنها وظائف مكتملة.";
+  message.textContent = tr("هذه الوحدة ضمن خريطة المنتج المعتمدة، ولم يتم ربط وظائفها بعد. لن نعرض عناصر شكلية على أنها وظائف مكتملة.");
   message.className = "placeholder-copy";
   const state = document.createElement("span");
-  state.textContent = "قيد التنفيذ — غير متصلة";
+  state.textContent = tr("قيد التنفيذ — غير متصلة");
   state.className = "placeholder-state";
   section.append(heading, message, state);
   pageContent.append(section);
@@ -233,9 +233,9 @@ document.querySelector("#menuToggle")?.addEventListener("click", () => {
 });
 
 document.querySelector("#openWorkspace")?.addEventListener("click", () => showView("workspace"));
-document.querySelector("#newProject")?.addEventListener("click", () => notify(tr("إنشاء المشروع سيتاح بعد تنفيذ نموذج المشروع والتخزين.")));
-document.querySelector("#emptyCreateProject")?.addEventListener("click", () => notify("إنشاء المشروع سيتاح بعد تنفيذ نموذج المشروع والتخزين."));
-document.querySelector("#profileButton")?.addEventListener("click", () => notify(tr("إدارة الحساب غير مفعّلة بعد؛ لم يتم إنشاء نظام تسجيل دخول وهمي.")));
+document.querySelector("#newProject")?.addEventListener("click", () => notify(tr(tr("إنشاء المشروع سيتاح بعد تنفيذ نموذج المشروع والتخزين."))));
+document.querySelector("#emptyCreateProject")?.addEventListener("click", () => notify(tr("إنشاء المشروع سيتاح بعد تنفيذ نموذج المشروع والتخزين.")));
+document.querySelector("#profileButton")?.addEventListener("click", () => notify(tr(tr("إدارة الحساب غير مفعّلة بعد؛ لم يتم إنشاء نظام تسجيل دخول وهمي."))));
 window.addEventListener("hashchange", () => {
   const view = window.location.hash.slice(1);
   if (view === "dashboard") {
