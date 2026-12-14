@@ -1,5 +1,6 @@
 import { createSandboxedPreviewDocument } from "./preview.js";
 import { initializeAccountUI } from "./auth.js";
+import { persistenceClient } from "./persistence/client.js";
 
 const translations = {
   "لوحة التحكم":"Dashboard","المشاريع":"Projects","المحرر":"Editor","نواة QX":"QX Core","مركز البناء":"Build Center","الأدوات":"Tools","المكتبة":"Library","التكاملات":"Integrations","الأمان والصلاحيات":"Security & Permissions","الإعدادات":"Settings","أدوات التطوير":"Development tools","النظام":"System",
@@ -14,7 +15,8 @@ const translations = {
   "محرر QX":"QX Editor","اكتب مصدر QX ثم اطلب بناء أصول Web عبر محرك QX الحالي.":"Write QX source and build Web assets through the existing QX engine.","QX SOURCE WORKSPACE":"QX SOURCE WORKSPACE","ENGINEERING OVERVIEW":"ENGINEERING OVERVIEW","QX V1":"QX V1","بناء مشروع Web":"Build Web project","الحد الأقصى للمصدر 100,000 محرف":"Maximum source length: 100,000 characters","جارٍ البناء…":"Building…","بانتظار تشغيل عملية البناء.":"Waiting for build to start.","يتم إرسال المصدر إلى QX Core والتحقق منه.":"Sending source to QX Core for validation.","فشل البناء.":"Build failed.","تفاصيل التشخيص غير متاحة":"Diagnostic details unavailable","نجح بناء أصول Web والتحقق من QIR.":"Web assets built and QIR validation passed.",
   "معاينة المشروع":"Project preview","معاينة مشروع QX الناتج":"Preview of generated QX project","المعاينة داخل إطار معزول؛ موارد الشبكة الخارجية وطلبات الاتصال محظورة.":"The preview runs in an isolated frame; external network resources and connection requests are blocked.","تعذر إنشاء المعاينة الآمنة.":"Unable to create the secure preview.","تم توليد 3 ملفات مستقلة. نزّلها إلى مجلد واحد للحفاظ على روابط الملفات.":"Three separate files were generated. Download them into one folder to preserve file references.","تنزيل":"Download","تعذّر الوصول إلى خادم ALI-QX المحلي. شغّل server.mjs ثم أعد المحاولة.":"Cannot reach the local ALI-QX server. Start server.mjs and try again.","QX Core متصل · لا توجد تبعيات خارجية":"QX Core connected · no external dependencies","خادم API غير متصل · شغّل server.mjs":"API server disconnected · start server.mjs",
   "هذه الوحدة ضمن خريطة المنتج المعتمدة، ولم يتم ربط وظائفها بعد. لن نعرض عناصر شكلية على أنها وظائف مكتملة.":"This module is part of the approved product map, but its functions are not connected yet. Placeholder elements will not be presented as completed features.","قيد التنفيذ — غير متصلة":"In progress — not connected",
-  "إنشاء المشروع سيتاح بعد تنفيذ نموذج المشروع والتخزين.":"Project creation will be available after the project model and storage are implemented.","إدارة الحساب غير مفعّلة بعد؛ لم يتم إنشاء نظام تسجيل دخول وهمي.":"Account management is not enabled; no fake sign-in flow has been created."
+  "إنشاء المشروع سيتاح بعد تنفيذ نموذج المشروع والتخزين.":"Project creation will be available after the project model and storage are implemented.","إدارة الحساب غير مفعّلة بعد؛ لم يتم إنشاء نظام تسجيل دخول وهمي.":"Account management is not enabled; no fake sign-in flow has been created.",
+  "مشاريعك المحفوظة":"Your saved projects","اسم المشروع":"Project name","وصف المشروع (اختياري)":"Project description (optional)","إنشاء مشروع جديد":"Create new project","فتح المشروع":"Open project","حذف المشروع":"Delete project","لا توجد مشاريع محفوظة بعد":"No saved projects yet","جارٍ تحميل المشاريع…":"Loading projects…","تعذر تحميل المشاريع":"Could not load projects","تم إنشاء المشروع":"Project created","تم حذف المشروع":"Project deleted","تأكيد حذف المشروع؟ لا يمكن التراجع عن هذا الإجراء.":"Delete this project? This action cannot be undone.","حفظ المشروع":"Save project","استعادة إصدار":"Restore revision","الإصدارات السابقة":"Previous revisions","اختر إصداراً":"Choose a revision","تم حفظ المشروع":"Project saved","تمت استعادة الإصدار":"Revision restored","تعارض في الإصدار؛ أعد تحميل المشروع قبل الحفظ.":"Revision conflict; reload the project before saving.","التخزين غير مهيأ بعد":"Persistence is not configured yet","تعذر الاتصال بالتخزين":"Could not connect to project storage","المشروع غير موجود أو لا تملك صلاحية الوصول إليه":"Project not found or access denied","اسم المشروع مطلوب":"Project name is required","المشروع":"Project","الإصدار الحالي":"Current revision","تحميل الملفات…":"Loading files…","لا توجد ملفات محفوظة في هذا المشروع":"No files saved in this project"
 };
 const currentLanguage = () => document.documentElement.lang === "en" ? "en" : "ar";
 const tr = (value) => currentLanguage() === "en" ? (translations[value] || value) : value;
@@ -70,7 +72,119 @@ function makeNode(tag, className, text) {
   return node;
 }
 
-function renderWorkspace() {
+function persistenceMessage(error) {
+  if (error?.code === "PERSISTENCE_NOT_CONFIGURED") return tr("التخزين غير مهيأ بعد");
+  if (error?.code === "AUTHENTICATION_REQUIRED" || error?.code === "INSUFFICIENT_ROLE") return tr("المشروع غير موجود أو لا تملك صلاحية الوصول إليه");
+  if (error?.code === "REVISION_CONFLICT") return tr("تعارض في الإصدار؛ أعد تحميل المشروع قبل الحفظ.");
+  if (error?.code === "PROJECT_NOT_FOUND") return tr("المشروع غير موجود أو لا تملك صلاحية الوصول إليه");
+  return tr("تعذر الاتصال بالتخزين");
+}
+
+function renderProjects() {
+  pageContent.replaceChildren();
+  const heading = makeNode("div", "workspace-heading");
+  heading.append(
+    makeNode("div", "eyebrow", "ALI-QX / PROJECTS"),
+    makeNode("h1", "workspace-title", tr("مشاريعك المحفوظة")),
+    makeNode("p", "muted", tr("المشاريع المحفوظة في مساحة العمل"))
+  );
+
+  const createPanel = makeNode("section", "panel persistence-create-panel");
+  createPanel.append(makeNode("h2", "", tr("إنشاء مشروع جديد")));
+  const form = makeNode("form", "persistence-create-form");
+  const name = makeNode("input", "persistence-input");
+  name.type = "text";
+  name.maxLength = 120;
+  name.required = true;
+  name.placeholder = tr("اسم المشروع");
+  name.setAttribute("aria-label", tr("اسم المشروع"));
+  const description = makeNode("textarea", "persistence-input");
+  description.maxLength = 2000;
+  description.rows = 2;
+  description.placeholder = tr("وصف المشروع (اختياري)");
+  description.setAttribute("aria-label", tr("وصف المشروع (اختياري)"));
+  const submit = makeNode("button", "button button-primary", tr("إنشاء مشروع جديد"));
+  submit.type = "submit";
+  form.append(name, description, submit);
+  createPanel.append(form);
+
+  const listPanel = makeNode("section", "panel persistence-list-panel");
+  const listHeading = makeNode("div", "panel-heading");
+  listHeading.append(makeNode("h2", "", tr("المشاريع")), makeNode("span", "live-label", tr("مشاريعك المحفوظة")));
+  const list = makeNode("div", "persistence-project-list", tr("جارٍ تحميل المشاريع…"));
+  list.setAttribute("aria-live", "polite");
+  listPanel.append(listHeading, list);
+  pageContent.append(heading, createPanel, listPanel);
+
+  async function loadProjects() {
+    list.replaceChildren(makeNode("p", "muted", tr("جارٍ تحميل المشاريع…")));
+    try {
+      const projects = await persistenceClient.listProjects();
+      list.replaceChildren();
+      if (!projects.length) {
+        list.append(makeNode("div", "empty-state", tr("لا توجد مشاريع محفوظة بعد")));
+        return;
+      }
+      for (const project of projects) {
+        const card = makeNode("article", "persistence-project-card");
+        const details = makeNode("div", "persistence-project-details");
+        details.append(
+          makeNode("h3", "", project.name),
+          makeNode("p", "muted", project.description || ""),
+          makeNode("small", "", tr("الإصدار الحالي") + ": " + project.revision)
+        );
+        const actions = makeNode("div", "persistence-project-actions");
+        const open = makeNode("button", "button button-primary", tr("فتح المشروع"));
+        open.type = "button";
+        open.addEventListener("click", () => showView("workspace", project.id));
+        const remove = makeNode("button", "button button-secondary", tr("حذف المشروع"));
+        remove.type = "button";
+        remove.addEventListener("click", async () => {
+          if (!window.confirm(tr("تأكيد حذف المشروع؟ لا يمكن التراجع عن هذا الإجراء."))) return;
+          remove.disabled = true;
+          try {
+            await persistenceClient.deleteProject(project.id, project.revision);
+            notify(tr("تم حذف المشروع"));
+            await loadProjects();
+          } catch (error) {
+            notify(persistenceMessage(error));
+            remove.disabled = false;
+          }
+        });
+        actions.append(open, remove);
+        card.append(details, actions);
+        list.append(card);
+      }
+    } catch (error) {
+      list.replaceChildren(makeNode("p", "persistence-error", persistenceMessage(error)));
+    }
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!name.value.trim()) {
+      notify(tr("اسم المشروع مطلوب"));
+      name.focus();
+      return;
+    }
+    submit.disabled = true;
+    try {
+      const project = await persistenceClient.createProject({
+        name: name.value.trim(),
+        description: description.value
+      });
+      notify(tr("تم إنشاء المشروع"));
+      showView("workspace", project.id);
+    } catch (error) {
+      notify(persistenceMessage(error));
+      submit.disabled = false;
+    }
+  });
+
+  loadProjects();
+}
+
+function renderWorkspace(projectId = null) {
   pageContent.replaceChildren();
   const heading = makeNode("div", "workspace-heading");
   heading.append(
@@ -227,7 +341,7 @@ function renderWorkspace() {
   });
 }
 
-function showView(view) {
+function showView(view, projectId = null) {
   const title = tr(pageNames[view] || pageNames.dashboard);
   breadcrumb.textContent = title;
   document.querySelectorAll("[data-view]").forEach((item) => {
@@ -241,7 +355,12 @@ function showView(view) {
     return;
   }
   if (view === "workspace") {
-    renderWorkspace();
+    renderWorkspace(projectId);
+    window.location.hash = view;
+    return;
+  }
+  if (view === "projects") {
+    renderProjects();
     window.location.hash = view;
     return;
   }
@@ -276,8 +395,8 @@ document.querySelector("#menuToggle")?.addEventListener("click", () => {
 });
 
 document.querySelector("#openWorkspace")?.addEventListener("click", () => showView("workspace"));
-document.querySelector("#newProject")?.addEventListener("click", () => notify(tr(tr("إنشاء المشروع سيتاح بعد تنفيذ نموذج المشروع والتخزين."))));
-document.querySelector("#emptyCreateProject")?.addEventListener("click", () => notify(tr("إنشاء المشروع سيتاح بعد تنفيذ نموذج المشروع والتخزين.")));
+document.querySelector("#newProject")?.addEventListener("click", () => showView("projects"));
+document.querySelector("#emptyCreateProject")?.addEventListener("click", () => showView("projects"));
 initializeAccountUI(document.querySelector("#profileButton"));
 window.addEventListener("hashchange", () => {
   const view = window.location.hash.slice(1);
