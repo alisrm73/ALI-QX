@@ -3,24 +3,31 @@ import { getIdentityConfig, getUser, verifyRequestOrigin } from "./netlify-auth-
 import { createPersistenceHandler } from "./persistence-handler.mjs";
 import { createNeonPersistenceProvider } from "./neon-persistence-provider.mjs";
 
-const connectionString = process.env.DATABASE_URL;
-const pool = connectionString
-  ? new Pool({
-      connectionString,
-      max: 5,
-      idleTimeoutMillis: 10_000,
-      connectionTimeoutMillis: 5_000
-    })
-  : null;
+export default async function handler(request) {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
+    return createPersistenceHandler({
+      getIdentityConfig,
+      getUser,
+      verifyRequestOrigin,
+      provider: null
+    })(request);
+  }
 
-const provider = pool ? createNeonPersistenceProvider({ pool }) : null;
-
-export default createPersistenceHandler({
-  getIdentityConfig,
-  getUser,
-  verifyRequestOrigin,
-  provider
-});
+  // Netlify functions are short-lived: create and close the WebSocket pool per invocation.
+  const pool = new Pool({ connectionString, max: 1, connectionTimeoutMillis: 5_000 });
+  try {
+    const provider = createNeonPersistenceProvider({ pool });
+    return await createPersistenceHandler({
+      getIdentityConfig,
+      getUser,
+      verifyRequestOrigin,
+      provider
+    })(request);
+  } finally {
+    try { await pool.end(); } catch {}
+  }
+}
 
 export const config = {
   path: ["/api/projects", "/api/projects/*"]
