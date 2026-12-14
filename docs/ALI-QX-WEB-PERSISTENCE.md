@@ -5,7 +5,7 @@ Status: implementation in progress. This document describes the first storage co
 ## Architecture
 
 - The application calls a same-origin Persistence API.
-- API handlers authenticate the request and derive the owner identifier from the trusted identity provider.
+- API handlers authenticate the request through the first Netlify Identity adapter and derive the owner identifier from that trusted identity. The identity adapter is injected separately from the storage provider so another client or identity system can be integrated without changing the data model.
 - A server-only storage provider implements the persistence contract.
 - Neon PostgreSQL is the first provider adapter, implemented with the official @neondatabase/serverless driver. The API and data model do not depend on Neon-specific types.
 - Credentials are supplied only through server-side environment configuration; they must never be committed or sent to the browser.
@@ -41,7 +41,7 @@ The initial PostgreSQL schema is netlify/migrations/0001_persistence.sql. It is 
 
 - The concrete Neon provider and a transactional fake-provider test suite are now present; live database verification remains pending.
 - Authenticated Netlify API handlers, owner-scoped provider queries, request validation, request-size limits, file-count limits, and relative-path validation are implemented.
-- The authenticated project export endpoint is implemented. It exports current metadata and files plus revision metadata; historical snapshot contents are not included in that download.
+- The authenticated project export endpoint and browser download action are implemented. They export current metadata and files plus revision metadata; historical snapshot contents are not included in that download.
 - Database-wide quotas, a revision-retention policy, and end-to-end export/recovery verification remain outstanding. Revision snapshots currently accumulate until a retention policy is chosen; do not treat the free tier as unlimited.
 - Run the provider contract, API, client, and provider tests in the repository's supported Node 22 environment.
 - Verify export/backup and recovery procedures.
