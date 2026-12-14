@@ -111,7 +111,7 @@ test("account signup fails closed when session lookup fails", async () => {
 
 
 test("Netlify protects both application entry routes with member role and login fallbacks", async () => {
-  const config = await readFile(resolve(root, "../../..", "netlify.toml"), "utf8");
+  const config = await readFile(resolve(root, "../..", "netlify.toml"), "utf8");
   const blocks = config.split(/\[\[redirects\]\]/).slice(1);
   const rootRole = blocks.find((block) => /from = "\/"/.test(block) && /conditions = \{Role = \["member"\]\}/.test(block));
   const rootFallback = blocks.find((block) => /from = "\/"/.test(block) && /to = "\/login\.html"/.test(block));
@@ -126,5 +126,5 @@ test("Netlify protects both application entry routes with member role and login 
     assert.match(block, /force = true/);
   }
   assert.match(config, /from = "\/login\.html"/);
-  assert.doesNotMatch(config, /from = "\/login\.html"[\s\S]*?conditions = \{Role/);
+  assert.equal(blocks.some((block) => /from = "\/login\.html"/.test(block) && /conditions = \{Role/.test(block)), false, "login page must remain publicly reachable");
 });
