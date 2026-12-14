@@ -1,0 +1,166 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createNeonPersistenceProvider } from "../../netlify/functions/neon-persistence-provider.mjs";
+
+function cloneState(state) {
+  return {
+    projects: new Map([...state.projects].map(([key, value]) => [key, structuredClone(value)])),
+    files: new Map([...state.files].map(([key, value]) => [key, structuredClone(value)])),
+    revisions: new Map([...state.revisions].map(([key, value]) => [key, structuredClone(value)]))
+  };
+}
+
+function fileKey(projectId, path) { return projectId + ":" + path; }
+function revisionKey(projectId, revision) { return projectId + ":" + revision; }
+
+class FakePool {
+  constructor() {
+    this.state = { projects: new Map(), files: new Map(), revisions: new Map() };
+  }
+
+  async connect() {
+    const pool = this;
+    let working = null;
+    return {
+      async query(sql, params = []) {
+        const statement = sql.replace(/\s+/g, " ").trim();
+        if (statement === "BEGIN") { working = cloneState(pool.state); return { rows: [] }; }
+        if (statement === "COMMIT") { pool.state = working; working = null; return { rows: [] }; }
+        if (statement === "ROLLBACK") { working = null; return { rows: [] }; }
+        return pool.execute(working || pool.state, statement, params);
+      },
+      release() {}
+    };
+  }
+
+  async query(sql, params = []) {
+    return this.execute(this.state, sql.replace(/\s+/g, " ").trim(), params);
+  }
+
+  execute(state, sql, p) {
+    const row = (project) => project ? structuredClone(project) : null;
+    if (sql.startsWith("INSERT INTO qx_projects")) {
+      const project = {
+        id:p[0], owner_id:p[1], name:p[2], description:p[3], language:p[4],
+        status:"active", revision:1, created_at:"2026-01-01T00:00:00.000Z",
+        updated_at:"2026-01-01T00:00:00.000Z"
+      };
+      state.projects.set(project.id, project);
+      return { rows:[row(project)] };
+    }
+    if (sql.startsWith("SELECT id, name, description, language, status, revision, created_at, updated_at FROM qx_projects WHERE id = $1 AND owner_id = $2 FOR UPDATE")) {
+      const project=state.projects.get(p[0]);
+      return { rows:project && project.owner_id===p[1] ? [row(project)] : [] };
+    }
+    if (sql.startsWith("SELECT id, name, description, language, status, revision, created_at, updated_at FROM qx_projects WHERE owner_id = $1")) {
+      return { rows:[...state.projects.values()].filter(x=>x.owner_id===p[0]).map(row) };
+    }
+    if (sql.startsWith("SELECT id, name, description, language, status, revision, created_at, updated_at FROM qx_projects WHERE id = $1 AND owner_id = $2")) {
+      const project=state.projects.get(p[0]);
+      return { rows:project && project.owner_id===p[1] ? [row(project)] : [] };
+    }
+    if (sql.startsWith("SELECT path, content FROM qx_project_files")) {
+      return { rows:[...state.files.values()].filter(x=>x.project_id===p[0] && x.owner_id===p[1]).sort((a,b)=>a.path.localeCompare(b.path)).map(x=>({path:x.path,content:x.content})) };
+    }
+    if (sql.startsWith("SELECT revision, created_at FROM qx_project_revisions")) {
+      return { rows:[...state.revisions.values()].filter(x=>x.project_id===p[0] && x.owner_id===p[1]).sort((a,b)=>b.revision-a.revision).map(x=>({revision:x.revision,created_at:x.created_at})) };
+    }
+    if (sql.startsWith("SELECT snapshot FROM qx_project_revisions")) {
+      const rev=state.revisions.get(revisionKey(p[0],p[2]));
+      return { rows:rev && rev.owner_id===p[1] ? [{snapshot:rev.snapshot}] : [] };
+    }
+    if (sql.startsWith("INSERT INTO qx_project_revisions")) {
+      const rev={project_id:p[0],owner_id:p[1],revision:p[2],snapshot:JSON.parse(p[3]),created_at:"2026-01-01T00:00:00.000Z"};
+      state.revisions.set(revisionKey(p[0],p[2]),rev);
+      return { rows:[] };
+    }
+    if (sql.startsWith("DELETE FROM qx_project_files")) {
+      for (const [key,value] of state.files) if(value.project_id===p[0] && value.owner_id===p[1]) state.files.delete(key);
+      return { rows:[] };
+    }
+    if (sql.startsWith("INSERT INTO qx_project_files")) {
+      const file={project_id:p[0],owner_id:p[1],path:p[2],content:p[3]};
+      state.files.set(fileKey(p[0],p[2]),file);
+      return { rows:[] };
+    }
+    if (sql.startsWith("UPDATE qx_projects SET name = COALESCE")) {
+      const project=state.projects.get(p[0]);
+      if(!project || project.owner_id!==p[1]) return {rows:[]};
+      project.name=p[2] ?? project.name;
+      project.description=p[3] ?? project.description;
+      project.status=p[4] ?? project.status;
+      project.revision+=1;
+      project.updated_at="2026-01-02T00:00:00.000Z";
+      return {rows:[row(project)]};
+    }
+    if (sql.startsWith("UPDATE qx_projects SET revision = revision + 1")) {
+      const project=state.projects.get(p[0]);
+      if(!project || project.owner_id!==p[1]) return {rows:[]};
+      project.revision+=1;
+      project.updated_at="2026-01-03T00:00:00.000Z";
+      return {rows:[row(project)]};
+    }
+    if (sql.startsWith("DELETE FROM qx_projects")) {
+      const project=state.projects.get(p[0]);
+      if(project && project.owner_id===p[1]) {
+        state.projects.delete(p[0]);
+        for(const [key,value] of state.files) if(value.project_id===p[0]) state.files.delete(key);
+        for(const [key,value] of state.revisions) if(value.project_id===p[0]) state.revisions.delete(key);
+      }
+      return {rows:[]};
+    }
+    throw new Error("Unexpected SQL in fake database: " + sql);
+  }
+}
+
+test("Neon provider creates owner-scoped projects and initial revision snapshots", async () => {
+  const pool = new FakePool();
+  const provider = createNeonPersistenceProvider({ pool });
+  const project = await provider.createProject("owner-a", { name:"Project A", description:"", language:"qx" });
+  assert.equal(project.revision, 1);
+  assert.equal((await provider.listProjects("owner-a")).length, 1);
+  assert.equal((await provider.listProjects("owner-b")).length, 0);
+  assert.equal((await provider.getProject("owner-b", project.id)), null);
+  assert.deepEqual(await provider.getFiles("owner-a", project.id), []);
+  assert.deepEqual(await provider.getRevisions("owner-a", project.id).then(rows=>rows.map(x=>x.revision)), [1]);
+});
+
+test("Neon provider atomically replaces file snapshots and enforces optimistic revisions", async () => {
+  const pool = new FakePool();
+  const provider = createNeonPersistenceProvider({ pool });
+  const project = await provider.createProject("owner-a", { name:"Project A", description:"", language:"qx" });
+  const renamed = await provider.updateProject("owner-a", project.id, { expectedRevision:1, name:"Renamed" });
+  assert.equal(renamed.revision, 2);
+  const saved = await provider.saveFiles("owner-a", project.id, {
+    expectedRevision:2,
+    files:[{path:"src/main.qx",content:"DATA.CREATE(total, 9)"}]
+  });
+  assert.equal(saved.project.revision, 3);
+  assert.deepEqual(await provider.getFiles("owner-a", project.id), [{path:"src/main.qx",content:"DATA.CREATE(total, 9)"}]);
+  await assert.rejects(
+    provider.saveFiles("owner-a", project.id, {expectedRevision:2,files:[]}),
+    (error) => error.code === "REVISION_CONFLICT"
+  );
+  assert.equal((await provider.getProject("owner-a", project.id)).revision, 3);
+  const cleared = await provider.saveFiles("owner-a", project.id, {expectedRevision:3,files:[]});
+  assert.equal(cleared.project.revision, 4);
+  assert.deepEqual(await provider.getFiles("owner-a", project.id), []);
+  const restored = await provider.restoreRevision("owner-a", project.id, {revision:3,expectedRevision:4});
+  assert.equal(restored.revision, 5);
+  assert.deepEqual(await provider.getFiles("owner-a", project.id), [{path:"src/main.qx",content:"DATA.CREATE(total, 9)"}]);
+  assert.deepEqual((await provider.getRevisions("owner-a", project.id)).map(x=>x.revision), [5,4,3,2,1]);
+});
+
+test("Neon provider refuses cross-owner deletion and checks revision before delete", async () => {
+  const pool = new FakePool();
+  const provider = createNeonPersistenceProvider({ pool });
+  const project = await provider.createProject("owner-a", { name:"Project A", description:"", language:"qx" });
+  assert.equal(await provider.deleteProject("owner-b", project.id, {expectedRevision:1}), false);
+  await assert.rejects(
+    provider.deleteProject("owner-a", project.id, {expectedRevision:2}),
+    (error) => error.code === "REVISION_CONFLICT"
+  );
+  assert.ok(await provider.getProject("owner-a", project.id));
+  assert.equal(await provider.deleteProject("owner-a", project.id, {expectedRevision:1}), true);
+  assert.equal(await provider.getProject("owner-a", project.id), null);
+});
