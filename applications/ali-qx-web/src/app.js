@@ -54,6 +54,10 @@ const pageContent = document.querySelector("#pageContent");
 const breadcrumb = document.querySelector("#breadcrumbCurrent");
 const sidebar = document.querySelector("#sidebar");
 const toastRegion = document.querySelector("#toastRegion");
+let activeProjectId = null;
+let activeProject = null;
+let activeProjectFiles = [];
+let activeFilePath = "main.qx";
 
 function notify(message) {
   toastRegion.replaceChildren();
@@ -185,11 +189,16 @@ function renderProjects() {
 }
 
 function renderWorkspace(projectId = null) {
+  activeProjectId = projectId;
+  activeProject = null;
+  activeProjectFiles = [];
+  activeFilePath = "main.qx";
   pageContent.replaceChildren();
   const heading = makeNode("div", "workspace-heading");
+  const workspaceTitle = makeNode("h1", "workspace-title", tr("محرر QX"));
   heading.append(
     makeNode("div", "eyebrow", "QX SOURCE WORKSPACE"),
-    makeNode("h1", "workspace-title", tr("محرر QX")),
+    workspaceTitle,
     makeNode("p", "muted", tr("اكتب مصدر QX ثم اطلب بناء أصول Web عبر محرك QX الحالي."))
   );
 
@@ -211,8 +220,19 @@ function renderWorkspace(projectId = null) {
   const buildButton = makeNode("button", "button button-primary", tr(tr("بناء مشروع Web")));
   buildButton.type = "button";
   buildButton.id = "qxBuildButton";
+  const saveButton = makeNode("button", "button button-secondary", tr("حفظ المشروع"));
+  saveButton.type = "button";
+  saveButton.disabled = !projectId;
+  const revisionsSelect = makeNode("select", "persistence-revision-select");
+  revisionsSelect.disabled = true;
+  const revisionPlaceholder = makeNode("option", "", tr("اختر إصداراً"));
+  revisionPlaceholder.value = "";
+  revisionsSelect.append(revisionPlaceholder);
+  const restoreButton = makeNode("button", "button button-secondary", tr("استعادة إصدار"));
+  restoreButton.type = "button";
+  restoreButton.disabled = true;
   const hint = makeNode("span", "editor-hint", tr("الحد الأقصى للمصدر 100,000 محرف"));
-  actions.append(hint, buildButton);
+  actions.append(saveButton, revisionsSelect, restoreButton, hint, buildButton);
   editorPanel.append(editorTop, editor, actions);
 
   const resultPanel = makeNode("section", "panel build-result-panel");
@@ -254,6 +274,101 @@ function renderWorkspace(projectId = null) {
 
   workspace.append(editorPanel, resultPanel);
   pageContent.append(heading, workspace, previewPanel);
+
+  async function refreshRevisionOptions() {
+    if (!activeProject) return;
+    try {
+      const revisions = await persistenceClient.getRevisions(activeProject.id);
+      revisionsSelect.replaceChildren();
+      const placeholder = makeNode("option", "", tr("اختر إصداراً"));
+      placeholder.value = "";
+      revisionsSelect.append(placeholder);
+      for (const item of revisions) {
+        const option = makeNode("option", "", tr("الإصدار الحالي") + " " + item.revision);
+        option.value = String(item.revision);
+        revisionsSelect.append(option);
+      }
+      revisionsSelect.disabled = false;
+      restoreButton.disabled = true;
+    } catch (error) {
+      hint.textContent = persistenceMessage(error);
+    }
+  }
+
+  async function loadProject() {
+    if (!projectId) return;
+    hint.textContent = tr("تحميل الملفات…");
+    saveButton.disabled = true;
+    try {
+      activeProject = await persistenceClient.getProject(projectId);
+      activeProjectFiles = await persistenceClient.getFiles(projectId);
+      if (!activeProject) throw Object.assign(new Error("PROJECT_NOT_FOUND"), { code: "PROJECT_NOT_FOUND" });
+      const mainFile = activeProjectFiles.find((file) => file.path === "main.qx") ||
+        activeProjectFiles.find((file) => file.path.endsWith(".qx"));
+      activeFilePath = mainFile?.path || "main.qx";
+      editor.value = mainFile?.content || "";
+      fileLabel.textContent = activeFilePath;
+      workspaceTitle.textContent = activeProject.name;
+      hint.textContent = tr("الإصدار الحالي") + ": " + activeProject.revision;
+      saveButton.disabled = false;
+      await refreshRevisionOptions();
+    } catch (error) {
+      hint.textContent = persistenceMessage(error);
+      editor.disabled = true;
+      saveButton.disabled = true;
+    }
+  }
+
+  saveButton.addEventListener("click", async () => {
+    if (!activeProject) return;
+    saveButton.disabled = true;
+    try {
+      const files = activeProjectFiles.filter((file) => file.path !== activeFilePath);
+      files.push({ path: activeFilePath, content: editor.value });
+      const result = await persistenceClient.saveFiles(activeProject.id, {
+        expectedRevision: activeProject.revision,
+        files
+      });
+      activeProject = result.project;
+      activeProjectFiles = result.files;
+      hint.textContent = tr("الإصدار الحالي") + ": " + activeProject.revision;
+      await refreshRevisionOptions();
+      notify(tr("تم حفظ المشروع"));
+    } catch (error) {
+      notify(persistenceMessage(error));
+    } finally {
+      saveButton.disabled = false;
+    }
+  });
+
+  revisionsSelect.addEventListener("change", () => {
+    restoreButton.disabled = !revisionsSelect.value || !activeProject;
+  });
+
+  restoreButton.addEventListener("click", async () => {
+    if (!activeProject || !revisionsSelect.value) return;
+    restoreButton.disabled = true;
+    try {
+      activeProject = await persistenceClient.restoreRevision(
+        activeProject.id,
+        Number(revisionsSelect.value),
+        activeProject.revision
+      );
+      activeProjectFiles = await persistenceClient.getFiles(activeProject.id);
+      const mainFile = activeProjectFiles.find((file) => file.path === activeFilePath) ||
+        activeProjectFiles.find((file) => file.path.endsWith(".qx"));
+      activeFilePath = mainFile?.path || "main.qx";
+      fileLabel.textContent = activeFilePath;
+      editor.value = mainFile?.content || "";
+      hint.textContent = tr("الإصدار الحالي") + ": " + activeProject.revision;
+      await refreshRevisionOptions();
+      notify(tr("تمت استعادة الإصدار"));
+    } catch (error) {
+      notify(persistenceMessage(error));
+    }
+  });
+
+  loadProject();
 
   buildButton.addEventListener("click", async () => {
     buildButton.disabled = true;
@@ -355,7 +470,7 @@ function showView(view, projectId = null) {
     return;
   }
   if (view === "workspace") {
-    renderWorkspace(projectId);
+    renderWorkspace(projectId || activeProjectId);
     window.location.hash = view;
     return;
   }
@@ -403,7 +518,7 @@ window.addEventListener("hashchange", () => {
   if (view === "dashboard") {
     window.location.reload();
   } else if (pageNames[view]) {
-    showView(view);
+    showView(view, view === "workspace" ? activeProjectId : null);
   }
 });
 
