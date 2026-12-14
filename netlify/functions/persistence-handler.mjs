@@ -127,8 +127,10 @@ export function createPersistenceHandler({ getUser, getIdentityConfig, verifyReq
     if (!url.pathname.startsWith(API_PREFIX)) return response(404, { error: "NOT_FOUND" });
     if (!getIdentityConfig()) return response(503, { error: "AUTHENTICATION_NOT_CONFIGURED" });
 
-    try { verifyRequestOrigin(request); }
-    catch { return response(403, { error: "CROSS_ORIGIN_REQUEST_DENIED" }); }
+    if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method) || request.headers.get("origin")) {
+      try { verifyRequestOrigin(request); }
+      catch { return response(403, { error: "CROSS_ORIGIN_REQUEST_DENIED" }); }
+    }
 
     let user;
     try { user = await getUser(); }
@@ -143,11 +145,11 @@ export function createPersistenceHandler({ getUser, getIdentityConfig, verifyReq
     catch { return response(503, { error: "PERSISTENCE_NOT_CONFIGURED" }); }
 
     const ownerId = user.id;
-    const segments = url.pathname.slice(API_PREFIX.length).split("/").filter(Boolean).map((part) => {
-      try { return decodeURIComponent(part); } catch { throw fail(400, "INVALID_PATH"); }
-    });
 
     try {
+      const segments = url.pathname.slice(API_PREFIX.length).split("/").filter(Boolean).map((part) => {
+        try { return decodeURIComponent(part); } catch { throw fail(400, "INVALID_PATH"); }
+      });
       if (segments.length === 0) {
         if (request.method === "GET") {
           const projects = await provider.listProjects(ownerId);
