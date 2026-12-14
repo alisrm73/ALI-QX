@@ -253,7 +253,7 @@ document.querySelector("#languageToggle")?.addEventListener("click", () => {
   applyLanguage(next);
   const view = window.location.hash.slice(1);
   if (view === "workspace") renderWorkspace();
-  else if (pageNames[view]) showView(view);
+  else if (view && view !== "dashboard" && pageNames[view]) showView(view);
 });
 let savedLanguage = "ar";
 try { savedLanguage = localStorage.getItem("ali-qx-language") || "ar"; } catch {}
