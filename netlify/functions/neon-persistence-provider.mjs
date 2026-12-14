@@ -1,0 +1,226 @@
+import { randomUUID } from "node:crypto";
+import { PersistenceProvider } from "../../applications/ali-qx-web/src/persistence/provider.mjs";
+
+function projectRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    language: row.language,
+    status: row.status,
+    revision: row.revision,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at
+  };
+}
+
+function databaseError(error) {
+  if (error?.code === "23505" || error?.code === "23503" || error?.code === "23514") {
+    const mapped = new Error("Invalid persistence data");
+    mapped.code = "INVALID_INPUT";
+    return mapped;
+  }
+  return error;
+}
+
+export function createNeonPersistenceProvider({ pool }) {
+  if (!pool || typeof pool.connect !== "function") {
+    throw new TypeError("A PostgreSQL pool is required.");
+  }
+
+  async function transaction(work) {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const result = await work(client);
+      await client.query("COMMIT");
+      return result;
+    } catch (error) {
+      try { await client.query("ROLLBACK"); } catch {}
+      throw databaseError(error);
+    } finally {
+      client.release();
+    }
+  }
+
+  async function lockProject(client, ownerId, projectId) {
+    const result = await client.query(
+      "SELECT id, name, description, language, status, revision, created_at, updated_at FROM qx_projects WHERE id = $1 AND owner_id = $2 FOR UPDATE",
+      [projectId, ownerId]
+    );
+    return result.rows[0] || null;
+  }
+
+  async function snapshotFiles(client, ownerId, projectId) {
+    const result = await client.query(
+      "SELECT path, content FROM qx_project_files WHERE project_id = $1 AND owner_id = $2 ORDER BY path",
+      [projectId, ownerId]
+    );
+    return result.rows.map((row) => ({ path: row.path, content: row.content }));
+  }
+
+  async function insertRevision(client, ownerId, projectId, revision, files) {
+    await client.query(
+      "INSERT INTO qx_project_revisions (project_id, owner_id, revision, snapshot) VALUES ($1, $2, $3, $4::jsonb)",
+      [projectId, ownerId, revision, JSON.stringify({ files })]
+    );
+  }
+
+  const provider = {
+    async createProject(ownerId, input) {
+      const id = randomUUID();
+      return transaction(async (client) => {
+        const result = await client.query(
+          "INSERT INTO qx_projects (id, owner_id, name, description, language) VALUES ($1, $2, $3, $4, $5) RETURNING id, name, description, language, status, revision, created_at, updated_at",
+          [id, ownerId, input.name, input.description, input.language]
+        );
+        await insertRevision(client, ownerId, id, 1, []);
+        return projectRow(result.rows[0]);
+      });
+    },
+
+    async listProjects(ownerId) {
+      const result = await pool.query(
+        "SELECT id, name, description, language, status, revision, created_at, updated_at FROM qx_projects WHERE owner_id = $1 ORDER BY updated_at DESC, id",
+        [ownerId]
+      );
+      return result.rows.map(projectRow);
+    },
+
+    async getProject(ownerId, projectId) {
+      const result = await pool.query(
+        "SELECT id, name, description, language, status, revision, created_at, updated_at FROM qx_projects WHERE id = $1 AND owner_id = $2",
+        [projectId, ownerId]
+      );
+      return projectRow(result.rows[0]);
+    },
+
+    async updateProject(ownerId, projectId, input) {
+      return transaction(async (client) => {
+        const current = await lockProject(client, ownerId, projectId);
+        if (!current) return null;
+        if (current.revision !== input.expectedRevision) {
+          const error = new Error("Project revision conflict");
+          error.code = "REVISION_CONFLICT";
+          throw error;
+        }
+        const updated = await client.query(
+          "UPDATE qx_projects SET name = COALESCE($3, name), description = COALESCE($4, description), status = COALESCE($5, status), revision = revision + 1, updated_at = now() WHERE id = $1 AND owner_id = $2 RETURNING id, name, description, language, status, revision, created_at, updated_at",
+          [projectId, ownerId, input.name ?? null, input.description ?? null, input.status ?? null]
+        );
+        const files = await snapshotFiles(client, ownerId, projectId);
+        await insertRevision(client, ownerId, projectId, updated.rows[0].revision, files);
+        return projectRow(updated.rows[0]);
+      });
+    },
+
+    async saveFiles(ownerId, projectId, input) {
+      return transaction(async (client) => {
+        const current = await lockProject(client, ownerId, projectId);
+        if (!current) return null;
+        if (current.revision !== input.expectedRevision) {
+          const error = new Error("Project revision conflict");
+          error.code = "REVISION_CONFLICT";
+          throw error;
+        }
+        await client.query(
+          "DELETE FROM qx_project_files WHERE project_id = $1 AND owner_id = $2",
+          [projectId, ownerId]
+        );
+        for (const file of input.files) {
+          await client.query(
+            "INSERT INTO qx_project_files (project_id, owner_id, path, content) VALUES ($1, $2, $3, $4)",
+            [projectId, ownerId, file.path, file.content]
+          );
+        }
+        const updated = await client.query(
+          "UPDATE qx_projects SET revision = revision + 1, updated_at = now() WHERE id = $1 AND owner_id = $2 RETURNING id, name, description, language, status, revision, created_at, updated_at",
+          [projectId, ownerId]
+        );
+        const files = await snapshotFiles(client, ownerId, projectId);
+        await insertRevision(client, ownerId, projectId, updated.rows[0].revision, files);
+        return { project: projectRow(updated.rows[0]), files };
+      });
+    },
+
+    async getFiles(ownerId, projectId) {
+      const project = await provider.getProject(ownerId, projectId);
+      if (!project) return null;
+      return snapshotFiles(pool, ownerId, projectId);
+    },
+
+    async getRevisions(ownerId, projectId) {
+      const project = await provider.getProject(ownerId, projectId);
+      if (!project) return null;
+      const result = await pool.query(
+        "SELECT revision, created_at FROM qx_project_revisions WHERE project_id = $1 AND owner_id = $2 ORDER BY revision DESC",
+        [projectId, ownerId]
+      );
+      return result.rows.map((row) => ({ revision: row.revision, createdAt: row.created_at }));
+    },
+
+    async restoreRevision(ownerId, projectId, input) {
+      return transaction(async (client) => {
+        const current = await lockProject(client, ownerId, projectId);
+        if (!current) return null;
+        if (current.revision !== input.expectedRevision) {
+          const error = new Error("Project revision conflict");
+          error.code = "REVISION_CONFLICT";
+          throw error;
+        }
+        const selected = await client.query(
+          "SELECT snapshot FROM qx_project_revisions WHERE project_id = $1 AND owner_id = $2 AND revision = $3",
+          [projectId, ownerId, input.revision]
+        );
+        if (!selected.rows[0]) {
+          const error = new Error("Revision not found");
+          error.code = "PROJECT_NOT_FOUND";
+          throw error;
+        }
+        const files = selected.rows[0].snapshot?.files;
+        if (!Array.isArray(files)) {
+          const error = new Error("Invalid stored revision");
+          error.code = "INVALID_INPUT";
+          throw error;
+        }
+        await client.query(
+          "DELETE FROM qx_project_files WHERE project_id = $1 AND owner_id = $2",
+          [projectId, ownerId]
+        );
+        for (const file of files) {
+          await client.query(
+            "INSERT INTO qx_project_files (project_id, owner_id, path, content) VALUES ($1, $2, $3, $4)",
+            [projectId, ownerId, file.path, file.content]
+          );
+        }
+        const updated = await client.query(
+          "UPDATE qx_projects SET revision = revision + 1, updated_at = now() WHERE id = $1 AND owner_id = $2 RETURNING id, name, description, language, status, revision, created_at, updated_at",
+          [projectId, ownerId]
+        );
+        const currentFiles = await snapshotFiles(client, ownerId, projectId);
+        await insertRevision(client, ownerId, projectId, updated.rows[0].revision, currentFiles);
+        return projectRow(updated.rows[0]);
+      });
+    },
+
+    async deleteProject(ownerId, projectId, input) {
+      return transaction(async (client) => {
+        const current = await lockProject(client, ownerId, projectId);
+        if (!current) return false;
+        if (current.revision !== input.expectedRevision) {
+          const error = new Error("REVISION_CONFLICT");
+          error.code = "REVISION_CONFLICT";
+          throw error;
+        }
+        await client.query(
+          "DELETE FROM qx_projects WHERE id = $1 AND owner_id = $2",
+          [projectId, ownerId]
+        );
+        return true;
+      });
+    }
+  };
+
+  return PersistenceProvider.assert(provider);
+}
