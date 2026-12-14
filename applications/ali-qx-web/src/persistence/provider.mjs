@@ -13,14 +13,14 @@
  * getFiles(ownerId, projectId)
  * getRevisions(ownerId, projectId)
  * restoreRevision(ownerId, projectId, { revision, expectedRevision })
- * deleteProject(ownerId, projectId, { expectedRevision })
+ * deleteProject(ownerId, projectId, { expectedRevision })\n * exportProject(ownerId, projectId) // portable current project snapshot and revision metadata
  *
  * Multi-file replacement, revision increment, and snapshot insertion must be
  * committed in one database transaction. Every query must be owner-scoped.
  */
 const REQUIRED_METHODS = Object.freeze([
   "createProject", "listProjects", "getProject", "updateProject",
-  "saveFiles", "getFiles", "getRevisions", "restoreRevision", "deleteProject"
+  "saveFiles", "getFiles", "getRevisions", "restoreRevision", "deleteProject", "exportProject"
 ]);
 
 export class PersistenceProvider {
