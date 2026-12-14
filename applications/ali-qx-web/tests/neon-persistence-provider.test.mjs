@@ -83,6 +83,17 @@ class FakePool {
       state.files.set(fileKey(p[0],p[2]),file);
       return { rows:[] };
     }
+    if (sql.startsWith("UPDATE qx_projects SET name = $3, description = $4, language = $5, status = $6")) {
+      const project=state.projects.get(p[0]);
+      if(!project || project.owner_id!==p[1]) return {rows:[]};
+      project.name=p[2];
+      project.description=p[3];
+      project.language=p[4];
+      project.status=p[5];
+      project.revision++;
+      project.updated_at="2026-01-04T00:00:00.000Z";
+      return {rows:[row(project)]};
+    }
     if (sql.startsWith("UPDATE qx_projects SET name = COALESCE")) {
       const project=state.projects.get(p[0]);
       if(!project || project.owner_id!==p[1]) return {rows:[]};
@@ -142,13 +153,16 @@ test("Neon provider atomically replaces file snapshots and enforces optimistic r
     (error) => error.code === "REVISION_CONFLICT"
   );
   assert.equal((await provider.getProject("owner-a", project.id)).revision, 3);
-  const cleared = await provider.saveFiles("owner-a", project.id, {expectedRevision:3,files:[]});
-  assert.equal(cleared.project.revision, 4);
-  assert.deepEqual(await provider.getFiles("owner-a", project.id), []);
+  const changed = await provider.updateProject("owner-a", project.id, {expectedRevision:3, name:"Later name"});
+  assert.equal(changed.revision, 4);
   const restored = await provider.restoreRevision("owner-a", project.id, {revision:3,expectedRevision:4});
   assert.equal(restored.revision, 5);
+  assert.equal(restored.name, "Renamed");
   assert.deepEqual(await provider.getFiles("owner-a", project.id), [{path:"src/main.qx",content:"DATA.CREATE(total, 9)"}]);
   assert.deepEqual((await provider.getRevisions("owner-a", project.id)).map(x=>x.revision), [5,4,3,2,1]);
+  const cleared = await provider.saveFiles("owner-a", project.id, {expectedRevision:5,files:[]});
+  assert.equal(cleared.project.revision, 6);
+  assert.deepEqual(await provider.getFiles("owner-a", project.id), []);
 });
 
 test("Neon provider refuses cross-owner deletion and checks revision before delete", async () => {
