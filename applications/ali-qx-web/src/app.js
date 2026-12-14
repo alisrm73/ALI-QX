@@ -471,7 +471,8 @@ function showView(view, projectId = null) {
   }
   if (view === "workspace") {
     renderWorkspace(projectId || activeProjectId);
-    window.location.hash = view;
+    const route = activeProjectId ? "workspace/" + encodeURIComponent(activeProjectId) : "workspace";
+    if (window.location.hash.slice(1) !== route) window.location.hash = route;
     return;
   }
   if (view === "projects") {
@@ -513,29 +514,36 @@ document.querySelector("#openWorkspace")?.addEventListener("click", () => showVi
 document.querySelector("#newProject")?.addEventListener("click", () => showView("projects"));
 document.querySelector("#emptyCreateProject")?.addEventListener("click", () => showView("projects"));
 initializeAccountUI(document.querySelector("#profileButton"));
+function readRoute() {
+  const [view, projectPart] = window.location.hash.slice(1).split("/");
+  let projectId = null;
+  try { projectId = projectPart ? decodeURIComponent(projectPart) : null; } catch {}
+  return { view, projectId };
+}
+
 window.addEventListener("hashchange", () => {
-  const view = window.location.hash.slice(1);
+  const { view, projectId } = readRoute();
   if (view === "dashboard") {
     window.location.reload();
   } else if (pageNames[view]) {
-    showView(view, view === "workspace" ? activeProjectId : null);
+    showView(view, projectId || (view === "workspace" ? activeProjectId : null));
   }
 });
 
-const initialView = window.location.hash.slice(1);
-if (pageNames[initialView] && initialView !== "dashboard") showView(initialView);
+const { view: initialView, projectId: initialProjectId } = readRoute();
+if (pageNames[initialView] && initialView !== "dashboard") showView(initialView, initialProjectId);
 
 document.querySelector("#languageToggle")?.addEventListener("click", () => {
   const next = currentLanguage() === "ar" ? "en" : "ar";
   applyLanguage(next);
-  const view = window.location.hash.slice(1);
-  if (view === "workspace") renderWorkspace(activeProjectId);
-  else if (view && view !== "dashboard" && pageNames[view]) showView(view);
+  const { view, projectId } = readRoute();
+  if (view === "workspace") renderWorkspace(projectId || activeProjectId);
+  else if (view && view !== "dashboard" && pageNames[view]) showView(view, projectId);
 });
 let savedLanguage = "ar";
 try { savedLanguage = localStorage.getItem("ali-qx-language") || "ar"; } catch {}
 applyLanguage(savedLanguage);
 if (savedLanguage === "en") {
-  const activeView = window.location.hash.slice(1);
-  if (activeView && activeView !== "dashboard" && pageNames[activeView]) showView(activeView);
+  const { view: activeView, projectId } = readRoute();
+  if (activeView && activeView !== "dashboard" && pageNames[activeView]) showView(activeView, projectId);
 }
