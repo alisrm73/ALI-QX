@@ -1,6 +1,6 @@
 
 const translations = {
-  "لوحة التحكم":"Dashboard","المشاريع":"Projects","المحرر":"Editor","نواة QX":"QX Core","مركز البناء":"Build Center","الأدوات":"Tools","المكتبة":"Library","التكاملات":"Integrations","الأمان والصلاحيات":"Security & Permissions","الإعدادات":"Settings",
+  "لوحة التحكم":"Dashboard","المشاريع":"Projects","المحرر":"Editor","نواة QX":"QX Core","مركز البناء":"Build Center","الأدوات":"Tools","المكتبة":"Library","التكاملات":"Integrations","الأمان والصلاحيات":"Security & Permissions","الإعدادات":"Settings","أدوات التطوير":"Development tools","النظام":"System",
   "مساحة العمل الشخصية":"Personal workspace","بيئة محلية":"Local environment","مساحة العمل":"Workspace","واجهة أولية · الخدمات غير موصولة":"Initial interface · services not connected","فتح القائمة":"Open menu","بيئة تطوير":"Development environment","حساب المالك":"Owner account",
   "نظرة عامة على بيئة تطوير ALI-QX وحالة مكوناتها.":"Overview of the ALI-QX development environment and its components.","فتح المحرر":"Open editor","＋ مشروع جديد":"＋ New project","نسخة تأسيسية قيد التطوير":"Foundational version in development",
   "هذه واجهة التطبيق الفعلية الأولية. لم يتم بعد ربطها بمحرك QX أو خدمات الحساب والتخزين والبناء؛ لذلك لن تعرض أي خدمة غير متصلة على أنها تعمل.":"This is the initial application interface. QX Core, account, storage, and build services are not connected yet; disconnected services will not be shown as operational.",
@@ -233,9 +233,9 @@ document.querySelector("#menuToggle")?.addEventListener("click", () => {
 });
 
 document.querySelector("#openWorkspace")?.addEventListener("click", () => showView("workspace"));
-document.querySelector("#newProject")?.addEventListener("click", () => notify("إنشاء المشروع سيتاح بعد تنفيذ نموذج المشروع والتخزين."));
+document.querySelector("#newProject")?.addEventListener("click", () => notify(tr("إنشاء المشروع سيتاح بعد تنفيذ نموذج المشروع والتخزين.")));
 document.querySelector("#emptyCreateProject")?.addEventListener("click", () => notify("إنشاء المشروع سيتاح بعد تنفيذ نموذج المشروع والتخزين."));
-document.querySelector("#profileButton")?.addEventListener("click", () => notify("إدارة الحساب غير مفعّلة بعد؛ لم يتم إنشاء نظام تسجيل دخول وهمي."));
+document.querySelector("#profileButton")?.addEventListener("click", () => notify(tr("إدارة الحساب غير مفعّلة بعد؛ لم يتم إنشاء نظام تسجيل دخول وهمي.")));
 window.addEventListener("hashchange", () => {
   const view = window.location.hash.slice(1);
   if (view === "dashboard") {
@@ -258,3 +258,7 @@ document.querySelector("#languageToggle")?.addEventListener("click", () => {
 let savedLanguage = "ar";
 try { savedLanguage = localStorage.getItem("ali-qx-language") || "ar"; } catch {}
 applyLanguage(savedLanguage);
+if (savedLanguage === "en") {
+  const activeView = window.location.hash.slice(1);
+  if (activeView && activeView !== "dashboard" && pageNames[activeView]) showView(activeView);
+}
