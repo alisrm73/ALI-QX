@@ -18,27 +18,27 @@
       </a>
       <div class="workspace-switch">
         <span class="workspace-avatar">A</span>
-        <span><b>مساحة العمل الشخصية</b><small>بيئة محلية</small></span>
+        <span><b data-i18n="مساحة العمل الشخصية">مساحة العمل الشخصية</b><small data-i18n="بيئة محلية">بيئة محلية</small></span>
         <span class="chevron">⌄</span>
       </div>
       <nav class="main-nav" aria-label="التنقل الرئيسي">
-        <p class="nav-caption">مساحة العمل</p>
-        <a class="nav-link active" href="#dashboard" data-view="dashboard"><span>▦</span> لوحة التحكم</a>
-        <a class="nav-link" href="#projects" data-view="projects"><span>▣</span> المشاريع</a>
-        <a class="nav-link" href="#workspace" data-view="workspace"><span>⌘</span> المحرر</a>
-        <a class="nav-link" href="#core" data-view="core"><span>⬡</span> نواة QX</a>
+        <p class="nav-caption" data-i18n="مساحة العمل">مساحة العمل</p>
+        <a class="nav-link active" href="#dashboard" data-view="dashboard"><span>▦</span data-i18n="لوحة التحكم"> لوحة التحكم</a>
+        <a class="nav-link" href="#projects" data-view="projects"><span>▣</span data-i18n="المشاريع"> المشاريع</a>
+        <a class="nav-link" href="#workspace" data-view="workspace"><span>⌘</span data-i18n="المحرر"> المحرر</a>
+        <a class="nav-link" href="#core" data-view="core"><span>⬡</span data-i18n="نواة QX"> نواة QX</a>
         <p class="nav-caption">أدوات التطوير</p>
-        <a class="nav-link" href="#build" data-view="build"><span>⚒</span> مركز البناء</a>
-        <a class="nav-link" href="#tools" data-view="tools"><span>⌁</span> الأدوات</a>
-        <a class="nav-link" href="#library" data-view="library"><span>▤</span> المكتبة</a>
-        <a class="nav-link" href="#integrations" data-view="integrations"><span>⤳</span> التكاملات</a>
+        <a class="nav-link" href="#build" data-view="build"><span>⚒</span data-i18n="مركز البناء"> مركز البناء</a>
+        <a class="nav-link" href="#tools" data-view="tools"><span>⌁</span data-i18n="الأدوات"> الأدوات</a>
+        <a class="nav-link" href="#library" data-view="library"><span>▤</span data-i18n="المكتبة"> المكتبة</a>
+        <a class="nav-link" href="#integrations" data-view="integrations"><span>⤳</span data-i18n="التكاملات"> التكاملات</a>
         <p class="nav-caption">النظام</p>
-        <a class="nav-link" href="#security" data-view="security"><span>⬡</span> الأمان والصلاحيات</a>
-        <a class="nav-link" href="#settings" data-view="settings"><span>⚙</span> الإعدادات</a>
+        <a class="nav-link" href="#security" data-view="security"><span>⬡</span data-i18n="الأمان والصلاحيات"> الأمان والصلاحيات</a>
+        <a class="nav-link" href="#settings" data-view="settings"><span>⚙</span data-i18n="الإعدادات"> الإعدادات</a>
       </nav>
       <div class="sidebar-footer">
         <span class="connection-dot"></span>
-        <span><b>الوضع الحالي</b><small>واجهة أولية · الخدمات غير موصولة</small></span>
+        <span><b>الوضع الحالي</b><small data-i18n="واجهة أولية · الخدمات غير موصولة">واجهة أولية · الخدمات غير موصولة</small></span>
       </div>
     </aside>
 
@@ -46,68 +46,69 @@
       <header class="topbar">
         <div class="topbar-start">
           <button class="icon-button mobile-menu" id="menuToggle" aria-label="فتح القائمة">☰</button>
-          <div class="breadcrumbs"><span>ALI-QX</span><i>/</i><b id="breadcrumbCurrent">لوحة التحكم</b></div>
+          <div class="breadcrumbs"><span>ALI-QX</span><i>/</i><b id="breadcrumbCurrent" data-i18n="لوحة التحكم">لوحة التحكم</b></div>
         </div>
         <div class="topbar-actions">
-          <span class="environment-pill"><span></span> بيئة تطوير</span>
+          <span class="environment-pill"><span></span data-i18n="بيئة تطوير"> بيئة تطوير</span>
           <button class="icon-button" aria-label="الإشعارات" title="الإشعارات">♧</button>
-          <button class="profile-button" id="profileButton"><span class="profile-avatar">A</span><span>حساب المالك</span><span>⌄</span></button>
+          <button class="button button-secondary language-toggle" id="languageToggle" type="button" aria-label="تغيير اللغة">English</button>
+          <button class="profile-button" id="profileButton"><span class="profile-avatar">A</span><span data-i18n="حساب المالك">حساب المالك</span><span>⌄</span></button>
         </div>
       </header>
 
       <section class="page-content" id="pageContent" tabindex="-1">
         <div class="page-heading">
           <div>
-            <p class="eyebrow">ENGINEERING OVERVIEW</p>
-            <h1>مساحة العمل</h1>
-            <p class="muted">نظرة عامة على بيئة تطوير ALI-QX وحالة مكوناتها.</p>
+            <p class="eyebrow" data-i18n="ENGINEERING OVERVIEW">ENGINEERING OVERVIEW</p>
+            <h1 data-i18n="مساحة العمل">مساحة العمل</h1>
+            <p class="muted" data-i18n="نظرة عامة على بيئة تطوير ALI-QX وحالة مكوناتها.">نظرة عامة على بيئة تطوير ALI-QX وحالة مكوناتها.</p>
           </div>
           <div class="heading-actions">
-            <button class="button button-secondary" id="openWorkspace">فتح المحرر</button>
-            <button class="button button-primary" id="newProject">＋ مشروع جديد</button>
+            <button class="button button-secondary" id="openWorkspace" data-i18n="فتح المحرر">فتح المحرر</button>
+            <button class="button button-primary" id="newProject" data-i18n="＋ مشروع جديد">＋ مشروع جديد</button>
           </div>
         </div>
 
         <div class="notice notice-warning">
           <span class="notice-icon">!</span>
-          <div><b>نسخة تأسيسية قيد التطوير</b><p>هذه واجهة التطبيق الفعلية الأولية. لم يتم بعد ربطها بمحرك QX أو خدمات الحساب والتخزين والبناء؛ لذلك لن تعرض أي خدمة غير متصلة على أنها تعمل.</p></div>
+          <div><b data-i18n="نسخة تأسيسية قيد التطوير">نسخة تأسيسية قيد التطوير</b><p data-i18n="هذه واجهة التطبيق الفعلية الأولية. لم يتم بعد ربطها بمحرك QX أو خدمات الحساب والتخزين والبناء؛ لذلك لن تعرض أي خدمة غير متصلة على أنها تعمل.">هذه واجهة التطبيق الفعلية الأولية. لم يتم بعد ربطها بمحرك QX أو خدمات الحساب والتخزين والبناء؛ لذلك لن تعرض أي خدمة غير متصلة على أنها تعمل.</p></div>
         </div>
 
         <div class="stats-grid">
-          <article class="stat-card"><div class="stat-top"><span>المشاريع</span><span class="stat-icon blue">▣</span></div><strong>—</strong><small>بانتظار ربط مخزن المشاريع</small></article>
-          <article class="stat-card"><div class="stat-top"><span>حالة محرك QX</span><span class="stat-icon violet">⬡</span></div><strong class="status-text">غير متصل</strong><small>لم يتم تحميل Runtime</small></article>
-          <article class="stat-card"><div class="stat-top"><span>آخر عملية بناء</span><span class="stat-icon amber">⚒</span></div><strong>—</strong><small>لا توجد عمليات مسجلة بعد</small></article>
-          <article class="stat-card"><div class="stat-top"><span>التكاملات</span><span class="stat-icon green">⤳</span></div><strong>0 متصل</strong><small>تحتاج إلى موفّرات موثوقة</small></article>
+          <article class="stat-card"><div class="stat-top"><span data-i18n="المشاريع">المشاريع</span><span class="stat-icon blue">▣</span></div><strong>—</strong><small data-i18n="بانتظار ربط مخزن المشاريع">بانتظار ربط مخزن المشاريع</small></article>
+          <article class="stat-card"><div class="stat-top"><span data-i18n="حالة محرك QX">حالة محرك QX</span><span class="stat-icon violet">⬡</span></div><strong class="status-text" data-i18n="غير متصل">غير متصل</strong><small data-i18n="لم يتم تحميل Runtime">لم يتم تحميل Runtime</small></article>
+          <article class="stat-card"><div class="stat-top"><span data-i18n="آخر عملية بناء">آخر عملية بناء</span><span class="stat-icon amber">⚒</span></div><strong>—</strong><small data-i18n="لا توجد عمليات مسجلة بعد">لا توجد عمليات مسجلة بعد</small></article>
+          <article class="stat-card"><div class="stat-top"><span data-i18n="التكاملات">التكاملات</span><span class="stat-icon green">⤳</span></div><strong data-i18n="0 متصل">0 متصل</strong><small data-i18n="تحتاج إلى موفّرات موثوقة">تحتاج إلى موفّرات موثوقة</small></article>
         </div>
 
         <div class="content-grid">
           <section class="panel project-panel">
-            <div class="panel-heading"><div><h2>المشاريع الأخيرة</h2><p>المشاريع المحفوظة في مساحة العمل</p></div><button class="text-button" data-view="projects">عرض الكل ←</button></div>
-            <div class="empty-state"><span class="empty-icon">▣</span><b>لا توجد مشاريع معروضة</b><p>سيظهر هنا سجل المشاريع بعد تنفيذ طبقة التخزين وربطها.</p><button class="button button-secondary" id="emptyCreateProject">إنشاء مشروع</button></div>
+            <div class="panel-heading"><div><h2>المشاريع الأخيرة</h2><p data-i18n="المشاريع المحفوظة في مساحة العمل">المشاريع المحفوظة في مساحة العمل</p></div><button class="text-button" data-view="projects" data-i18n="عرض الكل ←">عرض الكل ←</button></div>
+            <div class="empty-state"><span class="empty-icon">▣</span><b data-i18n="لا توجد مشاريع معروضة">لا توجد مشاريع معروضة</b><p data-i18n="سيظهر هنا سجل المشاريع بعد تنفيذ طبقة التخزين وربطها.">سيظهر هنا سجل المشاريع بعد تنفيذ طبقة التخزين وربطها.</p><button class="button button-secondary" id="emptyCreateProject" data-i18n="إنشاء مشروع">إنشاء مشروع</button></div>
           </section>
           <section class="panel activity-panel">
-            <div class="panel-heading"><div><h2>حالة المنظومة</h2><p>حالة الاتصال الفعلية للمكونات</p></div><span class="live-label"><i></i> مباشر محلياً</span></div>
+            <div class="panel-heading"><div><h2>حالة المنظومة</h2><p data-i18n="حالة الاتصال الفعلية للمكونات">حالة الاتصال الفعلية للمكونات</p></div><span class="live-label"><i></i data-i18n="مباشر محلياً"> مباشر محلياً</span></div>
             <div class="service-list">
-              <div class="service-row"><span class="service-symbol">QX</span><span><b>QX Core Runtime</b><small>لم يتم الربط</small></span><em class="state state-off">غير متصل</em></div>
-              <div class="service-row"><span class="service-symbol">DB</span><span><b>تخزين المشاريع</b><small>طبقة التخزين غير منفذة</small></span><em class="state state-pending">قيد التطوير</em></div>
-              <div class="service-row"><span class="service-symbol">AI</span><span><b>مساعد الذكاء الاصطناعي</b><small>لا يوجد مزود مضبوط</small></span><em class="state state-off">غير متصل</em></div>
-              <div class="service-row"><span class="service-symbol">MCP</span><span><b>موفّر MCP</b><small>لا توجد جلسة نشطة</small></span><em class="state state-off">غير متصل</em></div>
+              <div class="service-row"><span class="service-symbol">QX</span><span><b>QX Core Runtime</b><small data-i18n="لم يتم الربط">لم يتم الربط</small></span><em class="state state-off" data-i18n="غير متصل">غير متصل</em></div>
+              <div class="service-row"><span class="service-symbol">DB</span><span><b data-i18n="تخزين المشاريع">تخزين المشاريع</b><small data-i18n="طبقة التخزين غير منفذة">طبقة التخزين غير منفذة</small></span><em class="state state-pending" data-i18n="قيد التطوير">قيد التطوير</em></div>
+              <div class="service-row"><span class="service-symbol">AI</span><span><b data-i18n="مساعد الذكاء الاصطناعي">مساعد الذكاء الاصطناعي</b><small data-i18n="لا يوجد مزود مضبوط">لا يوجد مزود مضبوط</small></span><em class="state state-off" data-i18n="غير متصل">غير متصل</em></div>
+              <div class="service-row"><span class="service-symbol">MCP</span><span><b data-i18n="موفّر MCP">موفّر MCP</b><small data-i18n="لا توجد جلسة نشطة">لا توجد جلسة نشطة</small></span><em class="state state-off" data-i18n="غير متصل">غير متصل</em></div>
             </div>
           </section>
         </div>
 
         <section class="panel quick-panel">
-          <div class="panel-heading"><div><h2>مسارات التطوير</h2><p>المراحل الأساسية في دورة عمل ALI-QX</p></div></div>
+          <div class="panel-heading"><div><h2 data-i18n="مسارات التطوير">مسارات التطوير</h2><p data-i18n="المراحل الأساسية في دورة عمل ALI-QX">المراحل الأساسية في دورة عمل ALI-QX</p></div></div>
           <div class="pipeline">
-            <div class="pipeline-step"><span>01</span><b>تحليل الفكرة</b><small>مخطط المشروع</small></div><i>←</i>
-            <div class="pipeline-step"><span>02</span><b>إنشاء المشروع</b><small>الموافقة والبنية</small></div><i>←</i>
-            <div class="pipeline-step"><span>03</span><b>التحرير</b><small>مصدر QX</small></div><i>←</i>
-            <div class="pipeline-step"><span>04</span><b>التحقق والبناء</b><small>اختبارات ومخرجات</small></div><i>←</i>
-            <div class="pipeline-step"><span>05</span><b>التسليم</b><small>تصدير موثّق</small></div>
+            <div class="pipeline-step"><span>01</span><b data-i18n="تحليل الفكرة">تحليل الفكرة</b><small data-i18n="مخطط المشروع">مخطط المشروع</small></div><i>←</i>
+            <div class="pipeline-step"><span>02</span><b data-i18n="إنشاء المشروع">إنشاء المشروع</b><small data-i18n="الموافقة والبنية">الموافقة والبنية</small></div><i>←</i>
+            <div class="pipeline-step"><span>03</span><b data-i18n="التحرير">التحرير</b><small data-i18n="مصدر QX">مصدر QX</small></div><i>←</i>
+            <div class="pipeline-step"><span>04</span><b data-i18n="التحقق والبناء">التحقق والبناء</b><small data-i18n="اختبارات ومخرجات">اختبارات ومخرجات</small></div><i>←</i>
+            <div class="pipeline-step"><span>05</span><b data-i18n="التسليم">التسليم</b><small data-i18n="تصدير موثّق">تصدير موثّق</small></div>
           </div>
         </section>
       </section>
-      <footer class="app-footer"><span>ALI-QX Web</span><span>واجهة تأسيسية · لا يوجد اتصال بخدمات خارجية</span><span>الإصدار الأولي 0.1.0</span></footer>
+      <footer class="app-footer"><span>ALI-QX Web</span><span data-i18n="واجهة تأسيسية · لا يوجد اتصال بخدمات خارجية">واجهة تأسيسية · لا يوجد اتصال بخدمات خارجية</span><span data-i18n="الإصدار الأولي 0.1.0">الإصدار الأولي 0.1.0</span></footer>
     </main>
   </div>
   <div class="toast-region" id="toastRegion" aria-live="polite"></div>
