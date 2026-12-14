@@ -1,0 +1,47 @@
+# ALI-QX Web Persistence
+
+Status: implementation in progress. This document describes the first storage contract and PostgreSQL schema; it does not claim that a live database is configured.
+
+## Architecture
+
+- The application calls a same-origin Persistence API.
+- API handlers authenticate the request and derive the owner identifier from the trusted identity provider.
+- A server-only storage provider implements the persistence contract.
+- Neon PostgreSQL is the first planned provider. The API and data model must not depend on Neon-specific types.
+- Credentials are supplied only through server-side environment configuration; they must never be committed or sent to the browser.
+
+## Ownership and authorization
+
+ownerId is trusted server context, never a client-supplied ownership field. Every project, file, revision lookup and mutation must be scoped by both project identifier and authenticated owner identifier. Unknown, malformed, or unauthorized identifiers must fail closed. Database foreign keys additionally bind child rows to the same owner as their parent project.
+
+## Data model
+
+- qx_projects: project metadata and current optimistic-concurrency revision.
+- qx_project_files: UTF-8 text files, unique by project and path.
+- qx_project_revisions: immutable JSON snapshots indexed by project revision.
+
+The initial schema limits each text file to 1 MiB. This is not a total-project quota; aggregate request and project limits must be enforced by the API before production use. Binary files and build artifacts are deliberately excluded from this first schema.
+
+## Concurrency and atomicity
+
+A file-save operation must compare the caller's expected revision with the current project revision, then update all supplied files, increment the revision, and record a snapshot in one database transaction. A mismatch returns a conflict and must not overwrite newer data. Restore is also a new revision, not destructive history rewriting.
+
+## Required API behavior
+
+The provider contract is defined in applications/ali-qx-web/src/persistence/provider.mjs. Its methods are:
+createProject, listProjects, getProject, updateProject, saveFiles, getFiles, getRevisions, restoreRevision, and deleteProject.
+
+No endpoint may report a successful save until the database transaction commits.
+
+## Migration
+
+The initial PostgreSQL schema is netlify/migrations/0001_persistence.sql. It is not automatically applied. A migration must only be run after a database is deliberately provisioned, its connection is stored as a server-side secret, and the migration plan is reviewed. No database or secret is created by this change.
+
+## Operational safeguards still required
+
+- Implement and test a concrete provider adapter.
+- Implement authenticated API handlers and request validation.
+- Enforce aggregate request/project limits and safe path normalization.
+- Add contract, authorization-isolation, transaction, conflict, restore, deletion and failure tests.
+- Verify export/backup and recovery procedures.
+- Verify provider free-tier quotas and configure fail-closed behavior before live use.
