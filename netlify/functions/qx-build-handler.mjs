@@ -90,7 +90,7 @@ function validateBuildInput(input) {
     (input.grantedPermissions === undefined || Array.isArray(input.grantedPermissions));
 }
 
-export function createQxBuildHandler({ getUser, getIdentityConfig, verifyRequestOrigin }) {
+export function createQxBuildHandler({ getUser, getIdentityConfig, verifyRequestOrigin, isPersistenceConfigured = () => false }) {
   if (typeof getUser !== "function" ||
       typeof getIdentityConfig !== "function" ||
       typeof verifyRequestOrigin !== "function") {
@@ -127,7 +127,7 @@ export function createQxBuildHandler({ getUser, getIdentityConfig, verifyRequest
         service: "ali-qx-web",
         qxCore: "available",
         authentication: identityConfigured ? "configured" : "not-configured",
-        persistence: "not-configured"
+        persistence: isPersistenceConfigured() ? "configured" : "not-configured"
       });
     }
 
