@@ -205,6 +205,11 @@ export function createPersistenceHandler({ getUser, getIdentityConfig, verifyReq
         return response(405, { error: "METHOD_NOT_ALLOWED" });
       }
 
+      if (segments.length === 2 && segments[1] === "export" && request.method === "GET") {
+        const exported = await provider.exportProject(ownerId, projectId);
+        return exported ? response(200, { export: exported }) : response(404, { error: "PROJECT_NOT_FOUND" });
+      }
+
       if (segments.length === 2 && segments[1] === "files") {
         if (request.method === "GET") {
           const files = await provider.getFiles(ownerId, projectId);
