@@ -70,3 +70,33 @@ A separate LOGIN role must be provisioned for application connections, scoped to
 The Netlify function reads DATABASE_URL only from its server-side environment. It initializes the Neon Pool lazily after authentication and closes the pool before returning. The official Neon driver supports WebSocket-backed interactive transactions in Node; the project pins Node 22. When DATABASE_URL is absent, the API returns PERSISTENCE_NOT_CONFIGURED and does not fall back to local or browser storage.
 
 The project file API accepts a complete snapshot of up to 100 text files per request, with a 1 MiB request ceiling and a 1 MiB per-file database ceiling. The UI supports project creation, listing, opening, saving, revision restore, deletion, and current-state export. Binary files and generated build artifacts are out of scope.
+
+
+## Netlify deploy-time secret strategy
+
+The free-plan UI does not expose per-scope environment-variable configuration for this site. Do not weaken secret handling, put DATABASE_URL in netlify.toml, commit it, or add it to the static build environment.
+
+For a controlled integration check, use the Netlify CLI deploy-time `--secret-env` option. Netlify documents this option as a secret available to deployed Functions, Edge Functions, and Server, but not to builds; its value is masked in the Netlify UI and API. The option applies to that deploy only and must be supplied again for any later deploy.
+
+The first integration deploy must be a draft (the CLI default; do not pass `--prod`) and must reuse already-built output without running a build. After a successful, separately reviewed local build and test run, the intended command shape is:
+
+```sh
+netlify deploy \
+  --no-build \
+  --dir applications/ali-qx-web/dist \
+  --functions netlify/functions \
+  --site ali-qx-test \
+  --secret-env "DATABASE_URL=$DATABASE_URL"
+```
+
+Set DATABASE_URL in the trusted deployment shell from the Neon `qx_runtime` connection string without printing it, placing it in shell history, a file in the repository, build logs, or command output. Do not pass the raw connection string as a literal in the command. Do not use `--remote`, `--prod`, or a build command with this secret. Do not run this command until the user explicitly approves the draft deployment and the exact source SHA has passed all required tests.
+
+Acceptance checks for the draft integration deploy:
+- Confirm the deployed Functions receive DATABASE_URL while build steps do not.
+- Confirm the persistence health/configuration endpoint reports configured without exposing credentials.
+- Exercise authenticated project create, list, read, save, revision restore, export, and delete against Neon.
+- Verify owner isolation and optimistic concurrency through the actual API, not only provider unit tests.
+- Inspect deploy/build logs and generated static assets for credential leakage; never print the environment variable.
+- If any check fails, leave production unpublished, revoke/rotate the runtime credential if exposure is suspected, and fix before another deploy.
+
+This strategy does not configure a persistent site environment variable. It is a deploy-scoped secret and is intentionally reserved for the final controlled draft/live deployment workflow.
