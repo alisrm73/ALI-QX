@@ -450,9 +450,9 @@ function renderWorkspace(projectId = null) {
     return response.json();
   }).then((health) => {
     if (health.qxCore !== "available") throw new Error("QX Core unavailable");
-    hint.textContent = tr("QX Core متصل · لا توجد تبعيات خارجية");
+    if (!activeProject) hint.textContent = tr("QX Core متصل · لا توجد تبعيات خارجية");
   }).catch(() => {
-    hint.textContent = tr("خادم API غير متصل · شغّل server.mjs");
+    if (!activeProject) hint.textContent = tr("خادم API غير متصل · شغّل server.mjs");
   });
 }
 
@@ -529,7 +529,7 @@ document.querySelector("#languageToggle")?.addEventListener("click", () => {
   const next = currentLanguage() === "ar" ? "en" : "ar";
   applyLanguage(next);
   const view = window.location.hash.slice(1);
-  if (view === "workspace") renderWorkspace();
+  if (view === "workspace") renderWorkspace(activeProjectId);
   else if (view && view !== "dashboard" && pageNames[view]) showView(view);
 });
 let savedLanguage = "ar";
