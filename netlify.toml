@@ -7,7 +7,7 @@
 
 [functions]
   directory = "netlify/functions"
-  node_bundler = "esbuild"
+  node_bundler = "zisi"
 
 # Protect the application entry points at Netlify's CDN edge.
 # Only authenticated users with the "member" role receive the app.
