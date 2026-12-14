@@ -393,6 +393,8 @@ function renderWorkspace(projectId = null) {
       notify(tr("تمت استعادة الإصدار"));
     } catch (error) {
       notify(persistenceMessage(error));
+    } finally {
+      restoreButton.disabled = !revisionsSelect.value || !activeProject;
     }
   });
 
