@@ -16,7 +16,7 @@ const translations = {
   "معاينة المشروع":"Project preview","معاينة مشروع QX الناتج":"Preview of generated QX project","المعاينة داخل إطار معزول؛ موارد الشبكة الخارجية وطلبات الاتصال محظورة.":"The preview runs in an isolated frame; external network resources and connection requests are blocked.","تعذر إنشاء المعاينة الآمنة.":"Unable to create the secure preview.","تم توليد 3 ملفات مستقلة. نزّلها إلى مجلد واحد للحفاظ على روابط الملفات.":"Three separate files were generated. Download them into one folder to preserve file references.","تنزيل":"Download","تعذّر الوصول إلى خادم ALI-QX المحلي. شغّل server.mjs ثم أعد المحاولة.":"Cannot reach the local ALI-QX server. Start server.mjs and try again.","QX Core متصل · لا توجد تبعيات خارجية":"QX Core connected · no external dependencies","خادم API غير متصل · شغّل server.mjs":"API server disconnected · start server.mjs",
   "هذه الوحدة ضمن خريطة المنتج المعتمدة، ولم يتم ربط وظائفها بعد. لن نعرض عناصر شكلية على أنها وظائف مكتملة.":"This module is part of the approved product map, but its functions are not connected yet. Placeholder elements will not be presented as completed features.","قيد التنفيذ — غير متصلة":"In progress — not connected",
   "إنشاء المشروع سيتاح بعد تنفيذ نموذج المشروع والتخزين.":"Project creation will be available after the project model and storage are implemented.","إدارة الحساب غير مفعّلة بعد؛ لم يتم إنشاء نظام تسجيل دخول وهمي.":"Account management is not enabled; no fake sign-in flow has been created.",
-  "مشاريعك المحفوظة":"Your saved projects","اسم المشروع":"Project name","وصف المشروع (اختياري)":"Project description (optional)","إنشاء مشروع جديد":"Create new project","فتح المشروع":"Open project","حذف المشروع":"Delete project","لا توجد مشاريع محفوظة بعد":"No saved projects yet","جارٍ تحميل المشاريع…":"Loading projects…","تعذر تحميل المشاريع":"Could not load projects","تم إنشاء المشروع":"Project created","تم حذف المشروع":"Project deleted","تأكيد حذف المشروع؟ لا يمكن التراجع عن هذا الإجراء.":"Delete this project? This action cannot be undone.","حفظ المشروع":"Save project","استعادة إصدار":"Restore revision","الإصدارات السابقة":"Previous revisions","اختر إصداراً":"Choose a revision","تم حفظ المشروع":"Project saved","تمت استعادة الإصدار":"Revision restored","تعارض في الإصدار؛ أعد تحميل المشروع قبل الحفظ.":"Revision conflict; reload the project before saving.","التخزين غير مهيأ بعد":"Persistence is not configured yet","تعذر الاتصال بالتخزين":"Could not connect to project storage","المشروع غير موجود أو لا تملك صلاحية الوصول إليه":"Project not found or access denied","اسم المشروع مطلوب":"Project name is required","المشروع":"Project","الإصدار الحالي":"Current revision","تحميل الملفات…":"Loading files…","لا توجد ملفات محفوظة في هذا المشروع":"No files saved in this project"
+  "مشاريعك المحفوظة":"Your saved projects","اسم المشروع":"Project name","وصف المشروع (اختياري)":"Project description (optional)","إنشاء مشروع جديد":"Create new project","فتح المشروع":"Open project","تصدير المشروع":"Export project","حذف المشروع":"Delete project","لا توجد مشاريع محفوظة بعد":"No saved projects yet","جارٍ تحميل المشاريع…":"Loading projects…","تعذر تحميل المشاريع":"Could not load projects","تم إنشاء المشروع":"Project created","تم حذف المشروع":"Project deleted","تأكيد حذف المشروع؟ لا يمكن التراجع عن هذا الإجراء.":"Delete this project? This action cannot be undone.","حفظ المشروع":"Save project","استعادة إصدار":"Restore revision","الإصدارات السابقة":"Previous revisions","اختر إصداراً":"Choose a revision","تم حفظ المشروع":"Project saved","تمت استعادة الإصدار":"Revision restored","تعارض في الإصدار؛ أعد تحميل المشروع قبل الحفظ.":"Revision conflict; reload the project before saving.","التخزين غير مهيأ بعد":"Persistence is not configured yet","تعذر الاتصال بالتخزين":"Could not connect to project storage","تعذر التصدير":"Could not export project","المشروع غير موجود أو لا تملك صلاحية الوصول إليه":"Project not found or access denied","اسم المشروع مطلوب":"Project name is required","المشروع":"Project","الإصدار الحالي":"Current revision","تحميل الملفات…":"Loading files…","لا توجد ملفات محفوظة في هذا المشروع":"No files saved in this project"
 };
 const currentLanguage = () => document.documentElement.lang === "en" ? "en" : "ar";
 const tr = (value) => currentLanguage() === "en" ? (translations[value] || value) : value;
@@ -141,6 +141,25 @@ function renderProjects() {
         const open = makeNode("button", "button button-primary", tr("فتح المشروع"));
         open.type = "button";
         open.addEventListener("click", () => showView("workspace", project.id));
+        const exportButton = makeNode("button", "button button-secondary", tr("تصدير المشروع"));
+        exportButton.type = "button";
+        exportButton.addEventListener("click", async () => {
+          exportButton.disabled = true;
+          try {
+            const data = await persistenceClient.exportProject(project.id);
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const anchor = document.createElement("a");
+            anchor.href = url;
+            anchor.download = (project.name || "ali-qx-project").replace(/[^a-z0-9_-]+/gi, "-") + ".aliqx.json";
+            anchor.click();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          } catch {
+            notify(tr("تعذر التصدير"));
+          } finally {
+            exportButton.disabled = false;
+          }
+        });
         const remove = makeNode("button", "button button-secondary", tr("حذف المشروع"));
         remove.type = "button";
         remove.addEventListener("click", async () => {
@@ -155,7 +174,7 @@ function renderProjects() {
             remove.disabled = false;
           }
         });
-        actions.append(open, remove);
+        actions.append(open, exportButton, remove);
         card.append(details, actions);
         list.append(card);
       }
