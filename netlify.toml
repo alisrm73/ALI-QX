@@ -36,3 +36,7 @@
   to = "/login.html"
   status = 401
   force = true
+
+# Preserve native ESM and top-level await in the QX build function.
+[functions."qx-build"]
+  node_bundler = "zisi"
