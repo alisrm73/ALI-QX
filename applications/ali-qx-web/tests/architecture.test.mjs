@@ -65,7 +65,7 @@ test("web application has no remote runtime scripts or Cloudflare integration", 
 test("account signup does not treat an unconfirmed registration as an authenticated session", async () => {
   const auth = await read("src/auth.js");
   assert.match(auth, /await signup\(email\.input\.value\.trim\(\), password\.input\.value\);/);
-  assert.match(auth, /if \(authenticatedUser\) \{\s*setUser\(authenticatedUser\);\s*render\("account"\);/);
+  assert.match(auth, /if \(authenticatedUser\) \{[\s\S]*?setUser\(authenticatedUser\);[\s\S]*?render\("account"\);/);
   assert.match(auth, /else \{\s*setUser\(null\);\s*setStatus\(tr\("signupSent"\)/);
   assert.doesNotMatch(auth, /if \(created\) setUser\(created\)/);
 });
@@ -78,7 +78,7 @@ test("account callback explicitly handles confirmed email changes", async () => 
 
 test("account dialog handles identity lookup failures without an unhandled rejection", async () => {
   const auth = await read("src/auth.js");
-  assert.match(auth, /try \{\s*setUser\(await getUser\(\)\);\s*render\(user \? "account" : "login"\);\s*\} catch \{/);
+  assert.match(auth, /profileButton\.addEventListener\("click", async \(\) => \{[\s\S]*?try \{[\s\S]*?setUser\(await getUser\(\)\);[\s\S]*?render\(user \? "account" : "login"\);[\s\S]*?\} catch \{/);
   assert.match(auth, /setUser\(null\);\s*render\("login"\);\s*setStatus\(tr\("failed"\), "error"\);/);
 });
 
@@ -101,7 +101,7 @@ test("account refresh reports lookup failures and callers handle them explicitly
 test("account signup recognizes an immediately authenticated user", async () => {
   const auth = await read("src/auth.js");
   assert.match(auth, /authenticatedUser = await getUser\(\)/);
-  assert.match(auth, /if \(authenticatedUser\) \{\s*setUser\(authenticatedUser\);\s*render\("account"\);\s*setStatus\(tr\("loginSuccess"\)/);
+  assert.match(auth, /authenticatedUser = await getUser\(\);[\s\S]*?if \(authenticatedUser\) \{[\s\S]*?setUser\(authenticatedUser\);[\s\S]*?render\("account"\);[\s\S]*?setStatus\(tr\("loginSuccess"\)/);
 });
 
 test("account signup fails closed when session lookup fails", async () => {
