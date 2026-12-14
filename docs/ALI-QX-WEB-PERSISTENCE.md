@@ -20,7 +20,7 @@ ownerId is trusted server context, never a client-supplied ownership field. Ever
 - qx_project_files: UTF-8 text files, unique by project and path.
 - qx_project_revisions: immutable JSON snapshots of project metadata and files, indexed by project revision.
 
-The initial schema limits each text file to 1 MiB. This is not a total-project quota; aggregate request and project limits must be enforced by the API before production use. Binary files and build artifacts are deliberately excluded from this first schema.
+The initial schema limits each text file to 1 MiB. The API limits each save request to 1 MiB and 100 files, so the complete file snapshot is bounded by the request ceiling. There is not yet a database-wide or per-user project-count quota. Binary files and build artifacts are deliberately excluded from this first schema.
 
 ## Concurrency and atomicity
 
@@ -29,7 +29,7 @@ A file-save operation treats the supplied file list as the complete project file
 ## Required API behavior
 
 The provider contract is defined in applications/ali-qx-web/src/persistence/provider.mjs. Its methods are:
-createProject, listProjects, getProject, updateProject, saveFiles, getFiles, getRevisions, restoreRevision, and deleteProject.
+createProject, listProjects, getProject, updateProject, saveFiles, getFiles, getRevisions, restoreRevision, deleteProject, and exportProject.
 
 No endpoint may report a successful save until the database transaction commits.
 
@@ -41,7 +41,8 @@ The initial PostgreSQL schema is netlify/migrations/0001_persistence.sql. It is 
 
 - The concrete Neon provider and a transactional fake-provider test suite are now present; live database verification remains pending.
 - Authenticated Netlify API handlers, owner-scoped provider queries, request validation, request-size limits, file-count limits, and relative-path validation are implemented.
-- A separate aggregate database-wide quota and automated backup/export verification remain outstanding.
+- The authenticated project export endpoint is implemented. It exports current metadata and files plus revision metadata; historical snapshot contents are not included in that download.
+- Database-wide quotas and end-to-end export/recovery verification remain outstanding.
 - Run the provider contract, API, client, and provider tests in the repository's supported Node 22 environment.
 - Verify export/backup and recovery procedures.
 - Verify provider free-tier quotas and configure fail-closed behavior before live use.
