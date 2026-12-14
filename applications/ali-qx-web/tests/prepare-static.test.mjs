@@ -7,12 +7,13 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 const scriptSource = fileURLToPath(new URL("../scripts/prepare-static.mjs", import.meta.url));
+const repositoryRoot = resolve(fileURLToPath(new URL("../../..", import.meta.url)));
 
 async function makeFixture() {
   const root = await mkdtemp(join(tmpdir(), "ali-qx-static-publish-"));
   await mkdir(join(root, "scripts"), { recursive: true });
   await mkdir(join(root, "src"), { recursive: true });
-  await symlink(resolve(here, "../../../node_modules"), join(root, "node_modules"), "dir");
+  await symlink(resolve(repositoryRoot, "node_modules"), join(root, "node_modules"), "dir");
   await writeFile(join(root, "scripts", "prepare-static.mjs"), await readFile(scriptSource));
   await writeFile(join(root, "index.html"), '<link rel="stylesheet" href="./styles.css"><script type="module" src="./src/app.js"></script>');
   await writeFile(join(root, "styles.css"), "body { color: black; }");
