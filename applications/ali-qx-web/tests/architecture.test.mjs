@@ -128,3 +128,18 @@ test("Netlify protects both application entry routes with member role and login 
   assert.match(config, /to = "\/login\.html"/);
   assert.equal(blocks.some((block) => /from = "\/login\.html"/.test(block) && /conditions = \{Role/.test(block)), false, "login page must remain publicly reachable");
 });
+
+test("project UI uses the persistence API for create, load, save, revision restore, and delete", async () => {
+  const js = await read("src/app.js");
+  const client = await read("src/persistence/client.js");
+  assert.match(js, /persistenceClient\.createProject/);
+  assert.match(js, /persistenceClient\.listProjects/);
+  assert.match(js, /persistenceClient\.getProject/);
+  assert.match(js, /persistenceClient\.saveFiles/);
+  assert.match(js, /expectedRevision: activeProject\.revision/);
+  assert.match(js, /persistenceClient\.restoreRevision/);
+  assert.match(js, /persistenceClient\.deleteProject/);
+  assert.match(js, /workspace\/.*encodeURIComponent\(activeProjectId\)/);
+  assert.match(client, /credentials: "same-origin"/);
+  assert.doesNotMatch(js + client, /ownerId\s*:/);
+});
