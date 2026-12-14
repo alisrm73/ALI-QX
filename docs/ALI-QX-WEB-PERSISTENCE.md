@@ -7,7 +7,7 @@ Status: implementation in progress. This document describes the first storage co
 - The application calls a same-origin Persistence API.
 - API handlers authenticate the request and derive the owner identifier from the trusted identity provider.
 - A server-only storage provider implements the persistence contract.
-- Neon PostgreSQL is the first planned provider. The API and data model must not depend on Neon-specific types.
+- Neon PostgreSQL is the first provider adapter, implemented with the official @neondatabase/serverless driver. The API and data model do not depend on Neon-specific types.
 - Credentials are supplied only through server-side environment configuration; they must never be committed or sent to the browser.
 
 ## Ownership and authorization
@@ -24,7 +24,7 @@ The initial schema limits each text file to 1 MiB. This is not a total-project q
 
 ## Concurrency and atomicity
 
-A file-save operation must compare the caller's expected revision with the current project revision, then update all supplied files, increment the revision, and record a snapshot in one database transaction. A mismatch returns a conflict and must not overwrite newer data. Restore is also a new revision, not destructive history rewriting.
+A file-save operation treats the supplied file list as the complete project file snapshot: it replaces the previous file set, increments the project revision, and records the resulting snapshot in one database transaction. An empty list clears all project files. A mismatch against expectedRevision returns a conflict and must not overwrite newer data. Metadata updates also increment the revision and record a snapshot. Restore is a new revision, not destructive history rewriting.
 
 ## Required API behavior
 
@@ -39,9 +39,16 @@ The initial PostgreSQL schema is netlify/migrations/0001_persistence.sql. It is 
 
 ## Operational safeguards still required
 
-- Implement and test a concrete provider adapter.
+- The concrete Neon provider and a transactional fake-provider test suite are now present; live database verification remains pending.
 - Implement authenticated API handlers and request validation.
 - Enforce aggregate request/project limits and safe path normalization.
-- Add contract, authorization-isolation, transaction, conflict, restore, deletion and failure tests.
+- Run the provider contract and API/provider tests in the repository's supported Node 22 environment.
 - Verify export/backup and recovery procedures.
 - Verify provider free-tier quotas and configure fail-closed behavior before live use.
+
+
+## Runtime connection lifecycle
+
+The Netlify function reads DATABASE_URL only from its server-side environment. It creates a Neon Pool for the current function invocation, runs transactional provider operations, and closes the pool before returning. When DATABASE_URL is absent, the API returns PERSISTENCE_NOT_CONFIGURED and does not fall back to local or browser storage.
+
+The project file API accepts a complete snapshot of up to 100 text files per request, with a 1 MiB request ceiling and a 1 MiB per-file database ceiling. Binary files and generated build artifacts are out of scope.
