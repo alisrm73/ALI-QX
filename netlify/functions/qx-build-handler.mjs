@@ -188,8 +188,15 @@ export function createQxBuildHandler({ getUser, getIdentityConfig, verifyRequest
       return jsonResponse(400, { error: "INVALID_BUILD_INPUT" });
     }
 
+    let backend;
     try {
-      const { buildWebProject, QXWebBuildError } = await loadQxWebBackend();
+      backend = await loadQxWebBackend();
+    } catch {
+      return jsonResponse(500, { error: "QX_BUILD_INTERNAL_ERROR" });
+    }
+
+    const { buildWebProject, QXWebBuildError } = backend;
+    try {
       const result = buildWebProject(input.source, {
         ...(input.title === undefined ? {} : { title: input.title }),
         ...(input.uiLock === undefined ? {} : { uiLock: input.uiLock }),
