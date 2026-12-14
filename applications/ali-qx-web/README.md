@@ -55,3 +55,22 @@ node --test applications/ali-qx-web/tests/*.test.mjs
 ```sh
 node --test applications/ali-qx-web/tests/*.test.mjs
 ```
+
+
+## اللغات واتجاه الواجهة
+
+- الواجهة تدعم العربية والإنجليزية عبر مفتاح اللغة في الشريط العلوي.
+- العربية هي اللغة الافتراضية، واتجاهها RTL؛ الإنجليزية تستخدم LTR.
+- يتم حفظ اختيار اللغة محلياً في المتصفح باستخدام `localStorage`، دون إرسال تفضيل اللغة إلى خدمة خارجية.
+- مفاتيح النصوص المرئية موحدة عبر `data-i18n` وقاموس ترجمة داخل `src/app.js`.
+- تخطيط الشريط الجانبي والتنقل والتنبيهات ومساحة العمل يراعي اتجاه الصفحة.
+- لا توجد مكتبات ترجمة أو خطوط أو خدمات خارجية مضافة لهذه الميزة.
+
+### Language and layout direction
+
+- The top-bar language control switches between Arabic and English.
+- Arabic is the default language and uses RTL; English uses LTR.
+- The selected language is stored locally in the browser with `localStorage`; no external service receives this preference.
+- Visible interface strings use `data-i18n` keys and the in-app dictionary in `src/app.js`.
+- The sidebar, navigation, notices, and workspace layout adapt to the active direction.
+- No translation libraries, remote fonts, or external services were added.
