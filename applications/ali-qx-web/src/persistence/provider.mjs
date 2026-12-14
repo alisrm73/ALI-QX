@@ -1,7 +1,22 @@
 /**
  * Server-only storage-provider contract for ALI-QX Web.
- * ownerId must come from trusted authentication context, never from client input.
- * Implementations must scope every query by ownerId and transact multi-file saves.
+ *
+ * Every method receives ownerId from trusted server authentication context;
+ * never accept it from a request body or query string.
+ *
+ * Signatures:
+ * createProject(ownerId, { name, description, language })
+ * listProjects(ownerId)
+ * getProject(ownerId, projectId)
+ * updateProject(ownerId, projectId, { expectedRevision, name?, description?, status? })
+ * saveFiles(ownerId, projectId, { expectedRevision, files }) // files is the complete snapshot
+ * getFiles(ownerId, projectId)
+ * getRevisions(ownerId, projectId)
+ * restoreRevision(ownerId, projectId, { revision, expectedRevision })
+ * deleteProject(ownerId, projectId, { expectedRevision })
+ *
+ * Multi-file replacement, revision increment, and snapshot insertion must be
+ * committed in one database transaction. Every query must be owner-scoped.
  */
 const REQUIRED_METHODS = Object.freeze([
   "createProject", "listProjects", "getProject", "updateProject",
