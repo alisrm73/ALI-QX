@@ -34,6 +34,12 @@ test("initial PostgreSQL schema binds child records to project ownership", async
   assert.match(sql, /UNIQUE \(project_id, revision\)/);
   assert.match(sql, /octet_length\(content\) <= 1048576/);
   assert.match(sql, /ON DELETE CASCADE/);
+  assert.match(sql, /CREATE ROLE qx_app NOLOGIN NOSUPERUSER/);
+  assert.match(sql, /GRANT SELECT, INSERT, UPDATE, DELETE ON qx_projects, qx_project_files, qx_project_revisions TO qx_app/);
+  assert.equal((sql.match(/ENABLE ROW LEVEL SECURITY/g) || []).length, 3);
+  assert.equal((sql.match(/FORCE ROW LEVEL SECURITY/g) || []).length, 3);
+  assert.equal((sql.match(/current_setting\('app\.owner_id', true\)/g) || []).length, 6);
+  assert.equal((sql.match(/WITH CHECK \(owner_id = NULLIF\(current_setting/g) || []).length, 3);
 });
 
 test("migration is explicit and does not embed credentials or provider URLs", async () => {
