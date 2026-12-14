@@ -93,7 +93,8 @@ function validateBuildInput(input) {
 export function createQxBuildHandler({ getUser, getIdentityConfig, verifyRequestOrigin, isPersistenceConfigured = () => false }) {
   if (typeof getUser !== "function" ||
       typeof getIdentityConfig !== "function" ||
-      typeof verifyRequestOrigin !== "function") {
+      typeof verifyRequestOrigin !== "function" ||
+      typeof isPersistenceConfigured !== "function") {
     throw new TypeError("Identity adapters are required.");
   }
 
