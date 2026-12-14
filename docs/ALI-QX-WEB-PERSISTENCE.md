@@ -42,7 +42,7 @@ The initial PostgreSQL schema is netlify/migrations/0001_persistence.sql. It is 
 - The concrete Neon provider and a transactional fake-provider test suite are now present; live database verification remains pending.
 - Authenticated Netlify API handlers, owner-scoped provider queries, request validation, request-size limits, file-count limits, and relative-path validation are implemented.
 - The authenticated project export endpoint is implemented. It exports current metadata and files plus revision metadata; historical snapshot contents are not included in that download.
-- Database-wide quotas and end-to-end export/recovery verification remain outstanding.
+- Database-wide quotas, a revision-retention policy, and end-to-end export/recovery verification remain outstanding. Revision snapshots currently accumulate until a retention policy is chosen; do not treat the free tier as unlimited.
 - Run the provider contract, API, client, and provider tests in the repository's supported Node 22 environment.
 - Verify export/backup and recovery procedures.
 - Verify provider free-tier quotas and configure fail-closed behavior before live use.
@@ -52,4 +52,4 @@ The initial PostgreSQL schema is netlify/migrations/0001_persistence.sql. It is 
 
 The Netlify function reads DATABASE_URL only from its server-side environment. It initializes the Neon Pool lazily after authentication and closes the pool before returning. The official Neon driver supports WebSocket-backed interactive transactions in Node; the project pins Node 22. When DATABASE_URL is absent, the API returns PERSISTENCE_NOT_CONFIGURED and does not fall back to local or browser storage.
 
-The project file API accepts a complete snapshot of up to 100 text files per request, with a 1 MiB request ceiling and a 1 MiB per-file database ceiling. Binary files and generated build artifacts are out of scope.
+The project file API accepts a complete snapshot of up to 100 text files per request, with a 1 MiB request ceiling and a 1 MiB per-file database ceiling. The UI supports project creation, listing, opening, saving, revision restore, deletion, and current-state export. Binary files and generated build artifacts are out of scope.
