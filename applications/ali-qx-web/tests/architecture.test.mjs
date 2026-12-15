@@ -74,6 +74,7 @@ test("account signup does not treat an unconfirmed registration as an authentica
 test("account callback handles Firebase verification and password reset actions", async () => {
   const auth = await read("src/auth.js");
   const provider = await read("src/auth-provider.js");
+  const serverProvider = await readFile(resolve(root, "../../netlify/functions/firebase-auth-provider.mjs"), "utf8");
   assert.ok(auth.includes('result?.type === "recovery"'));
   assert.ok(auth.includes('result?.type === "confirmation"'));
   assert.match(provider, /mode === "resetPassword"/);
@@ -153,7 +154,7 @@ test("Firebase auth endpoints use server-only configuration and HttpOnly session
   assert.match(handler, /ALI_QX_FIREBASE_API_KEY/);
   assert.match(handler, /ALI_QX_ALLOWED_SIGNUP_EMAILS/);
   assert.match(handler, /HttpOnly; Secure; SameSite=Lax/);
-  assert.match(handler, /accounts:lookup/);
+  assert.match(serverProvider, /accounts:lookup/);
   assert.match(handler, /VERIFY_EMAIL/);
   assert.match(handler, /PASSWORD_RESET/);
   assert.match(provider, /credentials: "same-origin"/);
