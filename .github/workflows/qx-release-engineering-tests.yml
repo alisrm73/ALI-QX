@@ -31,7 +31,7 @@ jobs:
         run: |
           python3 -m py_compile \
             tool/configure_android_release_signing.py \
-            tool/configure_android_dependency_locking.py
+            tool/configure_android_dependency_locking.py \
             tool/configure_android_plugin_repositories.py
             tool/test_configure_android_plugin_repositories.py \
             tool/create_release_manifest.py \
