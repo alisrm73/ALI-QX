@@ -151,6 +151,7 @@ test("project UI uses the persistence API for create, load, save, revision resto
 test("Firebase auth endpoints use server-only configuration and HttpOnly sessions", async () => {
   const handler = await readFile(resolve(root, "../../netlify/functions/firebase-auth.mjs"), "utf8");
   const provider = await read("src/auth-provider.js");
+  const serverProvider = await readFile(resolve(root, "../../netlify/functions/firebase-auth-provider.mjs"), "utf8");
   assert.match(handler, /ALI_QX_FIREBASE_API_KEY/);
   assert.match(handler, /ALI_QX_ALLOWED_SIGNUP_EMAILS/);
   assert.match(handler, /HttpOnly; Secure; SameSite=Lax/);
