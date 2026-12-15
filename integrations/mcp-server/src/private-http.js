@@ -92,7 +92,7 @@ export async function startPrivateMcpHttpServer({
     join(home, ".local", "share", "ali-qx", "audit")
   );
 
-  const auditSink = await createDurableAuditSink({ homeDirectory: auditDirectory });
+  const auditSink = await createDurableAuditSink({ directory: auditDirectory });
   let workspaceBridge = null;
   try {
     const bridgeUrl = env.QX_WORKSPACE_BRIDGE_URL;
