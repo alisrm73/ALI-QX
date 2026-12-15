@@ -83,8 +83,11 @@ node --test applications/ali-qx-web/tests/*.test.mjs
 
 - The application shell at `/` and `/index.html` is gated at Netlify's CDN using the Identity `member` role.
 - Unauthenticated visitors receive the dedicated public `/login.html` entry point; the main application bundle is not loaded by that page.
-- The `userSignup` event handler deliberately preserves the user record without granting the `member` role. New users do not receive application access automatically.
-- The current Netlify Identity registration mode is Invite only. The authorized owner account must be assigned the `member` role explicitly through Netlify's administrative controls before it can access the application.
+- Registration is private and allowlist-based, not open to arbitrary visitors. The Identity event handler denies signup unless the email is explicitly listed in Netlify environment variable `ALI_QX_ALLOWED_SIGNUP_EMAILS` (comma-separated email addresses, case-insensitive).
+- `userValidate` rejects unapproved emails before account creation. `userSignup` rechecks approval and assigns the `member` role only to approved new accounts after signup completes (after email confirmation when confirmation is enabled). Role changes take effect on the user's next login or token refresh.
+- The existing owner account must retain its `member` role through Netlify administrative controls. The allowlist controls who may register; it does not modify or revoke existing users.
+- To add another person, the owner explicitly adds that person's email to `ALI_QX_ALLOWED_SIGNUP_EMAILS` in Netlify site environment variables; then they can register with email and password. Removing an email from the allowlist prevents future registration but does not revoke an existing account's role.
+- Keep Netlify Identity registration preference set to Open so the signup form can submit; the server-side allowlist is the actual access gate. Invite-only mode blocks the signup form before the allowlist flow can run.
 - Static JavaScript and CSS assets remain publicly retrievable; they contain client code only and must never contain secrets or private user data.
 - The QX build API retains its independent server-side Identity verification.
 - Netlify Identity must be enabled in the Netlify project settings before real account flows can work.
