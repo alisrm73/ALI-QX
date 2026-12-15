@@ -81,8 +81,10 @@ async function currentSession() {
   let session = readSession();
   if (!session) return null;
   if (Number(session.expires_at) <= Math.floor(Date.now() / 1000) + 45) {
-    try { session = await refreshSession(session); }
-    catch { clearSession(); return null; }
+    try {
+      session = await refreshSession(session);
+      if (!session) clearSession();
+    } catch { clearSession(); return null; }
   }
   return session;
 }
@@ -137,6 +139,8 @@ export async function logout() {
   const session = readSession();
   try {
     if (session?.access_token) await request("/logout", { method: "POST", token: session.access_token });
+  } catch {
+    // Local sign-out and cookie revocation must still complete if Supabase is unavailable.
   } finally {
     clearSession();
     try { await fetch("/api/auth/logout", { method: "POST" }); } catch {}
