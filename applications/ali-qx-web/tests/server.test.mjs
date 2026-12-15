@@ -22,7 +22,7 @@ test("health endpoint reports QX Core without claiming auth or persistence", asy
     const body = await response.json();
     assert.equal(response.status, 200);
     assert.equal(body.qxCore, "available");
-    assert.equal(body.authentication, "not-configured");
+    assert.equal(body.authentication, "disabled");
     assert.equal(body.persistence, "not-configured");
     assert.equal(response.headers.get("content-security-policy")?.includes("default-src 'self'"), true);
   });

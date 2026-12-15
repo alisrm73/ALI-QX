@@ -156,7 +156,7 @@ async function handleApi(request, response, pathname) {
       status: "ok",
       service: "ali-qx-web",
       qxCore: "available",
-      authentication: "not-configured",
+      authentication: "disabled",
       persistence: "not-configured"
     });
     return;

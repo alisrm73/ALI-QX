@@ -9,33 +9,5 @@
   directory = "netlify/functions"
   node_bundler = "zisi"
 
-# Protect the application entry points at Netlify's CDN edge.
-# Only authenticated users with the "member" role receive the app.
-[[redirects]]
-  from = "/"
-  to = "/index.html"
-  status = 200
-  force = true
-  conditions = {Role = ["member"]}
-
-[[redirects]]
-  from = "/"
-  to = "/login.html"
-  status = 401
-  force = true
-
-[[redirects]]
-  from = "/index.html"
-  to = "/index.html"
-  status = 200
-  force = true
-  conditions = {Role = ["member"]}
-
-[[redirects]]
-  from = "/index.html"
-  to = "/login.html"
-  status = 401
-  force = true
-
 [functions."qx-build"]
   included_files = ["engine/qx-core/**"]

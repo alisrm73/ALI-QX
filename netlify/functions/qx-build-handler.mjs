@@ -96,13 +96,8 @@ function validateBuildInput(input) {
     (input.grantedPermissions === undefined || Array.isArray(input.grantedPermissions));
 }
 
-export function createQxBuildHandler({ getUser, getIdentityConfig, verifyRequestOrigin, isPersistenceConfigured = () => false }) {
-  if (typeof getUser !== "function" ||
-      typeof getIdentityConfig !== "function" ||
-      typeof verifyRequestOrigin !== "function" ||
-      typeof isPersistenceConfigured !== "function") {
-    throw new TypeError("Identity adapters are required.");
-  }
+export function createQxBuildHandler({ isPersistenceConfigured = () => false }) {
+  if (typeof isPersistenceConfigured !== "function") throw new TypeError("Persistence status adapter is required.");
 
   return async function handler(request) {
     let url;
@@ -123,7 +118,6 @@ export function createQxBuildHandler({ getUser, getIdentityConfig, verifyRequest
       }
     }
 
-    const identityConfigured = Boolean(getIdentityConfig());
 
     if (url.pathname === HEALTH_PATH) {
       if (request.method !== "GET") {
@@ -133,7 +127,7 @@ export function createQxBuildHandler({ getUser, getIdentityConfig, verifyRequest
         status: "ok",
         service: "ali-qx-web",
         qxCore: "available",
-        authentication: identityConfigured ? "configured" : "not-configured",
+        authentication: "disabled",
         persistence: isPersistenceConfigured() ? "configured" : "not-configured"
       });
     }
@@ -144,32 +138,6 @@ export function createQxBuildHandler({ getUser, getIdentityConfig, verifyRequest
     if (request.method !== "POST") {
       return jsonResponse(405, { error: "METHOD_NOT_ALLOWED" });
     }
-    if (!identityConfigured) {
-      return jsonResponse(503, { error: "AUTHENTICATION_NOT_CONFIGURED" });
-    }
-
-    try {
-      verifyRequestOrigin(request);
-    } catch {
-      return jsonResponse(403, { error: "CROSS_ORIGIN_REQUEST_DENIED" });
-    }
-
-    let user;
-    try {
-      user = await getUser();
-    } catch {
-      return jsonResponse(503, { error: "AUTHENTICATION_UNAVAILABLE" });
-    }
-    if (!user) {
-      return jsonResponse(401, { error: "AUTHENTICATION_REQUIRED" });
-    }
-
-    const roles = Array.isArray(user.roles) ? user.roles : [];
-
-    if (!roles.includes("member")) {
-      return jsonResponse(403, { error: "INSUFFICIENT_ROLE" });
-    }
-
     let input;
     try {
       input = await readJson(request);

@@ -16,16 +16,18 @@ async function makeFixture() {
   await symlink(resolve(repositoryRoot, "node_modules"), join(root, "node_modules"), "dir");
   await writeFile(join(root, "scripts", "prepare-static.mjs"), await readFile(scriptSource));
   await writeFile(join(root, "index.html"), '<link rel="stylesheet" href="./styles.css"><script type="module" src="./src/app.js"></script>');
-  await writeFile(join(root, "login.html"), '<link rel="stylesheet" href="/styles.css"><script type="module" src="/login.js"></script>');
   await writeFile(join(root, "styles.css"), "body { color: black; }");
   await writeFile(join(root, "src", "app.js"), 'console.log("fixture");');
-  await writeFile(join(root, "src", "login.js"), 'console.log("login fixture");');
   return root;
 }
 
 test("prepares only the explicit static publish allowlist", async (t) => {
   const root = await makeFixture();
   t.after(() => rm(root, { recursive: true, force: true }));
+
+  await mkdir(join(root, "dist"), { recursive: true });
+  await writeFile(join(root, "dist", "login.html"), "obsolete login page");
+  await writeFile(join(root, "dist", "login.js"), "obsolete login bundle");
 
   const result = spawnSync(process.execPath, [join(root, "scripts", "prepare-static.mjs")], {
     encoding: "utf8"
@@ -36,16 +38,14 @@ test("prepares only the explicit static publish allowlist", async (t) => {
   const output = join(root, "dist");
   assert.deepEqual(
     (await readdir(output)).sort(),
-    ["index.html", "login.html", "login.js", "src", "styles.css"]
+    ["index.html", "src", "styles.css"]
   );
   assert.deepEqual(await readdir(join(output, "src")), ["app.js"]);
   assert.equal(await readFile(join(output, "index.html"), "utf8"), await readFile(join(root, "index.html"), "utf8"));
   assert.equal(await readFile(join(output, "styles.css"), "utf8"), await readFile(join(root, "styles.css"), "utf8"));
   const bundled = await readFile(join(output, "src", "app.js"), "utf8");
-  const loginBundle = await readFile(join(output, "login.js"), "utf8");
   assert.match(bundled, /fixture/);
-  assert.match(loginBundle, /login fixture/);
-  assert.equal(bundled.includes("@netlify/identity"), false);
+  assert.equal(bundled.includes("login"), false);
 });
 
 test("refuses an output directory containing files outside the allowlist", async (t) => {
