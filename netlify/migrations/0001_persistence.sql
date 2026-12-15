@@ -1,6 +1,6 @@
 -- ALI-QX Web Persistence schema v1
 -- PostgreSQL migration. Apply only through an explicitly configured migration process.
--- Application authorization must always scope reads and writes by authenticated owner_id.
+-- Application handlers must set server-controlled workspace owner_id context; never accept it from clients.
 BEGIN;
 CREATE TABLE IF NOT EXISTS qx_projects (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
