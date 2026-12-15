@@ -8,7 +8,7 @@ fail() {
 
 require_value() {
   local name="$1"
-  local value="\${!name-}"
+  local value="${!name-}"
   [[ -n "$value" ]] || fail "$name is required"
   [[ "$value" != *$'\n'* && "$value" != *$'\r'* ]] || fail "$name contains an invalid line break"
 }
@@ -25,11 +25,11 @@ require_value QX_RELAY_SSH_USER
 
 relay_host="$QX_RELAY_SSH_HOST"
 relay_user="$QX_RELAY_SSH_USER"
-relay_port="\${QX_RELAY_SSH_PORT:-22}"
-local_port="\${QX_MCP_PORT:-8765}"
-remote_port="\${QX_RELAY_MCP_PORT:-$local_port}"
-key_file="\${QX_RELAY_SSH_KEY:-$HOME/.ssh/ali-qx-relay}"
-known_hosts="\${QX_RELAY_KNOWN_HOSTS:-$HOME/.ssh/known_hosts}"
+relay_port="${QX_RELAY_SSH_PORT:-22}"
+local_port="${QX_MCP_PORT:-8765}"
+remote_port="${QX_RELAY_MCP_PORT:-$local_port}"
+key_file="${QX_RELAY_SSH_KEY:-$HOME/.ssh/ali-qx-relay}"
+known_hosts="${QX_RELAY_KNOWN_HOSTS:-$HOME/.ssh/known_hosts}"
 
 [[ "$relay_host" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]] || fail "QX_RELAY_SSH_HOST must be a DNS name or IPv4 address"
 [[ "$relay_user" =~ ^[A-Za-z0-9._-]+$ ]] || fail "QX_RELAY_SSH_USER contains invalid characters"
@@ -74,5 +74,5 @@ exec ssh -F /dev/null \
   -i "$key_file" \
   -p "$relay_port" \
   -N -T \
-  -R "127.0.0.1:\${remote_port}:127.0.0.1:\${local_port}" \
-  "\${relay_user}@\${relay_host}"
+  -R "127.0.0.1:${remote_port}:127.0.0.1:${local_port}" \
+  "${relay_user}@${relay_host}"
