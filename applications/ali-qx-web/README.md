@@ -24,8 +24,9 @@ npm run test:web
 
 - ملفات الواجهة العامة فقط تُجهّز في `applications/ali-qx-web/dist` بواسطة أمر البناء المحدد في `netlify.toml`.
 - وظائف الخادم موجودة خارج مجلد النشر في `netlify/functions`، ولا تُنسخ إلى ملفات الموقع العامة.
-- الدالة `qx-build.mjs` تعيد استخدام `engine/qx-core/src/web-backend.js` نفسه، وتخدم المسارين `/api/health` و`/api/qx/build`.
-- تستخدم وظيفة البناء الحزمة الرسمية `@netlify/identity` للتحقق من الجلسة، وتستورد وحدات QX المحلية عبر Web Request/Response API.
+- الدالة `qx-build.mjs` تعيد استخدام `engine/qx-core/src/web-backend.js` نفسه، وتخدم المسارات `/api/health` و`/api/auth/session` و`/api/qx/build`.
+- تسجيل الدخول يتم عبر Supabase Auth؛ وتتحقق وظائف Netlify من access token مباشرةً مع Supabase Auth قبل منح صلاحية `member`.
+- إنشاء الحساب يمر عبر `/api/auth/signup` للتحقق الخادمي من قائمة البريد المسموح بها قبل تمرير الطلب إلى Supabase.
 - الخادم `server.mjs` يبقى مسار التطوير المحلي. على Netlify، تتولى Function معالجة API.
 - لم يُنفّذ نشر فعلي أو اختبار تجميع Netlify بعد. يجب اختبار حزمة الوظيفة وزمن البناء ضمن حد التنفيذ المتزامن قبل اعتماد النشر.
 
@@ -33,13 +34,18 @@ npm run test:web
 
 - واجهة التصفح والتنقل والتخطيط المتجاوب موجودة.
 - صفحات الوحدات الأخرى حالياً حالات صريحة غير متصلة، وليست وظائف مكتملة.
-- تسجيل الحساب والدخول والخروج واستعادة كلمة المرور وتغيير البريد وكلمة المرور تستخدم Netlify Identity عبر الحزمة الرسمية `@netlify/identity`.
-- يجب تفعيل Identity يدوياً في لوحة Netlify قبل أن تعمل الحسابات؛ الكود يفشل مغلقاً إذا لم تكن الخدمة مهيأة.
-- دالة البناء على Netlify لا تقبل طلبات البناء إلا من مستخدم مسجل الدخول، وتتحقق من Origin وIdentity server-side.
+- تسجيل الحساب والدخول والخروج واستعادة كلمة المرور وتغيير البريد وكلمة المرور تستخدم Supabase Auth عبر واجهات Auth REST.
+- يلزم ضبط `ALI_QX_SUPABASE_URL` و`ALI_QX_SUPABASE_PUBLISHABLE_KEY` في إعدادات Netlify؛ المفتاح publishable عام ومضمّن في حزمة المتصفح، ولا يجوز استخدام service-role/secret key في المتصفح.
+- يلزم ضبط `ALI_QX_ALLOWED_SIGNUP_EMAILS` كقائمة عناوين مفصولة بفواصل منقوطة أو أسطر جديدة. كل من التسجيل وصلاحية `member` يتحققان من القائمة خادمياً.
+- يلزم ضبط `ALI_QX_OWNER_EMAIL` و`ALI_QX_LEGACY_OWNER_ID` لربط حساب المالك الجديد بمعرّف المالك القديم في Neon. لا يُفعّل الربط قبل التحقق من المعرّف القديم؛ وإلا لن تظهر المشاريع القديمة للحساب الجديد.
+- إعداد Supabase Auth يجب أن يفرض تأكيد البريد الإلكتروني، وأن يسمح بروابط إعادة التوجيه إلى `/login.html` على عنوان الموقع وDeploy Preview.
+- دالتا البناء والتخزين لا تقبلان إلا جلسة Supabase صالحة وبريداً معتمداً، وتتحققان من Origin server-side.
+- حراسة الصفحة الثابتة في المتصفح لتحسين تجربة الدخول فقط؛ حماية البيانات والعمليات الفعلية تتم داخل Netlify Functions. ملفات HTML/JS/CSS الثابتة عامة ولا تحتوي بيانات خاصة.
 - الخادم المحلي `server.mjs` مخصص للتطوير على loopback فقط ولا يحاكي مصادقة Netlify؛ لا تستخدمه كخادم عام.
 - وظيفة البناء لا تنفذ تخزيناً دائماً للمشاريع؛ حالة التخزين ما زالت غير مهيأة.
 - حماية الموقع الخاص يجب ضبطها والتحقق منها على مستوى مشروع Netlify قبل النشر؛ وجود Function لا ينشئ مصادقة بحد ذاته.
 - لا تُخزّن كلمات مرور أو مفاتيح أو أسرار في ملفات الواجهة.
+- Supabase مستخدم للمصادقة فقط؛ تبقى الاستضافة والوظائف على Netlify والتخزين الدائم على Neon.
 - لا توجد أي تبعية إلى Cloudflare أو Worker أو D1 أو خدمة استضافة محددة.
 - لا تُضاف تبعيات خارجية قبل توثيق الحاجة وموافقة المالك.
 
@@ -81,11 +87,10 @@ node --test applications/ali-qx-web/tests/*.test.mjs
 
 ## Application access boundary
 
-- The application shell at `/` and `/index.html` is gated at Netlify's CDN using the Identity `member` role.
-- Unauthenticated visitors receive the dedicated public `/login.html` entry point; the main application bundle is not loaded by that page.
-- The `userSignup` event handler deliberately preserves the user record without granting the `member` role. New users do not receive application access automatically.
-- The current Netlify Identity registration mode is Invite only. The authorized owner account must be assigned the `member` role explicitly through Netlify's administrative controls before it can access the application.
-- Static JavaScript and CSS assets remain publicly retrievable; they contain client code only and must never contain secrets or private user data.
-- The QX build API retains its independent server-side Identity verification.
-- Netlify Identity must be enabled in the Netlify project settings before real account flows can work.
-- The CDN redirect behavior, invitation acceptance, confirmation callback, and login/logout transitions must be verified on a real Deploy Preview before production deployment. Local Node tests do not prove CDN enforcement.
+- Supabase Auth هو مزود المصادقة الوحيد الذي يستخدمه التطبيق في هذا المسار؛ لا تُستخدم أدوار Netlify Identity كحدّ صلاحيات.
+- التسجيل لا يمر مباشرةً من المتصفح إلى Supabase: الدالة `/api/auth/signup` ترفض أي بريد غير موجود في `ALI_QX_ALLOWED_SIGNUP_EMAILS`.
+- وظائف `/api/auth/session` و`/api/qx/build` و`/api/projects/*` تتحقق من access token لدى Supabase Auth، ثم تطبق قائمة البريد المعتمد خادمياً. لا تعتمد على `user_metadata` أو أي دور يرسله المتصفح.
+- واجهة التطبيق الثابتة عامة تقنياً؛ لا تُخزّن فيها بيانات خاصة أو أسرار. جميع عمليات البيانات والبناء تبقى محمية داخل Netlify Functions.
+- مستخدمو Netlify Identity لا ينتقلون تلقائياً إلى Supabase؛ يلزم إنشاء/تأكيد حساب Supabase بالبريد المعتمد.
+- يجب ربط بريد المالك بمعرّف المالك السابق في Neon باستخدام `ALI_QX_OWNER_EMAIL` و`ALI_QX_LEGACY_OWNER_ID` بعد استخراج المعرّف والتحقق منه. لا تُجرى أي إعادة كتابة أو نقل لبيانات Neon ضمن هذا التغيير.
+- يجب اختبار التسجيل المسموح والمرفوض، تأكيد البريد، الدخول، الخروج، استعادة كلمة المرور، وصلاحيات واجهات API في Deploy Preview قبل أي نشر إنتاجي.
