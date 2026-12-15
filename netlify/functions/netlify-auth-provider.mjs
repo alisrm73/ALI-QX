@@ -41,6 +41,7 @@ export async function getUser(request) {
   const user = await response.json();
   if (!user || typeof user.id !== "string" || typeof user.email !== "string") return null;
 
+  if (!user.email_confirmed_at && !user.confirmed_at) return null;
   const email = user.email.trim().toLowerCase();
   const allowed = ALLOWED_EMAILS.has(email);
   const ownerMatch = Boolean(OWNER_EMAIL && email === OWNER_EMAIL);
