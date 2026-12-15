@@ -244,3 +244,57 @@ test("audit log capacity fails closed without truncating or replacing verified h
     await rm(home, { recursive: true, force: true });
   }
 });
+
+
+test("audit verifier rejects reordered records", async () => {
+  const home = await makeHome();
+  try {
+    const sink = await createDurableAuditSink({ homeDirectory: home });
+    await sink(event(1));
+    await sink(event(2));
+    await sink.close();
+    const lines = (await readFile(sink.logPath, "utf8")).trimEnd().split("\n");
+    await writeFile(sink.logPath, lines.reverse().join("\n") + "\n");
+    await assert.rejects(
+      () => verifyDurableAuditLog({ homeDirectory: home }),
+      error => error.code === "QX_AUDIT_CHAIN_INVALID"
+    );
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("audit verifier rejects deletion of an interior record", async () => {
+  const home = await makeHome();
+  try {
+    const sink = await createDurableAuditSink({ homeDirectory: home });
+    await sink(event(1));
+    await sink(event(2));
+    await sink(event(3));
+    await sink.close();
+    const lines = (await readFile(sink.logPath, "utf8")).trimEnd().split("\n");
+    await writeFile(sink.logPath, lines.filter((_, index) => index !== 1).join("\n") + "\n");
+    await assert.rejects(
+      () => verifyDurableAuditLog({ homeDirectory: home }),
+      error => error.code === "QX_AUDIT_CHAIN_INVALID"
+    );
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("audit verifier fails closed when checkpoint is deleted", async () => {
+  const home = await makeHome();
+  try {
+    const sink = await createDurableAuditSink({ homeDirectory: home });
+    await sink(event(1));
+    await sink.close();
+    await unlink(sink.headPath);
+    await assert.rejects(
+      () => verifyDurableAuditLog({ homeDirectory: home }),
+      error => error.code === "QX_AUDIT_HEAD_MISSING"
+    );
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
