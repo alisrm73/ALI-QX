@@ -151,6 +151,7 @@ test("persistence migration grants the least-privilege policy role to the runtim
   assert.match(migration, /qx_runtime must be NOSUPERUSER and NOBYPASSRLS/);
   assert.match(migration, /qx_runtime must not inherit neon_superuser membership/);
   assert.match(migration, /EXECUTE 'GRANT qx_app TO qx_runtime'/);
+  assert.match(migration, /DO \$\$[\s\S]*?qx_runtime must exist as a LOGIN role[\s\S]*?END\s+\$\$;/);
 });
 
 test("project UI uses the persistence API for create, load, save, revision restore, and delete", async () => {
