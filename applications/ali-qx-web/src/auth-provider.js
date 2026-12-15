@@ -79,6 +79,7 @@ export async function getUser() {
   try {
     return await request("/auth/session", { token: session.access_token });
   } catch (error) {
+    if (error.status === 403) return null;
     if (error.status !== 401) throw error;
     const refreshed = await refreshSession(session);
     if (!refreshed) { clearSession(); return null; }
