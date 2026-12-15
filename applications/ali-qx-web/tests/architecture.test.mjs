@@ -113,6 +113,7 @@ test("Netlify invitation callback collects a password and accepts the invite tok
   assert.match(provider, /acceptInvite/);
   assert.match(auth, /result\?\.type === "invite" && result\.token/);
   assert.match(auth, /pendingInviteToken = result\.token/);
+  assert.match(auth, /invitePrompt:"Choose a password to finish creating your account\."/);
   assert.match(auth, /await acceptInvite\(pendingInviteToken, password\.input\.value\)/);
   assert.match(auth, /if \(password\.input\.value !== confirm\.input\.value\)/);
   assert.match(auth, /pendingInviteToken = null/);
