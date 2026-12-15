@@ -94,7 +94,7 @@ Set DATABASE_URL in the trusted deployment shell from the Neon `qx_runtime` conn
 Acceptance checks for the draft integration deploy:
 - Confirm the deployed Functions receive DATABASE_URL while build steps do not.
 - Confirm the persistence health/configuration endpoint reports configured without exposing credentials.
-- Exercise authenticated project create, list, read, save, revision restore, export, and delete against Neon.
+- Exercise project create, list, read, save, revision restore, export, and delete against Neon, while verifying workspace scoping and request-origin checks.
 - Verify owner isolation and optimistic concurrency through the actual API, not only provider unit tests.
 - Inspect deploy/build logs and generated static assets for credential leakage; never print the environment variable.
 - If any check fails, leave production unpublished, revoke/rotate the runtime credential if exposure is suspected, and fix before another deploy.
