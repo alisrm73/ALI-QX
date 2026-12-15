@@ -12,7 +12,7 @@ Status: persistence schema and live PostgreSQL row-level security are provisione
 
 ## Ownership and authorization
 
-ownerId is server-controlled context, never a client-supplied ownership field. The current web handler supplies the fixed shared-workspace identifier `ali-qx-public-workspace` for project, file, revision, and export operations. Database queries and foreign keys still scope rows by that identifier and project identifier. This is workspace-level data scoping, not per-user ownership or account isolation. If private multi-user workspaces are introduced later, a separately reviewed identity and authorization layer is required before changing this model.
+ownerId is server-controlled context, never a client-supplied ownership field. The current web handler supplies the fixed shared-workspace identifier `ali-qx-public-workspace` for project, file, revision, and export operations. Database queries and foreign keys still scope rows by that identifier and project identifier. This is workspace-level data scoping. The web application does not provide personal user accounts or per-user account isolation.
 
 PostgreSQL row-level security is enabled and forced on all three tables. Policies are granted only to the non-login qx_app role and compare owner_id with the transaction-local app.owner_id setting. The provider starts a transaction and sets that value from the server-controlled workspace identifier before every read or write. Missing context therefore returns no visible rows and rejects writes. The application connection must use a separate LOGIN role that is not a table owner, superuser, or BYPASSRLS role and is granted membership in qx_app. Never use the migration/table-owner credentials for normal application traffic.
 
