@@ -46,3 +46,9 @@ No VPN shutdown, external paid service, public inbound listener, or computer is 
 - No APK was built, signed, installed, or published.
 - Phase 9 was not started.
 - The original `$HOME/ALI-QX` working tree and its local web-login cleanup changes were not touched.
+
+## Optional-provider contract evidence
+
+The existing MCP server tests include a provider-neutral fixture named `test-provider` that is registered through the public `createQXMCPServer({ providers })` interface and exercised through `qx_project_list` and `qx_project_select`. Additional mock-provider cases exercise capability declaration, unavailable-capability rejection, project-digest binding, and Android build capability dispatch. The Termux provider has its own isolated registry/approval tests, while Workspace is tested through the authenticated loopback client and bridge fixtures.
+
+For V1, this mock-provider contract coverage is accepted as the third-provider *test fixture* evidence; no production third-party provider is configured or claimed. This avoids introducing an unnecessary real provider, external account, service, or cost merely to satisfy an adapter conformance test. The source suite on baseline `c2900d4` passed 125/125, including these provider tests. This does not replace a real third-party provider interoperability trial if a later owner-approved deployment requires one.
