@@ -61,7 +61,16 @@ export function createSupabaseGate({ getEnv, fetchImpl = fetch }) {
         !allowedEmails.has(user.email.trim().toLowerCase())) {
       return redirectToLogin(request);
     }
-    return context.next();
+    const nextResponse = await context.next();
+    const headers = new Headers(nextResponse.headers);
+    headers.set("Cache-Control", "private, no-store");
+    const vary = headers.get("Vary");
+    headers.set("Vary", vary ? vary + ", Cookie" : "Cookie");
+    return new Response(nextResponse.body, {
+      status: nextResponse.status,
+      statusText: nextResponse.statusText,
+      headers
+    });
   };
 }
 
