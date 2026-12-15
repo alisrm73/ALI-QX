@@ -63,6 +63,20 @@ async function refreshSession(session) {
   return saveSession(result);
 }
 
+async function fetchAppSession(token) {
+  const response = await fetch("/api/auth/session", {
+    method: "GET",
+    headers: { authorization: "Bearer " + token, accept: "application/json" }
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(result.error || "App session validation failed.");
+    error.status = response.status;
+    throw error;
+  }
+  return result.user || null;
+}
+
 async function currentSession() {
   let session = readSession();
   if (!session) return null;
@@ -77,15 +91,13 @@ export async function getUser() {
   const session = await currentSession();
   if (!session) return null;
   try {
-    const result = await request("/auth/session", { token: session.access_token });
-    return result.user || null;
+    return await fetchAppSession(session.access_token);
   } catch (error) {
     if (error.status === 403) return null;
     if (error.status !== 401) throw error;
     const refreshed = await refreshSession(session);
     if (!refreshed) { clearSession(); return null; }
-    const result = await request("/auth/session", { token: refreshed.access_token });
-    return result.user || null;
+    return await fetchAppSession(refreshed.access_token);
   }
 }
 
