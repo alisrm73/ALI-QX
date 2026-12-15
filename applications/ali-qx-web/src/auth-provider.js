@@ -77,21 +77,32 @@ export async function getUser() {
   const session = await currentSession();
   if (!session) return null;
   try {
-    return await request("/auth/session", { token: session.access_token });
+    const result = await request("/auth/session", { token: session.access_token });
+    return result.user || null;
   } catch (error) {
     if (error.status === 403) return null;
     if (error.status !== 401) throw error;
     const refreshed = await refreshSession(session);
     if (!refreshed) { clearSession(); return null; }
-    return request("/auth/session", { token: refreshed.access_token });
+    const result = await request("/auth/session", { token: refreshed.access_token });
+    return result.user || null;
   }
 }
 
 export async function signup(email, password) {
-  const result = await request("/signup", {
+  const config = getIdentityConfig();
+  if (!config) throw new Error("Supabase authentication is not configured.");
+  const response = await fetch("/api/auth/signup", {
     method: "POST",
-    body: { email, password, options: { emailRedirectTo: window.location.origin + "/login.html" } }
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ email, password })
   });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(result.error || "Signup request failed.");
+    error.status = response.status;
+    throw error;
+  }
   if (result.access_token && result.refresh_token) {
     saveSession(result);
     notify("login", result.user || null);
