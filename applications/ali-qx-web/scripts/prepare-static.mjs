@@ -98,6 +98,10 @@ async function main() {
     outfile: resolve(outputRoot, "src/app.js"),
     sourcemap: false,
     minify: true,
+    define: {
+      __ALI_QX_SUPABASE_URL__: JSON.stringify(process.env.ALI_QX_SUPABASE_URL || "https://aqchhukgjsqllfqfmbca.supabase.co"),
+      __ALI_QX_SUPABASE_PUBLISHABLE_KEY__: JSON.stringify(process.env.ALI_QX_SUPABASE_PUBLISHABLE_KEY || "")
+    },
     legalComments: "none"
   });
 
