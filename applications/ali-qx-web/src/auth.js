@@ -1,18 +1,19 @@
 import {
-  getIdentityConfig, getUser, handleAuthCallback, login, logout,
+  acceptInvite, getIdentityConfig, getUser, handleAuthCallback, login, logout,
   onAuthChange, requestPasswordRecovery, updateUser
 } from "./auth-provider.js";
 
 const copy = {
   ar: {
     login:"تسجيل الدخول", signup:"إنشاء حساب", recovery:"استعادة كلمة المرور",
-    reset:"تعيين كلمة مرور جديدة", account:"إعدادات الحساب", unavailable:"خدمة الحساب غير مفعّلة. يجب تفعيل Netlify Identity للمشروع أولاً.",
+    reset:"تعيين كلمة مرور جديدة", invite:"إكمال الدعوة", account:"إعدادات الحساب", unavailable:"خدمة الحساب غير مفعّلة. يجب تفعيل Netlify Identity للمشروع أولاً.",
     email:"البريد الإلكتروني", password:"كلمة المرور", confirm:"تأكيد كلمة المرور",
     newEmail:"البريد الجديد", newPassword:"كلمة المرور الجديدة", currentEmail:"البريد الحالي",
     submitLogin:"دخول", submitSignup:"إنشاء الحساب", sendRecovery:"إرسال رابط الاستعادة",
     save:"حفظ التغييرات", signout:"تسجيل الخروج", back:"العودة لتسجيل الدخول",
     create:"الحسابات بالدعوة فقط", forgot:"نسيت كلمة المرور؟", close:"إغلاق",
     inviteOnly:"إنشاء الحساب متاح عبر دعوة فقط. استخدم رابط الدعوة الذي يصلك عبر البريد الإلكتروني.",
+    inviteAccepted:"تم إنشاء الحساب بنجاح.",
     rule:"كلمة المرور يجب أن تتضمن 8 محارف Unicode غير بيضاء على الأقل.",
     mismatch:"تأكيد كلمة المرور غير مطابق.", noChanges:"أدخل بريداً جديداً أو كلمة مرور جديدة.",
     loginSuccess:"تم تسجيل الدخول.", signupSent:"تم إرسال طلب إنشاء الحساب. تحقق من بريدك لتأكيده قبل تسجيل الدخول.",
@@ -28,13 +29,14 @@ const copy = {
   },
   en: {
     login:"Sign in", signup:"Create account", recovery:"Password recovery",
-    reset:"Set a new password", account:"Account settings", unavailable:"Account service is not enabled. Enable Netlify Identity for this project first.",
+    reset:"Set a new password", invite:"Accept invitation", account:"Account settings", unavailable:"Account service is not enabled. Enable Netlify Identity for this project first.",
     email:"Email address", password:"Password", confirm:"Confirm password",
     newEmail:"New email", newPassword:"New password", currentEmail:"Current email",
     submitLogin:"Sign in", submitSignup:"Create account", sendRecovery:"Send recovery link",
     save:"Save changes", signout:"Sign out", back:"Back to sign in",
     create:"Accounts are invite-only", forgot:"Forgot password?", close:"Close",
     inviteOnly:"Accounts can only be created through an invitation. Use the invitation link sent to your email.",
+    inviteAccepted:"Your account has been created successfully.",
     rule:"Password must contain at least 8 non-whitespace Unicode characters.",
     mismatch:"Password confirmation does not match.", noChanges:"Enter a new email or password.",
     loginSuccess:"You are signed in.", signupSent:"Signup request sent. Check your email to confirm the account before signing in.",
@@ -62,6 +64,7 @@ const validPassword = (value) => Array.from(value).filter((character) => !/\s/u.
 export function initializeAccountUI(profileButton) {
   if (!profileButton) return;
   let user = null;
+  let pendingInviteToken = null;
   let enabled = Boolean(getIdentityConfig());
   const isLoginPage = () => window.location.pathname === "/login.html";
 
@@ -136,6 +139,37 @@ export function initializeAccountUI(profileButton) {
       const back = button(tr("back"), "account-link", "button");
       back.addEventListener("click", () => render("login"));
       content.append(back);
+      return;
+    }
+
+    if (mode === "invite") {
+      content.append(el("p", "account-help", tr("inviteOnly")));
+      const password = field(tr("newPassword"), "password", "password", { required:true, autocomplete:"new-password", minLength:8 });
+      const confirm = field(tr("confirm"), "password", "confirm", { required:true, autocomplete:"new-password", minLength:8 });
+      form.append(password.wrap, confirm.wrap, button(tr("invite")));
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!pendingInviteToken) return setStatus(tr("failed"), "error");
+        if (!validPassword(password.input.value)) return setStatus(tr("rule"), "error");
+        if (password.input.value !== confirm.input.value) return setStatus(tr("mismatch"), "error");
+        const submit = form.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        try {
+          const invitedUser = await acceptInvite(pendingInviteToken, password.input.value);
+          pendingInviteToken = null;
+          setUser(invitedUser);
+          if (isLoginPage()) {
+            window.location.replace("/");
+            return;
+          }
+          render("account");
+          setStatus(tr("inviteAccepted"), "success");
+        } catch {
+          setStatus(tr("failed"), "error");
+          submit.disabled = false;
+        }
+      });
+      content.append(form);
       return;
     }
 
@@ -313,7 +347,11 @@ export function initializeAccountUI(profileButton) {
       if (value && isLoginPage()) window.location.replace("/");
     }).catch(() => setUser(null));
     handleAuthCallback().then((result) => {
-      if (result?.type === "recovery") {
+      if (result?.type === "invite" && result.token) {
+        pendingInviteToken = result.token;
+        render("invite");
+        dialog.showModal();
+      } else if (result?.type === "recovery") {
         render("reset");
         dialog.showModal();
       } else if (result?.type === "email_change" && result.user) {
@@ -324,7 +362,7 @@ export function initializeAccountUI(profileButton) {
       } else if (result?.user) {
         setUser(result.user);
         if (isLoginPage() &&
-            ["confirmation", "oauth", "invite"].includes(result.type)) {
+            ["confirmation", "oauth"].includes(result.type)) {
           window.location.replace("/");
         }
       }
