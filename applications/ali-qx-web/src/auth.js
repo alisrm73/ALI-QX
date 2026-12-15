@@ -142,6 +142,7 @@ export function initializeAccountUI(profileButton) {
       return;
     }
 
+    const form = el("form", "account-form");
     if (mode === "invite") {
       content.append(el("p", "account-help", tr("inviteOnly")));
       const password = field(tr("newPassword"), "password", "password", { required:true, autocomplete:"new-password", minLength:8 });
@@ -173,7 +174,6 @@ export function initializeAccountUI(profileButton) {
       return;
     }
 
-    const form = el("form", "account-form");
     if (mode === "account") {
       const current = field(tr("currentEmail"), "email", "currentEmail", { value:user?.email || "", readOnly:true });
       const email = field(tr("newEmail"), "email", "newEmail", { autocomplete:"email" });
