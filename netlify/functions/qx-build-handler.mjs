@@ -9,6 +9,7 @@ function loadQxWebBackend() {
 const MAX_JSON_BYTES = 1024 * 1024;
 const MAX_SOURCE_CHARS = 100_000;
 const HEALTH_PATH = "/api/health";
+const SESSION_PATH = "/api/auth/session";
 const BUILD_PATH = "/api/qx/build";
 
 const SECURITY_HEADERS = Object.freeze({
@@ -135,6 +136,20 @@ export function createQxBuildHandler({ getUser, getIdentityConfig, verifyRequest
         qxCore: "available",
         authentication: identityConfigured ? "configured" : "not-configured",
         persistence: isPersistenceConfigured() ? "configured" : "not-configured"
+      });
+    }
+
+    if (url.pathname === SESSION_PATH) {
+      if (request.method !== "GET") return jsonResponse(405, { error: "METHOD_NOT_ALLOWED" });
+      if (!identityConfigured) return jsonResponse(503, { error: "AUTHENTICATION_NOT_CONFIGURED" });
+      let sessionUser;
+      try { sessionUser = await getUser(request); }
+      catch { return jsonResponse(503, { error: "AUTHENTICATION_UNAVAILABLE" }); }
+      if (!sessionUser) return jsonResponse(401, { error: "AUTHENTICATION_REQUIRED" });
+      const sessionRoles = Array.isArray(sessionUser.roles) ? sessionUser.roles : [];
+      if (!sessionRoles.includes("member")) return jsonResponse(403, { error: "INSUFFICIENT_ROLE" });
+      return jsonResponse(200, {
+        user: { id: sessionUser.id, email: sessionUser.email }
       });
     }
 
