@@ -86,6 +86,11 @@ export function initializeAccountUI(profileButton) {
     status.textContent = message;
     status.className = "account-status" + (kind ? " is-" + kind : "");
   };
+
+  if (!enabled && !isLoginPage()) {
+    window.location.replace("/login.html");
+    return;
+  }
   const setUser = (value) => {
     user = value || null;
     const label = profileButton.querySelector("[data-i18n]");
