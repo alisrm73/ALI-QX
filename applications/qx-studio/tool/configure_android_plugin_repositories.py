@@ -9,7 +9,7 @@ from pathlib import Path
 
 MARKER = "// QX_PLUGIN_REPOSITORIES_V1"
 REPOSITORIES_PATTERN = re.compile(
-    r"(pluginManagement\\s*\\{[\\s\\S]*?repositories\\s*\\{)([\\s\\S]*?)(\\n[ \\t]*\\})",
+    r"(pluginManagement\s*\{[\s\S]*?repositories\s*\{)([\s\S]*?)(\n[ \t]*\})",
 )
 
 
@@ -28,10 +28,10 @@ def configure(path: Path) -> bool:
     if not match:
         raise ValueError("generated settings file has no recognized pluginManagement.repositories block")
     repositories = match.group(2)
-    if re.search(r"(?m)^\\s*mavenCentral\\s*\\(\\s*\\)\\s*$", repositories):
+    if re.search(r"(?m)^\s*mavenCentral\s*\(\s*\)\s*$", repositories):
         return False
 
-    replacement = match.group(1) + repositories.rstrip() + "\\n        mavenCentral()\\n        " + MARKER + match.group(3)
+    replacement = match.group(1) + repositories.rstrip() + "\n        mavenCentral()\n        " + MARKER + match.group(3)
     updated = content[:match.start()] + replacement + content[match.end():]
     if updated.count("pluginManagement") < 1 or updated.count(MARKER) != 1:
         raise ValueError("generated plugin repository update failed structural verification")
