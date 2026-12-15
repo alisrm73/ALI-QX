@@ -160,6 +160,7 @@ test("Firebase auth endpoints use server-only configuration and HttpOnly session
   assert.match(serverProvider, /accounts:lookup/);
   assert.match(handler, /VERIFY_EMAIL/);
   assert.match(handler, /PASSWORD_RESET/);
+  assert.match(handler, /if \(!validPassword\(body\.password\)\) return json\(400, \{ error:"WEAK_PASSWORD" \}\);/g);
   assert.match(provider, /credentials: "same-origin"/);
   assert.doesNotMatch(provider, /idToken|refreshToken/);
 });

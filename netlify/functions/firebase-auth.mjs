@@ -14,6 +14,7 @@ const readCookie = request => {
 const setCookie = token => COOKIE + "=" + encodeURIComponent(token) + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=" + MAX_AGE;
 const clearCookie = () => COOKIE + "=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0";
 const key = () => process.env.ALI_QX_FIREBASE_API_KEY || "";
+const validPassword = value => typeof value === "string" && Array.from(value).filter(c => !/\s/u.test(c)).length >= 8;
 const approved = email => (process.env.ALI_QX_ALLOWED_SIGNUP_EMAILS || "").split(",").map(v => v.trim().toLowerCase()).filter(Boolean).includes(String(email || "").toLowerCase());
 
 async function firebase(method, payload) {
@@ -48,7 +49,7 @@ export default async request => {
     if (action === "signup") {
       const email = String(body.email || "").trim().toLowerCase();
       if (!approved(email)) return json(403, { error:"EMAIL_NOT_APPROVED" });
-      if (typeof body.password !== "string" || Array.from(body.password).filter(c => !/\s/u.test(c)).length < 8) return json(400, { error:"WEAK_PASSWORD" });
+      if (!validPassword(body.password)) return json(400, { error:"WEAK_PASSWORD" });
       const created = await firebase("signUp", { email, password:body.password, returnSecureToken:true });
       await firebase("sendOobCode", { requestType:"VERIFY_EMAIL", idToken:created.idToken, continueUrl:continueUrl(request) });
       return json(200, { status:"verification_sent" });
@@ -73,6 +74,7 @@ export default async request => {
       return json(200, { ok:true });
     }
     if (action === "reset-password") {
+      if (!validPassword(body.password)) return json(400, { error:"WEAK_PASSWORD" });
       await firebase("resetPassword", { oobCode:body.oobCode, newPassword:body.password });
       return json(200, { ok:true });
     }
@@ -81,6 +83,7 @@ export default async request => {
       const user = await verifiedUser(token);
       if (!user) return json(401, { error:"AUTHENTICATION_REQUIRED" });
       if (body.password) {
+        if (!validPassword(body.password)) return json(400, { error:"WEAK_PASSWORD" });
         const updated = await firebase("update", { idToken:token, password:body.password, returnSecureToken:true });
         return json(200, { user }, setCookie(updated.idToken));
       }
