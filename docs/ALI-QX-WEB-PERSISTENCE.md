@@ -1,102 +1,68 @@
 # ALI-QX Web Persistence
 
-Status: persistence schema and live PostgreSQL row-level security are provisioned and verified on the Neon free project. The web application is not yet connected to this database: DATABASE_URL has not been configured as a Netlify secret, and no deployment has been performed.
+## Current access model
 
-## Architecture
+The ALI-QX web application opens directly for every visitor. It has no user registration, login, logout, email confirmation, password recovery, or per-user account flow.
 
-- The application calls a same-origin Persistence API.
-- API handlers authenticate requests through the Netlify Identity adapter and derive the owner identifier from that trusted identity. The identity adapter is injected separately from the storage provider so another client or identity system can be integrated without changing the data model.
-- A server-only storage provider implements the persistence contract.
-- Neon PostgreSQL is the first provider adapter, implemented with the official @neondatabase/serverless driver. The API and data model do not depend on Neon-specific types.
-- Credentials are supplied only through server-side environment configuration; they must never be committed or sent to the browser.
+All visitors use one shared workspace with the fixed identifier `ali-qx-public-workspace`. The API assigns this identifier on the server; clients cannot choose or override it. Every visitor can list, create, read, update, restore, export, and delete projects in this shared workspace. Do not store private data, credentials, or secrets in these projects.
 
-## Ownership and authorization
+The database schema retains the historical `owner_id` column and `app.owner_id` transaction setting for compatibility. In the current web application, their value is the shared workspace identifier, not a signed-in user's identity. Existing rows with earlier owner identifiers are not automatically moved or deleted.
 
-ownerId is trusted server context, never a client-supplied ownership field. Every project, file, revision lookup and mutation must be scoped by both project identifier and authenticated owner identifier. Unknown, malformed, or unauthorized identifiers must fail closed. Database foreign keys additionally bind child rows to the same owner as their parent project.
+## Runtime architecture
 
-PostgreSQL row-level security is enabled and forced on all three tables. Policies are granted only to the non-login qx_app role and compare owner_id with the transaction-local app.owner_id setting. The provider starts a transaction and sets that value from the authenticated server-side owner identifier before every read or write. Missing context therefore returns no visible rows and rejects writes. The application connection must use a separate LOGIN role that is not a table owner, superuser, or BYPASSRLS role and is granted membership in qx_app. Never use the migration/table-owner credentials for normal application traffic.
+- The browser calls the same-origin `/api/projects` API.
+- The API assigns the fixed public workspace identifier and validates request shape, size, paths, revisions, and HTTP origin.
+- Origin validation is a cross-origin request safeguard; it is not user authentication and does not ask visitors to sign in.
+- A server-only persistence provider implements the contract in `applications/ali-qx-web/src/persistence/provider.mjs`.
+- Neon PostgreSQL is the current provider, using `@neondatabase/serverless`.
+- The database connection string is read only from the server-side `DATABASE_URL` environment variable. It must never be committed or sent to the browser.
 
-This is defense in depth against missing owner predicates and pooled-connection context leakage; it does not protect against an attacker who has stolen the application database credentials and can execute arbitrary SQL as that role, because that role can set its own custom session variable. Protect DATABASE_URL as a server-only secret.
+## Database roles and row-level security
 
-## Data model
+Row-level security is enabled and forced on the projects, files, and revisions tables. The non-login `qx_app` role receives only the table operations required by the provider. Each provider operation runs in a transaction and sets the workspace identifier in the transaction-local `app.owner_id` setting before reading or writing.
 
-- qx_projects: project metadata and current optimistic-concurrency revision.
-- qx_project_files: UTF-8 text files, unique by project and path.
-- qx_project_revisions: immutable JSON snapshots of project metadata and files, indexed by project revision.
+The separate `qx_runtime` LOGIN role is a database service credential used by the Netlify Function to connect to PostgreSQL. It is not an ALI-QX visitor account and does not create an application login flow. It must remain non-superuser, must not bypass row-level security, and must not inherit elevated Neon roles. Keep `DATABASE_URL` server-side and restricted.
 
-The initial schema limits each text file to 1 MiB. The API limits each save request to 1 MiB and 100 files, so the complete file snapshot is bounded by the request ceiling. There is not yet a database-wide or per-user project-count quota. Binary files and build artifacts are deliberately excluded from this first schema.
+The RLS boundary scopes rows to the shared workspace; it does not make the projects private between visitors. Because the workspace is public and shared, every visitor can change or delete its projects.
 
-## Concurrency and atomicity
+## Data model and limits
 
-A file-save operation treats the supplied file list as the complete project file snapshot: it replaces the previous file set, increments the project revision, and records the resulting snapshot in one database transaction. An empty list clears all project files. A mismatch against expectedRevision returns a conflict and must not overwrite newer data. Metadata updates also increment the revision and record a snapshot. Each revision stores both project metadata and the complete file set. Restore reapplies both and creates a new revision; it never rewrites historical rows.
+- `qx_projects`: project metadata and current optimistic-concurrency revision.
+- `qx_project_files`: UTF-8 text files, unique by project and path.
+- `qx_project_revisions`: immutable JSON snapshots of project metadata and files.
+- Each save accepts a complete file snapshot, up to 100 files and a 1 MiB request ceiling.
+- The database limits each text file to 1 MiB.
+- Binary files and generated build artifacts are outside this storage contract.
 
-## Required API behavior
+## Atomicity and revisions
 
-The provider contract is defined in applications/ali-qx-web/src/persistence/provider.mjs. Its methods are:
-createProject, listProjects, getProject, updateProject, saveFiles, getFiles, getRevisions, restoreRevision, deleteProject, and exportProject.
+A file save replaces the complete file set, increments the project revision, and records the resulting snapshot in one database transaction. An empty file list clears the project's files. A mismatched `expectedRevision` returns a conflict rather than overwriting newer work.
 
-No endpoint may report a successful save until the database transaction commits.
+Metadata updates also increment the revision and record a snapshot. Restore reapplies a previous snapshot and creates a new revision; historical revisions are not rewritten. Project deletion removes its related files and revisions through the database foreign keys.
 
-## Migration and database roles
+## API contract
 
-The initial PostgreSQL schema and RLS policies are in netlify/migrations/0001_persistence.sql. The migration creates qx_app as a non-login, non-superuser, non-BYPASSRLS policy role when absent. If the role already exists, it validates those safety attributes and rejects an unsafe role or inherited neon_superuser membership instead of trying to ALTER privileged role attributes that Neon restricts. The migration grants qx_app only the table operations required by the provider.
+The provider exposes:
 
-A separate LOGIN role must be provisioned for application connections, scoped to this database and schema, then granted membership in qx_app. Configure DATABASE_URL to use that login only after the application secret setup is explicitly approved. Never use qx_owner for application traffic: it is the database owner and has BYPASSRLS.
+`createProject`, `listProjects`, `getProject`, `updateProject`, `saveFiles`, `getFiles`, `getRevisions`, `restoreRevision`, `deleteProject`, and `exportProject`.
 
-## Live Neon provisioning and RLS verification
+No endpoint reports a successful save until the database transaction commits. The export endpoint returns current project metadata and files plus revision metadata; it does not include the contents of every historical snapshot.
 
-- Project: ALI-QX (Neon free plan), PostgreSQL 17, Frankfurt region.
-- Database: qx.
-- Policy role: qx_app (NOLOGIN, NOSUPERUSER, NOBYPASSRLS).
-- Runtime login: qx_runtime (LOGIN, NOSUPERUSER, NOBYPASSRLS, not a member of neon_superuser; member of qx_app).
-- The three tables and all three FORCE ROW LEVEL SECURITY policies were applied transactionally to the live database.
-- Live checks confirmed that owner A can create and read its project; owner B cannot read owner A's project, files, or revisions; a cross-owner insert is rejected by WITH CHECK; and missing owner context exposes no rows.
-- Test project, file, and revision records were deleted after verification. No real user project data was inserted.
-- DATABASE_URL has not been configured in Netlify, no secret has been written to GitHub, and no deploy or merge has been performed.
+## Configuration and operational status
 
-## Operational safeguards still required
+- Apply the schema only through an explicitly configured database migration process.
+- Configure `DATABASE_URL` as a server-side Netlify Function secret when persistent storage is intended.
+- Without `DATABASE_URL`, the application still opens and its build functionality remains available, but persistent project storage returns `PERSISTENCE_NOT_CONFIGURED`.
+- Do not put database credentials in `netlify.toml`, browser assets, repository files, or build-time variables.
+- Existing records owned by previous per-user identifiers are not automatically migrated into the public workspace. No database rows are deleted by this code change.
+- Database-wide project quotas and revision-retention limits remain separate operational decisions; revision snapshots can accumulate until a retention policy is introduced.
 
-- Complete the end-to-end live API integration after the runtime connection secret is configured; do not claim the web application is connected before that test passes.
-- The concrete Neon provider wraps every operation, including reads and exports, in a transaction-local owner context; the fake-provider suite rejects direct pool queries and missing owner context.
-- Authenticated Netlify API handlers, owner-scoped provider queries, request validation, request-size limits, file-count limits, and relative-path validation are implemented.
-- The authenticated project export endpoint and browser download action are implemented. They export current metadata and files plus revision metadata; historical snapshot contents are not included in that download.
-- Database-wide quotas, a revision-retention policy, and end-to-end export/recovery verification remain outstanding. Revision snapshots currently accumulate until a retention policy is chosen; do not treat the free tier as unlimited.
-- Run the provider contract, API, client, and provider tests in the repository's supported Node 22 environment after the latest migration/test changes.
-- Verify export/backup and recovery procedures.
-- Verify provider free-tier quotas and configure fail-closed behavior before live use.
+## Verification
 
-## Runtime connection lifecycle
-
-The Netlify function reads DATABASE_URL only from its server-side environment. It initializes the Neon Pool lazily after authentication and closes the pool before returning. The official Neon driver supports WebSocket-backed interactive transactions in Node; the project pins Node 22. When DATABASE_URL is absent, the API returns PERSISTENCE_NOT_CONFIGURED and does not fall back to local or browser storage.
-
-The project file API accepts a complete snapshot of up to 100 text files per request, with a 1 MiB request ceiling and a 1 MiB per-file database ceiling. The UI supports project creation, listing, opening, saving, revision restore, deletion, and current-state export. Binary files and generated build artifacts are out of scope.
-
-
-## Netlify deploy-time secret strategy
-
-The free-plan UI does not expose per-scope environment-variable configuration for this site. Do not weaken secret handling, put DATABASE_URL in netlify.toml, commit it, or add it to the static build environment.
-
-For a controlled integration check, use the Netlify CLI deploy-time `--secret-env` option. Netlify documents this option as a secret available to deployed Functions, Edge Functions, and Server, but not to builds; its value is masked in the Netlify UI and API. The option applies to that deploy only and must be supplied again for any later deploy.
-
-The first integration deploy must be a draft (the CLI default; do not pass `--prod`) and must reuse already-built output without running a build. After a successful, separately reviewed local build and test run, the intended command shape is:
+Run the repository's web checks with Node.js 22 or newer:
 
 ```sh
-netlify deploy \
-  --no-build \
-  --dir applications/ali-qx-web/dist \
-  --functions netlify/functions \
-  --site ali-qx-test \
-  --secret-env "DATABASE_URL=$DATABASE_URL"
+npm run test:web
 ```
 
-Set DATABASE_URL in the trusted deployment shell from the Neon `qx_runtime` connection string without printing it, placing it in shell history, a file in the repository, build logs, or command output. Do not pass the raw connection string as a literal in the command. Do not use `--remote`, `--prod`, or a build command with this secret. Do not run this command until the user explicitly approves the draft deployment and the exact source SHA has passed all required tests.
-
-Acceptance checks for the draft integration deploy:
-- Confirm the deployed Functions receive DATABASE_URL while build steps do not.
-- Confirm the persistence health/configuration endpoint reports configured without exposing credentials.
-- Exercise authenticated project create, list, read, save, revision restore, export, and delete against Neon.
-- Verify owner isolation and optimistic concurrency through the actual API, not only provider unit tests.
-- Inspect deploy/build logs and generated static assets for credential leakage; never print the environment variable.
-- If any check fails, leave production unpublished, revoke/rotate the runtime credential if exposure is suspected, and fix before another deploy.
-
-This strategy does not configure a persistent site environment variable. It is a deploy-scoped secret and is intentionally reserved for the final controlled draft/live deployment workflow.
+The test suite covers the API contract, request validation, shared workspace behavior, Neon provider transactions, optimistic concurrency, static build output, and direct application access.
