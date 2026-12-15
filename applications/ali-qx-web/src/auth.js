@@ -13,6 +13,7 @@ const copy = {
     save:"حفظ التغييرات", signout:"تسجيل الخروج", back:"العودة لتسجيل الدخول",
     create:"الحسابات بالدعوة فقط", forgot:"نسيت كلمة المرور؟", close:"إغلاق",
     inviteOnly:"إنشاء الحساب متاح عبر دعوة فقط. استخدم رابط الدعوة الذي يصلك عبر البريد الإلكتروني.",
+    invitePrompt:"اختر كلمة مرور لإكمال إنشاء حسابك.",
     rule:"كلمة المرور يجب أن تتضمن 8 محارف Unicode غير بيضاء على الأقل.",
     mismatch:"تأكيد كلمة المرور غير مطابق.", noChanges:"أدخل بريداً جديداً أو كلمة مرور جديدة.",
     loginSuccess:"تم تسجيل الدخول.", signupSent:"تم إرسال طلب إنشاء الحساب. تحقق من بريدك لتأكيده قبل تسجيل الدخول.",
@@ -35,6 +36,7 @@ const copy = {
     save:"Save changes", signout:"Sign out", back:"Back to sign in",
     create:"Accounts are invite-only", forgot:"Forgot password?", close:"Close",
     inviteOnly:"Accounts can only be created through an invitation. Use the invitation link sent to your email.",
+    invitePrompt:"Choose a password to finish creating your account.",
     rule:"Password must contain at least 8 non-whitespace Unicode characters.",
     mismatch:"Password confirmation does not match.", noChanges:"Enter a new email or password.",
     loginSuccess:"You are signed in.", signupSent:"Signup request sent. Check your email to confirm the account before signing in.",
@@ -142,7 +144,7 @@ export function initializeAccountUI(profileButton) {
 
     const form = el("form", "account-form");
     if (mode === "invite") {
-      content.append(el("p", "account-help", tr("inviteOnly")));
+      content.append(el("p", "account-help", tr("invitePrompt")));
       const password = field(tr("newPassword"), "password", "password", { required:true, autocomplete:"new-password", minLength:8 });
       const confirm = field(tr("confirm"), "password", "confirm", { required:true, autocomplete:"new-password", minLength:8 });
       form.append(password.wrap, confirm.wrap, button(tr("invite")));
