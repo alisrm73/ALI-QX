@@ -141,3 +141,17 @@ test("project export is owner-scoped and available only through the authenticate
   assert.deepEqual((await result.json()).export, exported);
   assert.deepEqual(calls[0].args, ["trusted-owner-id", projectId]);
 });
+
+
+test("persistence passes the incoming request to the Firebase session adapter", async () => {
+  const { provider } = makeProvider();
+  const incoming = request("/api/projects");
+  let received = null;
+  const handler = makeHandler({
+    provider,
+    getUser: async (value) => { received = value; return await owner(); }
+  });
+  const response = await handler(incoming);
+  assert.equal(response.status, 200);
+  assert.equal(received, incoming);
+});

@@ -48,7 +48,7 @@ export default async request => {
     if (action === "signup") {
       const email = String(body.email || "").trim().toLowerCase();
       if (!approved(email)) return json(403, { error:"EMAIL_NOT_APPROVED" });
-      if (typeof body.password !== "string" || Array.from(body.password).filter(c => !/\\s/u.test(c)).length < 8) return json(400, { error:"WEAK_PASSWORD" });
+      if (typeof body.password !== "string" || Array.from(body.password).filter(c => !/\s/u.test(c)).length < 8) return json(400, { error:"WEAK_PASSWORD" });
       const created = await firebase("signUp", { email, password:body.password, returnSecureToken:true });
       await firebase("sendOobCode", { requestType:"VERIFY_EMAIL", idToken:created.idToken, continueUrl:continueUrl(request) });
       return json(200, { status:"verification_sent" });
