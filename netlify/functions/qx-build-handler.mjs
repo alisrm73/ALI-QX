@@ -1,10 +1,4 @@
-const QX_WEB_BACKEND_URL = new URL("../../engine/qx-core/src/web-backend.js", import.meta.url);
-
-let qxWebBackendPromise;
-function loadQxWebBackend() {
-  qxWebBackendPromise ||= import(QX_WEB_BACKEND_URL.href);
-  return qxWebBackendPromise;
-}
+import { buildWebProject, QXWebBuildError } from "../../engine/qx-core/src/web-backend.js";
 
 const MAX_JSON_BYTES = 1024 * 1024;
 const MAX_SOURCE_CHARS = 100_000;
@@ -184,14 +178,6 @@ export function createQxBuildHandler({ getUser, getIdentityConfig, verifyRequest
       return jsonResponse(400, { error: "INVALID_BUILD_INPUT" });
     }
 
-    let backend;
-    try {
-      backend = await loadQxWebBackend();
-    } catch {
-      return jsonResponse(500, { error: "QX_BUILD_INTERNAL_ERROR" });
-    }
-
-    const { buildWebProject, QXWebBuildError } = backend;
     try {
       const result = buildWebProject(input.source, {
         ...(input.title === undefined ? {} : { title: input.title }),
