@@ -1,5 +1,4 @@
 import { Pool } from "@neondatabase/serverless";
-import { getIdentityConfig, getUser, verifyRequestOrigin } from "./netlify-auth-provider.mjs";
 import { createPersistenceHandler } from "./persistence-handler.mjs";
 import { createNeonPersistenceProvider } from "./neon-persistence-provider.mjs";
 import { PERSISTENCE_METHODS } from "../../applications/ali-qx-web/src/persistence/provider.mjs";
@@ -22,8 +21,6 @@ export default async function handler(request) {
 
   try {
     return await createPersistenceHandler({
-      getIdentityConfig,
-      getUser,
       verifyRequestOrigin,
       provider
     })(request);
