@@ -41,7 +41,7 @@ test("prepares only the explicit static publish allowlist", async (t) => {
   assert.equal(await readFile(join(output, "styles.css"), "utf8"), await readFile(join(root, "styles.css"), "utf8"));
   const bundled = await readFile(join(output, "src", "app.js"), "utf8");
   assert.match(bundled, /fixture/);
-  assert.equal(bundled.includes("@netlify/identity"), false);
+  assert.equal(bundled.includes("login"), false);
 });
 
 test("refuses an output directory containing files outside the allowlist", async (t) => {
