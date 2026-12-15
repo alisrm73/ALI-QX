@@ -1,5 +1,4 @@
 import { createSandboxedPreviewDocument } from "./preview.js";
-import { initializeAccountUI } from "./auth.js";
 import { persistenceClient } from "./persistence/client.js";
 
 const translations = {
@@ -543,7 +542,6 @@ document.querySelector("#menuToggle")?.addEventListener("click", () => {
 document.querySelector("#openWorkspace")?.addEventListener("click", () => showView("workspace"));
 document.querySelector("#newProject")?.addEventListener("click", () => showView("projects"));
 document.querySelector("#emptyCreateProject")?.addEventListener("click", () => showView("projects"));
-initializeAccountUI(document.querySelector("#profileButton"));
 function readRoute() {
   const [view, projectPart] = window.location.hash.slice(1).split("/");
   let projectId = null;
