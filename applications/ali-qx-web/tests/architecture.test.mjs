@@ -71,10 +71,12 @@ test("account signup does not treat an unconfirmed registration as an authentica
   assert.doesNotMatch(auth, /if \(created\) setUser\(created\)/);
 });
 
-test("account callback explicitly handles confirmed email changes", async () => {
+test("account callback handles Firebase verification and password reset actions", async () => {
   const auth = await read("src/auth.js");
-  assert.match(auth, /result\?\.type === "email_change" && result\.user/);
-  assert.match(auth, /setStatus\(tr\("emailChanged"\), "success"\)/);
+  const provider = await read("src/auth-provider.js");
+  assert.match(auth, /result\?\.type === "recovery"/);
+  assert.match(provider, /mode === "resetPassword"/);
+  assert.match(provider, /mode === "verifyEmail"/);
 });
 
 test("account dialog handles identity lookup failures without an unhandled rejection", async () => {

@@ -101,7 +101,7 @@ export function createQxBuildHandler({ getUser, getIdentityConfig, verifyRequest
       typeof getIdentityConfig !== "function" ||
       typeof verifyRequestOrigin !== "function" ||
       typeof isPersistenceConfigured !== "function") {
-    throw new TypeError("Identity adapters are required.");
+    throw new TypeError("Firebase authentication adapters are required.");
   }
 
   return async function handler(request) {
@@ -156,7 +156,7 @@ export function createQxBuildHandler({ getUser, getIdentityConfig, verifyRequest
 
     let user;
     try {
-      user = await getUser();
+      user = await getUser(request);
     } catch {
       return jsonResponse(503, { error: "AUTHENTICATION_UNAVAILABLE" });
     }

@@ -89,3 +89,15 @@ node --test applications/ali-qx-web/tests/*.test.mjs
 - The QX build API retains its independent server-side Identity verification.
 - Netlify Identity must be enabled in the Netlify project settings before real account flows can work.
 - The CDN redirect behavior, invitation acceptance, confirmation callback, and login/logout transitions must be verified on a real Deploy Preview before production deployment. Local Node tests do not prove CDN enforcement.
+
+
+## Firebase Authentication
+
+- Authentication is handled through Firebase Authentication REST endpoints; browser code calls only the same-origin `/api/auth/*` Netlify Function.
+- The server stores the Firebase ID token in an HttpOnly, Secure, SameSite=Lax cookie. Client JavaScript never receives the token.
+- The Netlify Edge Function validates the cookie with Firebase before serving `/` or `/index.html`; the build API independently verifies the same session.
+- Email/password sign-in is used. New accounts are restricted by `ALI_QX_ALLOWED_SIGNUP_EMAILS` and must verify their email before they can sign in.
+- Configure these Netlify environment variables for Production and Deploy Previews: `ALI_QX_FIREBASE_API_KEY` and `ALI_QX_ALLOWED_SIGNUP_EMAILS`. The latter is a comma-separated list of approved email addresses.
+- In the Firebase project, enable Email/Password sign-in and add the Netlify site domains to Authorized domains. Configure email action links to return to `/login.html`.
+- Firebase project provisioning and the API key are external prerequisites; this repository does not create a Firebase project or contain credentials.
+- Existing Neon persistence configuration and schema are not modified by this authentication adapter.

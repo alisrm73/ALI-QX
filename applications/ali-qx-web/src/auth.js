@@ -206,14 +206,12 @@ export function initializeAccountUI(profileButton) {
         submit.disabled = true;
         try {
           await updateUser({ password:password.input.value });
-          const refreshed = await refreshUser();
-          if (!refreshed) {
-            setStatus(tr("refreshFailed"), "error");
-            submit.disabled = false;
-            return;
-          }
+          setUser(null);
           setStatus(tr("passwordSaved"), "success");
-          window.setTimeout(() => dialog.close(), 800);
+          window.setTimeout(() => {
+            dialog.close();
+            if (isLoginPage()) window.location.replace("/login.html");
+          }, 800);
         } catch { setStatus(tr("failed"), "error"); submit.disabled = false; }
       });
       content.append(form);

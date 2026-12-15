@@ -1,4 +1,4 @@
-import { getIdentityConfig, getUser, verifyRequestOrigin } from "./netlify-auth-provider.mjs";
+import { getIdentityConfig, getUser, verifyRequestOrigin } from "./firebase-auth-provider.mjs";
 import { createQxBuildHandler } from "./qx-build-handler.mjs";
 
 export default createQxBuildHandler({
