@@ -153,3 +153,27 @@ test("project UI uses the persistence API for create, load, save, revision resto
   assert.match(client, /credentials: "same-origin"/);
   assert.doesNotMatch(js + client, /ownerId\s*:/);
 });
+
+test("Netlify invitation callbacks require explicit password acceptance before member login", async () => {
+  const provider = await read("src/auth-provider.js");
+  const auth = await read("src/auth.js");
+  assert.match(provider, /\\bacceptInvite\\b/);
+  assert.match(auth, /result\\?\\.type === "invite" && result\\.token/);
+  assert.match(auth, /pendingInviteToken = result\\.token/);
+  assert.match(auth, /if \\(mode === "invite"\\)/);
+  assert.match(auth, /await acceptInvite\\(pendingInviteToken, password\\.input\\.value\\)/);
+  assert.match(auth, /if \\(!validPassword\\(password\\.input\\.value\\)\\)/);
+  assert.match(auth, /password\\.input\\.value !== confirm\\.input\\.value/);
+  assert.match(auth, /setUser\\(acceptedUser\\)/);
+});
+
+test("login diagnostics expose only bounded error metadata, never credentials or raw messages", async () => {
+  const auth = await read("src/auth.js");
+  assert.match(auth, /reportAuthError\\("login", error\\)/);
+  assert.match(auth, /name: typeof error\\?\\.name === "string"/);
+  assert.match(auth, /status: Number\\.isInteger\\(error\\?\\.status\\)/);
+  assert.match(auth, /\\^\\[A-Z0-9_\\]\\{1,64\\}\\$/);
+  assert.doesNotMatch(auth, /console\\.error\\([^)]*password/i);
+  assert.doesNotMatch(auth, /console\\.error\\([^)]*token/i);
+  assert.doesNotMatch(auth, /console\\.error\\([^)]*error\\?\\.message/i);
+});
