@@ -29,7 +29,7 @@ async function verifiedUser(token) {
   if (!token) return null;
   const data = await firebase("lookup", { idToken:token });
   const user = data.users?.[0];
-  if (!user?.emailVerified || !approved(user.email)) return null;
+  if (!user?.emailVerified || user.disabled || !approved(user.email)) return null;
   return { id:user.localId, email:user.email, roles:["member"] };
 }
 function sameOrigin(request) {

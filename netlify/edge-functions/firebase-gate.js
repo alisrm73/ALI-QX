@@ -14,7 +14,7 @@ export default async (request) => {
       if (response.ok) {
         const data = await response.json();
         const user = data.users?.[0];
-        if (user?.emailVerified && allowed.includes(String(user.email || "").toLowerCase())) return;
+        if (user?.emailVerified && !user.disabled && allowed.includes(String(user.email || "").toLowerCase())) return;
       }
     } catch {}
   }

@@ -2,7 +2,7 @@ const API = "https://identitytoolkit.googleapis.com/v1";
 const COOKIE = "ali_qx_firebase";
 const key = () => process.env.ALI_QX_FIREBASE_API_KEY || "";
 export function getIdentityConfig() { return Boolean(key()); }
-export async function getUser(request = globalThis.__netlifyRequest) {
+export async function getUser(request) {
   if (!key() || !request) return null;
   const raw = request.headers.get("cookie") || "";
   const pair = raw.split(";").map(v => v.trim()).find(v => v.startsWith(COOKIE + "="));
@@ -16,7 +16,7 @@ export async function getUser(request = globalThis.__netlifyRequest) {
   const data = await response.json();
   const user = data.users?.[0];
   const allowlist = (process.env.ALI_QX_ALLOWED_SIGNUP_EMAILS || "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean);
-  if (!user?.emailVerified || !allowlist.includes(String(user.email || "").toLowerCase())) return null;
+  if (!user?.emailVerified || user.disabled || !allowlist.includes(String(user.email || "").toLowerCase())) return null;
   return { id: user.localId, email: user.email, roles: ["member"] };
 }
 export function verifyRequestOrigin(request) {
