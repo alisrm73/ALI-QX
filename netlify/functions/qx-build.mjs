@@ -9,5 +9,5 @@ export default createQxBuildHandler({
 });
 
 export const config = {
-  path: ["/api/health", "/api/qx/build"]
+  path: ["/api/health", "/api/auth/session", "/api/qx/build"]
 };
