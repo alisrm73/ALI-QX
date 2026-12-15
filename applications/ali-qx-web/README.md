@@ -65,7 +65,7 @@ npm run test:web
 اختبارات التطبيق تستخدم Node.js المدمج، ويُستخدم `esbuild` لتجميع واجهة المتصفح وتضمين إعدادات Supabase العامة دون ملفات CDN:
 
 ```sh
-node --test applications/ali-qx-web/tests/*.test.mjs netlify/functions/*.test.mjs
+node --test applications/ali-qx-web/tests/*.test.mjs
 ```
 
 ## اللغات واتجاه الواجهة
