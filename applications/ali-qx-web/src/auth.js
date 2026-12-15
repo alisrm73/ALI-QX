@@ -1,5 +1,5 @@
 import {
-  getIdentityConfig, getUser, handleAuthCallback, login, logout,
+  acceptInvite, getIdentityConfig, getUser, handleAuthCallback, login, logout,
   onAuthChange, requestPasswordRecovery, signup, updateUser
 } from "./auth-provider.js";
 
@@ -23,7 +23,8 @@ const copy = {
     refreshFailed:"تم تنفيذ طلب التحديث، لكن تعذّر تحديث حالة الحساب. أعد فتح النافذة للتحقق.",
     saved:"تم تحديث بيانات الحساب.", passwordSaved:"تم تحديث كلمة المرور.",
     failed:"تعذّر إكمال العملية. تحقق من البيانات وحالة خدمة الحساب ثم حاول مجدداً.",
-    recoveryPrompt:"أدخل كلمة مرور جديدة لإكمال استعادة الحساب."
+    recoveryPrompt:"أدخل كلمة مرور جديدة لإكمال استعادة الحساب.",
+    invite:"قبول الدعوة", invitePrompt:"أنشئ كلمة مرور لإكمال إنشاء حسابك."
   },
   en: {
     login:"Sign in", signup:"Create account", recovery:"Password recovery",
@@ -44,7 +45,8 @@ const copy = {
     refreshFailed:"The update request was processed, but the account state could not be refreshed. Reopen the dialog to verify.",
     saved:"Account details updated.", passwordSaved:"Password updated.",
     failed:"The operation could not be completed. Check the details and account service, then try again.",
-    recoveryPrompt:"Enter a new password to finish recovering your account."
+    recoveryPrompt:"Enter a new password to finish recovering your account.",
+    invite:"Accept invitation", invitePrompt:"Create a password to finish setting up your account."
   }
 };
 const lang = () => document.documentElement.lang === "en" ? "en" : "ar";
@@ -56,10 +58,22 @@ const el = (tag, cls, value) => {
   return item;
 };
 const validPassword = (value) => Array.from(value).filter((character) => !/\s/u.test(character)).length >= 8;
+const reportAuthError = (operation, error) => {
+  const details = {
+    operation,
+    name: typeof error?.name === "string" ? error.name : "UnknownError",
+    status: Number.isInteger(error?.status) ? error.status : undefined,
+    code: typeof error?.code === "string" && /^[A-Z0-9_]{1,64}$/.test(error.code)
+      ? error.code
+      : undefined
+  };
+  console.error("[ALI-QX auth]", details);
+};
 
 export function initializeAccountUI(profileButton) {
   if (!profileButton) return;
   let user = null;
+  let pendingInviteToken = null;
   let enabled = Boolean(getIdentityConfig());
   const isLoginPage = () => window.location.pathname === "/login.html";
 
@@ -193,6 +207,45 @@ export function initializeAccountUI(profileButton) {
       return;
     }
 
+    if (mode === "invite") {
+      form.append(el("p", "account-help", tr("invitePrompt")));
+      const password = field(tr("newPassword"), "password", "password", {
+        required:true, autocomplete:"new-password", minLength:8
+      });
+      const confirm = field(tr("confirm"), "password", "confirm", {
+        required:true, autocomplete:"new-password", minLength:8
+      });
+      form.append(password.wrap, confirm.wrap, button(tr("invite")));
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!pendingInviteToken) {
+          setStatus(tr("failed"), "error");
+          return;
+        }
+        if (!validPassword(password.input.value)) return setStatus(tr("rule"), "error");
+        if (password.input.value !== confirm.input.value) return setStatus(tr("mismatch"), "error");
+        const submit = form.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        try {
+          const acceptedUser = await acceptInvite(pendingInviteToken, password.input.value);
+          pendingInviteToken = null;
+          setUser(acceptedUser);
+          if (isLoginPage()) {
+            window.location.replace("/");
+            return;
+          }
+          render("account");
+          setStatus(tr("loginSuccess"), "success");
+        } catch (error) {
+          reportAuthError("accept_invite", error);
+          setStatus(tr("failed"), "error");
+          submit.disabled = false;
+        }
+      });
+      content.append(form);
+      return;
+    }
+
     if (mode === "reset") {
       form.append(el("p", "account-help", tr("recoveryPrompt")));
       const password = field(tr("newPassword"), "password", "password", { required:true, autocomplete:"new-password", minLength:8 });
@@ -270,7 +323,10 @@ export function initializeAccountUI(profileButton) {
               setUser(null);
               setStatus(tr("signupSent"), "success");
             }
-          } catch { setStatus(tr("failed"), "error"); }
+          } catch (error) {
+            reportAuthError("signup", error);
+            setStatus(tr("failed"), "error");
+          }
           finally { submit.disabled = false; }
         });
       } else {
@@ -288,7 +344,11 @@ export function initializeAccountUI(profileButton) {
             }
             setStatus(tr("loginSuccess"), "success");
             window.setTimeout(() => dialog.close(), 500);
-          } catch { setStatus(tr("failed"), "error"); submit.disabled = false; }
+          } catch (error) {
+            reportAuthError("login", error);
+            setStatus(tr("failed"), "error");
+            submit.disabled = false;
+          }
         });
       }
     }
@@ -342,7 +402,11 @@ export function initializeAccountUI(profileButton) {
       if (value && isLoginPage()) window.location.replace("/");
     }).catch(() => setUser(null));
     handleAuthCallback().then((result) => {
-      if (result?.type === "recovery") {
+      if (result?.type === "invite" && result.token) {
+        pendingInviteToken = result.token;
+        render("invite");
+        dialog.showModal();
+      } else if (result?.type === "recovery") {
         render("reset");
         dialog.showModal();
       } else if (result?.type === "email_change" && result.user) {
@@ -357,7 +421,8 @@ export function initializeAccountUI(profileButton) {
           window.location.replace("/");
         }
       }
-    }).catch(() => {
+    }).catch((error) => {
+      reportAuthError("auth_callback", error);
       if (window.location.hash.includes("token")) {
         render("login");
         dialog.showModal();
