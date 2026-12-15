@@ -31,7 +31,7 @@ export function createNeonPersistenceProvider({ pool }) {
 
   async function transaction(ownerId, work) {
     if (typeof ownerId !== "string" || !ownerId.trim()) {
-      const error = new Error("Authenticated owner context is required.");
+      const error = new Error("Workspace owner context is required.");
       error.code = "OWNER_CONTEXT_REQUIRED";
       throw error;
     }
