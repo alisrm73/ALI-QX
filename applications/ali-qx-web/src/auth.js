@@ -6,7 +6,7 @@ import {
 const copy = {
   ar: {
     login:"تسجيل الدخول", signup:"إنشاء حساب", recovery:"استعادة كلمة المرور",
-    reset:"تعيين كلمة مرور جديدة", account:"إعدادات الحساب", unavailable:"خدمة الحساب غير مفعّلة. يجب تفعيل Netlify Identity للمشروع أولاً.",
+    reset:"تعيين كلمة مرور جديدة", account:"إعدادات الحساب", unavailable:"خدمة الحساب غير مهيأة. يجب إعداد Firebase Authentication أولاً.",
     email:"البريد الإلكتروني", password:"كلمة المرور", confirm:"تأكيد كلمة المرور",
     newEmail:"البريد الجديد", newPassword:"كلمة المرور الجديدة", currentEmail:"البريد الحالي",
     submitLogin:"دخول", submitSignup:"إنشاء الحساب", sendRecovery:"إرسال رابط الاستعادة",
@@ -27,7 +27,7 @@ const copy = {
   },
   en: {
     login:"Sign in", signup:"Create account", recovery:"Password recovery",
-    reset:"Set a new password", account:"Account settings", unavailable:"Account service is not enabled. Enable Netlify Identity for this project first.",
+    reset:"Set a new password", account:"Account settings", unavailable:"Account service is not configured. Configure Firebase Authentication first.",
     email:"Email address", password:"Password", confirm:"Confirm password",
     newEmail:"New email", newPassword:"New password", currentEmail:"Current email",
     submitLogin:"Sign in", submitSignup:"Create account", sendRecovery:"Send recovery link",
@@ -345,11 +345,6 @@ export function initializeAccountUI(profileButton) {
       if (result?.type === "recovery") {
         render("reset");
         dialog.showModal();
-      } else if (result?.type === "email_change" && result.user) {
-        setUser(result.user);
-        render("account");
-        dialog.showModal();
-        setStatus(tr("emailChanged"), "success");
       } else if (result?.type === "confirmation") {
         setUser(result.user || null);
         render(result.user ? "account" : "login");
