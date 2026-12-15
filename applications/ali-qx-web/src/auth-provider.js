@@ -1,4 +1,5 @@
 export {
+  acceptInvite,
   getIdentityConfig,
   getUser,
   handleAuthCallback,
