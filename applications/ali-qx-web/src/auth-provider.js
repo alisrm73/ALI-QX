@@ -77,12 +77,12 @@ export async function getUser() {
   const session = await currentSession();
   if (!session) return null;
   try {
-    return await request("/user", { token: session.access_token });
+    return await request("/auth/session", { token: session.access_token });
   } catch (error) {
     if (error.status !== 401) throw error;
     const refreshed = await refreshSession(session);
     if (!refreshed) { clearSession(); return null; }
-    return request("/user", { token: refreshed.access_token });
+    return request("/auth/session", { token: refreshed.access_token });
   }
 }
 
@@ -103,8 +103,10 @@ export async function login(email, password) {
     method: "POST", body: { email, password }
   });
   saveSession(result);
-  notify("login", result.user || null);
-  return result.user || await getUser();
+  const user = await getUser();
+  if (!user) throw new Error("This account is not approved for ALI-QX.");
+  notify("login", user);
+  return user;
 }
 
 export async function logout() {
@@ -126,7 +128,7 @@ export async function requestPasswordRecovery(email) {
 export async function updateUser(input) {
   const session = await currentSession();
   if (!session) throw new Error("Authentication required.");
-  const result = await request("/user", { method: "PUT", body: input, token: session.access_token });
+  const result = await request("/user", { method: "PATCH", body: input, token: session.access_token });
   if (result.access_token && result.refresh_token) saveSession(result);
   return result;
 }
