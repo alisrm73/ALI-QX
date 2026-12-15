@@ -1,6 +1,6 @@
 import {
   getIdentityConfig, getUser, handleAuthCallback, login, logout,
-  onAuthChange, requestPasswordRecovery, signup, updateUser
+  onAuthChange, requestPasswordRecovery, updateUser
 } from "./auth-provider.js";
 
 const copy = {
@@ -11,7 +11,8 @@ const copy = {
     newEmail:"البريد الجديد", newPassword:"كلمة المرور الجديدة", currentEmail:"البريد الحالي",
     submitLogin:"دخول", submitSignup:"إنشاء الحساب", sendRecovery:"إرسال رابط الاستعادة",
     save:"حفظ التغييرات", signout:"تسجيل الخروج", back:"العودة لتسجيل الدخول",
-    create:"إنشاء حساب جديد", forgot:"نسيت كلمة المرور؟", close:"إغلاق",
+    create:"الحسابات بالدعوة فقط", forgot:"نسيت كلمة المرور؟", close:"إغلاق",
+    inviteOnly:"إنشاء الحساب متاح عبر دعوة فقط. استخدم رابط الدعوة الذي يصلك عبر البريد الإلكتروني.",
     rule:"كلمة المرور يجب أن تتضمن 8 محارف Unicode غير بيضاء على الأقل.",
     mismatch:"تأكيد كلمة المرور غير مطابق.", noChanges:"أدخل بريداً جديداً أو كلمة مرور جديدة.",
     loginSuccess:"تم تسجيل الدخول.", signupSent:"تم إرسال طلب إنشاء الحساب. تحقق من بريدك لتأكيده قبل تسجيل الدخول.",
@@ -32,7 +33,8 @@ const copy = {
     newEmail:"New email", newPassword:"New password", currentEmail:"Current email",
     submitLogin:"Sign in", submitSignup:"Create account", sendRecovery:"Send recovery link",
     save:"Save changes", signout:"Sign out", back:"Back to sign in",
-    create:"Create a new account", forgot:"Forgot password?", close:"Close",
+    create:"Accounts are invite-only", forgot:"Forgot password?", close:"Close",
+    inviteOnly:"Accounts can only be created through an invitation. Use the invitation link sent to your email.",
     rule:"Password must contain at least 8 non-whitespace Unicode characters.",
     mismatch:"Password confirmation does not match.", noChanges:"Enter a new email or password.",
     loginSuccess:"You are signed in.", signupSent:"Signup request sent. Check your email to confirm the account before signing in.",
@@ -126,6 +128,14 @@ export function initializeAccountUI(profileButton) {
     title.textContent = tr(mode);
     if (!enabled) {
       content.append(el("p", "account-unavailable", tr("unavailable")));
+      return;
+    }
+
+    if (mode === "signup") {
+      content.append(el("p", "account-help", tr("inviteOnly")));
+      const back = button(tr("back"), "account-link", "button");
+      back.addEventListener("click", () => render("login"));
+      content.append(back);
       return;
     }
 
@@ -234,63 +244,24 @@ export function initializeAccountUI(profileButton) {
       });
     } else {
       const password = field(tr("password"), "password", "password", {
-        required:true, autocomplete:mode === "signup" ? "new-password" : "current-password",
-        minLength:mode === "signup" ? 8 : undefined
+        required:true, autocomplete:"current-password"
       });
-      form.append(password.wrap);
-      if (mode === "signup") {
-        const confirm = field(tr("confirm"), "password", "confirm", { required:true, autocomplete:"new-password", minLength:8 });
-        form.append(confirm.wrap, button(tr("submitSignup")));
-        form.addEventListener("submit", async (event) => {
-          event.preventDefault();
-          if (!validPassword(password.input.value)) return setStatus(tr("rule"), "error");
-          if (password.input.value !== confirm.input.value) return setStatus(tr("mismatch"), "error");
-          const submit = form.querySelector('button[type="submit"]');
-          submit.disabled = true;
-          try {
-            await signup(email.input.value.trim(), password.input.value);
-            let authenticatedUser = null;
-            try {
-              authenticatedUser = await getUser();
-            } catch {
-              setUser(null);
-              setStatus(tr("refreshFailed"), "error");
-              return;
-            }
-
-            if (authenticatedUser) {
-              setUser(authenticatedUser);
-              if (isLoginPage()) {
-                window.location.replace("/");
-                return;
-              }
-              render("account");
-              setStatus(tr("loginSuccess"), "success");
-            } else {
-              setUser(null);
-              setStatus(tr("signupSent"), "success");
-            }
-          } catch { setStatus(tr("failed"), "error"); }
-          finally { submit.disabled = false; }
-        });
-      } else {
-        form.append(button(tr("submitLogin")));
-        form.addEventListener("submit", async (event) => {
-          event.preventDefault();
-          const submit = form.querySelector('button[type="submit"]');
-          submit.disabled = true;
-          try {
-            const authenticatedUser = await login(email.input.value.trim(), password.input.value);
-            setUser(authenticatedUser);
-            if (isLoginPage()) {
-              window.location.replace("/");
-              return;
-            }
-            setStatus(tr("loginSuccess"), "success");
-            window.setTimeout(() => dialog.close(), 500);
-          } catch { setStatus(tr("failed"), "error"); submit.disabled = false; }
-        });
-      }
+      form.append(password.wrap, button(tr("submitLogin")));
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const submit = form.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        try {
+          const authenticatedUser = await login(email.input.value.trim(), password.input.value);
+          setUser(authenticatedUser);
+          if (isLoginPage()) {
+            window.location.replace("/");
+            return;
+          }
+          setStatus(tr("loginSuccess"), "success");
+          window.setTimeout(() => dialog.close(), 500);
+        } catch { setStatus(tr("failed"), "error"); submit.disabled = false; }
+      });
     }
 
     const links = el("div", "account-links");
