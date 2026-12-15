@@ -63,12 +63,14 @@ test("web application has no remote runtime scripts or Cloudflare integration", 
 });
 
 
-test("account signup does not treat an unconfirmed registration as an authenticated session", async () => {
+test("self-service account creation is blocked and invitation guidance is displayed", async () => {
   const auth = await read("src/auth.js");
-  assert.match(auth, /await signup\(email\.input\.value\.trim\(\), password\.input\.value\);/);
-  assert.match(auth, /if \(authenticatedUser\) \{[\s\S]*?setUser\(authenticatedUser\);[\s\S]*?render\("account"\);/);
-  assert.match(auth, /else \{\s*setUser\(null\);\s*setStatus\(tr\("signupSent"\)/);
-  assert.doesNotMatch(auth, /if \(created\) setUser\(created\)/);
+  assert.match(auth, /create:"الحسابات بالدعوة فقط"/);
+  assert.match(auth, /inviteOnly:"إنشاء الحساب متاح عبر دعوة فقط/);
+  assert.match(auth, /create:"Accounts are invite-only"/);
+  assert.match(auth, /inviteOnly:"Accounts can only be created through an invitation/);
+  assert.match(auth, /if \(mode === "signup"\) \{[\s\S]*?tr\("inviteOnly"\)/);
+  assert.doesNotMatch(auth, /await signup\(/);
 });
 
 test("account callback explicitly handles confirmed email changes", async () => {
@@ -99,15 +101,16 @@ test("account refresh reports lookup failures and callers handle them explicitly
 });
 
 
-test("account signup recognizes an immediately authenticated user", async () => {
+test("invite-only notice returns users to the login form", async () => {
   const auth = await read("src/auth.js");
-  assert.match(auth, /authenticatedUser = await getUser\(\)/);
-  assert.match(auth, /authenticatedUser = await getUser\(\);[\s\S]*?if \(authenticatedUser\) \{[\s\S]*?setUser\(authenticatedUser\);[\s\S]*?render\("account"\);[\s\S]*?setStatus\(tr\("loginSuccess"\)/);
+  assert.match(auth, /const back = button\(tr\("back"\), "account-link", "button"\)/);
+  assert.match(auth, /back\.addEventListener\("click", \(\) => render\("login"\)\)/);
 });
 
-test("account signup fails closed when session lookup fails", async () => {
+test("Netlify invitation callback remains available for invited users", async () => {
   const auth = await read("src/auth.js");
-  assert.match(auth, /catch \{\s*setUser\(null\);\s*setStatus\(tr\("refreshFailed"\), "error"\);\s*return;/);
+  assert.match(auth, /handleAuthCallback\(\)/);
+  assert.match(auth, /\["confirmation", "oauth", "invite"\]/);
 });
 
 
