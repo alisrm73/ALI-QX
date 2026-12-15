@@ -270,7 +270,16 @@ export function initializeAccountUI(profileButton) {
               setUser(null);
               setStatus(tr("signupSent"), "success");
             }
-          } catch { setStatus(tr("failed"), "error"); }
+          } catch (error) {
+            const code = typeof error?.code === "string" ? error.code : "";
+            const statusCode = Number.isInteger(error?.status) ? error.status : 0;
+            const diagnostic = code || (statusCode ? `HTTP_${statusCode}` : "UNKNOWN");
+            console.warn("[ALI-QX auth] signup failed", {
+              errorName: typeof error?.name === "string" ? error.name : "Error",
+              code: diagnostic
+            });
+            setStatus(tr("failed"), "error");
+          }
           finally { submit.disabled = false; }
         });
       } else {
