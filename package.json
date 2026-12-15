@@ -8,7 +8,7 @@
   },
   "scripts": {
     "build:web": "node applications/ali-qx-web/scripts/prepare-static.mjs",
-    "test:web": "npm run build:web && node --test applications/ali-qx-web/tests/*.test.mjs"
+    "test:web": "npm run build:web && node --test applications/ali-qx-web/tests/*.test.mjs netlify/functions/*.test.mjs"
   },
   "dependencies": {
     "@netlify/identity": "2.0.1",
