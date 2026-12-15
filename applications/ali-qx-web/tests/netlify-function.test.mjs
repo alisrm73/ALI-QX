@@ -182,6 +182,11 @@ test("session endpoint returns only the approved member identity", async () => {
   assert.deepEqual(await response.json(), {
     user: { id: "test-user", email: "owner@example.test" }
   });
+  const cookie = response.headers.get("set-cookie") || "";
+  assert.match(cookie, /ali_qx_access=/);
+  assert.match(cookie, /HttpOnly/);
+  assert.match(cookie, /Secure/);
+  assert.match(cookie, /SameSite=Lax/);
 });
 
 test("session endpoint denies missing and unapproved identities", async () => {
