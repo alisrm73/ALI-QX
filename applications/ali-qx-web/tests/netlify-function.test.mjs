@@ -171,3 +171,26 @@ test("health reports persistence configuration from the server environment adapt
   assert.equal(response.status, 200);
   assert.equal((await response.json()).persistence, "configured");
 });
+
+
+test("session endpoint returns only the approved member identity", async () => {
+  const handler = makeHandler({ user: await owner() });
+  const response = await handler(new Request(base + "/api/auth/session", {
+    headers: { authorization: "Bearer valid-access-token" }
+  }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    user: { id: "test-user", email: "owner@example.test" }
+  });
+});
+
+test("session endpoint denies missing and unapproved identities", async () => {
+  const missing = await makeHandler()(new Request(base + "/api/auth/session"));
+  assert.equal(missing.status, 401);
+  const unapproved = await makeHandler({
+    user: { id: "visitor", email: "visitor@example.test", roles: [] }
+  })(new Request(base + "/api/auth/session", {
+    headers: { authorization: "Bearer valid-access-token" }
+  }));
+  assert.equal(unapproved.status, 403);
+});
