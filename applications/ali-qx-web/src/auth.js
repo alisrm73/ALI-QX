@@ -288,7 +288,17 @@ export function initializeAccountUI(profileButton) {
             }
             setStatus(tr("loginSuccess"), "success");
             window.setTimeout(() => dialog.close(), 500);
-          } catch { setStatus(tr("failed"), "error"); submit.disabled = false; }
+          } catch (error) {
+            const code = typeof error?.code === "string" ? error.code : "";
+            const statusCode = Number.isInteger(error?.status) ? error.status : 0;
+            const diagnostic = code || (statusCode ? `HTTP_${statusCode}` : "UNKNOWN");
+            console.warn("[ALI-QX auth] login failed", {
+              errorName: typeof error?.name === "string" ? error.name : "Error",
+              code: diagnostic
+            });
+            setStatus(`${tr("failed")} [${diagnostic}]`, "error");
+            submit.disabled = false;
+          }
         });
       }
     }
