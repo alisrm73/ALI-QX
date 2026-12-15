@@ -19,13 +19,14 @@ const SECURITY_HEADERS = Object.freeze({
   "Content-Security-Policy": "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'"
 });
 
-function jsonResponse(status, value) {
+function jsonResponse(status, value, extraHeaders = {}) {
   return new Response(JSON.stringify(value), {
     status,
     headers: {
       ...SECURITY_HEADERS,
       "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store"
+      "Cache-Control": "no-store",
+      ...extraHeaders
     }
   });
 }
@@ -148,8 +149,13 @@ export function createQxBuildHandler({ getUser, getIdentityConfig, verifyRequest
       if (!sessionUser) return jsonResponse(401, { error: "AUTHENTICATION_REQUIRED" });
       const sessionRoles = Array.isArray(sessionUser.roles) ? sessionUser.roles : [];
       if (!sessionRoles.includes("member")) return jsonResponse(403, { error: "INSUFFICIENT_ROLE" });
+      const bearer = /^Bearer\s+([^\s]+)$/i.exec(request.headers.get("authorization") || "");
+      if (!bearer) return jsonResponse(401, { error: "AUTHENTICATION_REQUIRED" });
       return jsonResponse(200, {
         user: { id: sessionUser.id, email: sessionUser.email }
+      }, {
+        "Set-Cookie": "ali_qx_access=" + encodeURIComponent(bearer[1]) +
+          "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=1800"
       });
     }
 
