@@ -116,11 +116,11 @@ test("Netlify entry routes are protected by the Supabase Edge gate, not legacy I
   const gate = await readFile(resolve(root, "../../netlify/edge-functions/supabase-gate.js"), "utf8");
 
   assert.doesNotMatch(config, /conditions = \{\s*Role\s*=/, "legacy Netlify Identity role redirects must not gate Supabase sessions");
-  assert.match(gate, /export const config = \{ path: \["\\/", "\\/index\\.html"\] \}/);
+  assert.ok(gate.includes('export const config = { path: ["/", "/index.html"] };'));
   assert.match(gate, /COOKIE_NAME = "ali_qx_access"/);
   assert.match(gate, /\/auth\/v1\/user/);
   assert.match(gate, /ALI_QX_ALLOWED_SIGNUP_EMAILS/);
-  assert.match(gate, /login\\.html/);
+  assert.ok(gate.includes("/login.html"));
 });
 
 test("persistence migration grants the least-privilege policy role to the runtime login", async () => {
