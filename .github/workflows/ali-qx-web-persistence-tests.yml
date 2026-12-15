@@ -1,0 +1,40 @@
+name: ALI-QX Web Persistence Tests
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - feat/ali-qx-web-persistence
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ali-qx-web-persistence-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web-persistence-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Build static web output
+        run: npm run build:web
+
+      - name: Run ALI-QX Web Persistence test suite
+        run: node --test applications/ali-qx-web/tests/*.test.mjs
