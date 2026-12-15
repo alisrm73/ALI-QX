@@ -1,20 +1,22 @@
 import { createSandboxedPreviewDocument } from "./preview.js";
 import { initializeAccountUI } from "./auth.js";
+import { persistenceClient } from "./persistence/client.js";
 
 const translations = {
   "لوحة التحكم":"Dashboard","المشاريع":"Projects","المحرر":"Editor","نواة QX":"QX Core","مركز البناء":"Build Center","الأدوات":"Tools","المكتبة":"Library","التكاملات":"Integrations","الأمان والصلاحيات":"Security & Permissions","الإعدادات":"Settings","أدوات التطوير":"Development tools","النظام":"System",
   "ALI-QX الرئيسية":"ALI-QX home","التنقل الرئيسي":"Main navigation","الإشعارات":"Notifications","الوضع الحالي":"Current status","المشاريع الأخيرة":"Recent projects","حالة المنظومة":"System status","مساحة العمل الشخصية":"Personal workspace","بيئة محلية":"Local environment","مساحة العمل":"Workspace","واجهة أولية · الخدمات غير موصولة":"Initial interface · services not connected","فتح القائمة":"Open menu","بيئة تطوير":"Development environment","حساب المالك":"Owner account",
   "نظرة عامة على بيئة تطوير ALI-QX وحالة مكوناتها.":"Overview of the ALI-QX development environment and its components.","فتح المحرر":"Open editor","＋ مشروع جديد":"＋ New project","نسخة تأسيسية قيد التطوير":"Foundational version in development",
-  "هذه واجهة التطبيق الفعلية الأولية. لم يتم بعد ربطها بمحرك QX أو خدمات الحساب والتخزين والبناء؛ لذلك لن تعرض أي خدمة غير متصلة على أنها تعمل.":"This is the initial application interface. QX Core, account, storage, and build services are not connected yet; disconnected services will not be shown as operational.",
-  "بانتظار ربط مخزن المشاريع":"Waiting for project storage integration","حالة محرك QX":"QX Core status","غير متصل":"Disconnected","لم يتم تحميل Runtime":"Runtime not loaded","آخر عملية بناء":"Last build","لا توجد عمليات مسجلة بعد":"No operations recorded yet","0 متصل":"0 connected","تحتاج إلى موفّرات موثوقة":"Trusted providers required",
-  "المشاريع المحفوظة في مساحة العمل":"Projects saved in the workspace","عرض الكل ←":"View all →","لا توجد مشاريع معروضة":"No projects to display","سيظهر هنا سجل المشاريع بعد تنفيذ طبقة التخزين وربطها.":"Projects will appear here after the storage layer is implemented and connected.","إنشاء مشروع":"Create project","إنشاء المشروع":"Create the project",
+  "واجهة ALI-QX قيد التطوير. تم تجهيز واجهات المشاريع والتخزين؛ يبقى إعداد قاعدة البيانات على الخادم قبل تفعيل الحفظ الفعلي.":"ALI-QX is under development. Project and persistence interfaces are ready; server-side database configuration is still required before saving is enabled.",
+  "التخزين ينتظر إعداد قاعدة البيانات":"Storage is waiting for database configuration","بانتظار الإعداد":"Awaiting configuration","حالة محرك QX":"QX Core status","غير متصل":"Disconnected","لم يتم تحميل Runtime":"Runtime not loaded","آخر عملية بناء":"Last build","لا توجد عمليات مسجلة بعد":"No operations recorded yet","0 متصل":"0 connected","تحتاج إلى موفّرات موثوقة":"Trusted providers required",
+  "المشاريع المحفوظة في مساحة العمل":"Projects saved in the workspace","عرض الكل ←":"View all →","لا توجد مشاريع معروضة":"No projects to display","يمكنك عرض المشاريع المحفوظة وإدارتها من صفحة المشاريع.":"You can view and manage saved projects from the Projects page.","إنشاء مشروع":"Create project","إنشاء المشروع":"Create the project","عرض المشاريع":"View projects",
   "حالة الاتصال الفعلية للمكونات":"Live component connection status","مباشر محلياً":"Live locally","لم يتم الربط":"Not connected","تخزين المشاريع":"Project storage","طبقة التخزين غير منفذة":"Storage layer not implemented","قيد التطوير":"In development","مساعد الذكاء الاصطناعي":"AI assistant","لا يوجد مزود مضبوط":"No provider configured","موفّر MCP":"MCP provider","لا توجد جلسة نشطة":"No active session",
   "مسارات التطوير":"Development workflow","المراحل الأساسية في دورة عمل ALI-QX":"Core stages in the ALI-QX workflow","تحليل الفكرة":"Idea analysis","مخطط المشروع":"Project blueprint","الموافقة والبنية":"Approval and structure","التحرير":"Editing","مصدر QX":"QX source","التحقق والبناء":"Validation and build","اختبارات ومخرجات":"Tests and artifacts","التسليم":"Delivery","تصدير موثّق":"Verified export",
-  "واجهة تأسيسية · لا يوجد اتصال بخدمات خارجية":"Foundational interface · no external services connected","الإصدار الأولي 0.1.0":"Initial release 0.1.0",
+  "واجهة تأسيسية · الخدمات الخارجية غير مهيأة":"Foundational interface · external services are not configured","الإصدار الأولي 0.1.0":"Initial release 0.1.0",
   "محرر QX":"QX Editor","اكتب مصدر QX ثم اطلب بناء أصول Web عبر محرك QX الحالي.":"Write QX source and build Web assets through the existing QX engine.","QX SOURCE WORKSPACE":"QX SOURCE WORKSPACE","ENGINEERING OVERVIEW":"ENGINEERING OVERVIEW","QX V1":"QX V1","بناء مشروع Web":"Build Web project","الحد الأقصى للمصدر 100,000 محرف":"Maximum source length: 100,000 characters","جارٍ البناء…":"Building…","بانتظار تشغيل عملية البناء.":"Waiting for build to start.","يتم إرسال المصدر إلى QX Core والتحقق منه.":"Sending source to QX Core for validation.","فشل البناء.":"Build failed.","تفاصيل التشخيص غير متاحة":"Diagnostic details unavailable","نجح بناء أصول Web والتحقق من QIR.":"Web assets built and QIR validation passed.",
   "معاينة المشروع":"Project preview","معاينة مشروع QX الناتج":"Preview of generated QX project","المعاينة داخل إطار معزول؛ موارد الشبكة الخارجية وطلبات الاتصال محظورة.":"The preview runs in an isolated frame; external network resources and connection requests are blocked.","تعذر إنشاء المعاينة الآمنة.":"Unable to create the secure preview.","تم توليد 3 ملفات مستقلة. نزّلها إلى مجلد واحد للحفاظ على روابط الملفات.":"Three separate files were generated. Download them into one folder to preserve file references.","تنزيل":"Download","تعذّر الوصول إلى خادم ALI-QX المحلي. شغّل server.mjs ثم أعد المحاولة.":"Cannot reach the local ALI-QX server. Start server.mjs and try again.","QX Core متصل · لا توجد تبعيات خارجية":"QX Core connected · no external dependencies","خادم API غير متصل · شغّل server.mjs":"API server disconnected · start server.mjs",
   "هذه الوحدة ضمن خريطة المنتج المعتمدة، ولم يتم ربط وظائفها بعد. لن نعرض عناصر شكلية على أنها وظائف مكتملة.":"This module is part of the approved product map, but its functions are not connected yet. Placeholder elements will not be presented as completed features.","قيد التنفيذ — غير متصلة":"In progress — not connected",
-  "إنشاء المشروع سيتاح بعد تنفيذ نموذج المشروع والتخزين.":"Project creation will be available after the project model and storage are implemented.","إدارة الحساب غير مفعّلة بعد؛ لم يتم إنشاء نظام تسجيل دخول وهمي.":"Account management is not enabled; no fake sign-in flow has been created."
+  "إنشاء المشروع سيتاح بعد تنفيذ نموذج المشروع والتخزين.":"Project creation will be available after the project model and storage are implemented.","إدارة الحساب غير مفعّلة بعد؛ لم يتم إنشاء نظام تسجيل دخول وهمي.":"Account management is not enabled; no fake sign-in flow has been created.",
+  "مشاريعك المحفوظة":"Your saved projects","اسم المشروع":"Project name","وصف المشروع (اختياري)":"Project description (optional)","إنشاء مشروع جديد":"Create new project","فتح المشروع":"Open project","تصدير المشروع":"Export project","حذف المشروع":"Delete project","لا توجد مشاريع محفوظة بعد":"No saved projects yet","جارٍ تحميل المشاريع…":"Loading projects…","تعذر تحميل المشاريع":"Could not load projects","تم إنشاء المشروع":"Project created","تم حذف المشروع":"Project deleted","تأكيد حذف المشروع؟ لا يمكن التراجع عن هذا الإجراء.":"Delete this project? This action cannot be undone.","هل تريد استعادة هذا الإصدار؟ سيبقى الإصدار الحالي محفوظاً في السجل.":"Restore this revision? The current revision will remain in history.","حفظ المشروع":"Save project","استعادة إصدار":"Restore revision","الإصدارات السابقة":"Previous revisions","اختر إصداراً":"Choose a revision","تم حفظ المشروع":"Project saved","تمت استعادة الإصدار":"Revision restored","تعارض في الإصدار؛ أعد تحميل المشروع قبل الحفظ.":"Revision conflict; reload the project before saving.","التخزين غير مهيأ بعد":"Persistence is not configured yet","تعذر الاتصال بالتخزين":"Could not connect to project storage","تعذر التصدير":"Could not export project","المشروع غير موجود أو لا تملك صلاحية الوصول إليه":"Project not found or access denied","الإصدار المطلوب غير موجود":"Requested revision was not found","اسم المشروع مطلوب":"Project name is required","المشروع":"Project","الإصدار الحالي":"Current revision","تحميل الملفات…":"Loading files…","لا توجد ملفات محفوظة في هذا المشروع":"No files saved in this project"
 };
 const currentLanguage = () => document.documentElement.lang === "en" ? "en" : "ar";
 const tr = (value) => currentLanguage() === "en" ? (translations[value] || value) : value;
@@ -52,6 +54,11 @@ const pageContent = document.querySelector("#pageContent");
 const breadcrumb = document.querySelector("#breadcrumbCurrent");
 const sidebar = document.querySelector("#sidebar");
 const toastRegion = document.querySelector("#toastRegion");
+let activeProjectId = null;
+let activeProject = null;
+let activeProjectFiles = [];
+let activeFilePath = "main.qx";
+let skipNextHashChange = false;
 
 function notify(message) {
   toastRegion.replaceChildren();
@@ -63,6 +70,12 @@ function notify(message) {
 }
 
 
+function setRouteHash(route) {
+  if (window.location.hash.slice(1) === route) return;
+  skipNextHashChange = true;
+  window.location.hash = route;
+}
+
 function makeNode(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -70,12 +83,149 @@ function makeNode(tag, className, text) {
   return node;
 }
 
-function renderWorkspace() {
+function persistenceMessage(error) {
+  if (error?.code === "PERSISTENCE_NOT_CONFIGURED") return tr("التخزين غير مهيأ بعد");
+  if (error?.code === "AUTHENTICATION_REQUIRED" || error?.code === "INSUFFICIENT_ROLE") return tr("المشروع غير موجود أو لا تملك صلاحية الوصول إليه");
+  if (error?.code === "REVISION_CONFLICT") return tr("تعارض في الإصدار؛ أعد تحميل المشروع قبل الحفظ.");
+  if (error?.code === "PROJECT_NOT_FOUND") return tr("المشروع غير موجود أو لا تملك صلاحية الوصول إليه");
+  if (error?.code === "REVISION_NOT_FOUND") return tr("الإصدار المطلوب غير موجود");
+  return tr("تعذر الاتصال بالتخزين");
+}
+
+function renderProjects() {
   pageContent.replaceChildren();
   const heading = makeNode("div", "workspace-heading");
   heading.append(
+    makeNode("div", "eyebrow", "ALI-QX / PROJECTS"),
+    makeNode("h1", "workspace-title", tr("مشاريعك المحفوظة")),
+    makeNode("p", "muted", tr("المشاريع المحفوظة في مساحة العمل"))
+  );
+
+  const createPanel = makeNode("section", "panel persistence-create-panel");
+  createPanel.append(makeNode("h2", "", tr("إنشاء مشروع جديد")));
+  const form = makeNode("form", "persistence-create-form");
+  const name = makeNode("input", "persistence-input");
+  name.type = "text";
+  name.maxLength = 120;
+  name.required = true;
+  name.placeholder = tr("اسم المشروع");
+  name.setAttribute("aria-label", tr("اسم المشروع"));
+  const description = makeNode("textarea", "persistence-input");
+  description.maxLength = 2000;
+  description.rows = 2;
+  description.placeholder = tr("وصف المشروع (اختياري)");
+  description.setAttribute("aria-label", tr("وصف المشروع (اختياري)"));
+  const submit = makeNode("button", "button button-primary", tr("إنشاء مشروع جديد"));
+  submit.type = "submit";
+  form.append(name, description, submit);
+  createPanel.append(form);
+
+  const listPanel = makeNode("section", "panel persistence-list-panel");
+  const listHeading = makeNode("div", "panel-heading");
+  listHeading.append(makeNode("h2", "", tr("المشاريع")), makeNode("span", "live-label", tr("مشاريعك المحفوظة")));
+  const list = makeNode("div", "persistence-project-list", tr("جارٍ تحميل المشاريع…"));
+  list.setAttribute("aria-live", "polite");
+  listPanel.append(listHeading, list);
+  pageContent.append(heading, createPanel, listPanel);
+
+  async function loadProjects() {
+    list.replaceChildren(makeNode("p", "muted", tr("جارٍ تحميل المشاريع…")));
+    try {
+      const projects = await persistenceClient.listProjects();
+      list.replaceChildren();
+      if (!projects.length) {
+        list.append(makeNode("div", "empty-state", tr("لا توجد مشاريع محفوظة بعد")));
+        return;
+      }
+      for (const project of projects) {
+        const card = makeNode("article", "persistence-project-card");
+        const details = makeNode("div", "persistence-project-details");
+        details.append(
+          makeNode("h3", "", project.name),
+          makeNode("p", "muted", project.description || ""),
+          makeNode("small", "", tr("الإصدار الحالي") + ": " + project.revision)
+        );
+        const actions = makeNode("div", "persistence-project-actions");
+        const open = makeNode("button", "button button-primary", tr("فتح المشروع"));
+        open.type = "button";
+        open.addEventListener("click", () => showView("workspace", project.id));
+        const exportButton = makeNode("button", "button button-secondary", tr("تصدير المشروع"));
+        exportButton.type = "button";
+        exportButton.addEventListener("click", async () => {
+          exportButton.disabled = true;
+          try {
+            const data = await persistenceClient.exportProject(project.id);
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const anchor = document.createElement("a");
+            anchor.href = url;
+            anchor.download = (project.name || "ali-qx-project").replace(/[^a-z0-9_-]+/gi, "-") + ".aliqx.json";
+            anchor.click();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          } catch {
+            notify(tr("تعذر التصدير"));
+          } finally {
+            exportButton.disabled = false;
+          }
+        });
+        const remove = makeNode("button", "button button-secondary", tr("حذف المشروع"));
+        remove.type = "button";
+        remove.addEventListener("click", async () => {
+          if (!window.confirm(tr("تأكيد حذف المشروع؟ لا يمكن التراجع عن هذا الإجراء."))) return;
+          remove.disabled = true;
+          try {
+            await persistenceClient.deleteProject(project.id, project.revision);
+            notify(tr("تم حذف المشروع"));
+            await loadProjects();
+          } catch (error) {
+            notify(persistenceMessage(error));
+            remove.disabled = false;
+          }
+        });
+        actions.append(open, exportButton, remove);
+        card.append(details, actions);
+        list.append(card);
+      }
+    } catch (error) {
+      list.replaceChildren(makeNode("p", "persistence-error", persistenceMessage(error)));
+    }
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!name.value.trim()) {
+      notify(tr("اسم المشروع مطلوب"));
+      name.focus();
+      return;
+    }
+    submit.disabled = true;
+    try {
+      const project = await persistenceClient.createProject({
+        name: name.value.trim(),
+        description: description.value
+      });
+      notify(tr("تم إنشاء المشروع"));
+      showView("workspace", project.id);
+    } catch (error) {
+      notify(persistenceMessage(error));
+      submit.disabled = false;
+    }
+  });
+
+  loadProjects();
+}
+
+function renderWorkspace(projectId = null) {
+  activeProjectId = projectId;
+  activeProject = null;
+  activeProjectFiles = [];
+  activeFilePath = "main.qx";
+  pageContent.replaceChildren();
+  const heading = makeNode("div", "workspace-heading");
+  const workspaceTitle = makeNode("h1", "workspace-title", tr("محرر QX"));
+  heading.append(
     makeNode("div", "eyebrow", "QX SOURCE WORKSPACE"),
-    makeNode("h1", "workspace-title", tr("محرر QX")),
+    workspaceTitle,
     makeNode("p", "muted", tr("اكتب مصدر QX ثم اطلب بناء أصول Web عبر محرك QX الحالي."))
   );
 
@@ -97,8 +247,19 @@ function renderWorkspace() {
   const buildButton = makeNode("button", "button button-primary", tr(tr("بناء مشروع Web")));
   buildButton.type = "button";
   buildButton.id = "qxBuildButton";
+  const saveButton = makeNode("button", "button button-secondary", tr("حفظ المشروع"));
+  saveButton.type = "button";
+  saveButton.disabled = !projectId;
+  const revisionsSelect = makeNode("select", "persistence-revision-select");
+  revisionsSelect.disabled = true;
+  const revisionPlaceholder = makeNode("option", "", tr("اختر إصداراً"));
+  revisionPlaceholder.value = "";
+  revisionsSelect.append(revisionPlaceholder);
+  const restoreButton = makeNode("button", "button button-secondary", tr("استعادة إصدار"));
+  restoreButton.type = "button";
+  restoreButton.disabled = true;
   const hint = makeNode("span", "editor-hint", tr("الحد الأقصى للمصدر 100,000 محرف"));
-  actions.append(hint, buildButton);
+  actions.append(saveButton, revisionsSelect, restoreButton, hint, buildButton);
   editorPanel.append(editorTop, editor, actions);
 
   const resultPanel = makeNode("section", "panel build-result-panel");
@@ -140,6 +301,104 @@ function renderWorkspace() {
 
   workspace.append(editorPanel, resultPanel);
   pageContent.append(heading, workspace, previewPanel);
+
+  async function refreshRevisionOptions() {
+    if (!activeProject) return;
+    try {
+      const revisions = await persistenceClient.getRevisions(activeProject.id);
+      revisionsSelect.replaceChildren();
+      const placeholder = makeNode("option", "", tr("اختر إصداراً"));
+      placeholder.value = "";
+      revisionsSelect.append(placeholder);
+      for (const item of revisions) {
+        const option = makeNode("option", "", tr("الإصدار الحالي") + " " + item.revision);
+        option.value = String(item.revision);
+        revisionsSelect.append(option);
+      }
+      revisionsSelect.disabled = false;
+      restoreButton.disabled = true;
+    } catch (error) {
+      hint.textContent = persistenceMessage(error);
+    }
+  }
+
+  async function loadProject() {
+    if (!projectId) return;
+    hint.textContent = tr("تحميل الملفات…");
+    saveButton.disabled = true;
+    try {
+      activeProject = await persistenceClient.getProject(projectId);
+      activeProjectFiles = await persistenceClient.getFiles(projectId);
+      if (!activeProject) throw Object.assign(new Error("PROJECT_NOT_FOUND"), { code: "PROJECT_NOT_FOUND" });
+      const mainFile = activeProjectFiles.find((file) => file.path === "main.qx") ||
+        activeProjectFiles.find((file) => file.path.endsWith(".qx"));
+      activeFilePath = mainFile?.path || "main.qx";
+      editor.value = mainFile?.content || "";
+      fileLabel.textContent = activeFilePath;
+      workspaceTitle.textContent = activeProject.name;
+      hint.textContent = tr("الإصدار الحالي") + ": " + activeProject.revision;
+      saveButton.disabled = false;
+      await refreshRevisionOptions();
+    } catch (error) {
+      hint.textContent = persistenceMessage(error);
+      editor.disabled = true;
+      saveButton.disabled = true;
+    }
+  }
+
+  saveButton.addEventListener("click", async () => {
+    if (!activeProject) return;
+    saveButton.disabled = true;
+    try {
+      const files = activeProjectFiles.filter((file) => file.path !== activeFilePath);
+      files.push({ path: activeFilePath, content: editor.value });
+      const result = await persistenceClient.saveFiles(activeProject.id, {
+        expectedRevision: activeProject.revision,
+        files
+      });
+      activeProject = result.project;
+      activeProjectFiles = result.files;
+      hint.textContent = tr("الإصدار الحالي") + ": " + activeProject.revision;
+      await refreshRevisionOptions();
+      notify(tr("تم حفظ المشروع"));
+    } catch (error) {
+      notify(persistenceMessage(error));
+    } finally {
+      saveButton.disabled = false;
+    }
+  });
+
+  revisionsSelect.addEventListener("change", () => {
+    restoreButton.disabled = !revisionsSelect.value || !activeProject;
+  });
+
+  restoreButton.addEventListener("click", async () => {
+    if (!activeProject || !revisionsSelect.value) return;
+    if (!window.confirm(tr("هل تريد استعادة هذا الإصدار؟ سيبقى الإصدار الحالي محفوظاً في السجل."))) return;
+    restoreButton.disabled = true;
+    try {
+      activeProject = await persistenceClient.restoreRevision(
+        activeProject.id,
+        Number(revisionsSelect.value),
+        activeProject.revision
+      );
+      activeProjectFiles = await persistenceClient.getFiles(activeProject.id);
+      const mainFile = activeProjectFiles.find((file) => file.path === activeFilePath) ||
+        activeProjectFiles.find((file) => file.path.endsWith(".qx"));
+      activeFilePath = mainFile?.path || "main.qx";
+      fileLabel.textContent = activeFilePath;
+      editor.value = mainFile?.content || "";
+      hint.textContent = tr("الإصدار الحالي") + ": " + activeProject.revision;
+      await refreshRevisionOptions();
+      notify(tr("تمت استعادة الإصدار"));
+    } catch (error) {
+      notify(persistenceMessage(error));
+    } finally {
+      restoreButton.disabled = !revisionsSelect.value || !activeProject;
+    }
+  });
+
+  loadProject();
 
   buildButton.addEventListener("click", async () => {
     buildButton.disabled = true;
@@ -221,13 +480,13 @@ function renderWorkspace() {
     return response.json();
   }).then((health) => {
     if (health.qxCore !== "available") throw new Error("QX Core unavailable");
-    hint.textContent = tr("QX Core متصل · لا توجد تبعيات خارجية");
+    if (!activeProject) hint.textContent = tr("QX Core متصل · لا توجد تبعيات خارجية");
   }).catch(() => {
-    hint.textContent = tr("خادم API غير متصل · شغّل server.mjs");
+    if (!activeProject) hint.textContent = tr("خادم API غير متصل · شغّل server.mjs");
   });
 }
 
-function showView(view) {
+function showView(view, projectId = null) {
   const title = tr(pageNames[view] || pageNames.dashboard);
   breadcrumb.textContent = title;
   document.querySelectorAll("[data-view]").forEach((item) => {
@@ -236,13 +495,19 @@ function showView(view) {
   sidebar.classList.remove("open");
 
   if (view === "dashboard") {
-    window.location.hash = "dashboard";
+    setRouteHash("dashboard");
     window.location.reload();
     return;
   }
   if (view === "workspace") {
-    renderWorkspace();
-    window.location.hash = view;
+    renderWorkspace(projectId || activeProjectId);
+    const route = activeProjectId ? "workspace/" + encodeURIComponent(activeProjectId) : "workspace";
+    setRouteHash(route);
+    return;
+  }
+  if (view === "projects") {
+    renderProjects();
+    setRouteHash(view);
     return;
   }
 
@@ -276,32 +541,43 @@ document.querySelector("#menuToggle")?.addEventListener("click", () => {
 });
 
 document.querySelector("#openWorkspace")?.addEventListener("click", () => showView("workspace"));
-document.querySelector("#newProject")?.addEventListener("click", () => notify(tr(tr("إنشاء المشروع سيتاح بعد تنفيذ نموذج المشروع والتخزين."))));
-document.querySelector("#emptyCreateProject")?.addEventListener("click", () => notify(tr("إنشاء المشروع سيتاح بعد تنفيذ نموذج المشروع والتخزين.")));
+document.querySelector("#newProject")?.addEventListener("click", () => showView("projects"));
+document.querySelector("#emptyCreateProject")?.addEventListener("click", () => showView("projects"));
 initializeAccountUI(document.querySelector("#profileButton"));
+function readRoute() {
+  const [view, projectPart] = window.location.hash.slice(1).split("/");
+  let projectId = null;
+  try { projectId = projectPart ? decodeURIComponent(projectPart) : null; } catch {}
+  return { view, projectId };
+}
+
 window.addEventListener("hashchange", () => {
-  const view = window.location.hash.slice(1);
+  if (skipNextHashChange) {
+    skipNextHashChange = false;
+    return;
+  }
+  const { view, projectId } = readRoute();
   if (view === "dashboard") {
     window.location.reload();
   } else if (pageNames[view]) {
-    showView(view);
+    showView(view, projectId || (view === "workspace" ? activeProjectId : null));
   }
 });
 
-const initialView = window.location.hash.slice(1);
-if (pageNames[initialView] && initialView !== "dashboard") showView(initialView);
+const { view: initialView, projectId: initialProjectId } = readRoute();
+if (pageNames[initialView] && initialView !== "dashboard") showView(initialView, initialProjectId);
 
 document.querySelector("#languageToggle")?.addEventListener("click", () => {
   const next = currentLanguage() === "ar" ? "en" : "ar";
   applyLanguage(next);
-  const view = window.location.hash.slice(1);
-  if (view === "workspace") renderWorkspace();
-  else if (view && view !== "dashboard" && pageNames[view]) showView(view);
+  const { view, projectId } = readRoute();
+  if (view === "workspace") renderWorkspace(projectId || activeProjectId);
+  else if (view && view !== "dashboard" && pageNames[view]) showView(view, projectId);
 });
 let savedLanguage = "ar";
 try { savedLanguage = localStorage.getItem("ali-qx-language") || "ar"; } catch {}
 applyLanguage(savedLanguage);
 if (savedLanguage === "en") {
-  const activeView = window.location.hash.slice(1);
-  if (activeView && activeView !== "dashboard" && pageNames[activeView]) showView(activeView);
+  const { view: activeView, projectId } = readRoute();
+  if (activeView && activeView !== "dashboard" && pageNames[activeView]) showView(activeView, projectId);
 }
