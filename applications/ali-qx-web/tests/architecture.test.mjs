@@ -54,7 +54,7 @@ test("web application has no remote runtime scripts or Cloudflare integration", 
   const css = await read("styles.css");
   const js = await read("src/app.js");
   const packageJson = await readFile(resolve(root, "../../package.json"), "utf8");
-  assert.match(packageJson, /"@netlify\/identity": "2\.0\.1"/);
+  assert.doesNotMatch(packageJson, /@netlify\\/identity/);
   assert.match(packageJson, /"esbuild": "0\.28\.2"/);
   assert.match(packageJson, /"@neondatabase\/serverless": "1\.2\.2"/);
   assert.doesNotMatch(html + css + js + packageJson, /cloudflare|wrangler|workers\.dev|cdnjs|unpkg\.com/i);
