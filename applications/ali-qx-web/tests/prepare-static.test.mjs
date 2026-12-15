@@ -29,6 +29,14 @@ test("prepares only the explicit static publish allowlist", async (t) => {
     encoding: "utf8"
   });
 
+  await mkdir(join(root, "dist"), { recursive: true });
+  await writeFile(join(root, "dist", "login.html"), "obsolete login page");
+  await writeFile(join(root, "dist", "login.js"), "obsolete login bundle");
+
+  const result = spawnSync(process.execPath, [join(root, "scripts", "prepare-static.mjs")], {
+    encoding: "utf8"
+  });
+
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Prepared static publish output/);
   const output = join(root, "dist");
