@@ -159,12 +159,7 @@ export function initializeAccountUI(profileButton) {
           const invitedUser = await acceptInvite(pendingInviteToken, password.input.value);
           pendingInviteToken = null;
           setUser(invitedUser);
-          if (isLoginPage()) {
-            window.location.replace("/");
-            return;
-          }
-          render("account");
-          setStatus(tr("inviteAccepted"), "success");
+          window.location.replace("/");
         } catch {
           setStatus(tr("failed"), "error");
           submit.disabled = false;
