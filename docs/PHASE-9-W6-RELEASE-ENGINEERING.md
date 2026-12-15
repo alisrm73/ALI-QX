@@ -2,7 +2,7 @@
 
 **Record date:** 2026-12-10  
 **Implementation branch:** \`feat/phase-9-mcp-deadlines-cancellation\`  
-**Status:** RELEASE PIPELINE IMPLEMENTED AS A GATED CANDIDATE — REAL SIGNING AND PUBLICATION NOT RUN
+**Status:** RELEASE PIPELINE IMPLEMENTED AS A GATED CANDIDATE — RELEASE-ENGINEERING HELPERS AND GRADLE LOCK/SBOM SMOKE VERIFIED; REAL SIGNING AND PUBLICATION NOT RUN
 
 ## 1. Release deliverables and channels
 
@@ -90,8 +90,8 @@ A published GitHub Release in this public repository would be publicly accessibl
 | Personal signed APK | **NOT RUN — ROUTE WITHDRAWN** | The personal signing scripts and dedicated CI smoke job have been removed from this branch. |
 | GitHub Artifact Attestations | **CONFIGURED — NOT RUN** | Optional workflow includes APK/AAB provenance and SBOM attestation steps; no production release has run. |
 | SBOM generation | **CONFIGURED — NOT RUN** | Syft v1.54.0 supports Dart `pubspec.lock` transitive runtime/dev cataloging; no production SBOM has been generated or inspected yet. |
-| Android Gradle dependency locks | **IMPLEMENTED — CI PENDING** | A Gradle init script enables locking for all project configurations and buildscript classpaths and resolves them with `--write-locks`. The non-building `qxVerifyAllLocks` task then re-resolves all configurations in strict mode. The generated Android root Gradle file also activates locking for subsequent Flutter-driven release builds. The collector mirrors app, plugin-subproject, and buildscript lockfiles from Android and Pub cache roots into the SBOM scan tree. No successful run is claimed yet. |
-| Android Gradle SBOM coverage | **IMPLEMENTED — CI PENDING** | A verifier compares Maven PURLs in the SPDX output against generated lock coordinates and fails if there is no match. The real Syft output has not yet been checked by CI. |
+| Android Gradle dependency locks | **PASS — CI VERIFIED** | Workflow run `49655039074`, attempt 2, job `android-gradle-lock-smoke`: generated lockfiles, completed strict non-building `qxVerifyAllLocks`, validated SHA-256 verification metadata, and collected Android/Flutter-plugin lockfiles. No APK/AAB build or signing was performed. |
+| Android Gradle SBOM coverage | **PASS — CI VERIFIED** | In run `49655039074`, attempt 2, the workflow generated the SPDX SBOM from the verified Gradle locks and the coverage verifier completed successfully against the generated SPDX output. This was a CI smoke artifact, not a production release SBOM. |
 | Gradle dependency verification metadata | **IMPLEMENTED — CI PENDING** | The pipeline generates `android/gradle/verification-metadata.xml` with SHA-256 checksums, validates its XML/checksum entries, and includes it in the release manifest and checksum list. Gradle documents that verification covers project/settings plugins and included builds. The baseline still requires review because generated hashes trust the artifacts currently served by configured repositories. |
 | Release manifest | **IMPLEMENTED — NOT RUN** | Manifest helper hashes the APK, AAB, SBOM, Flutter lockfile, every mirrored Android Gradle lockfile, and Gradle verification metadata, but no production release bundle has been generated. |
 | GitHub Release draft | **NOT RUN / NOT REQUIRED** | No draft has been created. No installation package or distribution channel has been approved. |
@@ -109,7 +109,7 @@ SBOM cataloger review (documentation-level, not a generated-SBOM test):
 - Syft's Dart `dart-pubspec-lock-cataloger` reads `pubspec.lock` and records transitive runtime and development dependencies. The committed Flutter lockfile is therefore a supported SBOM input.
 - Syft's Java `java-gradle-lockfile-cataloger` reads `gradle.lockfile*` and can capture transitive runtime/development dependencies. The release workflow adds `tool/qx-gradle-locking.init.gradle`, resolves all project configurations and buildscript classpaths with `--write-locks`, and runs strict non-building verification. Generated app/plugin lockfiles are mirrored into the SBOM scan tree, copied into the release bundle, and hashed in the manifest/checksum list.
 - The same Gradle resolution pass uses `--write-verification-metadata sha256` to generate `android/gradle/verification-metadata.xml`. Gradle documents that dependency verification covers project and settings plugins, included builds, and resolved artifacts; the file is checked for valid SHA-256 entries and included in the release manifest/checksum list.
-- A CI-only smoke job now exercises lock generation, strict non-building configuration verification, Pub-cache plugin lock collection, Syft scan, and a full locked-Maven-coordinate-to-SBOM comparison. It does not build an APK/AAB or create/use any signing identity. Until that job passes, Android Gradle lock generation and SBOM coverage remain **NOT VERIFIED**. This is not a claim that a production SBOM has been generated or inspected.
+- A CI-only smoke job exercised lock generation, strict non-building configuration verification, Pub-cache plugin lock collection, SPDX SBOM generation, and locked-Maven-coordinate coverage comparison successfully in run `49655039074`, attempt 2. It did not build an APK/AAB or create/use any signing identity. The generated CI smoke SBOM is not a production release SBOM.
 - Trust limitation: Gradle-generated verification metadata bootstraps checksums from artifacts currently returned by configured repositories. SHA-256 checksums detect later content changes but do not establish publisher authenticity. Review the generated checksum baseline and provenance before treating it as a trusted release input.
 
 Android dependency compatibility review:
@@ -166,7 +166,7 @@ Historical code-validation snapshot before the owner-direction and personal-sign
 - QX Studio Flutter workflow run `48429516582`: lockfile enforcement PASS, Flutter analysis PASS, **97/97 Flutter tests PASS**.
 - QX phase 6 core validation run `48429516569`, QX Group 6 validation `48429516620`, QIR validation `48429516584`, VM validation `48429516601`, and browser validation `48429516650`: all completed successfully.
 - These are historical CI results for the code snapshot identified above. The subsequent owner-direction commits and removal commits changed documentation, workflow configuration, and deleted the cancelled local-signing files; they have not yet received a new CI run.
-- The new `android-gradle-lock-smoke` job validates lock generation, strict dependency-lock build, and SBOM coverage without release signing. Its first run is pending at the time this document was updated.
+- QX Release Engineering workflow run `49655039074`, attempt 2: `release-helper-tests` PASS (24/24 helper tests; compile, Android preparation syntax, and release-workflow YAML checks PASS); `android-gradle-lock-smoke` PASS (strict Gradle lock verification, SPDX SBOM generation, and SBOM coverage verification PASS). This smoke job does not build or sign an APK/AAB.
 - No owner device build, owner signing-key creation, production APK/AAB, draft release, or publication is claimed.
 
 
