@@ -28,4 +28,4 @@ npm run test:web
 - لا يوجد تسجيل دخول أو حسابات أو كلمات مرور؛ يفتح التطبيق مباشرة لكل الزوار.
 - واجهة البناء متاحة دون حساب.
 - المشاريع والملفات محفوظة في مساحة عامة مشتركة بين جميع الزوار عند ضبط قاعدة البيانات.
-- The CDN redirect behavior, invitation acceptance, confirmation callback, and login/logout transitions must be verified on a real Deploy Preview before production deployment. Local Node tests do not prove CDN enforcement.
+- The application is intentionally public. Every visitor can view, create, edit, export, and delete projects in the same shared workspace.
