@@ -151,13 +151,60 @@ test("API rejects build requests without an Origin header", async () => {
 });
 
 
-test("signup preserves existing metadata without granting member automatically", () => {
-  const user = { id: "new-user", appMetadata: { roles: ["visitor"] } };
-  const result = identityHandler.userSignup({ user });
+test("signup denies emails that are not explicitly allowlisted", () => {
+  const previous = process.env.ALI_QX_ALLOWED_SIGNUP_EMAILS;
+  delete process.env.ALI_QX_ALLOWED_SIGNUP_EMAILS;
+  let denied = false;
 
-  assert.deepEqual(result.user, user);
-  assert.deepEqual(result.user.appMetadata.roles, ["visitor"]);
-  assert.equal(result.user.appMetadata.roles.includes("member"), false);
+  try {
+    identityHandler.userValidate({
+      user: { id: "blocked-user", email: "stranger@example.test" },
+      deny() { denied = true; }
+    });
+    assert.equal(denied, true);
+  } finally {
+    if (previous === undefined) delete process.env.ALI_QX_ALLOWED_SIGNUP_EMAILS;
+    else process.env.ALI_QX_ALLOWED_SIGNUP_EMAILS = previous;
+  }
+});
+
+test("approved signup gets member role while preserving other application metadata", () => {
+  const previous = process.env.ALI_QX_ALLOWED_SIGNUP_EMAILS;
+  process.env.ALI_QX_ALLOWED_SIGNUP_EMAILS = "owner@example.test, invited@example.test";
+
+  try {
+    const user = {
+      id: "new-user",
+      email: " Invited@Example.Test ",
+      appMetadata: { roles: ["visitor"], plan: "personal" },
+      userMetadata: { displayName: "Invited User" }
+    };
+    const result = identityHandler.userSignup({ user });
+
+    assert.equal(result.user.appMetadata.roles.includes("member"), true);
+    assert.equal(result.user.appMetadata.plan, "personal");
+    assert.deepEqual(result.user.userMetadata, user.userMetadata);
+  } finally {
+    if (previous === undefined) delete process.env.ALI_QX_ALLOWED_SIGNUP_EMAILS;
+    else process.env.ALI_QX_ALLOWED_SIGNUP_EMAILS = previous;
+  }
+});
+
+test("approved email matching is case-insensitive and whitespace-tolerant", () => {
+  const previous = process.env.ALI_QX_ALLOWED_SIGNUP_EMAILS;
+  process.env.ALI_QX_ALLOWED_SIGNUP_EMAILS = "owner@example.test";
+
+  try {
+    let denied = false;
+    identityHandler.userValidate({
+      user: { email: " OWNER@EXAMPLE.TEST " },
+      deny() { denied = true; }
+    });
+    assert.equal(denied, false);
+  } finally {
+    if (previous === undefined) delete process.env.ALI_QX_ALLOWED_SIGNUP_EMAILS;
+    else process.env.ALI_QX_ALLOWED_SIGNUP_EMAILS = previous;
+  }
 });
 
 test("health reports persistence configuration from the server environment adapter", async () => {
