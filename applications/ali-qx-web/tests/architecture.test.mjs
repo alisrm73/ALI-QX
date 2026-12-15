@@ -71,10 +71,13 @@ test("account signup does not treat an unconfirmed registration as an authentica
   assert.doesNotMatch(auth, /if \(created\) setUser\(created\)/);
 });
 
-test("account callback explicitly handles confirmed email changes", async () => {
+test("account callback handles Firebase verification and password reset actions", async () => {
   const auth = await read("src/auth.js");
-  assert.match(auth, /result\?\.type === "email_change" && result\.user/);
-  assert.match(auth, /setStatus\(tr\("emailChanged"\), "success"\)/);
+  const provider = await read("src/auth-provider.js");
+  assert.match(auth, /result\\?\\.type === "recovery"/);
+  assert.match(auth, /result\\?\\.type === "confirmation"/);
+  assert.match(provider, /mode === "resetPassword"/);
+  assert.match(provider, /verifyAndChangeEmail/);
 });
 
 test("account dialog handles identity lookup failures without an unhandled rejection", async () => {
@@ -111,23 +114,14 @@ test("account signup fails closed when session lookup fails", async () => {
 });
 
 
-test("Netlify protects both application entry routes with member role and login fallbacks", async () => {
+test("Firebase Edge gate protects both application entry routes", async () => {
+  const edge = await readFile(resolve(root, "../../netlify/edge-functions/firebase-gate.js"), "utf8");
   const config = await readFile(resolve(root, "../..", "netlify.toml"), "utf8");
-  const blocks = config.split(/\[\[redirects\]\]/).slice(1);
-  const rootRole = blocks.find((block) => /from = "\/"/.test(block) && /conditions = \{Role = \["member"\]\}/.test(block));
-  const rootFallback = blocks.find((block) => /from = "\/"/.test(block) && /to = "\/login\.html"/.test(block));
-  const indexRole = blocks.find((block) => /from = "\/index\.html"/.test(block) && /conditions = \{Role = \["member"\]\}/.test(block));
-  const indexFallback = blocks.find((block) => /from = "\/index\.html"/.test(block) && /to = "\/login\.html"/.test(block));
-
-  assert.ok(rootRole, "root route must require the member role");
-  assert.ok(rootFallback, "root route must have a login fallback");
-  assert.ok(indexRole, "index.html must require the member role");
-  assert.ok(indexFallback, "index.html must have a login fallback");
-  for (const block of [rootRole, rootFallback, indexRole, indexFallback]) {
-    assert.match(block, /force = true/);
-  }
-  assert.match(config, /to = "\/login\.html"/);
-  assert.equal(blocks.some((block) => /from = "\/login\.html"/.test(block) && /conditions = \{Role/.test(block)), false, "login page must remain publicly reachable");
+  assert.match(config, /function = "firebase-gate"/);
+  assert.match(edge, /ali_qx_firebase/);
+  assert.match(edge, /accounts:lookup/);
+  assert.match(edge, /ALI_QX_ALLOWED_SIGNUP_EMAILS/);
+  assert.match(edge, /login.html/);
 });
 
 test("persistence migration grants the least-privilege policy role to the runtime login", async () => {

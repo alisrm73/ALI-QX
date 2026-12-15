@@ -25,7 +25,7 @@ npm run test:web
 - ملفات الواجهة العامة فقط تُجهّز في `applications/ali-qx-web/dist` بواسطة أمر البناء المحدد في `netlify.toml`.
 - وظائف الخادم موجودة خارج مجلد النشر في `netlify/functions`، ولا تُنسخ إلى ملفات الموقع العامة.
 - الدالة `qx-build.mjs` تعيد استخدام `engine/qx-core/src/web-backend.js` نفسه، وتخدم المسارين `/api/health` و`/api/qx/build`.
-- تستخدم وظيفة البناء الحزمة الرسمية `@netlify/identity` للتحقق من الجلسة، وتستورد وحدات QX المحلية عبر Web Request/Response API.
+- تستخدم وظيفة البناء موفّر Firebase للتحقق من الجلسة على الخادم، وتستورد وحدات QX المحلية عبر Web Request/Response API.
 - الخادم `server.mjs` يبقى مسار التطوير المحلي. على Netlify، تتولى Function معالجة API.
 - لم يُنفّذ نشر فعلي أو اختبار تجميع Netlify بعد. يجب اختبار حزمة الوظيفة وزمن البناء ضمن حد التنفيذ المتزامن قبل اعتماد النشر.
 
@@ -33,12 +33,12 @@ npm run test:web
 
 - واجهة التصفح والتنقل والتخطيط المتجاوب موجودة.
 - صفحات الوحدات الأخرى حالياً حالات صريحة غير متصلة، وليست وظائف مكتملة.
-- تسجيل الحساب والدخول والخروج واستعادة كلمة المرور وتغيير البريد وكلمة المرور تستخدم Firebase Authentication عبر واجهات REST من خلال Netlify Functions.
-- يجب إعداد Firebase Authentication ومتغيرات Netlify المطلوبة قبل أن تعمل الحسابات؛ الكود يفشل مغلقاً إذا لم تكن الخدمة مهيأة.
-- دالة البناء على Netlify لا تقبل طلبات البناء إلا من مستخدم مسجل الدخول، وتتحقق من Origin وIdentity server-side.
+- تسجيل الحساب والدخول والخروج واستعادة كلمة المرور وتغيير البريد وكلمة المرور تستخدم Netlify Identity عبر الحزمة الرسمية `@netlify/identity`.
+- يجب تفعيل Identity يدوياً في لوحة Netlify قبل أن تعمل الحسابات؛ الكود يفشل مغلقاً إذا لم تكن الخدمة مهيأة.
+- دالة البناء على Netlify لا تقبل طلبات البناء إلا من مستخدم مسجل الدخول، وتتحقق من Origin وFirebase server-side.
 - الخادم المحلي `server.mjs` مخصص للتطوير على loopback فقط ولا يحاكي مصادقة Netlify؛ لا تستخدمه كخادم عام.
 - وظيفة البناء لا تنفذ تخزيناً دائماً للمشاريع؛ حالة التخزين ما زالت غير مهيأة.
-- حماية الموقع الخاص يجب ضبطها والتحقق منها على مستوى مشروع Netlify قبل النشر؛ وجود Function لا ينشئ مصادقة بحد ذاته.
+- تحمي Netlify Edge Function مسارات التطبيق بالتحقق من جلسة Firebase وقائمة البريد المسموح بها.
 - لا تُخزّن كلمات مرور أو مفاتيح أو أسرار في ملفات الواجهة.
 - لا توجد أي تبعية إلى Cloudflare أو Worker أو D1 أو خدمة استضافة محددة.
 - لا تُضاف تبعيات خارجية قبل توثيق الحاجة وموافقة المالك.
@@ -81,11 +81,11 @@ node --test applications/ali-qx-web/tests/*.test.mjs
 
 ## Application access boundary
 
-- The application shell at `/` and `/index.html` is gated by a Netlify Edge Function that verifies a Firebase session and approved email.
+- The application shell at `/` and `/index.html` is gated at Netlify's CDN using the Identity `member` role.
 - Unauthenticated visitors receive the dedicated public `/login.html` entry point; the main application bundle is not loaded by that page.
-- New accounts are restricted by the server-side email allowlist and do not receive access until Firebase confirms their email.
-- The current Netlify Identity registration mode is Invite only. The authorized owner account must be assigned the `member` role explicitly through Netlify's administrative controls before it can access the application.
+- The `userSignup` event handler deliberately preserves the user record without granting the `member` role. New users do not receive application access automatically.
+- New accounts are restricted by the server-side email allowlist and receive access only after Firebase confirms their email.
 - Static JavaScript and CSS assets remain publicly retrievable; they contain client code only and must never contain secrets or private user data.
-- The QX build API retains its independent server-side Identity verification.
+- The QX build API independently verifies the Firebase session server-side.
 - Firebase Email/Password sign-in and the required Netlify environment variables must be configured before real account flows can work.
 - Edge enforcement, email confirmation, password recovery, and login/logout transitions must be verified on a real Deploy Preview before production deployment. Local Node tests do not prove CDN enforcement.
