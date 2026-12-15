@@ -74,8 +74,8 @@ test("account signup does not treat an unconfirmed registration as an authentica
 test("account callback handles Firebase verification and password reset actions", async () => {
   const auth = await read("src/auth.js");
   const provider = await read("src/auth-provider.js");
-  assert.match(auth, /result\\?\\.type === "recovery"/);
-  assert.match(auth, /result\\?\\.type === "confirmation"/);
+  assert.ok(auth.includes('result?.type === "recovery"'));
+  assert.ok(auth.includes('result?.type === "confirmation"'));
   assert.match(provider, /mode === "resetPassword"/);
   assert.match(provider, /verifyAndChangeEmail/);
 });
