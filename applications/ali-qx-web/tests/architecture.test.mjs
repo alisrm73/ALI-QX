@@ -35,7 +35,7 @@ test("navigation only advertises known product areas", async () => {
 test("unimplemented services are not represented as connected", async () => {
   const html = await read("index.html");
   const js = await read("src/app.js");
-  assert.match(html, /لم يتم بعد ربطها بمحرك QX/);
+  assert.match(html, /واجهة ALI-QX قيد التطوير/);
   assert.match(html, /0 متصل/);
   assert.match(js, /لم يتم ربط وظائفها بعد/);
   assert.match(js, /initializeAccountUI/);
@@ -56,6 +56,7 @@ test("web application has no remote runtime scripts or Cloudflare integration", 
   const packageJson = await readFile(resolve(root, "../../package.json"), "utf8");
   assert.match(packageJson, /"@netlify\/identity": "2\.0\.1"/);
   assert.match(packageJson, /"esbuild": "0\.28\.2"/);
+  assert.match(packageJson, /"@neondatabase\/serverless": "1\.2\.2"/);
   assert.doesNotMatch(html + css + js + packageJson, /cloudflare|wrangler|workers\.dev|cdnjs|unpkg\.com/i);
   assert.doesNotMatch(html, /<script[^>]+src="https?:/i);
   assert.doesNotMatch(css, /@import\s+url\(["']https?:/i);
@@ -127,4 +128,28 @@ test("Netlify protects both application entry routes with member role and login 
   }
   assert.match(config, /to = "\/login\.html"/);
   assert.equal(blocks.some((block) => /from = "\/login\.html"/.test(block) && /conditions = \{Role/.test(block)), false, "login page must remain publicly reachable");
+});
+
+test("persistence migration grants the least-privilege policy role to the runtime login", async () => {
+  const migration = await readFile(resolve(root, "../../netlify/migrations/0001_persistence.sql"), "utf8");
+  assert.match(migration, /qx_runtime must exist as a LOGIN role/);
+  assert.match(migration, /qx_runtime must be NOSUPERUSER and NOBYPASSRLS/);
+  assert.match(migration, /qx_runtime must not inherit neon_superuser membership/);
+  assert.match(migration, /EXECUTE 'GRANT qx_app TO qx_runtime'/);
+});
+
+test("project UI uses the persistence API for create, load, save, revision restore, and delete", async () => {
+  const js = await read("src/app.js");
+  const client = await read("src/persistence/client.js");
+  assert.match(js, /persistenceClient\.createProject/);
+  assert.match(js, /persistenceClient\.listProjects/);
+  assert.match(js, /persistenceClient\.getProject/);
+  assert.match(js, /persistenceClient\.saveFiles/);
+  assert.match(js, /expectedRevision: activeProject\.revision/);
+  assert.match(js, /persistenceClient\.restoreRevision/);
+  assert.match(js, /persistenceClient\.deleteProject/);
+  assert.match(js, /persistenceClient\.exportProject/);
+  assert.match(js, /workspace\/.*encodeURIComponent\(activeProjectId\)/);
+  assert.match(client, /credentials: "same-origin"/);
+  assert.doesNotMatch(js + client, /ownerId\s*:/);
 });

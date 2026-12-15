@@ -1,4 +1,10 @@
-import { buildWebProject, QXWebBuildError } from "../../engine/qx-core/src/web-backend.js";
+const QX_WEB_BACKEND_URL = new URL("../../engine/qx-core/src/web-backend.js", import.meta.url);
+
+let qxWebBackendPromise;
+function loadQxWebBackend() {
+  qxWebBackendPromise ||= import(QX_WEB_BACKEND_URL.href);
+  return qxWebBackendPromise;
+}
 
 const MAX_JSON_BYTES = 1024 * 1024;
 const MAX_SOURCE_CHARS = 100_000;
@@ -90,10 +96,11 @@ function validateBuildInput(input) {
     (input.grantedPermissions === undefined || Array.isArray(input.grantedPermissions));
 }
 
-export function createQxBuildHandler({ getUser, getIdentityConfig, verifyRequestOrigin }) {
+export function createQxBuildHandler({ getUser, getIdentityConfig, verifyRequestOrigin, isPersistenceConfigured = () => false }) {
   if (typeof getUser !== "function" ||
       typeof getIdentityConfig !== "function" ||
-      typeof verifyRequestOrigin !== "function") {
+      typeof verifyRequestOrigin !== "function" ||
+      typeof isPersistenceConfigured !== "function") {
     throw new TypeError("Identity adapters are required.");
   }
 
@@ -127,7 +134,7 @@ export function createQxBuildHandler({ getUser, getIdentityConfig, verifyRequest
         service: "ali-qx-web",
         qxCore: "available",
         authentication: identityConfigured ? "configured" : "not-configured",
-        persistence: "not-configured"
+        persistence: isPersistenceConfigured() ? "configured" : "not-configured"
       });
     }
 
@@ -177,6 +184,14 @@ export function createQxBuildHandler({ getUser, getIdentityConfig, verifyRequest
       return jsonResponse(400, { error: "INVALID_BUILD_INPUT" });
     }
 
+    let backend;
+    try {
+      backend = await loadQxWebBackend();
+    } catch {
+      return jsonResponse(500, { error: "QX_BUILD_INTERNAL_ERROR" });
+    }
+
+    const { buildWebProject, QXWebBuildError } = backend;
     try {
       const result = buildWebProject(input.source, {
         ...(input.title === undefined ? {} : { title: input.title }),
