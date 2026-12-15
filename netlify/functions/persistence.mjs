@@ -3,6 +3,13 @@ import { createPersistenceHandler } from "./persistence-handler.mjs";
 import { createNeonPersistenceProvider } from "./neon-persistence-provider.mjs";
 import { PERSISTENCE_METHODS } from "../../applications/ali-qx-web/src/persistence/provider.mjs";
 
+function verifyRequestOrigin(request) {
+  const origin = request.headers.get("origin");
+  if (!origin || new URL(origin).origin !== new URL(request.url).origin) {
+    throw new Error("Untrusted request origin");
+  }
+}
+
 export default async function handler(request) {
   const connectionString = process.env.DATABASE_URL;
   let pool = null;
