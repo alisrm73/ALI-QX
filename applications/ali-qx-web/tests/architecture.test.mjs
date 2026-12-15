@@ -71,12 +71,10 @@ test("account signup does not treat an unconfirmed registration as an authentica
   assert.doesNotMatch(auth, /if \(created\) setUser\(created\)/);
 });
 
-test("account callback handles Firebase verification and password reset actions", async () => {
+test("account callback explicitly handles confirmed email changes", async () => {
   const auth = await read("src/auth.js");
-  const provider = await read("src/auth-provider.js");
-  assert.match(auth, /result\?\.type === "recovery"/);
-  assert.match(provider, /mode === "resetPassword"/);
-  assert.match(provider, /mode === "verifyEmail"/);
+  assert.match(auth, /result\?\.type === "email_change" && result\.user/);
+  assert.match(auth, /setStatus\(tr\("emailChanged"\), "success"\)/);
 });
 
 test("account dialog handles identity lookup failures without an unhandled rejection", async () => {
@@ -154,4 +152,16 @@ test("project UI uses the persistence API for create, load, save, revision resto
   assert.match(js, /workspace\/.*encodeURIComponent\(activeProjectId\)/);
   assert.match(client, /credentials: "same-origin"/);
   assert.doesNotMatch(js + client, /ownerId\s*:/);
+});
+test("Firebase auth endpoints use server-only configuration and HttpOnly sessions", async () => {
+  const handler = await readFile(resolve(root, "../../netlify/functions/firebase-auth.mjs"), "utf8");
+  const provider = await read("src/auth-provider.js");
+  assert.match(handler, /ALI_QX_FIREBASE_API_KEY/);
+  assert.match(handler, /ALI_QX_ALLOWED_SIGNUP_EMAILS/);
+  assert.match(handler, /HttpOnly; Secure; SameSite=Lax/);
+  assert.match(handler, /accounts:lookup/);
+  assert.match(handler, /VERIFY_EMAIL/);
+  assert.match(handler, /PASSWORD_RESET/);
+  assert.match(provider, /credentials: "same-origin"/);
+  assert.doesNotMatch(provider, /idToken|refreshToken/);
 });

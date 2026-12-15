@@ -17,7 +17,7 @@ const copy = {
     loginSuccess:"تم تسجيل الدخول.", signupSent:"تم إرسال طلب إنشاء الحساب. تحقق من بريدك لتأكيده قبل تسجيل الدخول.",
     recoverySent:"إذا كان البريد مسجلاً، ستصلك رسالة استعادة.",
     emailPending:"تم طلب تغيير البريد. أكّد العنوان الجديد من الرسالة.",
-    emailChanged:"تم تأكيد تغيير البريد الإلكتروني بنجاح.",
+    emailChanged:"تم تأكيد تغيير البريد الإلكتروني بنجاح.", emailVerified:"تم تأكيد البريد الإلكتروني بنجاح. يمكنك تسجيل الدخول.",
     emailAndPasswordPending:"تم تحديث كلمة المرور وطلب تغيير البريد. أكّد البريد الجديد من الرسالة.",
     passwordSavedEmailFailed:"تم تحديث كلمة المرور، لكن تعذّر تغيير البريد. يمكنك إعادة المحاولة.",
     refreshFailed:"تم تنفيذ طلب التحديث، لكن تعذّر تحديث حالة الحساب. أعد فتح النافذة للتحقق.",
@@ -38,7 +38,7 @@ const copy = {
     loginSuccess:"You are signed in.", signupSent:"Signup request sent. Check your email to confirm the account before signing in.",
     recoverySent:"If the email is registered, a recovery message will be sent.",
     emailPending:"Email change requested. Confirm the new address from the email message.",
-    emailChanged:"Email address changed successfully.",
+    emailChanged:"Email address changed successfully.", emailVerified:"Email verified successfully. You can now sign in.",
     emailAndPasswordPending:"Password updated and email change requested. Confirm the new address from your email.",
     passwordSavedEmailFailed:"Password was updated, but the email change failed. You can retry it.",
     refreshFailed:"The update request was processed, but the account state could not be refreshed. Reopen the dialog to verify.",
@@ -206,12 +206,14 @@ export function initializeAccountUI(profileButton) {
         submit.disabled = true;
         try {
           await updateUser({ password:password.input.value });
-          setUser(null);
+          const refreshed = await refreshUser();
+          if (!refreshed) {
+            setStatus(tr("refreshFailed"), "error");
+            submit.disabled = false;
+            return;
+          }
           setStatus(tr("passwordSaved"), "success");
-          window.setTimeout(() => {
-            dialog.close();
-            if (isLoginPage()) window.location.replace("/login.html");
-          }, 800);
+          window.setTimeout(() => dialog.close(), 800);
         } catch { setStatus(tr("failed"), "error"); submit.disabled = false; }
       });
       content.append(form);
@@ -348,6 +350,11 @@ export function initializeAccountUI(profileButton) {
         render("account");
         dialog.showModal();
         setStatus(tr("emailChanged"), "success");
+      } else if (result?.type === "confirmation") {
+        setUser(result.user || null);
+        render(result.user ? "account" : "login");
+        dialog.showModal();
+        setStatus(result.user ? tr("emailChanged") : tr("emailVerified"), "success");
       } else if (result?.user) {
         setUser(result.user);
         if (isLoginPage() &&
