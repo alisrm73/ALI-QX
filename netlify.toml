@@ -11,7 +11,11 @@
 
 [[edge_functions]]
   function = "firebase-gate"
-  path = ["/", "/index.html"]
+  path = "/"
+
+[[edge_functions]]
+  function = "firebase-gate"
+  path = "/index.html"
 
 [functions."qx-build"]
   included_files = ["engine/qx-core/**"]
