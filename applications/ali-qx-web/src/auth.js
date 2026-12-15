@@ -271,14 +271,15 @@ export function initializeAccountUI(profileButton) {
               setStatus(tr("signupSent"), "success");
             }
           } catch (error) {
-            const code = typeof error?.code === "string" ? error.code : "";
+            const rawCode = typeof error?.code === "string" ? error.code : "";
+            const safeCode = /^[A-Za-z0-9_-]{1,40}$/.test(rawCode) ? rawCode : "";
             const statusCode = Number.isInteger(error?.status) ? error.status : 0;
-            const diagnostic = code || (statusCode ? `HTTP_${statusCode}` : "UNKNOWN");
+            const diagnostic = safeCode || (statusCode ? `HTTP_${statusCode}` : "UNKNOWN");
             console.warn("[ALI-QX auth] signup failed", {
               errorName: typeof error?.name === "string" ? error.name : "Error",
               code: diagnostic
             });
-            setStatus(tr("failed"), "error");
+            setStatus(`${tr("failed")} [${diagnostic}]`, "error");
           }
           finally { submit.disabled = false; }
         });
