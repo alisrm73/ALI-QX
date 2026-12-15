@@ -134,7 +134,7 @@ export function createPersistenceHandler({ verifyRequestOrigin, provider }) {
     try { PersistenceProvider.assert(provider); }
     catch { return response(503, { error: "PERSISTENCE_NOT_CONFIGURED" }); }
 
-    const ownerId = PUBLIC_WORKSPACE_ID;
+    const workspaceId = PUBLIC_WORKSPACE_ID;
 
     try {
       const segments = url.pathname.slice(API_PREFIX.length).split("/").filter(Boolean).map((part) => {
@@ -142,7 +142,7 @@ export function createPersistenceHandler({ verifyRequestOrigin, provider }) {
       });
       if (segments.length === 0) {
         if (request.method === "GET") {
-          const projects = await provider.listProjects(ownerId);
+          const projects = await provider.listProjects(workspaceId);
           return response(200, { projects });
         }
         if (request.method === "POST") {
@@ -153,7 +153,7 @@ export function createPersistenceHandler({ verifyRequestOrigin, provider }) {
               (input.language !== undefined && (typeof input.language !== "string" || input.language.length > 32))) {
             throw fail(400, "INVALID_PROJECT_INPUT");
           }
-          const project = await provider.createProject(ownerId, {
+          const project = await provider.createProject(workspaceId, {
             name: input.name,
             description: input.description ?? "",
             language: input.language ?? "qx"
@@ -168,7 +168,7 @@ export function createPersistenceHandler({ verifyRequestOrigin, provider }) {
 
       if (segments.length === 1) {
         if (request.method === "GET") {
-          const project = await provider.getProject(ownerId, projectId);
+          const project = await provider.getProject(workspaceId, projectId);
           return project ? response(200, { project }) : response(404, { error: "PROJECT_NOT_FOUND" });
         }
         if (request.method === "PATCH") {
@@ -181,7 +181,7 @@ export function createPersistenceHandler({ verifyRequestOrigin, provider }) {
               !["name", "description", "status"].some((key) => input[key] !== undefined)) {
             throw fail(400, "INVALID_PROJECT_UPDATE");
           }
-          const project = await provider.updateProject(ownerId, projectId, input);
+          const project = await provider.updateProject(workspaceId, projectId, input);
           return project ? response(200, { project }) : response(404, { error: "PROJECT_NOT_FOUND" });
         }
         if (request.method === "DELETE") {
@@ -189,20 +189,20 @@ export function createPersistenceHandler({ verifyRequestOrigin, provider }) {
           if (!exactKeys(input, ["expectedRevision"]) || !validateRevision(input.expectedRevision)) {
             throw fail(400, "INVALID_DELETE_INPUT");
           }
-          const deleted = await provider.deleteProject(ownerId, projectId, input);
+          const deleted = await provider.deleteProject(workspaceId, projectId, input);
           return deleted ? response(200, { deleted: true }) : response(404, { error: "PROJECT_NOT_FOUND" });
         }
         return response(405, { error: "METHOD_NOT_ALLOWED" });
       }
 
       if (segments.length === 2 && segments[1] === "export" && request.method === "GET") {
-        const exported = await provider.exportProject(ownerId, projectId);
+        const exported = await provider.exportProject(workspaceId, projectId);
         return exported ? response(200, { export: exported }) : response(404, { error: "PROJECT_NOT_FOUND" });
       }
 
       if (segments.length === 2 && segments[1] === "files") {
         if (request.method === "GET") {
-          const files = await provider.getFiles(ownerId, projectId);
+          const files = await provider.getFiles(workspaceId, projectId);
           return files === null ? response(404, { error: "PROJECT_NOT_FOUND" }) : response(200, { files });
         }
         if (request.method === "PUT") {
@@ -211,14 +211,14 @@ export function createPersistenceHandler({ verifyRequestOrigin, provider }) {
               !validateRevision(input.expectedRevision) || !validateFiles(input.files)) {
             throw fail(400, "INVALID_FILE_SAVE");
           }
-          const result = await provider.saveFiles(ownerId, projectId, input);
+          const result = await provider.saveFiles(workspaceId, projectId, input);
           return result ? response(200, result) : response(404, { error: "PROJECT_NOT_FOUND" });
         }
         return response(405, { error: "METHOD_NOT_ALLOWED" });
       }
 
       if (segments.length === 2 && segments[1] === "revisions" && request.method === "GET") {
-        const revisions = await provider.getRevisions(ownerId, projectId);
+        const revisions = await provider.getRevisions(workspaceId, projectId);
         return revisions === null ? response(404, { error: "PROJECT_NOT_FOUND" }) : response(200, { revisions });
       }
 
@@ -228,7 +228,7 @@ export function createPersistenceHandler({ verifyRequestOrigin, provider }) {
         const input = await readBody(request);
         if (!validateRevision(revision) || !exactKeys(input, ["expectedRevision"]) ||
             !validateRevision(input.expectedRevision)) throw fail(400, "INVALID_RESTORE_INPUT");
-        const project = await provider.restoreRevision(ownerId, projectId, { revision, expectedRevision: input.expectedRevision });
+        const project = await provider.restoreRevision(workspaceId, projectId, { revision, expectedRevision: input.expectedRevision });
         return project ? response(200, { project }) : response(404, { error: "PROJECT_NOT_FOUND" });
       }
 
