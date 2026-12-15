@@ -157,6 +157,26 @@ export async function requestPasswordRecovery(email) {
 export async function updateUser(input) {
   const session = await currentSession();
   if (!session) throw new Error("Authentication required.");
+
+  if (input?.email) {
+    const response = await fetch("/api/auth/change-email", {
+      method: "POST",
+      headers: {
+        authorization: "Bearer " + session.access_token,
+        "content-type": "application/json",
+        accept: "application/json"
+      },
+      body: JSON.stringify({ email: input.email })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error(result.error || "Email update failed.");
+      error.status = response.status;
+      throw error;
+    }
+    return result;
+  }
+
   const result = await request("/user", { method: "PATCH", body: input, token: session.access_token });
   if (result.access_token && result.refresh_token) saveSession(result);
   return result;
