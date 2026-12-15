@@ -25,10 +25,6 @@ test("prepares only the explicit static publish allowlist", async (t) => {
   const root = await makeFixture();
   t.after(() => rm(root, { recursive: true, force: true }));
 
-  const result = spawnSync(process.execPath, [join(root, "scripts", "prepare-static.mjs")], {
-    encoding: "utf8"
-  });
-
   await mkdir(join(root, "dist"), { recursive: true });
   await writeFile(join(root, "dist", "login.html"), "obsolete login page");
   await writeFile(join(root, "dist", "login.js"), "obsolete login bundle");
