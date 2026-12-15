@@ -4,7 +4,7 @@ const SESSION_KEY = "ali-qx.supabase.session.v1";
 const listeners = new Set();
 
 export function getIdentityConfig() {
-  return SUPABASE_URL && SUPABASE_KEY ? { url: SUPABASE_URL.replace(/\\/+$/, ""), key: SUPABASE_KEY } : null;
+  return SUPABASE_URL && SUPABASE_KEY ? { url: SUPABASE_URL.replace(/\/+$/, ""), key: SUPABASE_KEY } : null;
 }
 
 function readSession() {
