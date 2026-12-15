@@ -111,23 +111,16 @@ test("account signup fails closed when session lookup fails", async () => {
 });
 
 
-test("Netlify protects both application entry routes with member role and login fallbacks", async () => {
+test("Netlify entry routes are protected by the Supabase Edge gate, not legacy Identity role redirects", async () => {
   const config = await readFile(resolve(root, "../..", "netlify.toml"), "utf8");
-  const blocks = config.split(/\[\[redirects\]\]/).slice(1);
-  const rootRole = blocks.find((block) => /from = "\/"/.test(block) && /conditions = \{Role = \["member"\]\}/.test(block));
-  const rootFallback = blocks.find((block) => /from = "\/"/.test(block) && /to = "\/login\.html"/.test(block));
-  const indexRole = blocks.find((block) => /from = "\/index\.html"/.test(block) && /conditions = \{Role = \["member"\]\}/.test(block));
-  const indexFallback = blocks.find((block) => /from = "\/index\.html"/.test(block) && /to = "\/login\.html"/.test(block));
+  const gate = await readFile(resolve(root, "../../netlify/edge-functions/supabase-gate.js"), "utf8");
 
-  assert.ok(rootRole, "root route must require the member role");
-  assert.ok(rootFallback, "root route must have a login fallback");
-  assert.ok(indexRole, "index.html must require the member role");
-  assert.ok(indexFallback, "index.html must have a login fallback");
-  for (const block of [rootRole, rootFallback, indexRole, indexFallback]) {
-    assert.match(block, /force = true/);
-  }
-  assert.match(config, /to = "\/login\.html"/);
-  assert.equal(blocks.some((block) => /from = "\/login\.html"/.test(block) && /conditions = \{Role/.test(block)), false, "login page must remain publicly reachable");
+  assert.doesNotMatch(config, /conditions = \{\s*Role\s*=/, "legacy Netlify Identity role redirects must not gate Supabase sessions");
+  assert.match(gate, /export const config = \{ path: \["\\/", "\\/index\\.html"\] \}/);
+  assert.match(gate, /COOKIE_NAME = "ali_qx_access"/);
+  assert.match(gate, /\/auth\/v1\/user/);
+  assert.match(gate, /ALI_QX_ALLOWED_SIGNUP_EMAILS/);
+  assert.match(gate, /login\\.html/);
 });
 
 test("persistence migration grants the least-privilege policy role to the runtime login", async () => {
