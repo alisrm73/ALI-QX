@@ -145,6 +145,14 @@ test("Netlify protects both application entry routes with member role and login 
   assert.equal(blocks.some((block) => /from = "\/login\.html"/.test(block) && /conditions = \{Role/.test(block)), false, "login page must remain publicly reachable");
 });
 
+test("persistence migration grants the least-privilege policy role to the runtime login", async () => {
+  const migration = await readFile(resolve(root, "../../netlify/migrations/0001_persistence.sql"), "utf8");
+  assert.match(migration, /qx_runtime must exist as a LOGIN role/);
+  assert.match(migration, /qx_runtime must be NOSUPERUSER and NOBYPASSRLS/);
+  assert.match(migration, /qx_runtime must not inherit neon_superuser membership/);
+  assert.match(migration, /EXECUTE 'GRANT qx_app TO qx_runtime'/);
+});
+
 test("project UI uses the persistence API for create, load, save, revision restore, and delete", async () => {
   const js = await read("src/app.js");
   const client = await read("src/persistence/client.js");
