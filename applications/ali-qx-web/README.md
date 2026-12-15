@@ -25,7 +25,7 @@ npm run test:web
 - ملفات الواجهة العامة فقط تُجهّز في `applications/ali-qx-web/dist` بواسطة أمر البناء المحدد في `netlify.toml`.
 - وظائف الخادم موجودة خارج مجلد النشر في `netlify/functions`، ولا تُنسخ إلى ملفات الموقع العامة.
 - الدالة `qx-build.mjs` تعيد استخدام `engine/qx-core/src/web-backend.js` نفسه، وتخدم المسارين `/api/health` و`/api/qx/build`.
-- تستخدم وظائف البناء والتخزين موفّر Firebase نفسه للتحقق من الجلسة على الخادم، وتستورد وحدات QX المحلية عبر Web Request/Response API.
+- تستخدم وظيفة البناء موفّر Firebase للتحقق من الجلسة على الخادم، وتستورد وحدات QX المحلية عبر Web Request/Response API.
 - الخادم `server.mjs` يبقى مسار التطوير المحلي. على Netlify، تتولى Function معالجة API.
 - لم يُنفّذ نشر فعلي أو اختبار تجميع Netlify بعد. يجب اختبار حزمة الوظيفة وزمن البناء ضمن حد التنفيذ المتزامن قبل اعتماد النشر.
 
@@ -81,9 +81,9 @@ node --test applications/ali-qx-web/tests/*.test.mjs
 
 ## Application access boundary
 
-- The application shell at `/` and `/index.html` is gated at Netlify's CDN using a verified Firebase session and the server-side email allowlist.
+- The application shell at `/` and `/index.html` is gated at Netlify's CDN using the Identity `member` role.
 - Unauthenticated visitors receive the dedicated public `/login.html` entry point; the main application bundle is not loaded by that page.
-- New users do not receive application access until their email is verified and their address is present in the server-side allowlist.
+- The `userSignup` event handler deliberately preserves the user record without granting the `member` role. New users do not receive application access automatically.
 - New accounts are restricted by the server-side email allowlist and receive access only after Firebase confirms their email.
 - Static JavaScript and CSS assets remain publicly retrievable; they contain client code only and must never contain secrets or private user data.
 - The QX build API independently verifies the Firebase session server-side.

@@ -134,7 +134,7 @@ export function createPersistenceHandler({ getUser, getIdentityConfig, verifyReq
     }
 
     let user;
-    try { user = await getUser(request); }
+    try { user = await getUser(); }
     catch { return response(503, { error: "AUTHENTICATION_UNAVAILABLE" }); }
     if (!user) return response(401, { error: "AUTHENTICATION_REQUIRED" });
     const roles = Array.isArray(user.roles) ? user.roles : [];

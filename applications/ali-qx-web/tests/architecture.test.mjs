@@ -155,7 +155,7 @@ test("Firebase auth endpoints use server-only configuration and HttpOnly session
   assert.match(handler, /ALI_QX_FIREBASE_API_KEY/);
   assert.match(handler, /ALI_QX_ALLOWED_SIGNUP_EMAILS/);
   const persistence = await readFile(resolve(root, "../../netlify/functions/persistence.mjs"), "utf8");
-  assert.match(persistence, /firebase-auth-provider\\.mjs/);
+  assert.match(persistence, /firebase-auth-provider\.mjs/);
   assert.match(handler, /HttpOnly; Secure; SameSite=Lax/);
   assert.match(serverProvider, /accounts:lookup/);
   assert.match(handler, /VERIFY_EMAIL/);
