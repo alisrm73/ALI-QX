@@ -139,6 +139,7 @@ export async function logout() {
     if (session?.access_token) await request("/logout", { method: "POST", token: session.access_token });
   } finally {
     clearSession();
+    try { await fetch("/api/auth/logout", { method: "POST" }); } catch {}
     notify("logout", null);
   }
 }
