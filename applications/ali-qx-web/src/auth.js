@@ -340,7 +340,11 @@ export function initializeAccountUI(profileButton) {
     getUser().then((value) => {
       setUser(value);
       if (value && isLoginPage()) window.location.replace("/");
-    }).catch(() => setUser(null));
+      else if (!value && !isLoginPage()) window.location.replace("/login.html");
+    }).catch(() => {
+      setUser(null);
+      if (!isLoginPage()) window.location.replace("/login.html");
+    });
     handleAuthCallback().then((result) => {
       if (result?.type === "recovery") {
         render("reset");
