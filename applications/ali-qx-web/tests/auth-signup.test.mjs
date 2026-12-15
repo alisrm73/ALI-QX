@@ -56,7 +56,6 @@ test("approved signup is forwarded with the configured public key and same-site 
   assert.equal(upstreamCalls[0].options.headers.apikey, "sb_publishable_test_key");
   const payload = JSON.parse(upstreamCalls[0].options.body);
   assert.equal(payload.email, "member@example.test");
-  assert.equal(payload.email, "member@example.test");
   assert.equal(payload.password, "A secure password 123");
 });
 
