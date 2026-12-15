@@ -1,4 +1,4 @@
-import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -32,7 +32,7 @@ async function validateExistingOutput() {
     throw error;
   }
 
-  const allowedRoot = new Set(["index.html", "styles.css", "src"]);
+  const allowedRoot = new Set(["index.html", "styles.css", "src", "login.html", "login.js"]);
   for (const entry of rootEntries) {
     if (!allowedRoot.has(entry.name)) {
       throw new Error(`Unexpected file in publish output; refusing to publish: ${entry.name}`);
@@ -64,6 +64,19 @@ async function validateExistingOutput() {
   }
 }
 
+async function removeObsoleteLoginAssets() {
+  for (const name of ["login.html", "login.js"]) {
+    const path = resolve(outputRoot, name);
+    try {
+      const info = await lstat(path);
+      if (!info.isFile() || info.isSymbolicLink()) throw new Error(`Refusing unexpected obsolete publish artifact: ${name}`);
+      await unlink(path);
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+  }
+}
+
 async function main() {
   await assertRegularFile(appEntry, "application entry point");
   const files = [];
@@ -78,6 +91,7 @@ async function main() {
   }
 
   await validateExistingOutput();
+  await removeObsoleteLoginAssets();
   await mkdir(resolve(outputRoot, "src"), { recursive: true });
 
   for (const [relativePath, content] of files) {
