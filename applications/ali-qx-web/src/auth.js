@@ -271,13 +271,36 @@ export function initializeAccountUI(profileButton) {
               setStatus(tr("signupSent"), "success");
             }
           } catch (error) {
-            const rawCode = typeof error?.code === "string" ? error.code : "";
-            const safeCode = /^[A-Za-z0-9_-]{1,40}$/.test(rawCode) ? rawCode : "";
+            const safeLabel = (value) =>
+              typeof value === "string" && /^[A-Za-z][A-Za-z0-9_-]{0,39}$/.test(value)
+                ? value.replace(/[^A-Za-z0-9_-]/g, "_")
+                : "";
+            const safeCode = (value) => {
+              if (Number.isInteger(value) && value >= 100 && value <= 599) return String(value);
+              return safeLabel(value);
+            };
+            const cause = error?.cause;
+            const details = [];
+            const errorName = safeLabel(error?.name) || "Error";
+            const causeName = safeLabel(cause?.name);
             const statusCode = Number.isInteger(error?.status) ? error.status : 0;
-            const diagnostic = safeCode || (statusCode ? `HTTP_${statusCode}` : "UNKNOWN");
+            const causeStatus = Number.isInteger(cause?.status) ? cause.status : 0;
+            const errorCode = safeCode(error?.code);
+            const causeCode = safeCode(cause?.code);
+            details.push(errorName);
+            if (statusCode >= 100 && statusCode <= 599) details.push(`HTTP_${statusCode}`);
+            if (errorCode) details.push(`CODE_${errorCode}`);
+            if (causeName) details.push(`CAUSE_${causeName}`);
+            if (causeStatus >= 100 && causeStatus <= 599) details.push(`CAUSE_HTTP_${causeStatus}`);
+            if (causeCode) details.push(`CAUSE_CODE_${causeCode}`);
+            const diagnostic = details.join("_").slice(0, 120) || "UNKNOWN";
             console.warn("[ALI-QX auth] signup failed", {
-              errorName: typeof error?.name === "string" ? error.name : "Error",
-              code: diagnostic
+              errorName,
+              status: statusCode || null,
+              code: errorCode || null,
+              causeName: causeName || null,
+              causeStatus: causeStatus || null,
+              causeCode: causeCode || null
             });
             setStatus(`${tr("failed")} [${diagnostic}]`, "error");
           }
