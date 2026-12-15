@@ -107,10 +107,16 @@ test("invite-only notice returns users to the login form", async () => {
   assert.match(auth, /back\.addEventListener\("click", \(\) => render\("login"\)\)/);
 });
 
-test("Netlify invitation callback remains available for invited users", async () => {
+test("Netlify invitation callback collects a password and accepts the invite token", async () => {
   const auth = await read("src/auth.js");
-  assert.match(auth, /handleAuthCallback\(\)/);
-  assert.match(auth, /\["confirmation", "oauth", "invite"\]/);
+  const provider = await read("src/auth-provider.js");
+  assert.match(provider, /acceptInvite/);
+  assert.match(auth, /result\?\.type === "invite" && result\.token/);
+  assert.match(auth, /pendingInviteToken = result\.token/);
+  assert.match(auth, /await acceptInvite\(pendingInviteToken, password\.input\.value\)/);
+  assert.match(auth, /if \(password\.input\.value !== confirm\.input\.value\)/);
+  assert.match(auth, /pendingInviteToken = null/);
+  assert.doesNotMatch(auth, /\["confirmation", "oauth", "invite"\]/);
 });
 
 
