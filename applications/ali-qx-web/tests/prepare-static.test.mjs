@@ -25,10 +25,6 @@ test("prepares only the explicit static publish allowlist", async (t) => {
   const root = await makeFixture();
   t.after(() => rm(root, { recursive: true, force: true }));
 
-  await mkdir(join(root, "dist"), { recursive: true });
-  await writeFile(join(root, "dist", "login.html"), "obsolete login page");
-  await writeFile(join(root, "dist", "login.js"), "obsolete login bundle");
-
   const result = spawnSync(process.execPath, [join(root, "scripts", "prepare-static.mjs")], {
     encoding: "utf8"
   });
@@ -45,7 +41,23 @@ test("prepares only the explicit static publish allowlist", async (t) => {
   assert.equal(await readFile(join(output, "styles.css"), "utf8"), await readFile(join(root, "styles.css"), "utf8"));
   const bundled = await readFile(join(output, "src", "app.js"), "utf8");
   assert.match(bundled, /fixture/);
-  assert.equal(bundled.includes("login"), false);
+});
+
+test("refuses obsolete account-flow assets instead of publishing or deleting them", async (t) => {
+  const root = await makeFixture();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(join(root, "dist"), { recursive: true });
+  await writeFile(join(root, "dist", "login.html"), "obsolete login page");
+  await writeFile(join(root, "dist", "login.js"), "obsolete login bundle");
+
+  const result = spawnSync(process.execPath, [join(root, "scripts", "prepare-static.mjs")], {
+    encoding: "utf8"
+  });
+
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Unexpected file in publish output/);
+  assert.equal(await readFile(join(root, "dist", "login.html"), "utf8"), "obsolete login page");
+  assert.equal(await readFile(join(root, "dist", "login.js"), "utf8"), "obsolete login bundle");
 });
 
 test("refuses an output directory containing files outside the allowlist", async (t) => {
