@@ -117,7 +117,7 @@ export function createPersistenceHandler({ getUser, getIdentityConfig, verifyReq
   if (typeof getUser !== "function" ||
       typeof getIdentityConfig !== "function" ||
       typeof verifyRequestOrigin !== "function") {
-    throw new TypeError("Trusted identity adapters are required.");
+    throw new TypeError("Trusted authentication adapters are required.");
   }
 
   return async function handler(request) {
@@ -134,7 +134,7 @@ export function createPersistenceHandler({ getUser, getIdentityConfig, verifyReq
     }
 
     let user;
-    try { user = await getUser(); }
+    try { user = await getUser(request); }
     catch { return response(503, { error: "AUTHENTICATION_UNAVAILABLE" }); }
     if (!user) return response(401, { error: "AUTHENTICATION_REQUIRED" });
     const roles = Array.isArray(user.roles) ? user.roles : [];
