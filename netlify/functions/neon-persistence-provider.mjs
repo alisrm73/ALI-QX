@@ -29,16 +29,16 @@ export function createNeonPersistenceProvider({ pool }) {
     throw new TypeError("A PostgreSQL pool is required.");
   }
 
-  async function transaction(ownerId, work) {
-    if (typeof ownerId !== "string" || !ownerId.trim()) {
-      const error = new Error("Workspace owner context is required.");
+  async function transaction(workspaceId, work) {
+    if (typeof workspaceId !== "string" || !workspaceId.trim()) {
+      const error = new Error("Workspace context is required.");
       error.code = "OWNER_CONTEXT_REQUIRED";
       throw error;
     }
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      await client.query("SELECT set_config('app.owner_id', $1, true)", [ownerId]);
+      await client.query("SELECT set_config('app.owner_id', $1, true)", [workspaceId]);
       const result = await work(client);
       await client.query("COMMIT");
       return result;
@@ -50,23 +50,23 @@ export function createNeonPersistenceProvider({ pool }) {
     }
   }
 
-  async function lockProject(client, ownerId, projectId) {
+  async function lockProject(client, workspaceId, projectId) {
     const result = await client.query(
       "SELECT id, name, description, language, status, revision, created_at, updated_at FROM qx_projects WHERE id = $1 AND owner_id = $2 FOR UPDATE",
-      [projectId, ownerId]
+      [projectId, workspaceId]
     );
     return result.rows[0] || null;
   }
 
-  async function snapshotFiles(client, ownerId, projectId) {
+  async function snapshotFiles(client, workspaceId, projectId) {
     const result = await client.query(
       "SELECT path, content FROM qx_project_files WHERE project_id = $1 AND owner_id = $2 ORDER BY path",
-      [projectId, ownerId]
+      [projectId, workspaceId]
     );
     return result.rows.map((row) => ({ path: row.path, content: row.content }));
   }
 
-  async function insertRevision(client, ownerId, project, revision, files) {
+  async function insertRevision(client, workspaceId, project, revision, files) {
     const snapshot = {
       project: {
         name: project.name,
@@ -78,46 +78,46 @@ export function createNeonPersistenceProvider({ pool }) {
     };
     await client.query(
       "INSERT INTO qx_project_revisions (project_id, owner_id, revision, snapshot) VALUES ($1, $2, $3, $4::jsonb)",
-      [project.id, ownerId, revision, JSON.stringify(snapshot)]
+      [project.id, workspaceId, revision, JSON.stringify(snapshot)]
     );
   }
 
   const provider = {
-    async createProject(ownerId, input) {
+    async createProject(workspaceId, input) {
       const id = randomUUID();
-      return transaction(ownerId, async (client) => {
+      return transaction(workspaceId, async (client) => {
         const result = await client.query(
           "INSERT INTO qx_projects (id, owner_id, name, description, language) VALUES ($1, $2, $3, $4, $5) RETURNING id, name, description, language, status, revision, created_at, updated_at",
-          [id, ownerId, input.name, input.description, input.language]
+          [id, workspaceId, input.name, input.description, input.language]
         );
-        await insertRevision(client, ownerId, result.rows[0], 1, []);
+        await insertRevision(client, workspaceId, result.rows[0], 1, []);
         return projectRow(result.rows[0]);
       });
     },
 
-    async listProjects(ownerId) {
-      return transaction(ownerId, async (client) => {
+    async listProjects(workspaceId) {
+      return transaction(workspaceId, async (client) => {
         const result = await client.query(
           "SELECT id, name, description, language, status, revision, created_at, updated_at FROM qx_projects WHERE owner_id = $1 ORDER BY updated_at DESC, id",
-          [ownerId]
+          [workspaceId]
         );
         return result.rows.map(projectRow);
       });
     },
 
-    async getProject(ownerId, projectId) {
-      return transaction(ownerId, async (client) => {
+    async getProject(workspaceId, projectId) {
+      return transaction(workspaceId, async (client) => {
         const result = await client.query(
           "SELECT id, name, description, language, status, revision, created_at, updated_at FROM qx_projects WHERE id = $1 AND owner_id = $2",
-          [projectId, ownerId]
+          [projectId, workspaceId]
         );
         return projectRow(result.rows[0]);
       });
     },
 
-    async updateProject(ownerId, projectId, input) {
-      return transaction(ownerId, async (client) => {
-        const current = await lockProject(client, ownerId, projectId);
+    async updateProject(workspaceId, projectId, input) {
+      return transaction(workspaceId, async (client) => {
+        const current = await lockProject(client, workspaceId, projectId);
         if (!current) return null;
         if (current.revision !== input.expectedRevision) {
           const error = new Error("Project revision conflict");
@@ -126,17 +126,17 @@ export function createNeonPersistenceProvider({ pool }) {
         }
         const updated = await client.query(
           "UPDATE qx_projects SET name = COALESCE($3, name), description = COALESCE($4, description), status = COALESCE($5, status), revision = revision + 1, updated_at = now() WHERE id = $1 AND owner_id = $2 RETURNING id, name, description, language, status, revision, created_at, updated_at",
-          [projectId, ownerId, input.name ?? null, input.description ?? null, input.status ?? null]
+          [projectId, workspaceId, input.name ?? null, input.description ?? null, input.status ?? null]
         );
-        const files = await snapshotFiles(client, ownerId, projectId);
-        await insertRevision(client, ownerId, updated.rows[0], updated.rows[0].revision, files);
+        const files = await snapshotFiles(client, workspaceId, projectId);
+        await insertRevision(client, workspaceId, updated.rows[0], updated.rows[0].revision, files);
         return projectRow(updated.rows[0]);
       });
     },
 
-    async saveFiles(ownerId, projectId, input) {
-      return transaction(ownerId, async (client) => {
-        const current = await lockProject(client, ownerId, projectId);
+    async saveFiles(workspaceId, projectId, input) {
+      return transaction(workspaceId, async (client) => {
+        const current = await lockProject(client, workspaceId, projectId);
         if (!current) return null;
         if (current.revision !== input.expectedRevision) {
           const error = new Error("Project revision conflict");
@@ -145,53 +145,53 @@ export function createNeonPersistenceProvider({ pool }) {
         }
         await client.query(
           "DELETE FROM qx_project_files WHERE project_id = $1 AND owner_id = $2",
-          [projectId, ownerId]
+          [projectId, workspaceId]
         );
         for (const file of input.files) {
           await client.query(
             "INSERT INTO qx_project_files (project_id, owner_id, path, content) VALUES ($1, $2, $3, $4)",
-            [projectId, ownerId, file.path, file.content]
+            [projectId, workspaceId, file.path, file.content]
           );
         }
         const updated = await client.query(
           "UPDATE qx_projects SET revision = revision + 1, updated_at = now() WHERE id = $1 AND owner_id = $2 RETURNING id, name, description, language, status, revision, created_at, updated_at",
-          [projectId, ownerId]
+          [projectId, workspaceId]
         );
-        const files = await snapshotFiles(client, ownerId, projectId);
-        await insertRevision(client, ownerId, updated.rows[0], updated.rows[0].revision, files);
+        const files = await snapshotFiles(client, workspaceId, projectId);
+        await insertRevision(client, workspaceId, updated.rows[0], updated.rows[0].revision, files);
         return { project: projectRow(updated.rows[0]), files };
       });
     },
 
-    async getFiles(ownerId, projectId) {
-      return transaction(ownerId, async (client) => {
+    async getFiles(workspaceId, projectId) {
+      return transaction(workspaceId, async (client) => {
         const project = await client.query(
           "SELECT id FROM qx_projects WHERE id = $1 AND owner_id = $2",
-          [projectId, ownerId]
+          [projectId, workspaceId]
         );
         if (!project.rows[0]) return null;
-        return snapshotFiles(client, ownerId, projectId);
+        return snapshotFiles(client, workspaceId, projectId);
       });
     },
 
-    async getRevisions(ownerId, projectId) {
-      return transaction(ownerId, async (client) => {
+    async getRevisions(workspaceId, projectId) {
+      return transaction(workspaceId, async (client) => {
         const project = await client.query(
           "SELECT id FROM qx_projects WHERE id = $1 AND owner_id = $2",
-          [projectId, ownerId]
+          [projectId, workspaceId]
         );
         if (!project.rows[0]) return null;
         const result = await client.query(
           "SELECT revision, created_at FROM qx_project_revisions WHERE project_id = $1 AND owner_id = $2 ORDER BY revision DESC",
-          [projectId, ownerId]
+          [projectId, workspaceId]
         );
         return result.rows.map((row) => ({ revision: row.revision, createdAt: row.created_at }));
       });
     },
 
-    async restoreRevision(ownerId, projectId, input) {
-      return transaction(ownerId, async (client) => {
-        const current = await lockProject(client, ownerId, projectId);
+    async restoreRevision(workspaceId, projectId, input) {
+      return transaction(workspaceId, async (client) => {
+        const current = await lockProject(client, workspaceId, projectId);
         if (!current) return null;
         if (current.revision !== input.expectedRevision) {
           const error = new Error("Project revision conflict");
@@ -200,7 +200,7 @@ export function createNeonPersistenceProvider({ pool }) {
         }
         const selected = await client.query(
           "SELECT snapshot FROM qx_project_revisions WHERE project_id = $1 AND owner_id = $2 AND revision = $3",
-          [projectId, ownerId, input.revision]
+          [projectId, workspaceId, input.revision]
         );
         if (!selected.rows[0]) {
           const error = new Error("Revision not found");
@@ -221,29 +221,29 @@ export function createNeonPersistenceProvider({ pool }) {
         }
         await client.query(
           "DELETE FROM qx_project_files WHERE project_id = $1 AND owner_id = $2",
-          [projectId, ownerId]
+          [projectId, workspaceId]
         );
         for (const file of files) {
           await client.query(
             "INSERT INTO qx_project_files (project_id, owner_id, path, content) VALUES ($1, $2, $3, $4)",
-            [projectId, ownerId, file.path, file.content]
+            [projectId, workspaceId, file.path, file.content]
           );
         }
         const updated = await client.query(
           "UPDATE qx_projects SET name = $3, description = $4, language = $5, status = $6, revision = revision + 1, updated_at = now() WHERE id = $1 AND owner_id = $2 RETURNING id, name, description, language, status, revision, created_at, updated_at",
-          [projectId, ownerId, metadata.name, metadata.description, metadata.language, metadata.status]
+          [projectId, workspaceId, metadata.name, metadata.description, metadata.language, metadata.status]
         );
-        const currentFiles = await snapshotFiles(client, ownerId, projectId);
-        await insertRevision(client, ownerId, updated.rows[0], updated.rows[0].revision, currentFiles);
+        const currentFiles = await snapshotFiles(client, workspaceId, projectId);
+        await insertRevision(client, workspaceId, updated.rows[0], updated.rows[0].revision, currentFiles);
         return projectRow(updated.rows[0]);
       });
     },
 
-    async exportProject(ownerId, projectId) {
-      return transaction(ownerId, async (client) => {
+    async exportProject(workspaceId, projectId) {
+      return transaction(workspaceId, async (client) => {
       const result = await client.query(
         "SELECT p.id, p.name, p.description, p.language, p.status, p.revision, p.created_at, p.updated_at, COALESCE((SELECT jsonb_agg(jsonb_build_object('path', f.path, 'content', f.content) ORDER BY f.path) FROM qx_project_files f WHERE f.project_id = p.id AND f.owner_id = p.owner_id), '[]'::jsonb) AS files, COALESCE((SELECT jsonb_agg(jsonb_build_object('revision', r.revision, 'createdAt', r.created_at) ORDER BY r.revision DESC) FROM qx_project_revisions r WHERE r.project_id = p.id AND r.owner_id = p.owner_id), '[]'::jsonb) AS revisions FROM qx_projects p WHERE p.id = $1 AND p.owner_id = $2",
-        [projectId, ownerId]
+        [projectId, workspaceId]
       );
       const row = result.rows[0];
       if (!row) return null;
@@ -257,9 +257,9 @@ export function createNeonPersistenceProvider({ pool }) {
       });
     },
 
-    async deleteProject(ownerId, projectId, input) {
-      return transaction(ownerId, async (client) => {
-        const current = await lockProject(client, ownerId, projectId);
+    async deleteProject(workspaceId, projectId, input) {
+      return transaction(workspaceId, async (client) => {
+        const current = await lockProject(client, workspaceId, projectId);
         if (!current) return false;
         if (current.revision !== input.expectedRevision) {
           const error = new Error("REVISION_CONFLICT");
@@ -268,7 +268,7 @@ export function createNeonPersistenceProvider({ pool }) {
         }
         await client.query(
           "DELETE FROM qx_projects WHERE id = $1 AND owner_id = $2",
-          [projectId, ownerId]
+          [projectId, workspaceId]
         );
         return true;
       });
