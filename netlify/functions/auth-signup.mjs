@@ -55,14 +55,11 @@ export default async function handler(request) {
 
   let upstream;
   try {
-    upstream = await fetch(config.url + "/auth/v1/signup", {
+    const redirectTo = new URL("/login.html", request.url).href;
+    upstream = await fetch(config.url + "/auth/v1/signup?redirect_to=" + encodeURIComponent(redirectTo), {
       method: "POST",
       headers: { apikey: config.key, "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({
-        email,
-        password,
-        options: { emailRedirectTo: new URL("/login.html", request.url).href }
-      }),
+      body: JSON.stringify({ email, password }),
       signal: AbortSignal.timeout(10000)
     });
   } catch {
