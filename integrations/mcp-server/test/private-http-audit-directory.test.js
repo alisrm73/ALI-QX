@@ -4,8 +4,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { verifyDurableAuditLog } from "./audit-store.js";
-import { startPrivateMcpHttpServer } from "./private-http.js";
+import { verifyDurableAuditLog } from "../src/audit-store.js";
+import { startPrivateMcpHttpServer } from "../src/private-http.js";
 
 test("private HTTP runtime stores and verifies audit events in the exact configured directory", async () => {
   const root = await mkdtemp(join(tmpdir(), "qx-private-http-audit-dir-"));
