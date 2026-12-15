@@ -116,6 +116,11 @@ test("Netlify invitation callback collects a password and accepts the invite tok
   assert.match(auth, /await acceptInvite\(pendingInviteToken, password\.input\.value\)/);
   assert.match(auth, /if \(password\.input\.value !== confirm\.input\.value\)/);
   assert.match(auth, /pendingInviteToken = null/);
+  assert.ok(
+    auth.indexOf('const form = el("form", "account-form")') < auth.indexOf('if (mode === "invite")'),
+    "invite form must be initialized before it is used"
+  );
+  assert.match(auth, /window\.location\.replace\("\/"\)/);
   assert.doesNotMatch(auth, /\["confirmation", "oauth", "invite"\]/);
 });
 
