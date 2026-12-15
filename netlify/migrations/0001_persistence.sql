@@ -75,6 +75,33 @@ $$;
 GRANT USAGE ON SCHEMA public TO qx_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON qx_projects, qx_project_files, qx_project_revisions TO qx_app;
 
+-- The runtime LOGIN role must inherit the policy role, but never elevated Neon privileges.
+DO $
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qx_runtime' AND rolcanlogin) THEN
+    RAISE EXCEPTION 'qx_runtime must exist as a LOGIN role before applying persistence migration';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM pg_roles
+    WHERE rolname = 'qx_runtime'
+      AND (rolsuper OR rolbypassrls)
+  ) THEN
+    RAISE EXCEPTION 'qx_runtime must be NOSUPERUSER and NOBYPASSRLS';
+  END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM pg_auth_members m
+    JOIN pg_roles granted_role ON granted_role.oid = m.roleid
+    JOIN pg_roles member_role ON member_role.oid = m.member
+    WHERE granted_role.rolname = 'neon_superuser'
+      AND member_role.rolname = 'qx_runtime'
+  ) THEN
+    RAISE EXCEPTION 'qx_runtime must not inherit neon_superuser membership';
+  END IF;
+  EXECUTE 'GRANT qx_app TO qx_runtime';
+END
+$;
+
 ALTER TABLE qx_projects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE qx_projects FORCE ROW LEVEL SECURITY;
 ALTER TABLE qx_project_files ENABLE ROW LEVEL SECURITY;
