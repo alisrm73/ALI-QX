@@ -37,6 +37,8 @@ test("app shell allows a confirmed and approved Supabase account", async () => {
   }), context());
   assert.equal(response.status, 200);
   assert.equal(await response.text(), "private app");
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
+  assert.equal(response.headers.get("vary"), "Cookie");
   assert.equal(call.url, "https://auth.example.supabase.co/auth/v1/user");
   assert.equal(call.options.headers.authorization, "Bearer valid-access-token");
   assert.equal(call.options.headers.apikey, "sb_publishable_test_key");
