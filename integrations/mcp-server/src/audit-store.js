@@ -16,7 +16,7 @@ import {
   unlink
 } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, parse, resolve, sep } from "node:path";
 
 const DIRECTORY_PARTS = [".local", "share", "ali-qx", "audit"];
 const KEY_FILE = "mcp-audit.key";
@@ -89,15 +89,16 @@ function normalizeAuditPayload(record) {
   });
 }
 
-async function ensureAuditDirectory(homeDirectory) {
-  const home = resolve(homeDirectory);
-  const homeInfo = await lstat(home);
-  if (homeInfo.isSymbolicLink() || !homeInfo.isDirectory()) {
-    fail("QX_AUDIT_HOME_UNSAFE", "Audit home must be a real directory");
+async function ensureExactAuditDirectory(directoryPath) {
+  const absolute = resolve(directoryPath);
+  const root = parse(absolute).root;
+  if (absolute === root) {
+    fail("QX_AUDIT_DIRECTORY_UNSAFE", "Filesystem root cannot be used as the audit directory");
   }
 
-  let current = home;
-  for (const segment of DIRECTORY_PARTS) {
+  const segments = absolute.slice(root.length).split(sep).filter(Boolean);
+  let current = root;
+  for (const segment of segments) {
     current = join(current, segment);
     try {
       await mkdir(current, { mode: 0o700 });
@@ -109,8 +110,43 @@ async function ensureAuditDirectory(homeDirectory) {
       fail("QX_AUDIT_DIRECTORY_UNSAFE", "Audit path contains a non-directory or symbolic link");
     }
   }
-  await chmod(current, 0o700);
-  return current;
+  await chmod(absolute, 0o700);
+  return absolute;
+}
+
+async function ensureAuditDirectory(homeDirectory) {
+  const home = resolve(homeDirectory);
+  const homeInfo = await lstat(home);
+  if (homeInfo.isSymbolicLink() || !homeInfo.isDirectory()) {
+    fail("QX_AUDIT_HOME_UNSAFE", "Audit home must be a real directory");
+  }
+  const exactDirectory = DIRECTORY_PARTS.reduce((current, segment) => join(current, segment), home);
+  return ensureExactAuditDirectory(exactDirectory);
+}
+
+async function findExistingAuditDirectory(directoryPath) {
+  const absolute = resolve(directoryPath);
+  const root = parse(absolute).root;
+  if (absolute === root) {
+    fail("QX_AUDIT_DIRECTORY_UNSAFE", "Filesystem root cannot be used as the audit directory");
+  }
+
+  const segments = absolute.slice(root.length).split(sep).filter(Boolean);
+  let current = root;
+  for (const segment of segments) {
+    current = join(current, segment);
+    let info;
+    try {
+      info = await lstat(current);
+    } catch (error) {
+      if (error?.code === "ENOENT") return null;
+      throw error;
+    }
+    if (info.isSymbolicLink() || !info.isDirectory()) {
+      fail("QX_AUDIT_DIRECTORY_UNSAFE", "Audit path contains a non-directory or symbolic link");
+    }
+  }
+  return absolute;
 }
 
 async function pathExists(path) {
@@ -371,12 +407,15 @@ async function acquireLock(directory) {
 
 export async function createDurableAuditSink({
   homeDirectory = homedir(),
+  directory: exactDirectory,
   maxLogBytes = MAX_LOG_BYTES
 } = {}) {
   if (!Number.isSafeInteger(maxLogBytes) || maxLogBytes < 1024 || maxLogBytes > MAX_LOG_BYTES) {
     throw new TypeError("maxLogBytes must be between 1024 bytes and 64 MiB");
   }
-  const directory = await ensureAuditDirectory(homeDirectory);
+  const directory = exactDirectory === undefined
+    ? await ensureAuditDirectory(homeDirectory)
+    : await ensureExactAuditDirectory(exactDirectory);
   const key = await loadOrCreateKey(directory);
   await readVerifiedState(directory, key, { recoverHead: true });
   const logPath = join(directory, LOG_FILE);
@@ -439,26 +478,24 @@ export async function createDurableAuditSink({
   return sink;
 }
 
-export async function verifyDurableAuditLog({ homeDirectory = homedir() } = {}) {
-  let directory = resolve(homeDirectory);
-  const homeInfo = await lstat(directory);
-  if (homeInfo.isSymbolicLink() || !homeInfo.isDirectory()) {
-    fail("QX_AUDIT_HOME_UNSAFE", "Audit home must be a real directory");
+export async function verifyDurableAuditLog({
+  homeDirectory = homedir(),
+  directory: exactDirectory
+} = {}) {
+  let directory;
+  if (exactDirectory === undefined) {
+    const home = resolve(homeDirectory);
+    const homeInfo = await lstat(home);
+    if (homeInfo.isSymbolicLink() || !homeInfo.isDirectory()) {
+      fail("QX_AUDIT_HOME_UNSAFE", "Audit home must be a real directory");
+    }
+    const expectedDirectory = DIRECTORY_PARTS.reduce((current, segment) => join(current, segment), home);
+    directory = await findExistingAuditDirectory(expectedDirectory);
+  } else {
+    directory = await findExistingAuditDirectory(exactDirectory);
   }
-  for (const segment of DIRECTORY_PARTS) {
-    directory = join(directory, segment);
-    let info;
-    try {
-      info = await lstat(directory);
-    } catch (error) {
-      if (error?.code === "ENOENT") {
-        return { valid: true, sequence: 0, bytes: 0, empty: true };
-      }
-      throw error;
-    }
-    if (info.isSymbolicLink() || !info.isDirectory()) {
-      fail("QX_AUDIT_DIRECTORY_UNSAFE", "Audit path contains a non-directory or symbolic link");
-    }
+  if (directory === null) {
+    return { valid: true, sequence: 0, bytes: 0, empty: true };
   }
   const keyPath = join(directory, KEY_FILE);
   if (!(await pathExists(keyPath))) {

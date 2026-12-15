@@ -298,3 +298,27 @@ test("audit verifier fails closed when checkpoint is deleted", async () => {
     await rm(home, { recursive: true, force: true });
   }
 });
+
+
+test("explicit audit directory is used exactly and verified without an extra home suffix", async () => {
+  const root = await makeHome("qx-audit-exact-root-");
+  const exactDirectory = join(root, "custom", "audit");
+  try {
+    const sink = await createDurableAuditSink({ directory: exactDirectory });
+    await sink(event(91));
+    await sink.close();
+
+    assert.equal(sink.directory, exactDirectory);
+    const verified = await verifyDurableAuditLog({ directory: exactDirectory });
+    assert.equal(verified.valid, true);
+    assert.equal(verified.empty, false);
+    assert.equal(verified.sequence, 1);
+
+    await assert.rejects(
+      () => lstat(join(exactDirectory, ".local")),
+      error => error.code === "ENOENT"
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

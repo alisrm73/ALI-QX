@@ -110,7 +110,7 @@ test("private tunnel loopback contract reaches the OIDC-protected MCP tool and r
     assert.equal(response.status, 200, responseText);
     assert.equal(JSON.parse(responseText).result.isError, false);
 
-    const verification = await verifyDurableAuditLog({ homeDirectory: audit.directory });
+    const verification = await verifyDurableAuditLog({ directory: audit.directory });
     assert.equal(verification.valid, true);
     const log = await readFile(audit.logPath, "utf8");
     assert.match(log, /identity.integration.test#integration-user/);
@@ -169,7 +169,7 @@ test("verified read-only identity is denied design execution before MCP dispatch
 
     assert.equal(response.status, 403);
     assert.deepEqual(await response.json(), { error: "forbidden" });
-    const verification = await verifyDurableAuditLog({ homeDirectory: audit.directory });
+    const verification = await verifyDurableAuditLog({ directory: audit.directory });
     assert.equal(verification.valid, true);
     const log = await readFile(audit.logPath, "utf8");
     assert.match(log, /"phase":"denied"/);

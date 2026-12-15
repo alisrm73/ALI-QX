@@ -158,7 +158,7 @@ test("trusted MCP composition completes an authenticated HTTP tools/call through
     assert.equal(invocations.count, 1);
     assert.equal(resolverCalls.count, 1);
 
-    const verification = await verifyDurableAuditLog({ homeDirectory: audit.directory });
+    const verification = await verifyDurableAuditLog({ directory: audit.directory });
     assert.equal(verification.valid, true);
     const log = await readFile(audit.logPath, "utf8");
     assert.match(log, /"phase":"start"/);
@@ -227,7 +227,7 @@ test("trusted MCP HTTP lifecycle preserves V2 broker denial without invoking the
     assert.equal(invocations.count, 0);
     assert.equal(resolverCalls.count, 1);
 
-    const verification = await verifyDurableAuditLog({ homeDirectory: audit.directory });
+    const verification = await verifyDurableAuditLog({ directory: audit.directory });
     assert.equal(verification.valid, true);
     const log = await readFile(audit.logPath, "utf8");
     assert.match(log, /"outcome":"tool_error"/);

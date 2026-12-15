@@ -134,7 +134,7 @@ test("private Streamable HTTP serves OAuth metadata, challenges unauthenticated 
   assert.equal(callResponse.status, 200, callText);
   const call = JSON.parse(callText);
   assert.equal(call.result.isError, false);
-  const verify = await verifyDurableAuditLog({ homeDirectory: audit.directory });
+  const verify = await verifyDurableAuditLog({ directory: audit.directory });
   assert.equal(verify.valid, true);
   const events = (await readFile(audit.logPath, "utf8"))
     .trim().split("\n").map(line => JSON.parse(line));
