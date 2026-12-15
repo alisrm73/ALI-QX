@@ -40,6 +40,16 @@ flutter create \
 cp -R "$TMP_DIR/android_shell/android" "$ROOT_DIR/android"
 ANDROID_CREATED=1
 
+SETTINGS_FILE="$ROOT_DIR/android/settings.gradle.kts"
+if [[ ! -f "$SETTINGS_FILE" ]]; then
+  SETTINGS_FILE="$ROOT_DIR/android/settings.gradle"
+fi
+if [[ ! -f "$SETTINGS_FILE" ]]; then
+  echo "ERROR: Generated Android settings.gradle file was not found." >&2
+  exit 1
+fi
+python3 "$ROOT_DIR/tool/configure_android_plugin_repositories.py" "$SETTINGS_FILE"
+
 KOTLIN_DIR="$ROOT_DIR/android/app/src/main/kotlin/com/qxstudio/qx_studio"
 mkdir -p "$KOTLIN_DIR"
 if [[ ! -f "$ROOT_DIR/tool/android/MainActivity.kt" ]]; then
