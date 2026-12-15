@@ -52,11 +52,12 @@ test("approved signup is forwarded with the configured public key and same-site 
   }));
   assert.equal(response.status, 200);
   assert.equal(upstreamCalls.length, 1);
-  assert.equal(upstreamCalls[0].url, "https://auth.example.supabase.co/auth/v1/signup");
+  assert.equal(upstreamCalls[0].url, "https://auth.example.supabase.co/auth/v1/signup?redirect_to=https%3A%2F%2Fali-qx.example%2Flogin.html");
   assert.equal(upstreamCalls[0].options.headers.apikey, "sb_publishable_test_key");
   const payload = JSON.parse(upstreamCalls[0].options.body);
   assert.equal(payload.email, "member@example.test");
-  assert.equal(payload.options.emailRedirectTo, "https://ali-qx.example/login.html");
+  assert.equal(payload.email, "member@example.test");
+  assert.equal(payload.password, "A secure password 123");
 });
 
 test.after(() => {
