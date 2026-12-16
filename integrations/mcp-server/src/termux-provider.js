@@ -287,7 +287,7 @@ export function createTermuxProjectProvider({ registryRoot, workspaceBridge = nu
     ]),
     async inspectAndroidToolchain({ requireNdk = false, signal } = {}) {
       throwIfAborted(signal);
-      const report = await inspectAndroidToolchainCore({ requireNdk });
+      const report = await inspectAndroidToolchainCore({ requireNdk, signal });
       throwIfAborted(signal);
       return report;
     },
