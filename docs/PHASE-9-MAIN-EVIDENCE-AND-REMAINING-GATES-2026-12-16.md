@@ -280,6 +280,6 @@ The review branch adds:
 - A Node SIGTERM handler that closes the MCP transport, allowing the existing AbortSignal path to cancel cooperative tool work; a bounded forced-exit fallback prevents a non-cooperative request from running indefinitely.
 - Android timeout and Activity-destruction hooks that request cancellation of the active request only. The UI wording says a cancellation request was sent, not that termination was confirmed.
 
-Focused host-side process-control tests: **6/6 passed** on the review implementation, covering exact-process termination, cancel-before-start, cancellation during runner startup, stale/reused PID rejection, symlinked state-path rejection, and malformed-token rejection.
+Focused host-side process-control tests: **7/7 passed** on the review implementation, covering exact-process termination, cancel-before-start, cancellation during runner startup, stale/reused PID rejection, symlinked state paths and state records, and malformed-token rejection.
 
 **Not yet proven:** the host-side tests do not substitute for running the scripts through the installed Termux `RunCommandService` on the target Android device. Kotlin/Flutter CI for this branch has not yet been run. W5 remains deferred until the approved APK is available. No APK was built, signed, or installed, and no global Termux service stop was used.
