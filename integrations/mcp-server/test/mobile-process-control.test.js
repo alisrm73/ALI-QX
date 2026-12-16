@@ -171,3 +171,28 @@ test("mobile process control rejects malformed request tokens", async () => {
     await rm(f.root, { recursive: true, force: true });
   }
 });
+
+test("mobile process cancellation rejects symlinked PID records and markers", async () => {
+  const f = await fixture();
+  const state = join(f.home, ".local", "share", "ali-qx", "mobile-processes");
+  const outside = join(f.root, "outside-record");
+  try {
+    await mkdir(state, { recursive: true, mode: 0o700 });
+    await writeFile(outside, "preserve");
+    await symlink(outside, join(state, token + ".cancel"));
+    const markerResult = runCancel(f);
+    assert.notEqual(markerResult.status, 0);
+    assert.match(markerResult.stderr, /unsafe cancellation marker/);
+    assert.equal(await readFile(outside, "utf8"), "preserve");
+
+    await rm(join(state, token + ".cancel"));
+    await symlink(outside, join(state, token + ".pid"));
+    const pidResult = runCancel(f);
+    assert.notEqual(pidResult.status, 0);
+    assert.match(pidResult.stderr, /unsafe process record/);
+    assert.equal(await readFile(outside, "utf8"), "preserve");
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
+});
+
