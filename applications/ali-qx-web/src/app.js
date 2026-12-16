@@ -2,6 +2,28 @@ import { createSandboxedPreviewDocument } from "./preview.js";
 import { persistenceClient } from "./persistence/client.js";
 
 const translations = {
+  "ملفات المحرك موجودة؛ ربط الواجهة قيد التنفيذ":"Engine modules exist; UI connection is in progress",
+  "متصل محلياً":"Connected locally","موجود في المحرك · غير موصول بالواجهة":"Present in engine · not connected to UI",
+  "غير موصول بالمضيف المحلي":"Not connected to the local host","مؤجل لمرحلة النشر العام":"Deferred to public-release phase",
+  "متاح في النسخة الشخصية":"Available in the personal edition","اللغة والمظهر":"Language and appearance",
+  "تبديل العربية والإنجليزية":"Arabic and English switching","المظهر الفاتح المعتمد":"Approved light appearance",
+  "مجلد البيانات المحلي":"Local data directory","مضبوط من إعداد تشغيل الخادم":"Configured by the local server launch environment",
+  "نواة اللغة":"Language core","المحلل والتحليل الدلالي":"Lexer, parser and semantic analysis",
+  "QIR وبيئة التنفيذ":"QIR and virtual machine","الرموز وUnicode":"Symbols and Unicode",
+  "مركز البناء":"Build Center","بناء Web":"Web build","توليد الأصول والمعاينة المعزولة":"Asset generation and isolated preview",
+  "منسق البناء":"Build orchestrator","تنسيق مراحل البناء ومخرجاتها":"Coordinates build stages and outputs",
+  "هدف Android":"Android target","بناء APK يحتاج مضيف Android محلياً":"APK builds require a local Android host",
+  "الاختبارات":"Tests","مشغل الاختبارات الذكي":"Smart test runner","التشخيص":"Diagnostics","الإصلاح المعتمد":"Approved repair",
+  "المشاريع والملفات":"Projects and files","التخزين المحلي":"Local persistence","تصدير المشروع":"Project export",
+  "قوالب المشروع":"Project templates","مولد مصادر المشروع":"Project source generator",
+  "تكاملات محلية":"Local integrations","خادم MCP":"MCP server","موفّرات الأدوات":"Tool providers",
+  "أمان التشغيل المحلي":"Local runtime security","ربط loopback فقط":"Loopback-only binding","فحص المصدر":"Origin checks","سياسة المتصفح":"Browser security policy",
+  "الحسابات وتسجيل الدخول غير مطلوبين في المرحلة الشخصية":"Accounts and login are not required in the personal phase",
+  "افتح المحرر":"Open editor","إدارة المشاريع":"Manage projects","القسم الهندسي":"Engineering area",
+  "كل بطاقة تعرض حالة حقيقية: متصل، موجود بالمحرك وغير موصول، أو مؤجل.":"Each card reports a real state: connected, present in the engine but not wired, or deferred.",
+  "الربط بالواجهة قيد التنفيذ":"UI integration in progress","موجود في المحرك":"Present in engine",
+  "غير موصول بعد":"Not connected yet","جاهز":"Ready","تأجيل متعمد":"Intentionally deferred",
+
   "＋ ملف جديد":"＋ New file","مسار الملف":"File path","إنشاء ملف":"Create file","اسم ملف غير صالح":"Invalid file name","الملف موجود مسبقاً":"File already exists","تمت إضافة الملف؛ احفظ المشروع لتثبيته":"File added; save the project to persist it","ملفات المشروع":"Project files","لا يمكن إنشاء ملف قبل فتح مشروع":"Open a project before creating a file",
   "تطبيق شخصي":"Personal app","على هذا الجهاز":"On this device","تشغيل محلي":"Local runtime","نسخة الهاتف الشخصية":"Personal phone edition",
   "نسخة شخصية قيد التجهيز":"Personal edition in preparation","تعمل هذه النسخة على جهازك دون حسابات أو نشر عام. تحفظ المشاريع في التخزين المحلي لهذا الجهاز؛ استخدم التصدير للاحتفاظ بنسخة احتياطية.":"This edition runs on your device without accounts or public deployment. Projects are stored locally on this device; use export to keep a backup.",
@@ -685,6 +707,111 @@ function renderWorkspace(projectId = null) {
   });
 }
 
+const moduleCatalog = {
+  core: {
+    eyebrow: "QX CORE / LANGUAGE ENGINE",
+    summary: "نواة اللغة",
+    cards: [
+      ["المحلل والتحليل الدلالي", "ملفات المحرك موجودة؛ ربط الواجهة قيد التنفيذ", "partial"],
+      ["QIR وبيئة التنفيذ", "ملفات المحرك موجودة؛ ربط الواجهة قيد التنفيذ", "partial"],
+      ["الرموز وUnicode", "ملفات المحرك موجودة؛ ربط الواجهة قيد التنفيذ", "partial"]
+    ]
+  },
+  build: {
+    eyebrow: "BUILD / TARGETS / ARTIFACTS",
+    summary: "مركز البناء",
+    cards: [
+      ["بناء Web", "متصل محلياً", "ready", "توليد الأصول والمعاينة المعزولة"],
+      ["منسق البناء", "موجود في المحرك · غير موصول بالواجهة", "partial", "تنسيق مراحل البناء ومخرجاتها"],
+      ["هدف Android", "غير موصول بالمضيف المحلي", "off", "بناء APK يحتاج مضيف Android محلياً"]
+    ],
+    action: "workspace"
+  },
+  tools: {
+    eyebrow: "QUALITY / DIAGNOSTICS / REPAIR",
+    summary: "الاختبارات",
+    cards: [
+      ["مشغل الاختبارات الذكي", "موجود في المحرك · غير موصول بالواجهة", "partial"],
+      ["التشخيص", "موجود في المحرك · غير موصول بالواجهة", "partial"],
+      ["الإصلاح المعتمد", "موجود في المحرك · غير موصول بالواجهة", "partial"]
+    ]
+  },
+  library: {
+    eyebrow: "PROJECTS / FILES / DELIVERY",
+    summary: "المشاريع والملفات",
+    cards: [
+      ["التخزين المحلي", "متصل محلياً", "ready"],
+      ["تصدير المشروع", "متصل محلياً", "ready"],
+      ["قوالب المشروع", "موجود في المحرك · غير موصول بالواجهة", "partial", "مولد مصادر المشروع"]
+    ],
+    action: "projects"
+  },
+  integrations: {
+    eyebrow: "MCP / LOCAL PROVIDERS",
+    summary: "تكاملات محلية",
+    cards: [
+      ["خادم MCP", "موجود في المحرك · غير موصول بالواجهة", "partial"],
+      ["موفّرات الأدوات", "غير موصول بالمضيف المحلي", "off"]
+    ]
+  },
+  security: {
+    eyebrow: "LOCAL SECURITY / BOUNDARIES",
+    summary: "أمان التشغيل المحلي",
+    cards: [
+      ["ربط loopback فقط", "متصل محلياً", "ready"],
+      ["فحص المصدر", "متصل محلياً", "ready"],
+      ["سياسة المتصفح", "متصل محلياً", "ready"],
+      ["الحسابات وتسجيل الدخول غير مطلوبين في المرحلة الشخصية", "مؤجل لمرحلة النشر العام", "deferred"]
+    ]
+  },
+  settings: {
+    eyebrow: "PREFERENCES / LOCAL CONFIGURATION",
+    summary: "اللغة والمظهر",
+    cards: [
+      ["تبديل العربية والإنجليزية", "متاح في النسخة الشخصية", "ready"],
+      ["المظهر الفاتح المعتمد", "متاح في النسخة الشخصية", "ready"],
+      ["مجلد البيانات المحلي", "مضبوط من إعداد تشغيل الخادم", "partial"]
+    ]
+  }
+};
+
+function renderModulePage(view) {
+  const definition = moduleCatalog[view];
+  if (!definition) return;
+  pageContent.replaceChildren();
+  const heading = makeNode("div", "workspace-heading");
+  heading.append(
+    makeNode("div", "eyebrow", definition.eyebrow),
+    makeNode("h1", "workspace-title", tr(pageNames[view])),
+    makeNode("p", "muted", tr("كل بطاقة تعرض حالة حقيقية: متصل، موجود بالمحرك وغير موصول، أو مؤجل."))
+  );
+  const summary = makeNode("div", "module-summary panel");
+  summary.append(
+    makeNode("span", "module-summary-mark", "QX"),
+    makeNode("div", "", tr(definition.summary))
+  );
+  const grid = makeNode("div", "capability-grid");
+  for (const [name, status, kind, detail] of definition.cards) {
+    const card = makeNode("article", "panel capability-card");
+    const top = makeNode("div", "capability-card-top");
+    const statusClass = kind === "ready" ? "state-ready" : kind === "off" ? "state-off" : kind === "deferred" ? "state-deferred" : "state-pending";
+    top.append(makeNode("span", "capability-mark", "QX"), makeNode("span", "state " + statusClass, tr(status)));
+    card.append(top, makeNode("h2", "", tr(name)));
+    if (detail) card.append(makeNode("p", "muted", tr(detail)));
+    card.append(makeNode("small", "capability-owner", tr(kind === "ready" ? "جاهز" : kind === "off" ? "غير موصول بعد" : kind === "deferred" ? "تأجيل متعمد" : "ملفات المحرك موجودة؛ ربط الواجهة قيد التنفيذ")));
+    grid.append(card);
+  }
+  pageContent.append(heading, summary, grid);
+  if (definition.action) {
+    const actions = makeNode("div", "module-actions");
+    const button = makeNode("button", "button button-primary", tr(definition.action === "workspace" ? "افتح المحرر" : "إدارة المشاريع"));
+    button.type = "button";
+    button.addEventListener("click", () => showView(definition.action));
+    actions.append(button);
+    pageContent.append(actions);
+  }
+}
+
 function showView(view, projectId = null) {
   const title = tr(pageNames[view] || pageNames.dashboard);
   breadcrumb.textContent = title;
@@ -710,21 +837,7 @@ function showView(view, projectId = null) {
     return;
   }
 
-  pageContent.replaceChildren();
-  const section = document.createElement("section");
-  section.className = "panel placeholder-page";
-
-  const heading = document.createElement("h1");
-  heading.textContent = title;
-  heading.className = "placeholder-title";
-  const message = document.createElement("p");
-  message.textContent = tr("هذه الوحدة ضمن خريطة المنتج المعتمدة، ولم يتم ربط وظائفها بعد. لن نعرض عناصر شكلية على أنها وظائف مكتملة.");
-  message.className = "placeholder-copy";
-  const state = document.createElement("span");
-  state.textContent = tr("قيد التنفيذ — غير متصلة");
-  state.className = "placeholder-state";
-  section.append(heading, message, state);
-  pageContent.append(section);
+  renderModulePage(view);
   window.location.hash = view;
 }
 
