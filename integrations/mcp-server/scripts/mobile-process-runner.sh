@@ -48,7 +48,7 @@ start_time="$(awk '{print $22}' "/proc/$$/stat")"
 [[ "$start_time" =~ ^[0-9]+$ ]] || { rmdir "$lock_dir"; fail "cannot read process start time"; }
 (
   set -o noclobber
-  printf '%s\n%s\n%s\n%s\n' "$" "$start_time" "$script" "$0" > "$pid_file"
+  printf '%s\n%s\n%s\n%s\n' "$$" "$start_time" "$script" "$0" > "$pid_file"
 )
 chmod 600 "$pid_file"
 rmdir "$lock_dir"
