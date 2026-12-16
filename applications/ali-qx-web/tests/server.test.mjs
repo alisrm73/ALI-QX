@@ -314,6 +314,7 @@ test("QX build endpoint compiles a valid source through the existing Web Backend
     assert.equal(typeof body.files["styles.css"], "string");
     assert.equal(typeof body.files["app.js"], "string");
     assert.equal(body.metadata.networkAccess, false);
+    assert.match(body.metadata.sourceDigest, /^sha256:[a-f0-9]{64}$/);
   });
 });
 
