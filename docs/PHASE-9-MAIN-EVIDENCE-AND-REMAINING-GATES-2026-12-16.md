@@ -187,8 +187,8 @@ PR #248 CI for source head `751cf839552e5080de7abda4924a8e01572d278b` completed 
 The PR checks did not build or sign an APK. No relay, tunnel ID, runtime key, real SSH session, identity provider, account, or paid service was provisioned. W1 live relay validation remains NOT RUN.
 
 Main-push validation triggered by merge commit `7fdf8f73ab2c53d8248bb7adf311de111d194ad1`:
-- Flutter checks: run `49744031792` (pending at the time this update was prepared).
-- Release Engineering helpers: run `49744031784` (pending at the time this update was prepared).
-- Web Persistence: run `49744031822` (pending at the time this update was prepared).
+- Flutter checks: run `49744031792` — success.
+- Release Engineering helpers: run `49744031784` — success, including strict Gradle lock verification and SPDX SBOM coverage.
+- Web Persistence: run `49744031822` — success.
 
-This record must be refreshed with their final conclusions before treating the post-merge main CI as fully verified.
+All three post-merge main-push workflows completed successfully. No APK was built or signed by these workflows.
