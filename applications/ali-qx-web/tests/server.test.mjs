@@ -143,6 +143,26 @@ test("local persistence rejects stale revisions, unsafe paths and cross-origin m
   });
 });
 
+test("capability registry reports connected and unavailable operations without claiming readiness", async () => {
+  await withServer(async (base) => {
+    const { response, body } = await jsonRequest(base, "/api/capabilities");
+    assert.equal(response.status, 200);
+    assert.equal(body.schemaVersion, "1.0.0");
+    const states = Object.fromEntries(body.capabilities.map((item) => [item.id, item.state]));
+    assert.equal(states["qx.analysis"], "available");
+    assert.equal(states["qx.diagnostics"], "available");
+    assert.equal(states["qx.web-build"], "available");
+    assert.equal(states["qx.build-orchestrator"], "engine_only");
+    assert.equal(states["qx.android-build"], "host_unavailable");
+    assert.equal(states["qx.smart-tests"], "engine_only");
+    assert.equal(states["qx.approved-repair"], "engine_only");
+    assert.equal(body.capabilities.find((item) => item.id === "qx.smart-tests").operation, null);
+    assert.equal(body.capabilities.find((item) => item.id === "qx.android-build").operation, null);
+    const method = await fetch(base + "/api/capabilities", { method: "POST" });
+    assert.equal(method.status, 405);
+  });
+});
+
 test("QX analysis endpoint connects parser, semantic analyzer and QIR validation", async () => {
   await withServer(async (base) => {
     const valid = await jsonRequest(base, "/api/qx/analyze", "POST", {

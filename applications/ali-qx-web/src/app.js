@@ -842,9 +842,9 @@ const moduleCatalog = {
     eyebrow: "BUILD / TARGETS / ARTIFACTS",
     summary: "مركز البناء",
     cards: [
-      ["بناء Web", "متصل محلياً", "ready", "توليد الأصول والمعاينة المعزولة"],
-      ["منسق البناء", "موجود في المحرك · غير موصول بالواجهة", "partial", "تنسيق مراحل البناء ومخرجاتها"],
-      ["هدف Android", "غير موصول بالمضيف المحلي", "off", "بناء APK يحتاج مضيف Android محلياً"]
+      ["بناء Web", "متصل محلياً", "ready", "توليد الأصول والمعاينة المعزولة", "qx.web-build"],
+      ["منسق البناء", "موجود في المحرك · غير موصول بالواجهة", "partial", "تنسيق مراحل البناء ومخرجاتها", "qx.build-orchestrator"],
+      ["هدف Android", "غير موصول بالمضيف المحلي", "off", "بناء APK يحتاج مضيف Android محلياً", "qx.android-build"]
     ],
     action: "workspace"
   },
@@ -852,10 +852,10 @@ const moduleCatalog = {
     eyebrow: "QUALITY / DIAGNOSTICS / REPAIR",
     summary: "الاختبارات",
     cards: [
-      ["تحليل المصدر", "متصل محلياً", "ready", "فحص الصياغة والتحليل الدلالي والتحقق من QIR"],
-      ["التشخيص", "متصل محلياً", "ready", "عرض أخطاء QX مع رمز الخطأ وموقعه"],
-      ["مشغل الاختبارات الذكي", "موجود في المحرك · غير موصول بالواجهة", "partial"],
-      ["الإصلاح المعتمد", "موجود في المحرك · غير موصول بالواجهة", "partial"]
+      ["تحليل المصدر", "متصل محلياً", "ready", "فحص الصياغة والتحليل الدلالي والتحقق من QIR", "qx.analysis"],
+      ["التشخيص", "متصل محلياً", "ready", "عرض أخطاء QX مع رمز الخطأ وموقعه", "qx.diagnostics"],
+      ["مشغل الاختبارات الذكي", "موجود في المحرك · غير موصول بالواجهة", "partial", "محرك الاختبارات موجود لكن لا يوجد مضيف اختبارات متصل بالواجهة", "qx.smart-tests"],
+      ["الإصلاح المعتمد", "موجود في المحرك · غير موصول بالواجهة", "partial", "مسار الإصلاح يحتاج موافقة المالك وربط دورة التنفيذ والتحقق", "qx.approved-repair"]
     ],
     action: "workspace",
     actionLabel: "فتح أدوات التشخيص"
@@ -915,8 +915,9 @@ function renderModulePage(view) {
     makeNode("div", "", tr(definition.summary))
   );
   const grid = makeNode("div", "capability-grid");
-  for (const [name, status, kind, detail] of definition.cards) {
+  for (const [name, status, kind, detail, capabilityId] of definition.cards) {
     const card = makeNode("article", "panel capability-card");
+    if (capabilityId) card.dataset.capabilityId = capabilityId;
     const top = makeNode("div", "capability-card-top");
     const statusClass = kind === "ready" ? "state-ready" : kind === "off" ? "state-off" : kind === "deferred" ? "state-deferred" : "state-pending";
     top.append(makeNode("span", "capability-mark", "QX"), makeNode("span", "state " + statusClass, tr(status)));
@@ -926,6 +927,45 @@ function renderModulePage(view) {
     grid.append(card);
   }
   pageContent.append(heading, summary, grid);
+  const liveCards = [...grid.querySelectorAll("[data-capability-id]")];
+  if (liveCards.length) {
+    fetch("/api/capabilities", { cache: "no-store" }).then((response) => {
+      if (!response.ok) throw new Error("CAPABILITY_REGISTRY_UNAVAILABLE");
+      return response.json();
+    }).then((registry) => {
+      const byId = new Map((registry.capabilities || []).map((item) => [item.id, item]));
+      const states = {
+        available: ["متصل محلياً", "ready", "جاهز"],
+        engine_only: ["موجود في المحرك · غير موصول بالواجهة", "pending", "ملفات المحرك موجودة؛ ربط الواجهة قيد التنفيذ"],
+        host_unavailable: ["غير موصول بالمضيف المحلي", "off", "غير موصول بعد"],
+        deferred: ["مؤجل لمرحلة النشر العام", "deferred", "تأجيل متعمد"]
+      };
+      for (const card of liveCards) {
+        if (!card.isConnected) continue;
+        const capability = byId.get(card.dataset.capabilityId);
+        const state = capability && states[capability.state];
+        if (!state) continue;
+        const badge = card.querySelector(".state");
+        const owner = card.querySelector(".capability-owner");
+        if (badge) {
+          badge.textContent = tr(state[0]);
+          badge.className = "state " + (state[1] === "ready" ? "state-ready" :
+            state[1] === "off" ? "state-off" : state[1] === "deferred" ? "state-deferred" : "state-pending");
+        }
+        if (owner) owner.textContent = tr(state[2]);
+      }
+    }).catch(() => {
+      for (const card of liveCards) {
+        const badge = card.querySelector(".state");
+        const owner = card.querySelector(".capability-owner");
+        if (badge) {
+          badge.textContent = tr("غير متاح");
+          badge.className = "state state-off";
+        }
+        if (owner) owner.textContent = tr("تعذر قراءة سجل القدرات المحلي");
+      }
+    });
+  }
   if (definition.action) {
     const actions = makeNode("div", "module-actions");
     const button = makeNode("button", "button button-primary", tr(definition.actionLabel || (definition.action === "workspace" ? "افتح المحرر" : "إدارة المشاريع")));

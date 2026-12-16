@@ -381,3 +381,16 @@ Do not assume one command covers every package. Select tests from the changed de
 **Owner decision recorded:** personal phone application first; no login, accounts, or public distribution in the current phase. Public identity/cloud ownership is deferred until explicit approval.
 
 **Next step:** implement and test the missing loopback-only local project persistence API, then connect the existing project UI to it. Only after local project operations are proven should the workbench proceed to capability registry and the remaining engine adapters.
+
+
+## 13. Work log — 2026-12-16
+
+### Capability registry slice — implementation committed, CI verification pending
+
+- Added a read-only local `GET /api/capabilities` endpoint with versioned capability records.
+- Connected the Build and Tests cards to live registry states instead of relying only on static labels.
+- Classified QX analysis, diagnostics, and Web build as available because their same-origin API routes exist.
+- Kept build orchestration, smart tests, and approved repair as engine-only until their application adapters are connected; kept Android build unavailable until a local Android host is connected.
+- Added server contract coverage for every registry state and rejection of unsupported methods.
+- No login, public listener, hosted service, paid dependency, APK build, or device installation was introduced.
+- **Verification:** implementation and tests are on `main`; the new commit's GitHub Actions result is pending. Do not mark this slice automated-test verified until that run passes.

@@ -153,7 +153,28 @@ async function serveStatic(request, response, pathname) {
   }
 }
 
+const CAPABILITIES = Object.freeze([
+  Object.freeze({ id: "qx.analysis", state: "available", operation: "POST /api/qx/analyze" }),
+  Object.freeze({ id: "qx.diagnostics", state: "available", operation: "POST /api/qx/analyze" }),
+  Object.freeze({ id: "qx.web-build", state: "available", operation: "POST /api/qx/build" }),
+  Object.freeze({ id: "qx.build-orchestrator", state: "engine_only", operation: null }),
+  Object.freeze({ id: "qx.android-build", state: "host_unavailable", operation: null }),
+  Object.freeze({ id: "qx.smart-tests", state: "engine_only", operation: null }),
+  Object.freeze({ id: "qx.approved-repair", state: "engine_only", operation: null })
+]);
+
 async function handleApi(request, response, pathname, persistenceHandler) {
+  if (pathname === "/api/capabilities") {
+    if (request.method !== "GET") {
+      sendJson(response, 405, { error: "METHOD_NOT_ALLOWED" });
+      return;
+    }
+    sendJson(response, 200, {
+      schemaVersion: "1.0.0",
+      capabilities: CAPABILITIES
+    });
+    return;
+  }
   if (pathname === "/api/health") {
     if (request.method !== "GET") {
       sendJson(response, 405, { error: "METHOD_NOT_ALLOWED" });
