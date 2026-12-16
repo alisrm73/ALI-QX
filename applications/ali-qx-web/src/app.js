@@ -2,6 +2,7 @@ import { createSandboxedPreviewDocument } from "./preview.js";
 import { persistenceClient } from "./persistence/client.js";
 
 const translations = {
+  "＋ ملف جديد":"＋ New file","مسار الملف":"File path","إنشاء ملف":"Create file","اسم ملف غير صالح":"Invalid file name","الملف موجود مسبقاً":"File already exists","تمت إضافة الملف؛ احفظ المشروع لتثبيته":"File added; save the project to persist it","ملفات المشروع":"Project files","لا يمكن إنشاء ملف قبل فتح مشروع":"Open a project before creating a file",
   "تطبيق شخصي":"Personal app","على هذا الجهاز":"On this device","تشغيل محلي":"Local runtime","نسخة الهاتف الشخصية":"Personal phone edition",
   "نسخة شخصية قيد التجهيز":"Personal edition in preparation","تعمل هذه النسخة على جهازك دون حسابات أو نشر عام. تحفظ المشاريع في التخزين المحلي لهذا الجهاز؛ استخدم التصدير للاحتفاظ بنسخة احتياطية.":"This edition runs on your device without accounts or public deployment. Projects are stored locally on this device; use export to keep a backup.",
   "مشاريع محفوظة على الجهاز":"Projects saved on this device","تخزين محلي على الجهاز":"Local storage on this device","جارٍ الفحص":"Checking","التحقق من خادم QX المحلي":"Checking the local QX server","التحقق من الاتصال":"Checking connection","متاح":"Available","غير متاح":"Unavailable","التخزين المحلي نشط":"Local storage active","التخزين غير متاح":"Local storage unavailable","مضيف بناء Android":"Android build host","لم يتم ربط مضيف الهاتف بعد":"The phone build host is not connected yet","غير موصول":"Not connected","لا توجد جلسة محلية نشطة":"No active local session","مشاريع هذا الجهاز":"Projects on this device","المشاريع المحفوظة على هذا الجهاز":"Projects saved on this device","افتح المشروع":"Open project","لا توجد مشاريع محلية بعد":"No local projects yet","تعذر قراءة المشاريع المحلية":"Could not read local projects",
@@ -312,15 +313,31 @@ function renderWorkspace(projectId = null) {
   const workspace = makeNode("div", "workspace-layout");
   const filesPanel = makeNode("section", "panel workspace-files-panel");
   const filesHeading = makeNode("div", "workspace-panel-heading");
-  filesHeading.append(makeNode("b", "", tr("مستكشف الملفات")), makeNode("span", "workspace-panel-count", "QX"));
+  const filesHeadingTitle = makeNode("b", "", tr("مستكشف الملفات"));
+  const fileCount = makeNode("span", "workspace-panel-count", "QX");
+  const fileCreateButton = makeNode("button", "text-button workspace-add-file", tr("＋ ملف جديد"));
+  fileCreateButton.type = "button";
+  fileCreateButton.disabled = !projectId;
+  filesHeading.append(filesHeadingTitle, fileCount, fileCreateButton);
+  const fileCreateForm = makeNode("form", "workspace-new-file-form");
+  fileCreateForm.hidden = true;
+  const fileCreateInput = makeNode("input", "persistence-input");
+  fileCreateInput.type = "text";
+  fileCreateInput.maxLength = 1024;
+  fileCreateInput.placeholder = tr("مسار الملف");
+  fileCreateInput.setAttribute("aria-label", tr("مسار الملف"));
+  const fileCreateSubmit = makeNode("button", "button button-primary", tr("إنشاء ملف"));
+  fileCreateSubmit.type = "submit";
+  fileCreateForm.append(fileCreateInput, fileCreateSubmit);
   const fileTree = makeNode("div", "workspace-file-tree");
   const fileTreeHint = makeNode("p", "workspace-file-hint", projectId ? tr("تحميل الملفات…") : tr("احفظ مشروعاً لعرض ملفاته وإدارتها."));
-  filesPanel.append(filesHeading, fileTree, fileTreeHint);
+  filesPanel.append(filesHeading, fileCreateForm, fileTree, fileTreeHint);
   const editorPanel = makeNode("section", "panel workspace-editor-panel");
   const editorTop = makeNode("div", "editor-toolbar");
   const fileLabel = makeNode("span", "editor-file-label", "main.qx");
   const languageLabel = makeNode("span", "editor-language-label", tr("QX V1"));
   editorTop.append(fileLabel, languageLabel);
+  const editorTabs = makeNode("div", "editor-tabs");
 
   const editor = makeNode("textarea", "qx-source-editor");
   editor.id = "qxSource";
@@ -346,7 +363,7 @@ function renderWorkspace(projectId = null) {
   restoreButton.disabled = true;
   const hint = makeNode("span", "editor-hint", tr("الحد الأقصى للمصدر 100,000 محرف"));
   actions.append(saveButton, revisionsSelect, restoreButton, hint, buildButton);
-  editorPanel.append(editorTop, editor, actions);
+  editorPanel.append(editorTop, editorTabs, editor, actions);
 
   const resultPanel = makeNode("section", "panel build-result-panel");
   const resultHeading = makeNode("div", "panel-heading");
@@ -401,18 +418,68 @@ function renderWorkspace(projectId = null) {
       const icon = makeNode("span", "workspace-file-icon", path.endsWith(".qx") ? "QX" : path.includes(".") ? "F" : "▰");
       const label = makeNode("span", "workspace-file-name", path);
       button.append(icon, label);
-      button.addEventListener("click", () => {
-        const selected = activeProjectFiles.find((file) => file.path === path);
-        if (!selected) return;
-        activeFilePath = selected.path;
-        editor.value = selected.content || "";
-        fileLabel.textContent = selected.path;
-        renderFileTree();
-      });
+      button.addEventListener("click", () => selectFile(path));
       fileTree.append(button);
     }
   }
+
+  function renderTabs() {
+    editorTabs.replaceChildren();
+    for (const file of activeProjectFiles) {
+      const tab = makeNode("button", "editor-tab" + (file.path === activeFilePath ? " active" : ""), file.path);
+      tab.type = "button";
+      tab.dir = "ltr";
+      tab.addEventListener("click", () => selectFile(file.path));
+      editorTabs.append(tab);
+    }
+  }
+
+  function selectFile(path) {
+    const selected = activeProjectFiles.find((file) => file.path === path);
+    if (!selected) return;
+    activeFilePath = selected.path;
+    editor.value = selected.content || "";
+    fileLabel.textContent = selected.path;
+    renderFileTree();
+    renderTabs();
+  }
+
+  fileCreateButton.addEventListener("click", () => {
+    if (!projectId) {
+      notify(tr("لا يمكن إنشاء ملف قبل فتح مشروع"));
+      return;
+    }
+    fileCreateForm.hidden = !fileCreateForm.hidden;
+    if (!fileCreateForm.hidden) fileCreateInput.focus();
+  });
+
+  fileCreateForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const path = fileCreateInput.value.trim();
+    const segments = path.split("/");
+    const valid = path.length > 0 && path.length <= 1024 &&
+      /^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/.test(path) &&
+      segments.every((segment) => segment !== "." && segment !== "..");
+    if (!valid) {
+      notify(tr("اسم ملف غير صالح"));
+      fileCreateInput.focus();
+      return;
+    }
+    if (activeProjectFiles.some((file) => file.path === path)) {
+      notify(tr("الملف موجود مسبقاً"));
+      fileCreateInput.focus();
+      return;
+    }
+    activeProjectFiles.push({ path, content: "" });
+    selectFile(path);
+    fileCreateInput.value = "";
+    fileCreateForm.hidden = true;
+    saveButton.disabled = !activeProject;
+    notify(tr("تمت إضافة الملف؛ احفظ المشروع لتثبيته"));
+  });
+
   renderFileTree();
+  renderTabs();
 
   async function refreshRevisionOptions() {
     if (!activeProject) return;
@@ -449,6 +516,7 @@ function renderWorkspace(projectId = null) {
       fileLabel.textContent = activeFilePath;
       fileTreeHint.textContent = activeProjectFiles.length + " " + (currentLanguage() === "en" ? "files" : "ملفات");
       renderFileTree();
+      renderTabs();
       workspaceTitle.textContent = activeProject.name;
       hint.textContent = tr("الإصدار الحالي") + ": " + activeProject.revision;
       saveButton.disabled = false;
@@ -486,6 +554,7 @@ function renderWorkspace(projectId = null) {
       activeProject = result.project;
       activeProjectFiles = result.files;
       renderFileTree();
+      renderTabs();
       hint.textContent = tr("الإصدار الحالي") + ": " + activeProject.revision;
       await refreshRevisionOptions();
       notify(tr("تم حفظ المشروع"));
@@ -517,6 +586,7 @@ function renderWorkspace(projectId = null) {
       fileLabel.textContent = activeFilePath;
       editor.value = mainFile?.content || "";
       renderFileTree();
+      renderTabs();
       hint.textContent = tr("الإصدار الحالي") + ": " + activeProject.revision;
       await refreshRevisionOptions();
       notify(tr("تمت استعادة الإصدار"));
