@@ -1,3 +1,5 @@
+> **قرار مالك لاحق — 2026-12-16:** أُلغي اعتبار QX Studio Flutter Host هدف تكامل Android نشطاً داخل ALI-QX، وأُزيل مجلده وسير عمله. هذا القرار يستبدل أي فقرة أدناه تتحدث عن بقاء Flutter host أو تحويله إلى Web. نطاق الوثيقة الحالي هو Web وAndroid Backend للمشاريع المولّدة، لا تطبيق Flutter.
+
 # Deploy Platform Independence Decision
 
 Date: 2026-12-13
@@ -6,7 +8,7 @@ Status: Accepted implementation constraint
 
 ## Owner requirement
 
-ALI-QX and QX Studio must remain usable without requiring the user to install, subscribe to, authenticate with, or keep running any separate companion application or proprietary connector. An unavailable external integration must not prevent the core product, project workspace, or other independent features from starting or operating.
+ALI-QX must remain usable without requiring the user to install, subscribe to, authenticate with, or keep running any separate companion application or proprietary connector. An unavailable external integration must not prevent the core product, project workspace, or other independent features from starting or operating.
 
 ## Binding decisions
 
@@ -28,7 +30,7 @@ The generated Web target must use the existing platform-independent QX source an
 ## Required implementation boundaries
 
 - A platform capability interface separates the ALI-QX core and generated target backends from optional host integrations.
-- The separate QX Studio Flutter host remains an Android integration target in this Deploy scope; its existing embedded QX runtime remains independent of Termux.
+- The former QX Studio Flutter host was retired and removed on 2026-12-16; it is not an active Deploy target.
 - Web generation uses the existing browser backend and produces static browser assets. It must not require Termux, an MCP companion, a proprietary provider, or a paid remote runtime.
 - Android generation uses the existing Android backend and trusted build host. A Termux provider may be used as an optional host implementation, but its absence must not disable core language execution or unrelated product features.
 - Unsupported host integrations are reported as unavailable only for the feature that needs them; they must not block app startup or unrelated project work.

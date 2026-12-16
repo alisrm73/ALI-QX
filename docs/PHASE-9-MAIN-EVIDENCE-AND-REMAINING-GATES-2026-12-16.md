@@ -1,3 +1,5 @@
+> **تحديث 2026-12-16 بعد قرار التقاعد:** إشارات Flutter ونتائج CI أدناه تاريخية على SHAهاتها. تطبيق Flutter وسير عمله أُزيلا من main؛ لا تُعد تلك النتائج بوابة قبول حالية ولا تعِد تشغيلها. فحوص QX Core وMCP وAndroid Backend تبقى مستقلة.
+
 # ALI-QX — MCP 9 Main Evidence and Remaining Gates
 
 **Record date:** 2026-12-16  

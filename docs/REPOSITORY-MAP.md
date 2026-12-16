@@ -9,7 +9,7 @@
 | README.md | واجهة الدخول والرؤية والروابط السريعة | ابدأ منه ثم انتقل إلى هذا الدليل |
 | QX/ | مواصفات اللغة والعقود والخطة والأدلة | QX/spec/ALI-QX-MASTER-INTEGRATED-PLAN.md |
 | engine/ | تنفيذ محرك QX | engine/qx-core/README.md |
-| applications/ | تطبيق QX Studio | applications/qx-studio/README.md |
+| applications/ | لا يحتوي حالياً تطبيق Flutter قديم؛ واجهة المنتج الحالية موثقة في مرجعية الويب | docs/ALI-QX-WEB-ENGINEERING-BLUEPRINT.md |
 | integrations/ | خدمات MCP والربط | integrations/mcp-server/README.md |
 | docs/ | التدقيق والحالة والقرارات وإجراءات التشغيل | فهرس الوثائق في docs/README.md |
 | .github/workflows/ | اختبارات CI والبناء والتحقق والإصدار | راجع أسماء workflow وملفاتها قبل تغييرها |
@@ -31,16 +31,11 @@
 - examples/: أمثلة قابلة للفحص.
 - package.json: أوامر واعتماديات حزمة المحرك.
 
-## التطبيق — applications/qx-studio/
+## واجهة المنتج الحالية
 
-- lib/: شاشات Flutter والنماذج والخدمات.
-- test/: اختبارات التطبيق والخدمات.
-- tool/: أدوات إعداد/تحقق Android وRelease.
-- docs/: نظام التصميم وملاحظات التطبيق.
-- pubspec.yaml وpubspec.lock: تعريف واعتماديات Flutter.
-
-QX Studio تطبيق منفصل عن التطبيقات التي يمكن أن يولدها ALI-QX عبر Android Backend؛ لا تخلط بين المسارين.
-
+- مرجع تطبيق ALI-QX Web ومعماريته وخطة تنفيذه: `docs/ALI-QX-WEB-ENGINEERING-BLUEPRINT.md`.
+- أُزيل تطبيق Flutter القديم `applications/qx-studio/` بالكامل بقرار المالك بتاريخ 2026-12-16.
+- لا تخلط بين واجهة المنتج على الويب وبين المشاريع التي يولدها Android Backend.
 ## التكامل — integrations/mcp-server/
 
 - src/: MCP server والنقل وموفرو Termux وWorkspace وTrusted Runtime وBroker/Audit/Identity.
@@ -70,14 +65,7 @@ npm test --prefix engine/qx-core
 npm test --prefix integrations/mcp-server
 ```
 
-ولـQX Studio، من مجلد applications/qx-studio وفي بيئة Flutter متاحة:
-
-```sh
-flutter analyze
-flutter test
-```
-
-هذه أوامر تشغيل؛ لا تعني أن الاختبارات أُعيد تشغيلها عند كتابة هذا الدليل. نتائج CI الحالية مرتبطة بروابط التشغيل في [الحالة الرسمية](PROJECT-STATUS.md).
+لا توجد أوامر Flutter حالية في هذا المستودع؛ فحزمة QX Studio Flutter القديمة أُزيلت. أوامر التحقق النشطة هي أوامر QX Core وMCP أعلاه. نتائج CI التاريخية محفوظة في سجلاتها ولا تمثل فحوصاً أُعيد تشغيلها بهذا التغيير.
 
 ## قاعدة تنظيم الملفات
 

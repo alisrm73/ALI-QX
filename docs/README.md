@@ -47,7 +47,7 @@
 ## مراجع المجالات
 
 - [QX Core](../engine/qx-core/README.md)
-- [QX Studio](../applications/qx-studio/README.md)
+- [مرجعية ALI-QX Web](ALI-QX-WEB-ENGINEERING-BLUEPRINT.md) — التطبيق الحالي المعتمد.
 - [MCP Server](../integrations/mcp-server/README.md)
 - [مرجع الرياضيات المستقل](../Mathematics/README.md)
 - [دليل حماية بيئة Android](guides/ANDROID-TERMUX-ENVIRONMENT-LOCK.md)
@@ -55,7 +55,10 @@
 ## قواعد القراءة
 
 - main هو خط الأساس المعتمد؛ أي فرع أو PR مفتوح خارج main حتى يدمج بموافقة المالك.
-- لا تخلط QX Studio مع التطبيقات التي يولدها Android Backend.
+- تطبيق Flutter القديم متقاعد ومحذوف؛ لا تخلط واجهة ALI-QX Web مع التطبيقات التي يولدها Android Backend.
 - لا تخلط الرموز المعتمدة تصميمياً مع الرموز المنفذة تشغيلياً.
 - لا تخلط اختبارات CI مع اختبار جهاز فعلي أو قبول إصدار نهائي.
 - لا تحذف الوثائق القديمة لمجرد أن تاريخها أقدم؛ تحقق أولاً هل تحمل أدلة فريدة أو SHA مختلفاً.
+
+
+- [سجل تقاعد تطبيق Flutter القديم](FLUTTER-QX-STUDIO-RETIREMENT-2026-12-16.md) — قرار المالك، الملفات المحذوفة، وما بقي محفوظاً.

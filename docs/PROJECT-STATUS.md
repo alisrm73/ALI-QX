@@ -1,3 +1,12 @@
+## تحديث نافذ — 2026-12-16: تقاعد تطبيق Flutter القديم
+
+- أُزيل `applications/qx-studio/` بالكامل، بما فيه كود التطبيق واختباراته وأصوله وأدواته.
+- أُزيلت سير عمل Flutter/Android Release المخصصة له، ومدخل Runtime المحمول ومولّد أصوله الخاصان به.
+- مرجع الواجهة الحالية: [ALI-QX Web Engineering Blueprint](ALI-QX-WEB-ENGINEERING-BLUEPRINT.md). هذا لا يثبت اكتمال الويب أو بناء/تثبيت APK جديد.
+- محرك QX وQIR وWeb Backend وAndroid Backend وAndroid Build Host وMCP server محفوظة. سجلات Flutter وAPK التاريخية محفوظة كأدلة تاريخية فقط.
+- تفاصيل التغيير والتحقق: [سجل التقاعد](FLUTTER-QX-STUDIO-RETIREMENT-2026-12-16.md).
+
+---
 # تحديث حالة Version بعد الدمج — 2026-12-13\n\n- Version implementation PR #219 merged on main at `1eb94ee53d63524c2849e7f6bd94f68679d224cc`.\n- PR checks passed on head `47ea1e5411107b2046b070a80674202395848691`.\n- Post-merge CI runs: Core `49108834328`, Android Backend Compile `49108834298`, Android APK Build Host `49108834276`, Flutter `49108834237`, Release Engineering `49108834290`.\n- Version post-merge acceptance checks all completed successfully: Core `49108834328`, Android Backend Compile `49108834298`, Android APK Build Host `49108834276`, Flutter `49108834237`, Release Engineering `49108834290` (both helper tests and Gradle lock smoke success).\n- Version closeout evidence is merged on main in `docs/PHASE-VERSION-CLOSEOUT-2026-12-13.md` via PR #220; documentation merge SHA `e952b3d3e22f0a233af9a5bdadb2f1e78b690a56`. Post-merge Flutter `49109862990` and Release Engineering `49109862931` both completed/success. Version is CLOSED within documented scope; next lifecycle phase is Deploy, which remains separate and unauthorized until its own review/approval.\n- Scope: version manifest pins project/package/APK hash, size, signature/zipalign evidence and toolchain metadata. No external publishing, release signing, AAB, or device install/run claimed.\n\n---\n\n# تحديث Version — 2026-12-13 (فرع عمل، لا يُعد حالة main بعد)\n\n- Package CLOSED على main عند SHA `d328f4960eccf8ef5d8f2607265379512bad4b59`.\n- Version implementation PR #219 مدمج على main عند `1eb94ee53d63524c2849e7f6bd94f68679d224cc`، وفحوص PR وما بعد الدمج ناجحة بالكامل.\n- توثيق الإغلاق PR #220 مدمج على main عند `e952b3d3e22f0a233af9a5bdadb2f1e78b690a56`، وفحوص ما بعد الدمج ناجحة. Version مغلقة ضمن نطاقها؛ المرحلة التالية Deploy مستقلة ولا تُنفّذ قبل مراجعة نطاقها وتفويضها.\n- لا يشمل Version نشر خارجي أو Release signing أو AAB أو device testing.\n\n---\n\n# ALI-QX — الحالة الرسمية ونقطة التوقف
 
 ## تحديث الحالة المعتمد — 2026-12-13
@@ -33,7 +42,7 @@
 - نواة QX: Lexer وParser وAST والتحليل الدلالي وQIR وVM.
 - Web Backend وAndroid Backend وAndroid Build Host ضمن حدود العقود والاختبارات الموجودة.
 - إدارة المشاريع وخطة البناء وتوليد المصدر وWorkspace والاختبارات الذكية والتشخيص والإصلاح والتصدير.
-- تطبيق QX Studio Flutter، وخدمات التخزين والمحرر والمعاينة والبحث والإعدادات وTermux/MCP.
+- تطبيق Flutter القديم: متقاعد ومحذوف بتاريخ 2026-12-16؛ تبقى سجلاته التاريخية فقط.
 - MCP STDIO وStreamable HTTP، وTrusted MCP composition، وV2 Integration Broker، وPolicy Evaluator، وOIDC verifier، وسجل التدقيق المحلي.
 - ملفات اختبارات المصدر، وأدوات التحقق من إعداد Android والاعتماديات وSBOM.
 
@@ -83,7 +92,7 @@
 1. **توحيد مرجع العقود:** مصالحة سجل الرموز الـ72 مع المصدر والأدلة، وتثبيت ما هو implemented أو metadata-only أو غير مصمم.
 2. **توافق Runtime:** توسيع مصفوفة Node/QuickJS والاختبارات المستهدفة لـWeb/Android، مع توثيق الاختلافات المشروعة بدلاً من ادعاء تطابق شامل.
 3. **مسارات الصلاحيات:** جرد العمليات الحساسة والتحقق أن كل مسار مطلوب يمر عبر المضيف الموثوق والوسيط، مع رفض افتراضي واختبارات منع.
-4. **قبول Android ميدانياً:** اختبار QX Studio وTermux وقراءة Workspace والإصلاح الموافق عليه وسجل التدقيق والإلغاء على جهاز مدعوم وببيانات تجريبية قابلة للتخلص منها.
+4. **اختبار ميداني:** لم يعد اختبار تطبيق Flutter القديم بوابة نشطة بعد تقاعده. تبقى اختبارات Android Backend وMCP الميدانية المستقلة غير مثبتة ما لم يسجل لها دليل منفصل.
 5. **قبول MCP Client:** اختبار عميل MCP حقيقي مدعوم عبر مسار مجاني وموافق عليه من المالك. اختبار loopback المحلي ليس اتصالاً عن بعد، ولا يثبت اتصال ChatGPT.
 6. **تشخيص APK parsing:** سجل addendum السابق يذكر بلاغاً عن ملف APK فشل في التحليل، ولم يحسم هوية الملف أو بيانات الحزمة أو التوقيع أو توافق SDK. لا تعتبر نجاح CI حلاً لهذا البلاغ تلقائياً.
 7. **بوابة الإصدار:** إثبات الهوية والبصمة وإعادة الإنتاج والتوقيع وSBOM/provenance والتثبيت والتحديث والقراءة الراجعة. قرار عدم إنشاء هوية توقيع شخصية ما زال قائماً؛ لا تُنشأ مفاتيح أو أسرار ولا يُنشر شيء دون موافقة صريحة.

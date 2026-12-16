@@ -1,3 +1,7 @@
+> **متقاعد بقرار المالك بتاريخ 2026-12-16 — مرجع تاريخي فقط.** أُزيل تطبيق QX Studio Flutter الذي كانت هذه الوثيقة تصفه، وأُزيلت سير عمله ومدخل Runtime المحمول. لا تنفّذ أوامر Flutter أو خطوات البناء الواردة أدناه، ولا تعتبر هذا المستند مواصفة نشطة. حُفظ النص لأغراض تتبع القرارات والأدلة التاريخية. المرجع الحالي للواجهة هو `docs/ALI-QX-WEB-ENGINEERING-BLUEPRINT.md`؛ محرك QX وAndroid Backend وMCP مستقلة ومحفوظة.
+
+---
+
 # ALI-QX — Private MCP Tunnel and Release Completion Plan
 
 **Record date:** 2026-12-10  
