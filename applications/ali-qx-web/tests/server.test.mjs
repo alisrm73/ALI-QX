@@ -1,29 +1,45 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createAppServer } from "../server.mjs";
 
 async function withServer(run) {
-  const server = createAppServer();
+  const dataDirectory = await mkdtemp(join(tmpdir(), "ali-qx-local-"));
+  const server = createAppServer({ dataDirectory });
   await new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(0, "127.0.0.1", resolve);
   });
   const address = server.address();
   try {
-    await run(`http://127.0.0.1:${address.port}`);
+    await run("http://127.0.0.1:" + address.port, dataDirectory);
   } finally {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    await rm(dataDirectory, { recursive: true, force: true });
   }
 }
 
-test("health endpoint reports QX Core without claiming auth or persistence", async () => {
+async function jsonRequest(base, path, method = "GET", body) {
+  const response = await fetch(base + path, {
+    method,
+    headers: body === undefined ? {} : { "content-type": "application/json" },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) })
+  });
+  return { response, body: await response.json() };
+}
+
+test("health endpoint reports local owner-device persistence without login", async () => {
   await withServer(async (base) => {
     const response = await fetch(base + "/api/health");
     const body = await response.json();
     assert.equal(response.status, 200);
     assert.equal(body.qxCore, "available");
     assert.equal(body.authentication, "disabled");
-    assert.equal(body.persistence, "not-configured");
+    assert.equal(body.persistence, "local");
+    assert.equal(body.workspace, "owner-device");
+    assert.equal(body.networkBinding, "loopback");
     assert.equal(response.headers.get("content-security-policy")?.includes("default-src 'self'"), true);
   });
 });
@@ -38,6 +54,85 @@ test("static app entry is served with a restrictive policy and private source fi
     assert.equal((await fetch(base + "/server.mjs")).status, 404);
     assert.equal((await fetch(base + "/README.md")).status, 404);
     assert.equal((await fetch(base + "/tests/server.test.mjs")).status, 404);
+  });
+});
+
+test("local project API creates, edits, saves, reloads, exports, restores and deletes projects", async () => {
+  await withServer(async (base, dataDirectory) => {
+    const created = await jsonRequest(base, "/api/projects", "POST", {
+      name: "Local sample",
+      description: "Phone workspace",
+      language: "qx"
+    });
+    assert.equal(created.response.status, 201);
+    const id = created.body.project.id;
+    assert.equal(created.body.project.revision, 1);
+
+    const saved = await jsonRequest(base, "/api/projects/" + id + "/files", "PUT", {
+      expectedRevision: 1,
+      files: [{ path: "main.qx", content: "DATA.CREATE(total, 4 + 5)" }]
+    });
+    assert.equal(saved.response.status, 200);
+    assert.equal(saved.body.project.revision, 2);
+
+    const loaded = await jsonRequest(base, "/api/projects/" + id + "/files");
+    assert.equal(loaded.response.status, 200);
+    assert.equal(loaded.body.files[0].content, "DATA.CREATE(total, 4 + 5)");
+
+    const exported = await jsonRequest(base, "/api/projects/" + id + "/export");
+    assert.equal(exported.body.export.format, "ALI_QX_PROJECT_EXPORT_V1");
+    assert.equal(exported.body.export.files.length, 1);
+
+    const revisions = await jsonRequest(base, "/api/projects/" + id + "/revisions");
+    assert.deepEqual(revisions.body.revisions.map((item) => item.revision), [2, 1]);
+
+    const restored = await jsonRequest(base, "/api/projects/" + id + "/revisions/1/restore", "POST", {
+      expectedRevision: 2
+    });
+    assert.equal(restored.response.status, 200);
+    assert.equal(restored.body.project.revision, 3);
+    const restoredFiles = await jsonRequest(base, "/api/projects/" + id + "/files");
+    assert.deepEqual(restoredFiles.body.files, []);
+
+    const persisted = JSON.parse(await readFile(join(dataDirectory, "projects.json"), "utf8"));
+    assert.equal(persisted.projects[0].revision, 3);
+
+    const deleted = await jsonRequest(base, "/api/projects/" + id, "DELETE", { expectedRevision: 3 });
+    assert.equal(deleted.response.status, 200);
+    assert.equal(deleted.body.deleted, true);
+    const list = await jsonRequest(base, "/api/projects");
+    assert.deepEqual(list.body.projects, []);
+  });
+});
+
+test("local persistence rejects stale revisions, unsafe paths and cross-origin mutations", async () => {
+  await withServer(async (base) => {
+    const created = await jsonRequest(base, "/api/projects", "POST", { name: "Guarded" });
+    const id = created.body.project.id;
+
+    const conflict = await jsonRequest(base, "/api/projects/" + id + "/files", "PUT", {
+      expectedRevision: 9,
+      files: []
+    });
+    assert.equal(conflict.response.status, 409);
+    assert.equal(conflict.body.error, "REVISION_CONFLICT");
+
+    const unsafe = await jsonRequest(base, "/api/projects/" + id + "/files", "PUT", {
+      expectedRevision: 1,
+      files: [{ path: "../outside.txt", content: "no" }]
+    });
+    assert.equal(unsafe.response.status, 400);
+    assert.equal(unsafe.body.error, "INVALID_FILE_SAVE");
+
+    const crossOrigin = await fetch(base + "/api/projects", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: "https://untrusted.example"
+      },
+      body: JSON.stringify({ name: "Nope" })
+    });
+    assert.equal(crossOrigin.status, 403);
   });
 });
 
