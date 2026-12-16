@@ -38,17 +38,23 @@ require_port QX_MCP_PORT "$local_port"
 require_port QX_RELAY_MCP_PORT "$remote_port"
 [[ "$local_port" == "$remote_port" ]] || fail "QX_MCP_PORT and QX_RELAY_MCP_PORT must match for local OAuth metadata discovery"
 
-case "$key_file" in
-  "$HOME"/.ssh/*) ;;
-  *) fail "SSH private key must be stored under HOME/.ssh, outside the repository" ;;
-esac
-case "$known_hosts" in
-  "$HOME"/.ssh/*) ;;
-  *) fail "known_hosts must be stored under HOME/.ssh" ;;
-esac
+ssh_directory="$HOME/.ssh"
+[[ -d "$ssh_directory" && ! -L "$ssh_directory" ]] || fail "HOME/.ssh must be a real directory, not a symbolic link"
 
-[[ -f "$key_file" && ! -L "$key_file" ]] || fail "SSH private key file is missing or is a symbolic link"
-[[ -f "$known_hosts" && ! -L "$known_hosts" ]] || fail "Pinned known_hosts file is missing or is a symbolic link"
+validate_ssh_file_path() {
+  local name="$1"
+  local path="$2"
+  local relative
+
+  [[ "$path" == "$ssh_directory/"* ]] || fail "$name must be stored directly under HOME/.ssh"
+  relative="${path#"$ssh_directory/"}"
+  [[ -n "$relative" && "$relative" != */* && "$relative" != "." && "$relative" != ".." ]] ||
+    fail "$name must be a direct file under HOME/.ssh"
+  [[ -f "$path" && ! -L "$path" ]] || fail "$name is missing or is a symbolic link"
+}
+
+validate_ssh_file_path "SSH private key" "$key_file"
+validate_ssh_file_path "Pinned known_hosts file" "$known_hosts"
 command -v ssh >/dev/null 2>&1 || fail "OpenSSH client is not installed"
 
 chmod 600 "$key_file"
