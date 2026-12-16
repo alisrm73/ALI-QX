@@ -5,6 +5,19 @@ import { createInterface } from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import path from "node:path";
 
+function withTimeout(promise, timeoutMs, message) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(message)), timeoutMs);
+    promise.then(value => {
+      clearTimeout(timer);
+      resolve(value);
+    }, error => {
+      clearTimeout(timer);
+      reject(error);
+    });
+  });
+}
+
 function nextMessage(queue, waiters, predicate, timeoutMs = 3000) {
   const index = queue.findIndex(predicate);
   if (index >= 0) return Promise.resolve(queue.splice(index, 1)[0]);
@@ -127,10 +140,7 @@ test("stdio cancellation crosses a real child-process boundary and leaves transp
     params: { _meta: meta, name: "slow_probe", arguments: {} }
   }) + "\n");
 
-  await Promise.race([
-    callStarted,
-    new Promise((_, reject) => setTimeout(() => reject(new Error("Child tool did not start")), 3000))
-  ]);
+  await withTimeout(callStarted, 3000, "Child tool did not start");
 
   child.stdin.write(JSON.stringify({
     jsonrpc: "2.0",
@@ -153,10 +163,8 @@ test("stdio cancellation crosses a real child-process boundary and leaves transp
   const listed = await listPromise;
   assert.deepEqual(listed.result?.tools?.map(tool => tool.name), ["slow_probe"]);
 
-  const audited = await Promise.race([
-    cancelledAudit,
-    new Promise((_, reject) => setTimeout(() => reject(new Error("Cancelled child-process request was not audited")), 2000))
-  ]);
+  const audited = await withTimeout(cancelledAudit, 2000,
+    "Cancelled child-process request was not audited");
   assert.equal(audited.requestId, 701);
   assert.equal(audited.outcome, "cancelled");
   assert.equal(auditRecords.includes(audited), true);
