@@ -52,7 +52,7 @@ The local HMAC chain must therefore not be described as immutable, externally wi
 - Do not delete the key to reset the log.
 - Do not truncate or edit the JSONL file.
 - Before any owner-approved backup/export, run the verifier and preserve the key/checkpoint relationship with the audit log under the owner's protected backup policy.
-- At the 64 MiB limit, required-audit calls fail closed. Rotation/export tooling and a retention schedule remain unimplemented; no automatic rotation, deletion, or export is performed.
+- At the 64 MiB limit, required-audit calls fail closed. A non-destructive export helper is under review; automatic rotation, deletion, and retention scheduling remain unimplemented.
 - A stale lock that cannot be safely attributed to a dead process causes append to fail closed after the bounded wait. Manual recovery must first verify the log and confirm no writer is active.
 
 ## 5. Tests
@@ -94,7 +94,7 @@ A first owner-review implementation is available on branch `work/mcp-w2-safe-aud
 
 - Command: `npm run audit:export`.
 - Requires `QX_AUDIT_EXPORT_DIR` to name a new absolute destination directory whose parent already exists.
-- Verifies the source chain before copying and independently verifies the copied chain, sequence, and byte count afterward.
+- Acquires the same exclusive lock used by append operations, verifies the source while holding that lock, copies the key/log/checkpoint before releasing it, and independently verifies the copied chain, sequence, and byte count afterward. Concurrent appends wait until the snapshot callback completes.
 - Refuses an existing destination; it does not overwrite, rotate, truncate, or delete source history.
 - Creates the destination directory with mode `0700` and copied files with mode `0600`.
 - Exports the HMAC key together with the JSONL log and authenticated head because a restorable/verifiable snapshot must preserve their relationship. The destination is therefore sensitive and must remain in owner-controlled protected storage. Never place it in a repository, shared folder, or untrusted cloud location.
@@ -102,5 +102,5 @@ A first owner-review implementation is available on branch `work/mcp-w2-safe-aud
 
 This is a verified snapshot export, not encryption, remote backup, automatic retention, or log rotation. Rotation and retention remain deliberately unimplemented until a safe multi-segment chain/restore design is specified and tested. The anti-rollback limitation in section 3 is unchanged.
 
-**Review status:** implementation and regression tests are on a review branch only. They have not yet been executed in CI or merged to `main`; W2 remains open pending review and successful test evidence.
+**Review status:** implementation and regression tests are on a review branch only. The focused concurrency regression is added but has not yet been executed in this environment; no CI result is claimed and nothing is merged to `main`. W2 remains open pending focused test evidence and review.
 
