@@ -39,7 +39,9 @@ if [[ ! -e "$cancel_file" ]]; then
 fi
 
 status="not-running"
+had_pid_record=0
 if [[ -e "$pid_file" ]]; then
+  had_pid_record=1
   [[ -f "$pid_file" && ! -L "$pid_file" ]] || { rmdir "$lock_dir"; fail "unsafe process record"; }
   mapfile -t record < "$pid_file"
   [[ "${#record[@]}" -eq 3 ]] || { rmdir "$lock_dir"; fail "invalid process record"; }
@@ -83,6 +85,6 @@ if [[ -e "$pid_file" ]]; then
   rm -f "$pid_file"
 fi
 
-rm -f "$cancel_file"
+if [[ "$had_pid_record" -eq 1 ]]; then rm -f "$cancel_file"; fi
 rmdir "$lock_dir"
 printf 'QX_MOBILE_CANCEL_RESULT: %s\n' "$status"
