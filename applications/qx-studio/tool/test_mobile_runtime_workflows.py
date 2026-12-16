@@ -27,12 +27,13 @@ class MobileRuntimeWorkflowTests(unittest.TestCase):
                     self.assertIn(asset_check, workflow)
                     self.assertGreater(workflow.index(asset_check), preparation_index)
 
-    def test_android_apk_workflow_uses_the_verified_flutter_toolchain_and_lock(self):
+    def test_android_apk_workflow_uses_verified_toolchain_lock_and_debug_build(self):
         workflow = (REPOSITORY_ROOT / ".github/workflows/qx-studio-build-android.yml").read_text(encoding="utf-8")
         self.assertIn("flutter-version: '3.50.2'", workflow)
         self.assertIn("flutter pub get --enforce-lockfile", workflow)
         self.assertLess(workflow.index("flutter pub get --enforce-lockfile"), workflow.index("flutter test"))
-        self.assertLess(workflow.index("flutter test"), workflow.index("flutter build apk --release"))
+        self.assertLess(workflow.index("flutter test"), workflow.index("flutter build apk --debug"))
+        self.assertNotIn("flutter build apk --release", workflow)
 
 
 if __name__ == "__main__":
