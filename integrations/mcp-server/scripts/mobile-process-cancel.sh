@@ -44,19 +44,22 @@ if [[ -e "$pid_file" ]]; then
   had_pid_record=1
   [[ -f "$pid_file" && ! -L "$pid_file" ]] || { rmdir "$lock_dir"; fail "unsafe process record"; }
   mapfile -t record < "$pid_file"
-  [[ "${#record[@]}" -eq 3 ]] || { rmdir "$lock_dir"; fail "invalid process record"; }
+  [[ "${#record[@]}" -eq 4 ]] || { rmdir "$lock_dir"; fail "invalid process record"; }
   pid="${record[0]}"
   expected_start="${record[1]}"
   script="${record[2]}"
+  runner="${record[3]}"
   [[ "$pid" =~ ^[0-9]+$ && "$expected_start" =~ ^[0-9]+$ ]] || { rmdir "$lock_dir"; fail "invalid process identity"; }
   [[ "$script" == /* && "$script" == */integrations/mcp-server/src/mobile-stdio.js ]] || { rmdir "$lock_dir"; fail "invalid recorded entrypoint"; }
+  [[ "$runner" == /* && "$runner" == */integrations/mcp-server/scripts/mobile-process-runner.sh ]] || { rmdir "$lock_dir"; fail "invalid recorded runner"; }
 
   process_matches() {
     [[ -r "/proc/$pid/stat" && -r "/proc/$pid/cmdline" ]] || return 1
     local actual_start
     actual_start="$(awk '{print $22}' "/proc/$pid/stat" 2>/dev/null || true)"
     [[ "$actual_start" == "$expected_start" ]] || return 1
-    tr '\0' '\n' < "/proc/$pid/cmdline" | grep -Fxq -- "$script"
+    tr '\0' '\n' < "/proc/$pid/cmdline" | grep -Fxq -- "$script" ||
+      tr '\0' '\n' < "/proc/$pid/cmdline" | grep -Fxq -- "$runner"
   }
 
   if process_matches; then
