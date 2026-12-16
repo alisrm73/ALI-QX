@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "description": "Optional-environment MCP bridge for existing QX Core project APIs",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "exports": {
     ".": "./src/index.js",
     "./trusted-integration-runtime": "./src/trusted-integration-runtime.js",
@@ -20,7 +22,8 @@
     "audit:verify": "node scripts/verify-audit-log.mjs",
     "test": "node --test",
     "start:http": "node src/private-http.js",
-    "start:tunnel-client": "node scripts/private-http-tunnel-client.mjs --run"
+    "start:tunnel-client": "node scripts/private-http-tunnel-client.mjs --run",
+    "audit:export": "node scripts/export-audit-log.mjs"
   },
   "dependencies": {
     "jose": "6.3.1",
