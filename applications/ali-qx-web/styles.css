@@ -175,3 +175,11 @@ html[dir="ltr"] .app-footer{direction:ltr}
 .state-deferred{background:#F2F4F7;color:#7D8796}
 .module-actions{display:flex;justify-content:flex-start;margin-top:14px}
 @media(max-width:700px){.capability-grid{grid-template-columns:1fr}.capability-card{min-height:126px}.module-summary{padding:13px}}
+
+
+.analysis-metric{font:700 11px Inter,system-ui,sans-serif;color:#167D68;font-variant-numeric:tabular-nums}
+#qxAnalyzeButton{border-color:#CFE6F7;color:#2779B7;background:#F5FAFE}
+#qxAnalyzeButton:hover{background:#EAF5FC;border-color:#9BCBEA}
+@media(max-width:700px){
+  .editor-actions #qxAnalyzeButton,.editor-actions #qxBuildButton{width:100%}
+}
