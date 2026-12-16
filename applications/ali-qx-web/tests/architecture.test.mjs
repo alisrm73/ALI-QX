@@ -103,3 +103,16 @@ test("project UI uses the persistence API for create, load, save, revision resto
   assert.match(client, /credentials: "same-origin"/);
   assert.doesNotMatch(js + client, /ownerId\s*:/);
 });
+test("workspace analyzer calls the local QX Core API and renders diagnostics without HTML injection", async () => {
+  const js = await read("src/app.js");
+  assert.match(js, /analyzeButton\.addEventListener\("click"/);
+  assert.match(js, /fetch\("\/api\/qx\/analyze"/);
+  assert.match(js, /JSON\.stringify\(\{ source: editor\.value \}\)/);
+  assert.match(js, /diagnostics\.replaceChildren\(\)/);
+  assert.match(js, /diagnostic\.location\.line/);
+  assert.match(js, /makeNode\("b", "", diagnostic\.code/);
+  assert.match(js, /makeNode\("span", "", \(diagnostic\.message/);
+  assert.match(js, /نجح تحليل QX والتحقق من QIR/);
+  assert.match(js, /analyzeButton\.disabled = false/);
+  assert.doesNotMatch(js, /innerHTML\s*=/);
+});
