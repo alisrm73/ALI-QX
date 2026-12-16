@@ -443,7 +443,7 @@ class MainActivity : FlutterActivity() {
                     "انتهت مهلة طلب MCP؛ تعذّر تأكيد إرسال طلب الإيقاف إلى Termux."
                 }
                 finishWithError("TIMEOUT", message)
-            }.also { handler.postDelayed(it, 120_000L) }
+            }.also { handler.postDelayed(it, 130_000L) }
 
             startService(command)
         } catch (error: Exception) {
