@@ -1,8 +1,12 @@
 import { createServer } from "node:http";
+import { Readable } from "node:stream";
+import { homedir } from "node:os";
 import { lstat, readFile, realpath, stat } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildWebProject, QXWebBuildError } from "../../engine/qx-core/src/web-backend.js";
+import { createLocalPersistenceProvider } from "./src/persistence/local-provider.mjs";
+import { createPersistenceHandler } from "../../netlify/functions/persistence-handler.mjs";
 
 const APP_ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)));
 const PUBLISH_ROOT = resolve(APP_ROOT, "dist");
@@ -146,7 +150,7 @@ async function serveStatic(request, response, pathname) {
   }
 }
 
-async function handleApi(request, response, pathname) {
+async function handleApi(request, response, pathname, persistenceHandler) {
   if (pathname === "/api/health") {
     if (request.method !== "GET") {
       sendJson(response, 405, { error: "METHOD_NOT_ALLOWED" });
@@ -157,8 +161,29 @@ async function handleApi(request, response, pathname) {
       service: "ali-qx-web",
       qxCore: "available",
       authentication: "disabled",
-      persistence: "not-configured"
+      persistence: "local",
+      workspace: "owner-device",
+      networkBinding: "loopback"
     });
+    return;
+  }
+
+  if (pathname === "/api/projects" || pathname.startsWith("/api/projects/")) {
+    const url = new URL(request.url || "/", "http://127.0.0.1");
+    const method = request.method || "GET";
+    const hasBody = !["GET", "HEAD"].includes(method);
+    try {
+      const apiRequest = new Request(url, {
+        method,
+        headers: request.headers,
+        ...(hasBody ? { body: Readable.toWeb(request), duplex: "half" } : {})
+      });
+      const apiResponse = await persistenceHandler(apiRequest);
+      const payload = Buffer.from(await apiResponse.arrayBuffer());
+      send(response, apiResponse.status, payload, Object.fromEntries(apiResponse.headers.entries()));
+    } catch {
+      sendJson(response, 500, { error: "LOCAL_PERSISTENCE_INTERNAL_ERROR" });
+    }
     return;
   }
 
@@ -215,7 +240,23 @@ async function handleApi(request, response, pathname) {
   sendJson(response, 404, { error: "NOT_FOUND" });
 }
 
-export function createAppServer() {
+export function createAppServer({ dataDirectory } = {}) {
+  const localDataDirectory = dataDirectory ||
+    process.env.ALI_QX_DATA_DIR ||
+    resolve(homedir(), ".ali-qx", "data");
+  const localProvider = createLocalPersistenceProvider({ dataDirectory: localDataDirectory });
+  const persistenceHandler = createPersistenceHandler({
+    provider: localProvider,
+    verifyRequestOrigin(request) {
+      const origin = request.headers.get("origin");
+      if (!origin) return;
+      const host = request.headers.get("host");
+      if (!host || new URL(origin).host !== host) {
+        throw new Error("CROSS_ORIGIN_REQUEST_DENIED");
+      }
+    }
+  });
+
   return createServer(async (request, response) => {
     const origin = request.headers.origin;
     if (origin) {
@@ -237,7 +278,7 @@ export function createAppServer() {
     }
 
     if (url.pathname.startsWith("/api/")) {
-      await handleApi(request, response, url.pathname);
+      await handleApi(request, response, url.pathname, persistenceHandler);
       return;
     }
     await serveStatic(request, response, url.pathname);
