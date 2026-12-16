@@ -63,7 +63,7 @@ if [[ -f "$pid_file" ]]; then
   process_matches() {
     [[ -r "/proc/$pid/stat" && -r "/proc/$pid/cmdline" ]] || return 1
     local actual_start
-    actual_start="$(awk '{print $22}' "/proc/$pid/stat" 2>/dev/null || true)"
+    actual_start="$(sed 's/^.*) //' "/proc/$pid/stat" 2>/dev/null | awk '{print $20}' || true)"
     [[ "$actual_start" == "$expected_start" ]] || return 1
     tr '\0' '\n' < "/proc/$pid/cmdline" | grep -Fxq -- "$script" ||
       tr '\0' '\n' < "/proc/$pid/cmdline" | grep -Fxq -- "$runner"
