@@ -2,6 +2,10 @@ import { createSandboxedPreviewDocument } from "./preview.js";
 import { persistenceClient } from "./persistence/client.js";
 
 const translations = {
+  "حالة المحرر":"Editor status","غير محفوظ":"Unsaved","تم الحفظ":"Saved","السطر":"Line","العمود":"Column","محرف":"Characters","محرر مصدر QX":"QX source editor","جاهز للتحليل والبناء":"Ready to analyze and build","فتح المحلل":"Open analyzer","فتح أدوات التشخيص":"Open diagnostics","مكونات النواة متصلة بالمحلل والتحليل الدلالي والتحقق من QIR":"Core parser, semantic analyzer and QIR validation are connected",
+  "المحلل والتحليل الدلالي":"Parser and semantic analysis","QIR وبيئة التنفيذ":"QIR validation and runtime","الرموز وUnicode":"Geometric symbols and Unicode",
+  "تحليل المصدر":"Source analysis","التحليل الدلالي":"Semantic analysis","التحقق من QIR":"QIR validation",
+
   "تحليل QX":"Analyze QX","جارٍ التحليل…":"Analyzing…","يتم تحليل البنية والدلالات والتحقق من QIR.":"Parsing source, analyzing semantics and validating QIR.",
   "نجح تحليل QX والتحقق من QIR.":"QX analysis and QIR validation passed.","فشل التحليل":"Analysis failed","عدد التعليمات":"Instructions",
   "عدد الرموز":"Symbols","عدد الدوال":"Functions","عدد المتغيرات العامة":"Global variables","عدد العبارات":"Top-level statements",
@@ -366,12 +370,21 @@ function renderWorkspace(projectId = null) {
   editorTop.append(fileLabel, languageLabel);
   const editorTabs = makeNode("div", "editor-tabs");
 
+  const editorSurface = makeNode("div", "editor-surface");
+  const editorGutter = makeNode("div", "editor-gutter");
+  editorGutter.setAttribute("aria-hidden", "true");
   const editor = makeNode("textarea", "qx-source-editor");
   editor.id = "qxSource";
   editor.dir = "ltr";
   editor.spellcheck = false;
   editor.setAttribute("aria-label", currentLanguage() === "en" ? "QX source editor" : "محرر مصدر QX");
   editor.value = 'DATA.CREATE(total, 4 + 5)';
+  editorSurface.append(editorGutter, editor);
+  const editorStatusBar = makeNode("div", "editor-statusbar");
+  const editorPosition = makeNode("span", "editor-position", tr("السطر") + " 1, " + tr("العمود") + " 1");
+  const editorCharacterCount = makeNode("span", "editor-character-count", tr("محرف") + ": " + editor.value.length);
+  const editorSaveState = makeNode("span", "editor-save-state", tr("جاهز للتحليل والبناء"));
+  editorStatusBar.append(editorPosition, editorCharacterCount, editorSaveState);
 
   const actions = makeNode("div", "editor-actions");
   const buildButton = makeNode("button", "button button-primary", tr("بناء مشروع Web"));
@@ -393,7 +406,7 @@ function renderWorkspace(projectId = null) {
   restoreButton.disabled = true;
   const hint = makeNode("span", "editor-hint", tr("الحد الأقصى للمصدر 100,000 محرف"));
   actions.append(saveButton, revisionsSelect, restoreButton, hint, analyzeButton, buildButton);
-  editorPanel.append(editorTop, editorTabs, editor, actions);
+  editorPanel.append(editorTop, editorTabs, editorSurface, editorStatusBar, actions);
 
   const resultPanel = makeNode("section", "panel build-result-panel");
   const resultHeading = makeNode("div", "panel-heading");
@@ -435,6 +448,23 @@ function renderWorkspace(projectId = null) {
   workspace.append(filesPanel, editorPanel, resultPanel);
   pageContent.append(heading, workspace, previewPanel);
 
+  function updateEditorChrome() {
+    const line = editor.value.slice(0, editor.selectionStart).split("\n");
+    const lineNumber = line.length;
+    const columnNumber = line[line.length - 1].length + 1;
+    editorPosition.textContent = tr("السطر") + " " + lineNumber + ", " + tr("العمود") + " " + columnNumber;
+    editorCharacterCount.textContent = tr("محرف") + ": " + editor.value.length;
+    const dirty = activeProjectFiles.some((file) => file.dirty);
+    editorSaveState.textContent = dirty ? tr("غير محفوظ") : tr("تم الحفظ");
+    editorSaveState.classList.toggle("is-dirty", dirty);
+    const lineCount = Math.max(1, editor.value.split("\n").length);
+    editorGutter.replaceChildren();
+    for (let number = 1; number <= lineCount; number += 1) {
+      editorGutter.append(makeNode("span", "editor-line-number", String(number)));
+    }
+    editorGutter.scrollTop = editor.scrollTop;
+  }
+
   function renderFileTree() {
     fileTree.replaceChildren();
     fileCount.textContent = String(activeProjectFiles.length);
@@ -449,6 +479,7 @@ function renderWorkspace(projectId = null) {
       const icon = makeNode("span", "workspace-file-icon", path.endsWith(".qx") ? "QX" : path.includes(".") ? "F" : "▰");
       const label = makeNode("span", "workspace-file-name", path);
       button.append(icon, label);
+      if (activeProjectFiles.find((file) => file.path === path)?.dirty) button.classList.add("modified");
       button.addEventListener("click", () => selectFile(path));
       fileTree.append(button);
     }
@@ -473,6 +504,7 @@ function renderWorkspace(projectId = null) {
     fileLabel.textContent = selected.path;
     renderFileTree();
     renderTabs();
+    updateEditorChrome();
   }
 
   fileCreateButton.addEventListener("click", () => {
@@ -501,16 +533,18 @@ function renderWorkspace(projectId = null) {
       fileCreateInput.focus();
       return;
     }
-    activeProjectFiles.push({ path, content: "" });
+    activeProjectFiles.push({ path, content: "", dirty: true });
     selectFile(path);
     fileCreateInput.value = "";
     fileCreateForm.hidden = true;
     saveButton.disabled = !activeProject;
+    updateEditorChrome();
     notify(tr("تمت إضافة الملف؛ احفظ المشروع لتثبيته"));
   });
 
   renderFileTree();
   renderTabs();
+  updateEditorChrome();
 
   async function refreshRevisionOptions() {
     if (!activeProject) return;
@@ -561,8 +595,19 @@ function renderWorkspace(projectId = null) {
 
   editor.addEventListener("input", () => {
     const selected = activeProjectFiles.find((file) => file.path === activeFilePath);
-    if (selected) selected.content = editor.value;
-    fileTree.querySelectorAll(".workspace-file-item").forEach((item) => item.classList.toggle("modified", item.classList.contains("active")));
+    if (selected) {
+      selected.content = editor.value;
+      selected.dirty = true;
+    }
+    saveButton.disabled = !activeProject;
+    renderFileTree();
+    updateEditorChrome();
+  });
+  for (const eventName of ["click", "keyup", "select"]) {
+    editor.addEventListener(eventName, updateEditorChrome);
+  }
+  editor.addEventListener("scroll", () => {
+    editorGutter.scrollTop = editor.scrollTop;
   });
 
   editor.addEventListener("keydown", (event) => {
@@ -583,9 +628,10 @@ function renderWorkspace(projectId = null) {
         files
       });
       activeProject = result.project;
-      activeProjectFiles = result.files;
+      activeProjectFiles = result.files.map((file) => ({ ...file, dirty: false }));
       renderFileTree();
       renderTabs();
+      updateEditorChrome();
       hint.textContent = tr("الإصدار الحالي") + ": " + activeProject.revision;
       await refreshRevisionOptions();
       notify(tr("تم حفظ المشروع"));
@@ -610,7 +656,7 @@ function renderWorkspace(projectId = null) {
         Number(revisionsSelect.value),
         activeProject.revision
       );
-      activeProjectFiles = await persistenceClient.getFiles(activeProject.id);
+      activeProjectFiles = (await persistenceClient.getFiles(activeProject.id)).map((file) => ({ ...file, dirty: false }));
       const mainFile = activeProjectFiles.find((file) => file.path === activeFilePath) ||
         activeProjectFiles.find((file) => file.path.endsWith(".qx"));
       activeFilePath = mainFile?.path || "main.qx";
@@ -618,6 +664,7 @@ function renderWorkspace(projectId = null) {
       editor.value = mainFile?.content || "";
       renderFileTree();
       renderTabs();
+      updateEditorChrome();
       hint.textContent = tr("الإصدار الحالي") + ": " + activeProject.revision;
       await refreshRevisionOptions();
       notify(tr("تمت استعادة الإصدار"));
@@ -776,11 +823,12 @@ const moduleCatalog = {
     eyebrow: "QX CORE / LANGUAGE ENGINE",
     summary: "نواة اللغة",
     cards: [
-      ["المحلل والتحليل الدلالي", "ملفات المحرك موجودة؛ ربط الواجهة قيد التنفيذ", "partial"],
-      ["QIR وبيئة التنفيذ", "ملفات المحرك موجودة؛ ربط الواجهة قيد التنفيذ", "partial"],
-      ["الرموز وUnicode", "ملفات المحرك موجودة؛ ربط الواجهة قيد التنفيذ", "partial"]
+      ["المحلل والتحليل الدلالي", "متصل محلياً", "ready", "تحليل مصدر QX وعرض أخطاء الصياغة والتحليل"],
+      ["QIR وبيئة التنفيذ", "متصل محلياً", "ready", "توليد QIR والتحقق من سلامته قبل البناء"],
+      ["الرموز وUnicode", "متصل محلياً", "ready", "تحليل الرموز الهندسية ودعم Unicode ضمن النواة"]
     ],
-    action: "workspace"
+    action: "workspace",
+    actionLabel: "فتح المحلل"
   },
   build: {
     eyebrow: "BUILD / TARGETS / ARTIFACTS",
@@ -796,10 +844,13 @@ const moduleCatalog = {
     eyebrow: "QUALITY / DIAGNOSTICS / REPAIR",
     summary: "الاختبارات",
     cards: [
+      ["تحليل المصدر", "متصل محلياً", "ready", "فحص الصياغة والتحليل الدلالي والتحقق من QIR"],
+      ["التشخيص", "متصل محلياً", "ready", "عرض أخطاء QX مع رمز الخطأ وموقعه"],
       ["مشغل الاختبارات الذكي", "موجود في المحرك · غير موصول بالواجهة", "partial"],
-      ["التشخيص", "موجود في المحرك · غير موصول بالواجهة", "partial"],
       ["الإصلاح المعتمد", "موجود في المحرك · غير موصول بالواجهة", "partial"]
-    ]
+    ],
+    action: "workspace",
+    actionLabel: "فتح أدوات التشخيص"
   },
   library: {
     eyebrow: "PROJECTS / FILES / DELIVERY",
@@ -869,7 +920,7 @@ function renderModulePage(view) {
   pageContent.append(heading, summary, grid);
   if (definition.action) {
     const actions = makeNode("div", "module-actions");
-    const button = makeNode("button", "button button-primary", tr(definition.action === "workspace" ? "افتح المحرر" : "إدارة المشاريع"));
+    const button = makeNode("button", "button button-primary", tr(definition.actionLabel || (definition.action === "workspace" ? "افتح المحرر" : "إدارة المشاريع")));
     button.type = "button";
     button.addEventListener("click", () => showView(definition.action));
     actions.append(button);
