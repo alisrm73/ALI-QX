@@ -2,7 +2,7 @@
 
 **Record date:** 2026-12-16  
 **Repository:** `alisrm73/ALI-QX`  
-**Verified main SHA at this update:** `25de4b5bbe90fdda193660b7bb47f110008acf11`  
+**Verified main SHA at this update:** `095fbc9be71ec79c765247c46b38635dbc864979`  
 **Scope:** W1–W6 implementation readiness and evidence reconciliation  
 **Status:** LOCAL IMPLEMENTATION / CI EVIDENCE UPDATED — EXTERNAL AND DEVICE GATES REMAIN OPEN
 
@@ -246,3 +246,20 @@ W6 owner-direction reconciliation:
 - Therefore, the older sequence text in this evidence record must not be read as authorization to build/sign/install now. APK build, signing, installation, and field trial remain blocked until an installation/signing route is explicitly selected by the owner. No credentials, secrets, accounts, release artifacts, or publication were created.
 
 The W4 line-break formatting error is corrected in this update. The Node child-process STDIO cancellation test remains distinct from Android OS-level process supervision, which remains deferred to the later device field trial.
+
+
+## 8. Merge record — PR #252 (2026-12-16)
+
+PR #252 (`docs(mcp): reconcile phase 9 evidence and release gate`) was merged to `main` after all required PR checks completed successfully. The squash merge commit is `095fbc9be71ec79c765247c46b38635dbc864979`, GitHub-verified, with parent `25de4b5bbe90fdda193660b7bb47f110008acf11`.
+
+The PR changed only `docs/PHASE-9-MAIN-EVIDENCE-AND-REMAINING-GATES-2026-12-16.md` (23 additions, 4 deletions). It corrected W4 evidence formatting, recorded the successful main-push CI runs, and reconciled W6 with the owner's cancellation of the personal persistent-signing route. No runtime source, credentials, signing material, APK, installation, or field-test state changed.
+
+PR branch checks verified before merge:
+- Release Engineering run `49753789055`: `release-helper-tests` and `android-gradle-lock-smoke` — success.
+- QX Studio Flutter checks run `49753788474` — success.
+- QX Core run `49753788584` — success.
+- QIR run `49753788470` — success.
+- Web Persistence run `49753788338` — success.
+- Browser smoke run `49753788537` — success.
+
+Post-merge verification confirmed `refs/heads/main` points to `095fbc9be71ec79c765247c46b38635dbc864979`. The merge did not authorize or perform APK build/sign/install. Those steps remain gated by the owner selecting an approved signing and installation route; the field trial remains deferred until after APK installation.
