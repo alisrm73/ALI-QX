@@ -496,12 +496,6 @@ class MainActivity : FlutterActivity() {
         pendingResult = null
     }
 
-    private fun finishWithError(code: String, message: String) {
-        clearPending()
-        pendingResult?.error(code, message, null)
-        pendingResult = null
-    }
-
     private fun clearPending() {
         timeoutTask?.let(handler::removeCallbacks)
         timeoutTask = null
