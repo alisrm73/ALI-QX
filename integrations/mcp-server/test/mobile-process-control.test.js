@@ -99,6 +99,39 @@ test("cancellation arriving before process startup prevents late execution", asy
   }
 });
 
+test("cancellation can stop the runner before it execs Node", async () => {
+  const f = await fixture();
+  const runnerPath = new URL("../scripts/mobile-process-runner.sh", import.meta.url).pathname;
+  const child = spawn("/bin/bash", ["-c", 'exec -a "$0" sleep 30', runnerPath], {
+    env: envFor(f),
+    stdio: "ignore"
+  });
+  try {
+    const stat = spawnSync("awk", ["{print $22}", "/proc/" + child.pid + "/stat"], {
+      encoding: "utf8"
+    });
+    assert.equal(stat.status, 0);
+    const state = join(f.home, ".local", "share", "ali-qx", "mobile-processes");
+    await mkdir(state, { recursive: true, mode: 0o700 });
+    await writeFile(
+      join(state, token + ".pid"),
+      `${child.pid}\n${stat.stdout.trim()}\n${f.mobileScript}\n${runnerPath}\n`,
+      { mode: 0o600 }
+    );
+    const result = runCancel(f);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /term-sent/);
+    const exit = await Promise.race([
+      new Promise(resolve => child.once("close", (code, signal) => resolve({ code, signal }))),
+      delay(3000).then(() => null)
+    ]);
+    assert.ok(exit, "the runner process should stop before starting Node");
+  } finally {
+    child.kill("SIGKILL");
+    await rm(f.root, { recursive: true, force: true });
+  }
+});
+
 test("stale process records never signal a reused unrelated PID", async () => {
   const f = await fixture();
   try {
