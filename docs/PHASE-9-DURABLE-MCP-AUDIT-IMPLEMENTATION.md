@@ -87,3 +87,20 @@ PR #243 was merged to `main`. The current main evidence register is maintained i
 ## 8. Remaining security decision
 
 A stronger anti-rollback design must identify and validate a truly independent monotonic trust source before implementation. A Keystore signing key by itself is insufficient because a previously signed checkpoint can be replayed. Any external append-only service, hosted dependency, account, or paid component requires the owner's explicit approval and a zero-cost/compatibility review first.
+
+## 9. Non-destructive verified export — review branch
+
+A first owner-review implementation is available on branch `work/mcp-w2-safe-audit-export`:
+
+- Command: `npm run audit:export`.
+- Requires `QX_AUDIT_EXPORT_DIR` to name a new absolute destination directory whose parent already exists.
+- Verifies the source chain before copying and independently verifies the copied chain, sequence, and byte count afterward.
+- Refuses an existing destination; it does not overwrite, rotate, truncate, or delete source history.
+- Creates the destination directory with mode `0700` and copied files with mode `0600`.
+- Exports the HMAC key together with the JSONL log and authenticated head because a restorable/verifiable snapshot must preserve their relationship. The destination is therefore sensitive and must remain in owner-controlled protected storage. Never place it in a repository, shared folder, or untrusted cloud location.
+- A failed export removes only the new destination directory created by that invocation; an existing destination is never touched.
+
+This is a verified snapshot export, not encryption, remote backup, automatic retention, or log rotation. Rotation and retention remain deliberately unimplemented until a safe multi-segment chain/restore design is specified and tested. The anti-rollback limitation in section 3 is unchanged.
+
+**Review status:** implementation and regression tests are on a review branch only. They have not yet been executed in CI or merged to `main`; W2 remains open pending review and successful test evidence.
+
