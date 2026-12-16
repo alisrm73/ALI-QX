@@ -3,7 +3,7 @@
 Date: 2026-12-10  
 Branch: feat/phase-9-mcp-deadlines-cancellation  
 Parent baseline: W2 durable audit + W3 OIDC principal policy  
-Status: IMPLEMENTED IN BRANCH — CI AND FIELD VALIDATION PENDING
+Status: IMPLEMENTED ON MAIN — AUTOMATED CI VALIDATED; ANDROID / TERMUX FIELD VALIDATION PENDING
 
 ## 1. Implemented behavior
 
@@ -45,7 +45,7 @@ Environment providers may accept an optional second options argument containing 
 
 ## 6. Not yet proven
 
-- CI has not yet run on the final W4 branch head.
+- The integrated MCP package suite passed on PR #243 tested source head `2a3bddbe89651410ba3378536958e30c5f1a2d8e` (workflow run `49674829101`): 129/129 passed, zero failures, zero cancelled, zero skipped. The suite includes the generic STDIO cancellation/deadline tests, Workspace signal propagation, and private HTTP cancellation/deadline coverage.
 - Real Android/Termux process-level cancellation is not yet validated. This work covers MCP request cancellation and the Workspace HTTP approval/read/write path, not proof that Android can terminate every Termux process immediately.
 - Synchronous bounded operations are not preemptible.
 - Third-party provider cancellation behavior is not established.
@@ -54,7 +54,7 @@ Environment providers may accept an optional second options argument containing 
 
 ## 7. Acceptance boundary
 
-W4 can be marked PASS only after the new tests and all impacted CI complete on the exact branch head, and the Android/Termux field procedure proves cancellation and cleanup behavior on a supported device. This document does not claim either result yet.
+W4 can be marked PASS only after the new tests and all impacted CI complete on the exact branch head, and the Android/Termux field procedure proves cancellation and cleanup behavior on a supported device. The automated CI requirement is met for the integrated source tested above; the Android/Termux field requirement remains NOT RUN.
 
 
 ## 8. HTTP transport evidence
