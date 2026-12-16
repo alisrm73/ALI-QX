@@ -228,6 +228,12 @@ function renderWorkspace(projectId = null) {
   );
 
   const workspace = makeNode("div", "workspace-layout");
+  const filesPanel = makeNode("section", "panel workspace-files-panel");
+  const filesHeading = makeNode("div", "workspace-panel-heading");
+  filesHeading.append(makeNode("b", "", tr("مستكشف الملفات")), makeNode("span", "workspace-panel-count", "QX"));
+  const fileTree = makeNode("div", "workspace-file-tree");
+  const fileTreeHint = makeNode("p", "workspace-file-hint", projectId ? tr("تحميل الملفات…") : tr("احفظ مشروعاً لعرض ملفاته وإدارتها."));
+  filesPanel.append(filesHeading, fileTree, fileTreeHint);
   const editorPanel = makeNode("section", "panel workspace-editor-panel");
   const editorTop = makeNode("div", "editor-toolbar");
   const fileLabel = makeNode("span", "editor-file-label", "main.qx");
@@ -297,8 +303,34 @@ function renderWorkspace(projectId = null) {
   previewFrame.setAttribute("referrerpolicy", "no-referrer");
   previewPanel.append(previewHeading, previewFrame);
 
-  workspace.append(editorPanel, resultPanel);
+  workspace.append(filesPanel, editorPanel, resultPanel);
   pageContent.append(heading, workspace, previewPanel);
+
+  function renderFileTree() {
+    fileTree.replaceChildren();
+    const paths = activeProjectFiles.map((file) => file.path).sort((left, right) => left.localeCompare(right));
+    if (!paths.length) {
+      fileTree.append(makeNode("p", "workspace-file-empty", projectId ? tr("لا توجد ملفات محفوظة في هذا المشروع") : tr("main.qx · ملف عمل مؤقت")));
+      return;
+    }
+    for (const path of paths) {
+      const button = makeNode("button", "workspace-file-item" + (path === activeFilePath ? " active" : ""));
+      button.type = "button";
+      const icon = makeNode("span", "workspace-file-icon", path.endsWith(".qx") ? "QX" : path.includes(".") ? "F" : "▰");
+      const label = makeNode("span", "workspace-file-name", path);
+      button.append(icon, label);
+      button.addEventListener("click", () => {
+        const selected = activeProjectFiles.find((file) => file.path === path);
+        if (!selected) return;
+        activeFilePath = selected.path;
+        editor.value = selected.content || "";
+        fileLabel.textContent = selected.path;
+        renderFileTree();
+      });
+      fileTree.append(button);
+    }
+  }
+  renderFileTree();
 
   async function refreshRevisionOptions() {
     if (!activeProject) return;
@@ -333,6 +365,8 @@ function renderWorkspace(projectId = null) {
       activeFilePath = mainFile?.path || "main.qx";
       editor.value = mainFile?.content || "";
       fileLabel.textContent = activeFilePath;
+      fileTreeHint.textContent = activeProjectFiles.length + " " + (currentLanguage() === "en" ? "files" : "ملفات");
+      renderFileTree();
       workspaceTitle.textContent = activeProject.name;
       hint.textContent = tr("الإصدار الحالي") + ": " + activeProject.revision;
       saveButton.disabled = false;
@@ -343,6 +377,19 @@ function renderWorkspace(projectId = null) {
       saveButton.disabled = true;
     }
   }
+
+  editor.addEventListener("input", () => {
+    const selected = activeProjectFiles.find((file) => file.path === activeFilePath);
+    if (selected) selected.content = editor.value;
+    fileTree.querySelectorAll(".workspace-file-item").forEach((item) => item.classList.toggle("modified", item.classList.contains("active")));
+  });
+
+  editor.addEventListener("keydown", (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      if (!saveButton.disabled) saveButton.click();
+    }
+  });
 
   saveButton.addEventListener("click", async () => {
     if (!activeProject) return;
@@ -356,6 +403,7 @@ function renderWorkspace(projectId = null) {
       });
       activeProject = result.project;
       activeProjectFiles = result.files;
+      renderFileTree();
       hint.textContent = tr("الإصدار الحالي") + ": " + activeProject.revision;
       await refreshRevisionOptions();
       notify(tr("تم حفظ المشروع"));
@@ -386,6 +434,7 @@ function renderWorkspace(projectId = null) {
       activeFilePath = mainFile?.path || "main.qx";
       fileLabel.textContent = activeFilePath;
       editor.value = mainFile?.content || "";
+      renderFileTree();
       hint.textContent = tr("الإصدار الحالي") + ": " + activeProject.revision;
       await refreshRevisionOptions();
       notify(tr("تمت استعادة الإصدار"));
