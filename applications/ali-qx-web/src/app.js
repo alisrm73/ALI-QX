@@ -36,7 +36,8 @@ const translations = {
   "＋ ملف جديد":"＋ New file","مسار الملف":"File path","إنشاء ملف":"Create file","اسم ملف غير صالح":"Invalid file name","الملف موجود مسبقاً":"File already exists","تمت إضافة الملف؛ احفظ المشروع لتثبيته":"File added; save the project to persist it","ملفات المشروع":"Project files","لا يمكن إنشاء ملف قبل فتح مشروع":"Open a project before creating a file",
   "تطبيق شخصي":"Personal app","على هذا الجهاز":"On this device","تشغيل محلي":"Local runtime","نسخة الهاتف الشخصية":"Personal phone edition",
   "نسخة شخصية قيد التجهيز":"Personal edition in preparation","تعمل هذه النسخة على جهازك دون حسابات أو نشر عام. تحفظ المشاريع في التخزين المحلي لهذا الجهاز؛ استخدم التصدير للاحتفاظ بنسخة احتياطية.":"This edition runs on your device without accounts or public deployment. Projects are stored locally on this device; use export to keep a backup.",
-  "مشاريع محفوظة على الجهاز":"Projects saved on this device","تخزين محلي على الجهاز":"Local storage on this device","جارٍ الفحص":"Checking","التحقق من خادم QX المحلي":"Checking the local QX server","التحقق من الاتصال":"Checking connection","متاح":"Available","غير متاح":"Unavailable","التخزين المحلي نشط":"Local storage active","التخزين غير متاح":"Local storage unavailable","مضيف بناء Android":"Android build host","لم يتم ربط مضيف الهاتف بعد":"The phone build host is not connected yet","غير موصول":"Not connected","لا توجد جلسة محلية نشطة":"No active local session","مشاريع هذا الجهاز":"Projects on this device","المشاريع المحفوظة على هذا الجهاز":"Projects saved on this device","افتح المشروع":"Open project","لا توجد مشاريع محلية بعد":"No local projects yet","تعذر قراءة المشاريع المحلية":"Could not read local projects",
+  "مشاريع محفوظة على الجهاز":"Projects saved on this device",
+  "إعادة تسمية":"Rename","حفظ الاسم":"Save name","إلغاء":"Cancel","اسم المشروع":"Project name","تم تحديث اسم المشروع":"Project name updated","اسم المشروع مطلوب":"Project name is required","تخزين محلي على الجهاز":"Local storage on this device","جارٍ الفحص":"Checking","التحقق من خادم QX المحلي":"Checking the local QX server","التحقق من الاتصال":"Checking connection","متاح":"Available","غير متاح":"Unavailable","التخزين المحلي نشط":"Local storage active","التخزين غير متاح":"Local storage unavailable","مضيف بناء Android":"Android build host","لم يتم ربط مضيف الهاتف بعد":"The phone build host is not connected yet","غير موصول":"Not connected","لا توجد جلسة محلية نشطة":"No active local session","مشاريع هذا الجهاز":"Projects on this device","المشاريع المحفوظة على هذا الجهاز":"Projects saved on this device","افتح المشروع":"Open project","لا توجد مشاريع محلية بعد":"No local projects yet","تعذر قراءة المشاريع المحلية":"Could not read local projects",
   "لوحة التحكم":"Dashboard","المشاريع":"Projects","المحرر":"Editor","نواة QX":"QX Core","مركز البناء":"Build Center","الأدوات":"Tools","المكتبة":"Library","التكاملات":"Integrations","الأمان والصلاحيات":"Security & Permissions","الإعدادات":"Settings","أدوات التطوير":"Development tools","النظام":"System",
   "ALI-QX الرئيسية":"ALI-QX home","التنقل الرئيسي":"Main navigation","الإشعارات":"Notifications","الوضع الحالي":"Current status","المشاريع الأخيرة":"Recent projects","حالة المنظومة":"System status","مساحة العمل العامة":"Personal workspace","بيئة ويب مشتركة":"On this device","مساحة العمل":"Workspace","واجهة أولية · الخدمات غير موصولة":"Personal local application","فتح القائمة":"Open menu","بيئة تطوير":"Development environment",
   "نظرة عامة على بيئة تطوير ALI-QX وحالة مكوناتها.":"Overview of the ALI-QX development environment and its components.","فتح المحرر":"Open editor","＋ مشروع جديد":"＋ New project","نسخة تأسيسية قيد التطوير":"Personal edition in preparation",
@@ -261,6 +262,60 @@ function renderProjects() {
         const open = makeNode("button", "button button-primary", tr("فتح المشروع"));
         open.type = "button";
         open.addEventListener("click", () => showView("workspace", project.id));
+        const renameButton = makeNode("button", "button button-secondary", tr("إعادة تسمية"));
+        renameButton.type = "button";
+        const renameForm = makeNode("form", "persistence-rename-form");
+        renameForm.hidden = true;
+        const renameInput = makeNode("input", "persistence-input");
+        renameInput.type = "text";
+        renameInput.maxLength = 120;
+        renameInput.required = true;
+        renameInput.value = project.name;
+        renameInput.setAttribute("aria-label", tr("اسم المشروع"));
+        const renameSave = makeNode("button", "button button-primary", tr("حفظ الاسم"));
+        renameSave.type = "submit";
+        const renameCancel = makeNode("button", "button button-secondary", tr("إلغاء"));
+        renameCancel.type = "button";
+        renameCancel.addEventListener("click", () => {
+          renameForm.hidden = true;
+          renameButton.hidden = false;
+          renameInput.value = project.name;
+        });
+        renameForm.append(renameInput, renameSave, renameCancel);
+        renameButton.addEventListener("click", () => {
+          renameInput.value = project.name;
+          renameForm.hidden = false;
+          renameButton.hidden = true;
+          renameInput.focus();
+          renameInput.select();
+        });
+        renameForm.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          const nextName = renameInput.value.trim();
+          if (!nextName) {
+            notify(tr("اسم المشروع مطلوب"));
+            renameInput.focus();
+            return;
+          }
+          if (nextName === project.name) {
+            renameForm.hidden = true;
+            renameButton.hidden = false;
+            return;
+          }
+          renameSave.disabled = true;
+          try {
+            await persistenceClient.updateProject(project.id, {
+              name: nextName,
+              expectedRevision: project.revision
+            });
+            notify(tr("تم تحديث اسم المشروع"));
+            await loadProjects();
+          } catch (error) {
+            notify(persistenceMessage(error));
+            renameSave.disabled = false;
+          }
+        });
+        details.append(renameForm);
         const exportButton = makeNode("button", "button button-secondary", tr("تصدير المشروع"));
         exportButton.type = "button";
         exportButton.addEventListener("click", async () => {
@@ -294,7 +349,7 @@ function renderProjects() {
             remove.disabled = false;
           }
         });
-        actions.append(open, exportButton, remove);
+        actions.append(open, renameButton, exportButton, remove);
         card.append(details, actions);
         list.append(card);
       }

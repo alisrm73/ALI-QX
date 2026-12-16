@@ -203,3 +203,5 @@ html[dir="ltr"] .app-footer{direction:ltr}
   .editor-surface .qx-source-editor{min-height:48vh;padding:13px 10px;font-size:12px}
   .editor-statusbar{position:sticky;bottom:0;z-index:1}
 }
+
+.persistence-rename-form{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-top:7px}.persistence-rename-form .persistence-input{min-width:160px;flex:1}.persistence-rename-form[hidden]{display:none}@media(max-width:480px){.persistence-rename-form{width:100%}.persistence-rename-form .button{flex:1}}

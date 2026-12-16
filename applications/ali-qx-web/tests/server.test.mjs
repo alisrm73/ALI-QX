@@ -64,6 +64,41 @@ test("static app entry is served with a restrictive policy and private source fi
   });
 });
 
+test("local project rename uses revision checks and preserves project files", async () => {
+  await withServer(async (base) => {
+    const created = await jsonRequest(base, "/api/projects", "POST", {
+      name: "Original name",
+      description: "Keep this description"
+    });
+    const id = created.body.project.id;
+    const saved = await jsonRequest(base, "/api/projects/" + id + "/files", "PUT", {
+      expectedRevision: 1,
+      files: [{ path: "main.qx", content: "DATA.CREATE(total, 9)" }]
+    });
+    assert.equal(saved.body.project.revision, 2);
+
+    const renamed = await jsonRequest(base, "/api/projects/" + id, "PATCH", {
+      name: "Renamed project",
+      expectedRevision: 2
+    });
+    assert.equal(renamed.response.status, 200);
+    assert.equal(renamed.body.project.name, "Renamed project");
+    assert.equal(renamed.body.project.revision, 3);
+
+    const stale = await jsonRequest(base, "/api/projects/" + id, "PATCH", {
+      name: "Stale rename",
+      expectedRevision: 2
+    });
+    assert.equal(stale.response.status, 409);
+    assert.equal(stale.body.error, "REVISION_CONFLICT");
+
+    const project = await jsonRequest(base, "/api/projects/" + id);
+    const files = await jsonRequest(base, "/api/projects/" + id + "/files");
+    assert.equal(project.body.project.description, "Keep this description");
+    assert.equal(files.body.files[0].content, "DATA.CREATE(total, 9)");
+  });
+});
+
 test("local project API creates, edits, saves, reloads, exports, restores and deletes projects", async () => {
   await withServer(async (base, dataDirectory) => {
     const created = await jsonRequest(base, "/api/projects", "POST", {
