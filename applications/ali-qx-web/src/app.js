@@ -572,7 +572,7 @@ function renderWorkspace(projectId = null) {
     saveButton.disabled = true;
     try {
       activeProject = await persistenceClient.getProject(projectId);
-      activeProjectFiles = await persistenceClient.getFiles(projectId);
+      activeProjectFiles = (await persistenceClient.getFiles(projectId)).map((file) => ({ ...file, dirty: false }));
       if (!activeProject) throw Object.assign(new Error("PROJECT_NOT_FOUND"), { code: "PROJECT_NOT_FOUND" });
       const mainFile = activeProjectFiles.find((file) => file.path === "main.qx") ||
         activeProjectFiles.find((file) => file.path.endsWith(".qx"));
@@ -582,6 +582,7 @@ function renderWorkspace(projectId = null) {
       fileTreeHint.textContent = activeProjectFiles.length + " " + (currentLanguage() === "en" ? "files" : "ملفات");
       renderFileTree();
       renderTabs();
+      updateEditorChrome();
       workspaceTitle.textContent = activeProject.name;
       hint.textContent = tr("الإصدار الحالي") + ": " + activeProject.revision;
       saveButton.disabled = false;
@@ -713,8 +714,15 @@ function renderWorkspace(projectId = null) {
       status.textContent = tr("نجح تحليل QX والتحقق من QIR.");
       const metrics = [
         [tr("عدد العبارات"), result.syntax?.topLevelStatements ?? 0],
+        [tr("أنواع العبارات"), (result.syntax?.statementTypes || []).join(", ") || "—"],
         [tr("عدد الرموز"), result.semantic?.symbols?.length ?? 0],
         [tr("عدد الدوال"), result.semantic?.functions?.length ?? 0],
+        [tr("عدد الوحدات"), result.semantic?.moduleCount ?? 0],
+        [tr("عدد المكونات"), result.semantic?.componentCount ?? 0],
+        [tr("عدد الأحداث"), result.semantic?.eventCount ?? 0],
+        [tr("عدد المشغلات"), result.semantic?.triggerCount ?? 0],
+        [tr("إصدار QIR"), result.qir?.version || "—"],
+        [tr("دوال QIR"), result.qir?.functionCount ?? 0],
         [tr("عدد المتغيرات العامة"), result.qir?.globalCount ?? 0],
         [tr("عدد التعليمات"), result.qir?.instructionCount ?? 0]
       ];
