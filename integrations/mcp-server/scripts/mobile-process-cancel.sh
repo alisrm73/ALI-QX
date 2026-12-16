@@ -30,6 +30,10 @@ acquire_lock() {
 }
 
 acquire_lock || fail "process control lock is busy"
+if [[ -L "$cancel_file" || ( -e "$cancel_file" && ! -f "$cancel_file" ) ]]; then
+  rmdir "$lock_dir"
+  fail "unsafe cancellation marker"
+fi
 if [[ ! -e "$cancel_file" ]]; then
   (
     set -o noclobber
@@ -40,9 +44,12 @@ fi
 
 status="not-running"
 had_pid_record=0
-if [[ -e "$pid_file" ]]; then
+if [[ -L "$pid_file" || ( -e "$pid_file" && ! -f "$pid_file" ) ]]; then
+  rmdir "$lock_dir"
+  fail "unsafe process record"
+fi
+if [[ -f "$pid_file" ]]; then
   had_pid_record=1
-  [[ -f "$pid_file" && ! -L "$pid_file" ]] || { rmdir "$lock_dir"; fail "unsafe process record"; }
   mapfile -t record < "$pid_file"
   [[ "${#record[@]}" -eq 4 ]] || { rmdir "$lock_dir"; fail "invalid process record"; }
   pid="${record[0]}"
