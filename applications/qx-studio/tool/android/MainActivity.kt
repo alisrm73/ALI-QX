@@ -13,6 +13,7 @@ import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.PrivateKey
 import java.security.Signature
+import java.security.SecureRandom
 import java.security.spec.NamedParameterSpec
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -43,6 +44,9 @@ class MainActivity : FlutterActivity() {
     private var pendingResult: MethodChannel.Result? = null
     private var resultReceiver: BroadcastReceiver? = null
     private var timeoutTask: Runnable? = null
+    private var activeProcessToken: String? = null
+    private var activeCancelScriptPath: String? = null
+    private var activeWorkingDirectory: String? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -365,6 +369,11 @@ class MainActivity : FlutterActivity() {
         }
 
         val requestId = requestIds.incrementAndGet()
+        val tokenBytes = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        val processToken = tokenBytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        val packageRoot = serverScriptPath.removeSuffix("/src/mobile-stdio.js")
+        val runnerScriptPath = "$packageRoot/scripts/mobile-process-runner.sh"
+        val cancelScriptPath = "$packageRoot/scripts/mobile-process-cancel.sh"
         val uniqueResultAction = "$resultAction.$requestId"
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
@@ -403,6 +412,9 @@ class MainActivity : FlutterActivity() {
             )
             resultReceiver = receiver
             pendingResult = result
+            activeProcessToken = processToken
+            activeCancelScriptPath = cancelScriptPath
+            activeWorkingDirectory = workingDirectory
 
             val callbackIntent = Intent(uniqueResultAction).setPackage(packageName)
             val flags = PendingIntentFlags.mutableOneShot()
@@ -413,8 +425,8 @@ class MainActivity : FlutterActivity() {
             val command = Intent().apply {
                 setClassName(termuxPackage, "com.termux.app.RunCommandService")
                 action = runCommandAction
-                putExtra("com.termux.RUN_COMMAND_PATH", "\$PREFIX/bin/node")
-                putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf(serverScriptPath))
+                putExtra("com.termux.RUN_COMMAND_PATH", "\$PREFIX/bin/bash")
+                putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf(runnerScriptPath, processToken, serverScriptPath))
                 putExtra("com.termux.RUN_COMMAND_WORKDIR", workingDirectory)
                 putExtra("com.termux.RUN_COMMAND_STDIN", requestJson + "\n")
                 putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
@@ -424,23 +436,62 @@ class MainActivity : FlutterActivity() {
             }
 
             timeoutTask = Runnable {
-                finishWithError("TIMEOUT", "انتهت مهلة انتظار استجابة خادم MCP")
-            }.also { handler.postDelayed(it, 120_000L) }
+                val cancellationSent = requestTermuxCancellation()
+                val message = if (cancellationSent) {
+                    "انتهت مهلة طلب MCP؛ أُرسل طلب إيقاف العملية إلى Termux."
+                } else {
+                    "انتهت مهلة طلب MCP؛ تعذّر تأكيد إرسال طلب الإيقاف إلى Termux."
+                }
+                finishWithError("TIMEOUT", message)
+            }.also { handler.postDelayed(it, 130_000L) }
 
             startService(command)
         } catch (error: Exception) {
+            clearActiveProcess()
             finishWithError("TERMUX_START_FAILED", error.message ?: "تعذّر تشغيل خدمة Termux")
         }
     }
 
+    private fun requestTermuxCancellation(): Boolean {
+        val token = activeProcessToken ?: return false
+        val scriptPath = activeCancelScriptPath ?: return false
+        val workingDirectory = activeWorkingDirectory ?: return false
+        return try {
+            val command = Intent().apply {
+                setClassName(termuxPackage, "com.termux.app.RunCommandService")
+                action = runCommandAction
+                putExtra("com.termux.RUN_COMMAND_PATH", "\$PREFIX/bin/bash")
+                putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf(scriptPath, token))
+                putExtra("com.termux.RUN_COMMAND_WORKDIR", workingDirectory)
+                putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
+                putExtra("com.termux.RUN_COMMAND_COMMAND_LABEL", "ALI-QX MCP cancellation")
+                putExtra("com.termux.RUN_COMMAND_COMMAND_DESCRIPTION", "يطلب إيقاف عملية MCP المحددة فقط")
+            }
+            startService(command)
+            true
+        } catch (_: Exception) {
+            false
+        } finally {
+            clearActiveProcess()
+        }
+    }
+
+    private fun clearActiveProcess() {
+        activeProcessToken = null
+        activeCancelScriptPath = null
+        activeWorkingDirectory = null
+    }
+
     private fun finishWithResult(value: Map<String, Any?>) {
         clearPending()
+        clearActiveProcess()
         pendingResult?.success(value)
         pendingResult = null
     }
 
     private fun finishWithError(code: String, message: String) {
         clearPending()
+        clearActiveProcess()
         pendingResult?.error(code, message, null)
         pendingResult = null
     }
@@ -455,6 +506,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        requestTermuxCancellation()
         clearPending()
         pendingResult = null
         super.onDestroy()

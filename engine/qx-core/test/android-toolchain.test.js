@@ -165,3 +165,30 @@ test("Android toolchain probe rejects conflicting Android SDK roots", async t =>
   assert.equal(report.ready, false);
   assert.equal(report.checks.find(item => item.name === "android-sdk").status, "incompatible");
 });
+
+test("Android toolchain probe terminates an active child process when its request is cancelled", async t => {
+  const state = await fixture(t);
+  const controller = new AbortController();
+  const signals = [];
+  const spawnProcess = () => {
+    const child = new EventEmitter();
+    child.stdout = new PassThrough();
+    child.stderr = new PassThrough();
+    child.kill = signal => {
+      signals.push(signal);
+      queueMicrotask(() => child.emit("close", null, signal));
+      return true;
+    };
+    queueMicrotask(() => controller.abort(Object.assign(
+      new Error("MCP request cancelled"),
+      { code: "QX_MCP_REQUEST_CANCELLED" }
+    )));
+    return child;
+  };
+
+  await assert.rejects(
+    () => state.probe({ spawnProcess, signal: controller.signal }),
+    error => error.code === "QX_MCP_REQUEST_CANCELLED"
+  );
+  assert.deepEqual(signals, ["SIGTERM"]);
+});

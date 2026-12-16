@@ -71,23 +71,47 @@ async function resolveExecutable(command, env) {
   return null;
 }
 
-function runCommand(spawnProcess, command, args, { env, timeoutMs }) {
+function abortReason(signal) {
+  return signal?.reason instanceof Error
+    ? signal.reason
+    : Object.assign(new Error("Android toolchain probe was cancelled"), {
+      code: "QX_MCP_REQUEST_CANCELLED"
+    });
+}
+
+function runCommand(spawnProcess, command, args, { env, timeoutMs, signal }) {
   return new Promise(resolve => {
     let child;
     let stdout = "";
     let stderr = "";
     let settled = false;
+    let terminationReason = null;
+    let killTimer = null;
     const finish = result => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      clearTimeout(killTimer);
+      signal?.removeEventListener("abort", onAbort);
       resolve(result);
     };
-    const timer = setTimeout(() => {
-      child?.kill("SIGTERM");
-      finish({ ok: false, output: stdout + "\n" + stderr, reason: "timeout" });
-    }, timeoutMs);
+    const terminate = reason => {
+      if (settled || terminationReason) return;
+      terminationReason = reason;
+      try { child?.kill("SIGTERM"); } catch {}
+      killTimer = setTimeout(() => {
+        try { child?.kill("SIGKILL"); } catch {}
+      }, 1000);
+      killTimer.unref?.();
+    };
+    const onAbort = () => terminate("aborted");
+    const timer = setTimeout(() => terminate("timeout"), timeoutMs);
     timer.unref?.();
+    if (signal?.aborted) {
+      finish({ ok: false, output: "", reason: "aborted" });
+      return;
+    }
+    signal?.addEventListener("abort", onAbort, { once: true });
     try {
       child = spawnProcess(command, args, {
         env,
@@ -99,6 +123,7 @@ function runCommand(spawnProcess, command, args, { env, timeoutMs }) {
       finish({ ok: false, output: "", reason: error?.code ?? "spawn_failed" });
       return;
     }
+    if (signal?.aborted) onAbort();
     child.stdout?.on("data", chunk => {
       stdout = (stdout + chunk.toString("utf8")).slice(-MAX_OUTPUT);
     });
@@ -107,12 +132,12 @@ function runCommand(spawnProcess, command, args, { env, timeoutMs }) {
     });
     child.once("error", error => finish({
       ok: false, output: stdout + "\n" + stderr,
-      reason: error?.code ?? "spawn_failed"
+      reason: terminationReason ?? error?.code ?? "spawn_failed"
     }));
     child.once("close", code => finish({
-      ok: code === 0,
+      ok: !terminationReason && code === 0,
       output: stdout + "\n" + stderr,
-      reason: code === 0 ? null : "exit_" + code
+      reason: terminationReason ?? (code === 0 ? null : "exit_" + code)
     }));
   });
 }
@@ -128,15 +153,19 @@ export async function inspectAndroidToolchain({
   nodeVersion = process.version,
   spawnProcess = spawn,
   timeoutMs = 8000,
-  requireNdk = false
+  requireNdk = false,
+  signal
 } = {}) {
   if (!isRecord(env) || typeof env.PATH !== "string" ||
       !Number.isSafeInteger(timeoutMs) || timeoutMs < 250 ||
-      typeof spawnProcess !== "function" || typeof requireNdk !== "boolean") {
+      typeof spawnProcess !== "function" || typeof requireNdk !== "boolean" ||
+      (signal !== undefined && (!signal || typeof signal.aborted !== "boolean" ||
+        typeof signal.addEventListener !== "function"))) {
     throw new TypeError("Invalid Android toolchain probe configuration");
   }
 
   const checks = [];
+  if (signal?.aborted) throw abortReason(signal);
   const nodeMajor = parseNodeMajor(nodeVersion);
   addCheck(checks, "node", nodeMajor !== null && nodeMajor >= REQUIRED.nodeMajor
     ? "available" : "incompatible", true, nodeVersion,
@@ -158,7 +187,8 @@ export async function inspectAndroidToolchain({
     addCheck(checks, "java", "missing", true, null,
       "Java executable was not found in JAVA_HOME or PATH");
   } else {
-    const result = await runCommand(spawnProcess, javaPath, ["-version"], { env, timeoutMs });
+    const result = await runCommand(spawnProcess, javaPath, ["-version"], { env, timeoutMs, signal });
+    if (signal?.aborted) throw abortReason(signal);
     const major = parseMajor(result.output);
     addCheck(checks, "java", result.ok && major === REQUIRED.javaMajor
       ? "available" : result.ok ? "incompatible" : "unverified", true,
@@ -173,7 +203,8 @@ export async function inspectAndroidToolchain({
     addCheck(checks, "gradle", "missing", true, null,
       "Gradle executable was not found; the Android Build Host requires Gradle 9.9.2");
   } else {
-    const result = await runCommand(spawnProcess, gradlePath, ["--version"], { env, timeoutMs });
+    const result = await runCommand(spawnProcess, gradlePath, ["--version"], { env, timeoutMs, signal });
+    if (signal?.aborted) throw abortReason(signal);
     const version = parseGradleVersion(result.output);
     addCheck(checks, "gradle", result.ok && version === REQUIRED.gradleVersion
       ? "available" : result.ok ? "incompatible" : "unverified", true,
