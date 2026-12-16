@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, readFile, lstat, rm, writeFile } from "node:fs/promises
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { createDurableAuditSink } from "../src/audit-store.js";
+import { createDurableAuditSink, withDurableAuditSnapshot } from "../src/audit-store.js";
 
 async function makeHome() {
   return mkdtemp(join(tmpdir(), "qx-audit-export-"));
@@ -78,6 +78,52 @@ test("audit export refuses an invalid source chain", async () => {
     assert.notEqual(result.status, 0);
     await assert.rejects(() => lstat(destination), error => error.code === "ENOENT");
   } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("audit snapshot holds the append lock until the complete snapshot callback finishes", async () => {
+  const home = await makeHome();
+  let releaseSnapshot;
+  let enteredSnapshot;
+  const snapshotGate = new Promise(resolve => { releaseSnapshot = resolve; });
+  const snapshotEntered = new Promise(resolve => { enteredSnapshot = resolve; });
+  try {
+    const sink = await createDurableAuditSink({ homeDirectory: home });
+    await sink({ requestId: 4, method: "tools/call", toolName: "before", outcome: "success" });
+
+    const snapshotPromise = withDurableAuditSnapshot(
+      { directory: sink.directory },
+      async state => {
+        enteredSnapshot(state);
+        await snapshotGate;
+      }
+    );
+    const state = await snapshotEntered;
+    assert.equal(state.sequence, 1);
+
+    let appendFinished = false;
+    const appendPromise = sink({
+      requestId: 5,
+      method: "tools/call",
+      toolName: "during",
+      outcome: "success"
+    }).then(result => {
+      appendFinished = true;
+      return result;
+    });
+
+    await new Promise(resolve => setTimeout(resolve, 75));
+    assert.equal(appendFinished, false, "append must wait while the snapshot lock is held");
+
+    releaseSnapshot();
+    await snapshotPromise;
+    const appended = await appendPromise;
+    assert.equal(appended.sequence, 2);
+    assert.equal((await sink.verify()).sequence, 2);
+    await sink.close();
+  } finally {
+    releaseSnapshot();
     await rm(home, { recursive: true, force: true });
   }
 });
