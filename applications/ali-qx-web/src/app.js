@@ -19,7 +19,7 @@ const translations = {
   "تكاملات محلية":"Local integrations","خادم MCP":"MCP server","موفّرات الأدوات":"Tool providers",
   "أمان التشغيل المحلي":"Local runtime security","ربط loopback فقط":"Loopback-only binding","فحص المصدر":"Origin checks","سياسة المتصفح":"Browser security policy",
   "الحسابات وتسجيل الدخول غير مطلوبين في المرحلة الشخصية":"Accounts and login are not required in the personal phase",
-  "افتح المحرر":"Open editor","إدارة المشاريع":"Manage projects","القسم الهندسي":"Engineering area",
+  "افتح المحرر":"Open editor","إدارة المشاريع":"Manage projects","القسم الهندسي":"Engineering area","نواة اللغة":"Language core","مركز البناء":"Build Center","الاختبارات":"Quality tools","المشاريع والملفات":"Projects and files","تكاملات محلية":"Local integrations","أمان التشغيل المحلي":"Local runtime security","اللغة والمظهر":"Language and appearance",
   "كل بطاقة تعرض حالة حقيقية: متصل، موجود بالمحرك وغير موصول، أو مؤجل.":"Each card reports a real state: connected, present in the engine but not wired, or deferred.",
   "الربط بالواجهة قيد التنفيذ":"UI integration in progress","موجود في المحرك":"Present in engine",
   "غير موصول بعد":"Not connected yet","جاهز":"Ready","تأجيل متعمد":"Intentionally deferred",
