@@ -107,7 +107,8 @@ Present on main:
 - Propagation through Termux provider operations, Workspace bridge calls, approval wait, repair execution, and Smart Test.
 - Audit distinguishes cancelled, deadline-exceeded, and completed-after-abort outcomes.
 - Interrupted remote writes are reported as outcome-unknown; the system does not falsely claim rollback.
-- Latest MCP package CI passed the generic STDIO cancellation/deadline tests, Workspace signal propagation test, and private HTTP cancellation/deadline tests.\n- PR #250 added a separate Node child-process test: the client sends a long-running tool request, sends `notifications/cancelled` through the child STDIN, verifies the cancelled result and durable audit event, and confirms the same child remains responsive to `tools/list`.
+- Latest MCP package CI passed the generic STDIO cancellation/deadline tests, Workspace signal propagation test, and private HTTP cancellation/deadline tests.
+- PR #250 added a separate Node child-process test: the client sends a long-running tool request, sends `notifications/cancelled` through the child STDIN, verifies the cancelled result and durable audit event, and confirms the same child remains responsive to `tools/list`.
 
 Limitations:
 - Synchronous bounded operations cannot be forcibly interrupted mid-call.
