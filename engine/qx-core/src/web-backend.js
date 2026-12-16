@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { parse } from "./parser.js";
 import { ACTION_REGISTRY } from "./action-registry.js";
 import { analyze } from "./semantic-analyzer.js";
@@ -584,5 +585,11 @@ export function generateWebAssets(qir, options = {}) {
     metadata:Object.freeze({qirVersion:qir.version,unicodeVersion:UNICODE_VERSION,runtime:"browser-qir-compatible",networkAccess:false,...(hasUITree?{uiRegistryReleases:Object.freeze(uiLock.components.map(pin=>{const item=uiRegistry.find(record=>record.type===pin.type&&record.contractVersion===pin.contractVersion&&record.registryRelease===pin.registryRelease);return {type:item.type,contractVersion:item.contractVersion,registryRelease:item.registryRelease,lifecycle:item.lifecycle,supported:item.supported};})),uiWarnings:Object.freeze(uiWarnings)}:{})})});
 }
 export function buildWebProject(source, options = {}) {
-  return generateWebAssets(compileQXSource(source), options);
+  if (typeof source !== "string") throw new QXWebBuildError("QX_WEB_INVALID_SOURCE", "QX source must be a string");
+  const result = generateWebAssets(compileQXSource(source), options);
+  const sourceDigest = "sha256:" + createHash("sha256").update(source, "utf8").digest("hex");
+  return Object.freeze({
+    ...result,
+    metadata: Object.freeze({ ...result.metadata, sourceDigest })
+  });
 }
