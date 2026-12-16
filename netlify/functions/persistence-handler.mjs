@@ -114,8 +114,9 @@ function providerError(error) {
   return response(503, { error: "PERSISTENCE_UNAVAILABLE" });
 }
 
-export function createPersistenceHandler({ verifyRequestOrigin, provider }) {
+export function createPersistenceHandler({ verifyRequestOrigin, provider, workspaceId = PUBLIC_WORKSPACE_ID }) {
   if (typeof verifyRequestOrigin !== "function") throw new TypeError("Request-origin adapter is required.");
+  if (typeof workspaceId !== "string" || !workspaceId.trim()) throw new TypeError("A workspace identifier is required.");
 
   return async function handler(request) {
     let url;
@@ -134,7 +135,7 @@ export function createPersistenceHandler({ verifyRequestOrigin, provider }) {
     try { PersistenceProvider.assert(provider); }
     catch { return response(503, { error: "PERSISTENCE_NOT_CONFIGURED" }); }
 
-    const ownerId = PUBLIC_WORKSPACE_ID;
+    const ownerId = workspaceId;
 
     try {
       const segments = url.pathname.slice(API_PREFIX.length).split("/").filter(Boolean).map((part) => {
