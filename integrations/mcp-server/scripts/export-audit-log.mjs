@@ -9,7 +9,7 @@ import {
 import { constants as fsConstants } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { verifyDurableAuditLog } from "../src/audit-store.js";
+import { withDurableAuditSnapshot } from "../src/audit-store.js";
 
 const FILES = ["mcp-audit.key", "mcp-audit.jsonl", "mcp-audit.head"];
 const sourceDirectory = resolve(
@@ -55,49 +55,50 @@ async function main() {
   const parent = dirname(destination);
   await assertRealDirectory(parent);
 
-  const source = await verifyDurableAuditLog({ directory: sourceDirectory });
-  if (!source.valid || source.empty) fail("Refusing to export an empty or invalid audit history");
+  await withDurableAuditSnapshot({ directory: sourceDirectory }, async source => {
+    if (source.sequence === 0) fail("Refusing to export an empty audit history");
 
-  const existing = await Promise.all(FILES.map(async name => {
+    const existing = await Promise.all(FILES.map(async name => {
+      try {
+        await assertRegularFile(join(sourceDirectory, name));
+        return name;
+      } catch (error) {
+        if (error?.code === "ENOENT" && name === "mcp-audit.jsonl" && source.sequence === 0) return null;
+        throw error;
+      }
+    }));
+    const files = existing.filter(Boolean);
+    if (!files.includes("mcp-audit.key") || !files.includes("mcp-audit.head") ||
+        !files.includes("mcp-audit.jsonl")) {
+      fail("Audit export requires the key, log, and authenticated checkpoint");
+    }
+
+    await mkdir(destination, { mode: 0o700 });
+    let complete = false;
     try {
-      await assertRegularFile(join(sourceDirectory, name));
-      return name;
-    } catch (error) {
-      if (error?.code === "ENOENT" && name === "mcp-audit.jsonl" && source.sequence === 0) return null;
-      throw error;
-    }
-  }));
-  const files = existing.filter(Boolean);
-  if (!files.includes("mcp-audit.key") || !files.includes("mcp-audit.head") ||
-      !files.includes("mcp-audit.jsonl")) {
-    fail("Audit export requires the key, log, and authenticated checkpoint");
-  }
+      await chmod(destination, 0o700);
+      for (const name of files) {
+        const target = join(destination, name);
+        await copyFile(join(sourceDirectory, name), target, fsConstants.COPYFILE_EXCL);
+        await chmod(target, 0o600);
+      }
 
-  await mkdir(destination, { mode: 0o700 });
-  let complete = false;
-  try {
-    await chmod(destination, 0o700);
-    for (const name of files) {
-      const target = join(destination, name);
-      await copyFile(join(sourceDirectory, name), target, fsConstants.COPYFILE_EXCL);
-      await chmod(target, 0o600);
+      const copied = await verifyDurableAuditLog({ directory: destination });
+      if (!copied.valid || copied.sequence !== source.sequence || copied.bytes !== source.bytes) {
+        fail("Export verification did not match the locked source audit history");
+      }
+      complete = true;
+      process.stdout.write(JSON.stringify({
+        exported: true,
+        sequence: copied.sequence,
+        bytes: copied.bytes,
+        destination,
+        warning: "The export contains the HMAC key. Keep this directory in owner-controlled protected storage."
+      }) + "\n");
+    } finally {
+      if (!complete) await rm(destination, { recursive: true, force: true });
     }
-
-    const copied = await verifyDurableAuditLog({ directory: destination });
-    if (!copied.valid || copied.sequence !== source.sequence || copied.bytes !== source.bytes) {
-      fail("Export verification did not match the source audit history");
-    }
-    complete = true;
-    process.stdout.write(JSON.stringify({
-      exported: true,
-      sequence: copied.sequence,
-      bytes: copied.bytes,
-      destination,
-      warning: "The export contains the HMAC key. Keep this directory in owner-controlled protected storage."
-    }) + "\n");
-  } finally {
-    if (!complete) await rm(destination, { recursive: true, force: true });
-  }
+  });
 }
 
 main().catch(error => {
