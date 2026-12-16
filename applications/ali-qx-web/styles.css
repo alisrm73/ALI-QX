@@ -160,3 +160,18 @@ html[dir="ltr"] .app-footer{direction:ltr}
   .editor-tabs{min-height:39px}
   .editor-tab{min-width:104px;max-width:160px}
 }
+
+
+/* Dedicated engineering tool areas. */
+.module-summary{display:flex;align-items:center;gap:13px;padding:15px 17px;margin:0 0 14px;color:var(--ink);font-size:12px;font-weight:700}
+.module-summary-mark{width:34px;height:34px;display:grid;place-items:center;border-radius:9px;background:#E7F7F1;color:#167D68;font:700 11px Inter,sans-serif}
+.capability-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.capability-card{min-height:148px;padding:15px 16px;display:flex;flex-direction:column;gap:9px}
+.capability-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.capability-mark{width:28px;height:28px;display:grid;place-items:center;border-radius:8px;background:#F1F6FA;color:#64748B;font:700 9px Inter,sans-serif}
+.capability-card h2{margin:0;color:var(--ink);font-size:12px;line-height:1.7}
+.capability-card .muted{margin:0;line-height:1.8;font-size:10px}
+.capability-owner{margin-top:auto;color:#8B98AA;font-size:9px}
+.state-deferred{background:#F2F4F7;color:#7D8796}
+.module-actions{display:flex;justify-content:flex-start;margin-top:14px}
+@media(max-width:700px){.capability-grid{grid-template-columns:1fr}.capability-card{min-height:126px}.module-summary{padding:13px}}
