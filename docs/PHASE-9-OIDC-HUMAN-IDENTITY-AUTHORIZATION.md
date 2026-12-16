@@ -90,7 +90,7 @@ Before production remote use can be enabled:
 Already implemented and covered by local tests: Streamable HTTP transport, RFC 9728 protected-resource metadata, Bearer challenge/401 behavior, loopback binding, authorization before tool dispatch, per-tool scopes, step-up checks, and verified-identity audit integration. These local tests use generated test keys and do not prove compatibility with a production issuer or a live tunnel-client.
 
 
-## 7. CI evidence — exact PR head
+## 7. Earlier CI evidence — exact PR head
 
 Validated source head: abd255b3f0e0567d92836a18fb97798490650f69  
 Workflow: MCP package tests, run 48419766276 — completed success.
@@ -103,7 +103,7 @@ Workflow: MCP package tests, run 48419766276 — completed success.
 This run validates the OIDC verifier unit tests and the W2 audit/STDIO package path on this exact PR head. No QIR, VM, browser, Flutter, real identity-provider, Streamable HTTP, tunnel, Android field, or release workflow was triggered by this PR's path filters. Those remain separately unverified.
 
 
-## 7. HTTP integration and CI evidence
+## 8. HTTP integration and CI evidence
 
 At source head dafe54bfca6f601f2cba497f7353f74b9f2d05c5:
 - Private Streamable HTTP OAuth metadata and Bearer challenge tests passed.
@@ -116,7 +116,7 @@ At source head dafe54bfca6f601f2cba497f7353f74b9f2d05c5:
 These tests use generated local test keys and a test issuer. They do not prove compatibility with a real OIDC provider, ChatGPT OAuth authorization flow, or official tunnel-client. The production identity status remains NOT PROVEN until those external integration steps are completed.
 
 
-## 8. Mainline reconciliation — 2026-12-16
+## 9. Mainline reconciliation — 2026-12-16
 
 The earlier section 6 checklist contained stale implementation tasks. The current `main` source already includes:
 - `private-http.js` starting the Streamable HTTP server on `127.0.0.1` only and failing closed when OIDC/resource configuration is missing.
