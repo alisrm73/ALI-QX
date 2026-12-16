@@ -12,6 +12,7 @@ on:
   push:
     branches:
       - main
+      - build/qx-studio-debug-apk-from-current-main
     paths:
       - .github/workflows/qx-studio-build-android.yml
       - applications/qx-studio/**
