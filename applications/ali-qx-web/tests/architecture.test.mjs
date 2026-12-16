@@ -42,6 +42,11 @@ test("unimplemented services are not represented as connected", async () => {
   assert.match(html, /0 متصل/);
   assert.match(js, /لم يتم ربط وظائفها بعد/);
   assert.match(js, /initializeDashboard/);
+  assert.match(js, /editor-gutter/);
+  assert.match(js, /editor-statusbar/);
+  assert.match(js, /updateEditorChrome/);
+  assert.match(js, /\["المحلل والتحليل الدلالي", "متصل محلياً", "ready"/);
+  assert.match(js, /\["تحليل المصدر", "متصل محلياً", "ready"/);
   assert.doesNotMatch(js, /initializeAccountUI|auth-provider|login\.html/);
 });
 
