@@ -2,6 +2,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { chmod, lstat, mkdir } from "node:fs/promises";
+import { lstatSync, unlinkSync } from "node:fs";
 
 import { createQXMCPServer } from "./index.js";
 import { createAIReadOnlyMCPServer } from "./ai-readonly-mcp.js";
@@ -10,6 +11,34 @@ import { createTermuxProjectProvider } from "./termux-provider.js";
 import { createQXWorkspaceBridgeClient, withQXWorkspaceTools } from "./workspace-tools.js";
 import { createQXStdioTransport } from "./stdio-transport.js";
 import { createDurableAuditSink } from "./audit-store.js";
+
+let mobileTransport = null;
+let mobileTerminationRequested = false;
+
+function cleanupMobileProcessRecord() {
+  const token = process.env.QX_MOBILE_PROCESS_TOKEN;
+  if (typeof token !== "string" || !/^[a-f0-9]{32}$/.test(token)) return;
+  const directory = join(homedir(), ".local", "share", "ali-qx", "mobile-processes");
+  try {
+    const info = lstatSync(directory);
+    if (info.isSymbolicLink() || !info.isDirectory()) return;
+    for (const suffix of [".pid", ".cancel"]) {
+      try { unlinkSync(join(directory, token + suffix)); } catch (error) {
+        if (error?.code !== "ENOENT") throw error;
+      }
+    }
+  } catch {
+    // Cleanup is best-effort; the next cancellation request validates PID identity.
+  }
+}
+
+process.once("SIGTERM", () => {
+  mobileTerminationRequested = true;
+  mobileTransport?.close();
+  const forceExit = setTimeout(() => process.exit(143), 4500);
+  forceExit.unref();
+});
+process.once("exit", cleanupMobileProcessRecord);
 
 // Android sends a private one-request envelope. The first line contains only
 // the optional loopback workspace credentials; the second line is MCP JSON-RPC.
@@ -138,8 +167,10 @@ if (aiReadOnly) {
 // the transport after the envelope has been parsed. Credentials never enter
 // command arguments, environment variables, logs, or MCP request metadata.
 const auditSink = await createDurableAuditSink();
-createQXStdioTransport(server, {
+mobileTransport = createQXStdioTransport(server, {
   input: Readable.from([mcpInput.endsWith("\n") ? mcpInput : mcpInput + "\n"]),
   onAudit: auditSink,
   requireAudit: true
 });
+
+if (mobileTerminationRequested) mobileTransport.close();
