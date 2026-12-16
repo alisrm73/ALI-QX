@@ -2,13 +2,13 @@
 
 **Record date:** 2026-12-16  
 **Repository:** `alisrm73/ALI-QX`  
-**Verified main SHA:** `eddf0741d4c3e16e0d1291d9fa7afbad7bcf6766`  
+**Verified main SHA:** `4ceba78f33b2108224b93e13c562dacb82c9d57b`  
 **Scope:** W1–W6 implementation readiness and evidence reconciliation  
 **Status:** LOCAL IMPLEMENTATION / CI EVIDENCE UPDATED — EXTERNAL AND DEVICE GATES REMAIN OPEN
 
 ## 1. Main baseline and latest CI
 
-The current `main` branch was read directly after PR #243 and confirmed at `eddf0741d4c3e16e0d1291d9fa7afbad7bcf6766`. PR #243 was merged successfully. It fixes the Bash variable expansion in the private reverse SSH tunnel launcher and adds process-level tests using a fake SSH executable.
+The current `main` branch was read directly after PR #245 and confirmed at `4ceba78f33b2108224b93e13c562dacb82c9d57b`. PR #243 fixed the Bash variable expansion in the private reverse SSH tunnel launcher and added process-level tests using a fake SSH executable. PR #244 refreshed the cross-workstream evidence register. PR #245 corrected the W2 security record: a Keystore signing key alone cannot prevent replay of an older signed checkpoint; an independent monotonic trust source or external witness is still absent.
 
 Latest PR #243 validation runs for tested source head `2a3bddbe89651410ba3378536958e30c5f1a2d8e` (the MCP workflow checked out the PR merge ref `803d93305dd14708749ca9e03304649bc3c8fd2b`):
 
@@ -69,7 +69,7 @@ Present on main:
 
 Security boundary:
 - Restoring an older valid copy of both the audit log and checkpoint, or replacing the local key/history with sufficient privilege, cannot be detected by this local design alone.
-- No independent Android Keystore or remote append-only anchor is configured.
+- No independently protected monotonic counter or remote append-only witness is configured. The existing Android Keystore repair-approval key is not an audit anchor.
 - No automatic rotation, deletion, export, or retention action is authorized or performed.
 
 ### W3 — Human identity and authorization
