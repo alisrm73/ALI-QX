@@ -1,0 +1,83 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, mkdir, readFile, lstat, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { createDurableAuditSink } from "../src/audit-store.js";
+
+async function makeHome() {
+  return mkdtemp(join(tmpdir(), "qx-audit-export-"));
+}
+
+function runExport(home, destination) {
+  return spawnSync(process.execPath, ["scripts/export-audit-log.mjs"], {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      HOME: home,
+      QX_AUDIT_EXPORT_DIR: destination
+    }
+  });
+}
+
+test("audit export copies and independently verifies a protected snapshot", async () => {
+  const home = await makeHome();
+  const destinationParent = join(home, "backups");
+  const destination = join(destinationParent, "snapshot");
+  try {
+    await mkdir(destinationParent, { mode: 0o700 });
+    const sink = await createDurableAuditSink({ homeDirectory: home });
+    await sink({ requestId: 1, method: "tools/call", toolName: "test", outcome: "success" });
+    await sink.close();
+
+    const result = runExport(home, destination);
+    assert.equal(result.status, 0, result.stderr);
+    const key = await lstat(join(destination, "mcp-audit.key"));
+    const log = await lstat(join(destination, "mcp-audit.jsonl"));
+    assert.equal(key.mode & 0o777, 0o600);
+    assert.equal(log.mode & 0o777, 0o600);
+    assert.match(result.stdout, /"exported":true/);
+    assert.match(result.stdout, /contains the HMAC key/);
+    await sink.close();
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("audit export refuses to overwrite an existing destination", async () => {
+  const home = await makeHome();
+  const destination = join(home, "existing");
+  try {
+    await mkdir(destination);
+    await writeFile(join(destination, "keep.txt"), "preserve");
+    const sink = await createDurableAuditSink({ homeDirectory: home });
+    await sink({ requestId: 2, method: "tools/call", toolName: "test", outcome: "success" });
+    await sink.close();
+
+    const result = runExport(home, destination);
+    assert.notEqual(result.status, 0);
+    assert.equal(await readFile(join(destination, "keep.txt"), "utf8"), "preserve");
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("audit export refuses an invalid source chain", async () => {
+  const home = await makeHome();
+  const destination = join(home, "snapshot");
+  try {
+    const sink = await createDurableAuditSink({ homeDirectory: home });
+    await sink({ requestId: 3, method: "tools/call", toolName: "test", outcome: "success" });
+    await sink.close();
+    const logPath = join(sink.directory, "mcp-audit.jsonl");
+    const original = await readFile(logPath, "utf8");
+    await writeFile(logPath, original.replace('"outcome":"success"', '"outcome":"forged"'));
+
+    const result = runExport(home, destination);
+    assert.notEqual(result.status, 0);
+    await assert.rejects(() => lstat(destination), error => error.code === "ENOENT");
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
