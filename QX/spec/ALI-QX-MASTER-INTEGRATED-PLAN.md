@@ -84,7 +84,7 @@ Termux وNode.js وJava وGradle وأدوات Android SDK هي بيئة تطوي
 ## 3. المعمارية المستهدفة
 
 ```text
-User / QX Studio (واجهة مستقلة)
+User / ALI-QX Web (واجهة المنتج الحالية)
              │
              ▼
       ALI-QX Host API
@@ -369,7 +369,7 @@ User / QX Studio (واجهة مستقلة)
 **الحالة عند بدء المرحلة: تنفيذ محلي جزئي مدمج؛ الربط الفعلي مع ChatGPT غير مثبت.**
 
 - الأساس الموجود: خادم MCP عبر STDIO وبروتوكول عديم الحالة، وأدوات QX Core لإدارة مسودة المشروع ومراجعته واعتماده والتحقق والتشخيص واقتراح/معاينة/تنفيذ الإصلاح وتشغيل الاختبارات والتنفيذ المحلي المحدود للغة.
-- الموفّرات اختيارية: Termux يقتصر على project.list وproject.open؛ وQX Studio Workspace يتيح أدوات قراءة وتحليل محددة عبر loopback مع Bearer token.
+- الموفّرات اختيارية: Termux يقتصر على project.list وproject.open. كان هناك Workspace bridge داخل تطبيق Flutter القديم؛ أُزيل التطبيق والجسر في 2026-12-16، ولا يُعد هذا المسار تكاملاً نشطاً.
 - مسار الإصلاح عبر Workspace يمر بموافقة Android أصلية وتوقيع Ed25519 للتغييرات الدقيقة والبصمة؛ لا كتابة عامة ولا shell.
 - أدلة CI التاريخية على SHA 743c35fa37ccb097fdded2ea35823c2b32257663: MCP 31/31، QX Core 687/687، Flutter 97/97 وAnalyze ناجح؛ لا تُنسب هذه النتائج إلى HEAD أحدث دون تشغيل مرتبط به.
 - لا يُفتح Secure MCP Tunnel أو endpoint عام أو خدمة مدفوعة؛ قرار المالك هو المجانية فقط، ولا يُفتح منفذ عام على الهاتف.
@@ -469,7 +469,7 @@ User / QX Studio (واجهة مستقلة)
 | `QX/spec/GEOMETRIC-SYMBOL-CONTRACTS-V1.json` | سجل آلي يحتاج تحديثاً ومطابقة قبل اعتباره مرجع حالة موثوقاً. |
 | `QX/spec/GEOMETRIC-LANGUAGE-ENGINE-COMPATIBILITY.md` | مرجع التوافق الحالي. أما `GEOMETRIC-SEMANTIC-AST-CONTRACTS-V1-DRAFT.md` فإحالة تاريخية إلى ملف غير موجود في `main`؛ لا يُعامل كمرجع نافذ أو كعقد AST معتمد. |
 | `QX/spec/PHASE-8-ANDROID-CLOSURE.md` | دليل تاريخي لإغلاق تطبيق QX Studio Flutter Android فقط، وليس Android Backend لمشاريع ALI-QX. |
-| `applications/qx-studio/` و`docs/توثيق ربط Termux وMCP مع QX Studio.md` | تطبيق QX Studio المدمج داخل ALI-QX وتوثيق جسر Android ↔ Termux ↔ MCP؛ لا يغيّران نطاق محرك QX أو ترتيب بنود المنتج. |
+| تطبيق Flutter السابق وسجل ربط Termux/MCP | مراجع تاريخية فقط؛ أُزيل التطبيق والجسر بتاريخ 2026-12-16. لا تمثل هدفاً قائماً أو تعليمات تنفيذ. |
 
 لا تُحذف مواصفات العقود التفصيلية أو ملفات الاختبار أو أدلة التنفيذ لمجرد توحيد خطة المشروع. الذي أُلغي هو تعدد خطط التنفيذ العامة المتعارضة؛ أما المراجع الفنية فتظل مطلوبة للتنفيذ الصحيح.
 
@@ -760,7 +760,9 @@ User / QX Studio (واجهة مستقلة)
 
 ---
 
-## 19. دمج جسر Termux وMCP مع تطبيق QX Studio
+## 19. دمج جسر Termux وMCP مع تطبيق QX Studio — سجل تاريخي متقاعد
+
+> هذا القسم يوثق تسليماً تاريخياً. أُلغي مسار تطبيق Flutter والجسر المضمّن فيه بقرار المالك بتاريخ 2026-12-16، وأزيلت ملفاته وسير عمله. لا يُنفّذ هذا القسم حالياً ولا يعاد فتحه دون قرار جديد.
 
 - **الحالة:** مُدمج في `main` عبر PR #122.
 - **فرع التنفيذ:** `feat/qx-studio-termux-mcp-bridge`.
@@ -892,7 +894,7 @@ User / QX Studio (واجهة مستقلة)
 
 ## 25. حسم حدود QX Studio بين المستودعين — 2026-12-11
 
-- **القرار التوثيقي:** `QX-Project` يبقى المستودع المرجعي لتطبيق QX Studio المستقل؛ و`ALI-QX/applications/qx-studio` يبقى هدف تكامل محمولاً منفصلاً داخل ALI-QX.
+- **القرار التاريخي الذي تم استبداله:** كان `QX-Project` مرجع التطبيق المستقل، وكان `ALI-QX/applications/qx-studio` هدف تكامل محمولاً. أُلغي الهدف الثاني وأُزيل في 2026-12-16؛ لم يُحذف مستودع QX-Project.
 - **أدلة المقارنة:** Git blob الخاص بـ`main.dart` متطابق في رأسي المستودعين عند التدقيق. في المقابل، `pubspec.yaml` مختلف: نسخة ALI-QX تضيف `flutter_qjs_next` و`html` وتضمّن `assets/qx_core_mobile_modules.json` و`assets/qx_runtime_conformance.json`، بينما لا تحتوي نسخة QX-Project على هذه الاعتماديات أو الأصول. كما أن شجرة ALI-QX تحتوي خدمات QX Core المحلية وجسر Termux/MCP وسير عمل Android واختبارات المضيف الخاصة بها.
 - **الأثر:** لا يوجد نقل للمستودع الأصلي، ولا مزامنة تلقائية بين التطبيقين، ولا يجوز اعتبار أحدهما بديلاً عن الآخر. تتم أي مزامنة لاحقة بمراجعة تغييرات محددة واعتمادها بشكل مستقل.
 - **ما لم يتغير:** لا تغيير في نطاق Android Backend للمشاريع المولّدة، ولا تغيير في قرار التكامل المستقبلي عبر API/Protocol محدود الصلاحيات، ولا حذف أو إعادة تسمية أو نقل لأي ملفات.
@@ -1078,7 +1080,7 @@ User / QX Studio (واجهة مستقلة)
 
 ### 27.7 مواءمة QX Studio
 
-تُراجع شاشات وخدمات applications/qx-studio كمصدر لاكتشاف القدرات، لا كقالب بصري للنسخ. يشمل الجرد: AI Assistant، My Projects، Project Editor، Project Tasks، QX Core، Tools، Workspace، Search، Web Browser، Library، Settings، Project Setup، Project Preview، File Editor، Web Reader؛ وخدمات Tool Engine وNetwork Client ومخازن إعدادات AI وTermux.
+كان يُراجع تطبيق applications/qx-studio كمصدر تاريخي لاكتشاف القدرات؛ أُزيل هذا المصدر بتاريخ 2026-12-16 ولا يُستخدم مرجعاً للتنفيذ الحالي. يشمل الجرد: AI Assistant، My Projects، Project Editor، Project Tasks، QX Core، Tools، Workspace، Search، Web Browser، Library، Settings، Project Setup، Project Preview، File Editor، Web Reader؛ وخدمات Tool Engine وNetwork Client ومخازن إعدادات AI وTermux.
 
 تصنف كل وظيفة إلى: تُنقل إلى Web، يعاد تقديمها عبر API، تبقى خاصة بـAndroid، مؤجلة، أو متقادمة بعد إثبات عدم استخدامها. لا تُنقل صلاحيات Android الأصلية إلى المتصفح؛ تمر قدرات المضيف عبر Adapter موثوق ومحدود.
 

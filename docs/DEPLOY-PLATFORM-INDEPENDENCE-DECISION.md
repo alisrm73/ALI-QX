@@ -23,9 +23,9 @@ ALI-QX must remain usable without requiring the user to install, subscribe to, a
 
 ## Web runtime constraint discovered
 
-The current QX Studio app uses `flutter_qjs_next` for its embedded QX runtime. The package is based on native Dart FFI and its published platform list excludes Web. Therefore the existing Android runtime cannot simply be imported into a Flutter Web build.
+The retired QX Studio Flutter app used `flutter_qjs_next` for its embedded QX runtime. That historical Android runtime is removed and is not a dependency or target of the current ALI-QX Web application.
 
-The generated Web target must use the existing platform-independent QX source and browser backend in this repository, not a mandatory remote service or proprietary companion app. The generated Android target must continue using its existing Android backend. This Deploy scope does not require converting the separate QX Studio Flutter host application into a browser application.
+The generated Web target must use the existing platform-independent QX source and browser backend in this repository, not a mandatory remote service or proprietary companion app. The generated Android target must continue using its existing Android backend. No QX Studio Flutter host application is in the current Deploy scope.
 
 ## Required implementation boundaries
 
