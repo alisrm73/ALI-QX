@@ -99,12 +99,18 @@ test("stdio cancellation crosses a real child-process boundary and leaves transp
 
   const auditRecords = [];
   let resolveStarted;
+  let resolveCancelledAudit;
   const callStarted = new Promise(resolve => { resolveStarted = resolve; });
+  const cancelledAudit = new Promise(resolve => { resolveCancelledAudit = resolve; });
   const stderr = createInterface({ input: child.stderr });
   stderr.on("line", line => {
     if (line === "CALL_STARTED") resolveStarted();
     if (line.startsWith("AUDIT:")) {
-      try { auditRecords.push(JSON.parse(line.slice("AUDIT:".length))); } catch {}
+      try {
+        const record = JSON.parse(line.slice("AUDIT:".length));
+        auditRecords.push(record);
+        if (record.requestId === 701 && record.outcome === "cancelled") resolveCancelledAudit(record);
+      } catch {}
     }
   });
 
@@ -147,7 +153,12 @@ test("stdio cancellation crosses a real child-process boundary and leaves transp
   const listed = await listPromise;
   assert.deepEqual(listed.result?.tools?.map(tool => tool.name), ["slow_probe"]);
 
-  assert.equal(auditRecords.some(record => record.requestId === 701 &&
-    record.outcome === "cancelled"), true, "cancelled child-process request was not audited");
+  const audited = await Promise.race([
+    cancelledAudit,
+    new Promise((_, reject) => setTimeout(() => reject(new Error("Cancelled child-process request was not audited")), 2000))
+  ]);
+  assert.equal(audited.requestId, 701);
+  assert.equal(audited.outcome, "cancelled");
+  assert.equal(auditRecords.includes(audited), true);
   assert.equal(child.exitCode, null, "transport process exited before the follow-up request");
 });
