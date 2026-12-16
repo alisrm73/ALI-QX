@@ -413,3 +413,6 @@ Do not assume one command covers every package. Select tests from the changed de
 - Added integration coverage for archive, stale-revision rejection, restore, and file preservation.
 - No new dependency, account flow, hosted storage, or destructive operation.
 - **Verification:** pending GitHub Actions for the new commit.
+
+
+- **Archive verification:** GitHub Actions run `49852070866` on commit `5ca8700dab149898a1544728e3bf67f2369ae19c` completed its Web build and test steps successfully: **63 tests passed, 0 failed**. Archive/restore, stale-revision rejection and source-file preservation are covered.
