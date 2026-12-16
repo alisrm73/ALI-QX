@@ -127,17 +127,27 @@ The following is a source-level mapping based on the repository tree and files i
 
 ## 6. Important boundaries and blockers
 
-### 6.1 Public shared persistence
+### 6.1 Current owner-only phone phase — no login
 
-The current web README explicitly states that projects use one public shared workspace and visitors can view, edit, delete, and export its projects. The persistence provider contract describes owner-scoped methods, but the currently documented public deployment has authentication disabled. These facts must not be conflated.
+The owner's current target is a personal application installed and used on his own phone. Login, accounts, public signup, and public deployment are explicitly deferred; they are not prerequisites for completing the personal build.
 
-Until a real owner identity and server-enforced authorization are implemented and tested:
+The existing `server.mjs` defaults to loopback (`127.0.0.1`) and exposes health/build endpoints. However, the inspected `persistence/client.js` calls `/api/projects` routes that are not implemented in that local server. The Netlify persistence function is a separate hosted path and currently assigns a shared public workspace identity. Therefore the current local UI cannot yet be described as a complete, private, persistent phone workspace.
 
-- show a persistent shared-workspace warning;
-- do not label projects private or personal;
-- do not store credentials, tokens, private source, or personal data;
-- do not add account-specific project claims;
-- do not connect private MCP or repair operations to public project data.
+Current-phase requirements:
+
+- implement a local persistence provider/API for the personal installation, with data stored in an app-controlled local directory and safe atomic writes/revision snapshots;
+- bind the local service to loopback only; do not expose it to the LAN or public internet;
+- do not route personal project data through the shared Netlify/Neon workspace;
+- keep login and account screens absent from the personal application;
+- preserve explicit backup/export and restore paths so a phone loss does not silently destroy project work;
+- clearly report when storage is unavailable or a save fails; never claim a project is saved until the local write succeeds;
+- keep the hosted Netlify shared workspace separate and visibly labelled as shared/non-private.
+
+The local storage design must be tested for path traversal, symlink handling, concurrent writes, revision conflicts, crash-safe replacement, and data recovery before it is trusted with important projects. Local-only access reduces exposure but is not a substitute for device encryption or a verified Android application sandbox.
+
+### 6.2 Later public-release phase — authentication deferred
+
+Only when the owner explicitly approves public distribution should the project add accounts, login, owner-scoped cloud storage, server-side authorization, session expiry/revocation, CSRF/origin protections, rate limits, and audit coverage. The current personal phone milestone must not wait for this later phase.
 
 ### 6.2 Web server routes
 
@@ -168,7 +178,17 @@ Work proceeds in vertical slices. A slice is not complete until its UI, adapter,
 
 **Acceptance:** a current-HEAD evidence matrix with exact SHAs/run IDs and explicit not-run/blocked states.
 
-### Slice 1 — Capability registry and application adapters
+### Slice 1 — Local phone workspace foundation (current priority)
+
+- Add a local persistence provider/API behind the existing persistence client contract.
+- Store project manifests, files, and revision snapshots in an app-controlled local data directory.
+- Use atomic, bounded, validated writes and safe path handling; do not reuse the shared Netlify workspace for personal projects.
+- Keep the local service loopback-only and keep authentication out of the personal application.
+- Verify create/list/open/edit/save/reload/export/restore/delete and recovery behavior.
+
+**Acceptance:** local API contract tests prove all project operations, path traversal and symlink attempts are rejected, revision conflicts are reported, and failed writes never appear as successful saves.
+
+### Slice 2 — Capability registry and application adapters
 
 - Define typed capability descriptors and normalized operation results.
 - Add provider discovery and explicit unavailable states.
@@ -177,7 +197,7 @@ Work proceeds in vertical slices. A slice is not complete until its UI, adapter,
 
 **Acceptance:** contract tests for available, unavailable, malformed, denied, timed-out, cancelled, and provider-error cases.
 
-### Slice 2 — Project and Workspace vertical slice
+### Slice 3 — Project and Workspace vertical slice
 
 - Connect project selection, file tree, active file, editor state, dirty state, save and revision conflict handling.
 - Preserve the existing persistence API; do not silently change its security model.
@@ -185,7 +205,7 @@ Work proceeds in vertical slices. A slice is not complete until its UI, adapter,
 
 **Acceptance:** browser tests create/open/edit/save/reload a disposable test project and prove revision conflict handling; no private-data claim.
 
-### Slice 3 — Language Lab and QIR
+### Slice 4 — Language Lab and QIR
 
 - Connect editor source to QX Core lexer/parser/semantic analysis.
 - Display structured diagnostics with source positions where available.
@@ -193,7 +213,7 @@ Work proceeds in vertical slices. A slice is not complete until its UI, adapter,
 
 **Acceptance:** representative valid/invalid fixtures produce expected syntax, semantic and QIR results; no arbitrary code execution claim.
 
-### Slice 4 — Web Build and Preview
+### Slice 5 — Web Build and Preview
 
 - Connect Build Center to the existing Web backend/build adapter.
 - Normalize generated files, metadata, diagnostics and errors.
@@ -202,7 +222,7 @@ Work proceeds in vertical slices. A slice is not complete until its UI, adapter,
 
 **Acceptance:** a disposable QX project builds, previews, and exports; negative fixtures display useful diagnostics; preview cannot access network or parent application context.
 
-### Slice 5 — Tests, Diagnostics and approved Repair
+### Slice 6 — Tests, Diagnostics and approved Repair
 
 - Connect supported project test suites and smart test runner.
 - Present test result summaries with exact suite and commit evidence.
@@ -212,7 +232,7 @@ Work proceeds in vertical slices. A slice is not complete until its UI, adapter,
 
 **Acceptance:** test failures are visible; repair cancellation/denial performs no write; approved repair is constrained and post-verified. No generic shell or unrestricted file-write surface.
 
-### Slice 6 — Android Build Target
+### Slice 7 — Android Build Target
 
 - Connect toolchain probe and capability readiness first.
 - Connect asynchronous start/status/latest job lifecycle.
@@ -221,7 +241,7 @@ Work proceeds in vertical slices. A slice is not complete until its UI, adapter,
 
 **Acceptance:** a supported, owner-approved environment produces a verified Debug APK on an exact source SHA; no install or release action is implicit.
 
-### Slice 7 — MCP and local integrations
+### Slice 8 — MCP and local integrations
 
 - Add local connector discovery and provider handshake.
 - Show each provider's actual capabilities and permission requirements.
@@ -231,14 +251,25 @@ Work proceeds in vertical slices. A slice is not complete until its UI, adapter,
 
 **Acceptance:** local discovery and a safe read-only operation pass against a real supported local provider; denial, expiry, disconnect and audit failure fail closed.
 
-### Slice 8 — Identity and private project ownership
+### Slice 9 — Personal Android application packaging
 
+- Package the completed local-first workbench as an Android application using the approved, available local build toolchain.
+- Keep the application host distinct from the Android backend that builds the owner's generated Android projects.
+- Ensure app data stays in the application sandbox, the local service cannot be reached from the LAN, and the app has no unnecessary permissions.
+- Verify start/stop lifecycle, process recovery, storage persistence, backup/export, and offline behavior.
+- Do not install the APK or begin field trials until the owner approves that gate.
+
+**Acceptance:** a debug APK is produced from a recorded source SHA, artifact hash is verified, and static/runtime checks confirm loopback-only access and local data persistence.
+
+### Slice 10 — Public-release identity and cloud ownership (deferred)
+
+- Start only after the owner explicitly approves public distribution.
 - Select a zero-cost-compatible identity approach only after compatibility and sustainability review.
 - Enforce owner scoping on every server query and mutation.
 - Add session expiry/revocation, CSRF/origin protections, rate limits and audit coverage as applicable.
 - Migrate or preserve existing shared data without destructive action.
 
-**Acceptance:** cross-owner access tests prove isolation for list/read/write/export/delete/revisions; no private mode before all tests pass.
+**Acceptance:** cross-owner access tests prove isolation for list/read/write/export/delete/revisions; no public/private-cloud mode before all tests pass.
 
 ### Slice 9 — Release readiness
 
@@ -312,4 +343,6 @@ Do not assume one command covers every package. Select tests from the changed de
 **Validation performed:** source/tree and contract inspection only. No package test, browser test, Android build, APK installation, field trial, external identity-provider test, or live tunnel test was run as part of this document creation.  
 **Cost/security:** no paid service, external account, credential, public listener, or deployment change was created.  
 **Decision:** use this document as the integration map; implement vertical slices with evidence and security gates, rather than exposing every source module at once.  
-**Next step:** re-check current `main` HEAD and current-HEAD CI evidence, then implement the first complete, low-risk vertical slice through an application adapter. Keep shared persistence clearly labeled and do not expose private-project or local-MCP controls until their security and provider gates are met.
+**Owner decision recorded:** personal phone application first; no login, accounts, or public distribution in the current phase. Public identity/cloud ownership is deferred until explicit approval.
+
+**Next step:** implement and test the missing loopback-only local project persistence API, then connect the existing project UI to it. Only after local project operations are proven should the workbench proceed to capability registry and the remaining engine adapters.
