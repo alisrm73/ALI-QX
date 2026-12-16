@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createAppServer } from "../server.mjs";
+import { createAppServer, getLocalListenHost } from "../server.mjs";
 
 async function withServer(run) {
   const dataDirectory = await mkdtemp(join(tmpdir(), "ali-qx-local-"));
@@ -29,6 +29,13 @@ async function jsonRequest(base, path, method = "GET", body) {
   });
   return { response, body: await response.json() };
 }
+
+test("personal server rejects every non-loopback bind address", () => {
+  assert.equal(getLocalListenHost(), "127.0.0.1");
+  assert.equal(getLocalListenHost("::1"), "::1");
+  assert.throws(() => getLocalListenHost("0.0.0.0"), /loopback only/);
+  assert.throws(() => getLocalListenHost("192.168.1.10"), /loopback only/);
+});
 
 test("health endpoint reports local owner-device persistence without login", async () => {
   await withServer(async (base) => {
