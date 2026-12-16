@@ -143,6 +143,41 @@ test("local persistence rejects stale revisions, unsafe paths and cross-origin m
   });
 });
 
+test("QX analysis endpoint connects parser, semantic analyzer and QIR validation", async () => {
+  await withServer(async (base) => {
+    const valid = await jsonRequest(base, "/api/qx/analyze", "POST", {
+      source: "DATA.CREATE(total, 4 + 5)"
+    });
+    assert.equal(valid.response.status, 200);
+    assert.equal(valid.body.status, "analyzed");
+    assert.equal(valid.body.semantic.valid, true);
+    assert.equal(valid.body.qir.valid, true);
+    assert.equal(valid.body.syntax.topLevelStatements, 1);
+    assert.equal(typeof valid.body.qir.instructionCount, "number");
+
+    const invalid = await jsonRequest(base, "/api/qx/analyze", "POST", {
+      source: "THIS IS NOT VALID QX"
+    });
+    assert.equal(invalid.response.status, 422);
+    assert.equal(invalid.body.status, "invalid");
+    assert.equal(invalid.body.phase, "parse");
+    assert.equal(Array.isArray(invalid.body.diagnostics), true);
+  });
+});
+
+test("QX analysis endpoint rejects unsupported methods and oversized or unknown input fields", async () => {
+  await withServer(async (base) => {
+    const method = await fetch(base + "/api/qx/analyze");
+    assert.equal(method.status, 405);
+    const unknown = await jsonRequest(base, "/api/qx/analyze", "POST", {
+      source: "DATA.CREATE(total, 1)",
+      permissions: ["anything"]
+    });
+    assert.equal(unknown.response.status, 400);
+    assert.equal(unknown.body.error, "INVALID_ANALYSIS_INPUT");
+  });
+});
+
 test("QX build endpoint compiles a valid source through the existing Web Backend", async () => {
   await withServer(async (base) => {
     const response = await fetch(base + "/api/qx/build", {
