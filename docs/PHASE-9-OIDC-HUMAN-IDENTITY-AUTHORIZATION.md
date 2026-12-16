@@ -1,7 +1,7 @@
 # ALI-QX — W3 OIDC Human Identity and MCP Authorization
 
 Date: 2026-12-10  
-Branch: feat/phase-9-mcp-oidc-identity-policy  
+Branch: main (implementation baseline; documentation reconciliation branch: docs/mcp-w3-http-gate-reconciliation)  
 Parent: W2 durable audit branch feat/phase-9-durable-mcp-audit at 79d4e3dc56bc1e121ad8f457621e73a92ff945a0  
 Status: IMPLEMENTED IN PRIVATE HTTP DISPATCH AND DURABLE AUDIT — REAL IDP VALIDATION PENDING
 
@@ -11,7 +11,7 @@ The selected Secure MCP Tunnel forwards connector Authorization headers to an HT
 
 Implementation direction:
 - Secure MCP Tunnel client -> local Streamable HTTP MCP endpoint.
-- Local HTTP endpoint binds only to a Unix-domain socket or loopback address.
+- Current private HTTP entrypoint binds specifically to IPv4 loopback `127.0.0.1`; it does not open a public listener. A Unix-domain socket is not part of the current implementation.
 - OAuth/OIDC authorization server issues access tokens.
 - ALI-QX acts as the OAuth resource server: validates signature, issuer, audience, time claims, subject, and scopes.
 - ALI-QX does not issue tokens and does not forward the inbound access token to any downstream service.
@@ -81,12 +81,13 @@ The local generated keypair is test-only and does not represent a production ide
 
 ## 6. Next integration gate
 
-Before the tunnel can be enabled:
-1. Select the actual OIDC issuer and confirm it can issue a signed access token with the required human-actor, auth_time, amr, aud, and scope claims.
-2. Add the official MCP Streamable HTTP server transport and RFC 9728 metadata/401 handling.
-3. Bind the HTTP transport to a Unix-domain socket or strict loopback-only endpoint; keep public listeners disabled.
-4. Pass the verified principal to tool authorization and durable audit before dispatch; reject unauthorized calls before execution.
-5. Run interoperability tests using the official tunnel-client and an actual issuer.
+Before production remote use can be enabled:
+1. Select an owner-approved identity provider and verify that it can issue a signed access token containing the configured human-actor, `auth_time`, `amr`, audience, and scope claims.
+2. Supply the issuer, authorization-server URL, resource URL/audience, and JWKS URI through protected runtime configuration. Never put tokens, client secrets, or private keys in the repository.
+3. Run an interoperability test with the selected real issuer and the official tunnel-client, confirming token forwarding, signature/issuer/audience validation, scope enforcement, step-up enforcement, and verified-identity audit records.
+4. Keep the HTTP listener loopback-only; do not expose a public listener as part of this gate.
+
+Already implemented and covered by local tests: Streamable HTTP transport, RFC 9728 protected-resource metadata, Bearer challenge/401 behavior, loopback binding, authorization before tool dispatch, per-tool scopes, step-up checks, and verified-identity audit integration. These local tests use generated test keys and do not prove compatibility with a production issuer or a live tunnel-client.
 
 
 ## 7. CI evidence — exact PR head
@@ -113,3 +114,16 @@ At source head dafe54bfca6f601f2cba497f7353f74b9f2d05c5:
 - QX Core workflow: 690/690 passed.
 
 These tests use generated local test keys and a test issuer. They do not prove compatibility with a real OIDC provider, ChatGPT OAuth authorization flow, or official tunnel-client. The production identity status remains NOT PROVEN until those external integration steps are completed.
+
+
+## 8. Mainline reconciliation — 2026-12-16
+
+The earlier section 6 checklist contained stale implementation tasks. The current `main` source already includes:
+- `private-http.js` starting the Streamable HTTP server on `127.0.0.1` only and failing closed when OIDC/resource configuration is missing.
+- The Streamable HTTP adapter's RFC 9728 metadata and Bearer challenge/401 handling.
+- OIDC verification and scope/step-up authorization before tool dispatch, with verified issuer/subject recorded in the durable audit.
+- Generated-key tests for valid human claims, wrong issuer/audience, non-human actors, stale/missing `auth_time`, scope separation, step-up, and unsafe configuration.
+
+The MCP package workflow run `49798288585` completed **137/137 tests passed**. Its logs explicitly show the OIDC verifier tests (tests 55–63), the private tunnel loopback-to-OIDC tool and audit integration test (test 68), and fail-closed private HTTP configuration test (test 110) passing.
+
+**Remaining gate:** no real identity provider, client registration, live production token, or official tunnel-client interoperability session has been configured or tested. W3's repository implementation and local acceptance coverage are complete; production identity interoperability remains unproven and requires an owner-selected provider and protected configuration. No account, secret, or paid service was created.
