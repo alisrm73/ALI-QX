@@ -462,3 +462,32 @@ Do not assume one command covers every package. Select tests from the changed de
 **Decision:** continue the active personal Web workbench on main. Keep login/public release deferred. Keep smart tests unavailable until a real trusted local test contract exists. Do not reopen the retired Flutter route; Android packaging remains gated by a separately approved zero-cost route and owner authorization.
 
 **Next step:** continue with a real, bounded QX Core testing use case in the active local Web host; expose it only after deriving genuine test cases and using actual engine checks, with focused server/UI regression tests. Do not represent the existing generic Smart Test Runner as connected merely because its engine module exists.
+
+## 15. Work log — 2026-12-16 — Web build provenance and main-branch core verification
+
+**Phase:** Personal Web build integrity and CI coverage.
+
+**Implementation on main:**
+- `engine/qx-core/src/web-backend.js`: `buildWebProject()` now includes `metadata.sourceDigest`, a SHA-256 digest of the exact UTF-8 QX source string supplied to the build. This is provenance metadata; it does not claim that the output is signed or that the build is reproducible across different runtime versions.
+- `applications/ali-qx-web/src/app.js`: the successful build panel displays the source SHA-256 beside the three generated Web artifacts so the owner can identify which exact source buffer produced the output.
+- `engine/qx-core/test/web-backend.test.js`: added a test that checks the digest against Node crypto, verifies identical source yields the same digest, and verifies changed source yields a different digest.
+- `applications/ali-qx-web/tests/server.test.mjs`: build API response test requires a valid SHA-256 digest.
+- `.github/workflows/ali-qx-web-persistence-tests.yml`: added the QX Core test suite (`npm test --prefix engine/qx-core`) to main-branch CI before the static Web build and Web persistence suite. This closes the previous gap where the Web workflow did not execute the changed Core test.
+- `applications/ali-qx-web/README.md`: documents the provenance digest and the Core + Web test commands.
+
+**Files changed:**
+- `engine/qx-core/src/web-backend.js`
+- `engine/qx-core/test/web-backend.test.js`
+- `applications/ali-qx-web/tests/server.test.mjs`
+- `applications/ali-qx-web/src/app.js`
+- `.github/workflows/ali-qx-web-persistence-tests.yml`
+- `applications/ali-qx-web/README.md`
+- this work log
+
+**Validation:** GitHub Actions runs triggered during the rapid sequence of commits were cancelled by the workflow concurrency policy before final verification. A fresh final run for the completed main state is required; do not count cancelled runs as test evidence.
+
+**Known export limitation retained:** project export currently downloads a JSON snapshot, but there is no import/restore-from-export workflow. In-app revision restore is separate and does not import a backup file. This remains an identified product gap; no import capability is claimed.
+
+**Install/build state:** no dependency added, no paid service, no APK/AAB build, signing, installation, device test, public deployment, or field trial.
+
+**Next step:** obtain a completed CI run on the final main commit, then continue closing the export/import gap with a validated, atomic local import contract before presenting project backup as a complete round-trip workflow.
