@@ -8,7 +8,7 @@
 
 ## 1. Main baseline and latest CI
 
-The current `main` branch was read directly after PR #245 and confirmed at `4ceba78f33b2108224b93e13c562dacb82c9d57b`. PR #243 fixed the Bash variable expansion in the private reverse SSH tunnel launcher and added process-level tests using a fake SSH executable. PR #244 refreshed the cross-workstream evidence register. PR #245 corrected the W2 security record: a Keystore signing key alone cannot prevent replay of an older signed checkpoint; an independent monotonic trust source or external witness is still absent.
+The verified source baseline for the latest main-push validation was `4ceba78f33b2108224b93e13c562dacb82c9d57b`. PR #243 fixed the Bash variable expansion in the private reverse SSH tunnel launcher and added process-level tests using a fake SSH executable. PR #244 refreshed the cross-workstream evidence register. PR #245 corrected the W2 security record: a Keystore signing key alone cannot prevent replay of an older signed checkpoint; an independent monotonic trust source or external witness is still absent. PR #246 then merged documentation-only updates; current `main` is `51cfee5e7e32f5f8aa897d74f6b2b6dc833e25c4`, with no runtime code changes after the tested source baseline.
 
 Latest PR #243 validation runs for tested source head `2a3bddbe89651410ba3378536958e30c5f1a2d8e` (the MCP workflow checked out the PR merge ref `803d93305dd14708749ca9e03304649bc3c8fd2b`):
 
@@ -30,6 +30,16 @@ MCP package evidence from run `49674829101`:
 - Durable audit verification after the independent client returned: `valid=true, empty=false, sequence=2, bytes=891`.
 
 The Release Engineering run completed both `release-helper-tests` and `android-gradle-lock-smoke` successfully. Strict Gradle lock verification, SPDX SBOM generation, and SBOM coverage verification all passed on the retry. The first attempt had encountered Maven Central HTTP 429 while downloading Kotlin artifacts; the retry completed successfully. These checks do not build or sign an APK.
+
+Additional main-push CI after PR #245 (source baseline `4ceba78f33b2108224b93e13c562dacb82c9d57b`):
+
+| Workflow | Run | Result |
+|---|---:|---|
+| ALI-QX Web Persistence Tests | 49742350341 | success |
+| QX Studio - Flutter checks | 49742350299 | success |
+| QX Release Engineering - Helper Tests | 49742350398 | success |
+
+Run `49742350299` completed the Flutter checks successfully. Run `49742350398` completed both `release-helper-tests` and `android-gradle-lock-smoke` successfully. The Gradle job completed Flutter lock enforcement, strict Gradle lock generation/verification, SPDX SBOM generation, and SBOM coverage verification. It did not build or sign an APK.
 
 These are automated CI checks. They are not a physical Android field test, a live remote tunnel session, or a live identity-provider session.
 
@@ -118,9 +128,9 @@ No field success is claimed. No ADB pairing or physical test is represented as n
 **Status: HELPERS AND LOCK/SBOM SMOKE COMPLETE; RELEASE APK BUILD, SIGNING, INSTALLATION NOT YET DONE.**
 
 Verified:
-- Release helper tests succeeded.
-- Android Gradle lock generation/strict verification succeeded on the latest retry.
-- SPDX SBOM generation and Gradle SBOM coverage verification succeeded.
+- Release helper tests succeeded in main-push run `49742350398`.
+- Android Gradle lock generation/strict verification succeeded in run `49742350398`.
+- SPDX SBOM generation and Gradle SBOM coverage verification succeeded in run `49742350398`.
 
 Not performed:
 - No APK/AAB was built by these helper workflows.
