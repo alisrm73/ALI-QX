@@ -140,3 +140,23 @@ html[dir="ltr"] .app-footer{direction:ltr}
   .workspace-files-panel{border-radius:11px}
   .workspace-file-tree{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+
+/* Editor tabs and safe project-file creation controls. */
+.workspace-panel-heading{gap:7px}
+.workspace-panel-heading>b{margin-left:auto}
+.workspace-add-file{padding:5px 6px;white-space:nowrap;font-size:9px}
+.workspace-add-file:disabled{opacity:.4;cursor:not-allowed}
+.workspace-new-file-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:10px 2px 4px}
+.workspace-new-file-form[hidden]{display:none}
+.workspace-new-file-form .persistence-input{min-width:0;min-height:35px;padding:7px 8px;font-size:10px;direction:ltr;text-align:left}
+.workspace-new-file-form .button{padding:7px 9px;font-size:9px}
+.editor-tabs{display:flex;align-items:stretch;gap:2px;min-height:36px;overflow-x:auto;border-bottom:1px solid var(--line);background:#F8FAFC;scrollbar-width:thin}
+.editor-tab{position:relative;flex:0 0 auto;max-width:190px;min-width:90px;padding:0 13px;border:0;border-inline-end:1px solid #E8EDF3;background:transparent;color:#7B899E;font:10px ui-monospace,SFMono-Regular,Consolas,monospace;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.editor-tab.active{background:#FFFFFF;color:#167D68;font-weight:700}
+.editor-tab.active:after{content:"";position:absolute;inset:auto 0 0;height:2px;background:var(--green)}
+@media(max-width:700px){
+  .workspace-new-file-form{grid-template-columns:minmax(0,1fr) auto}
+  .editor-tabs{min-height:39px}
+  .editor-tab{min-width:104px;max-width:160px}
+}
