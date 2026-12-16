@@ -779,7 +779,8 @@ const moduleCatalog = {
       ["المحلل والتحليل الدلالي", "ملفات المحرك موجودة؛ ربط الواجهة قيد التنفيذ", "partial"],
       ["QIR وبيئة التنفيذ", "ملفات المحرك موجودة؛ ربط الواجهة قيد التنفيذ", "partial"],
       ["الرموز وUnicode", "ملفات المحرك موجودة؛ ربط الواجهة قيد التنفيذ", "partial"]
-    ]
+    ],
+    action: "workspace"
   },
   build: {
     eyebrow: "BUILD / TARGETS / ARTIFACTS",
