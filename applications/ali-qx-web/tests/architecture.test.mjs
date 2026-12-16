@@ -35,9 +35,13 @@ test("navigation only advertises known product areas", async () => {
 test("unimplemented services are not represented as connected", async () => {
   const html = await read("index.html");
   const js = await read("src/app.js");
-  assert.match(html, /واجهة ALI-QX قيد التطوير/);
+  assert.match(html, /نسخة شخصية قيد التجهيز/);
+  assert.match(html, /دون حسابات أو نشر عام/);
+  assert.match(html, /تخزين محلي على الجهاز/);
+  assert.doesNotMatch(html, /مساحة المشاريع الحالية مشتركة/);
   assert.match(html, /0 متصل/);
   assert.match(js, /لم يتم ربط وظائفها بعد/);
+  assert.match(js, /initializeDashboard/);
   assert.doesNotMatch(js, /initializeAccountUI|auth-provider|login\.html/);
 });
 
