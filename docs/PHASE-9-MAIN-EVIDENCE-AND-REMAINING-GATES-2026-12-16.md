@@ -2,7 +2,7 @@
 
 **Record date:** 2026-12-16  
 **Repository:** `alisrm73/ALI-QX`  
-**Verified main SHA at this update:** `7fdf8f73ab2c53d8248bb7adf311de111d194ad1`  
+**Verified main SHA at this update:** `e165e4863df9e35a371c4ac5944099673ba689a8`  
 **Scope:** W1–W6 implementation readiness and evidence reconciliation  
 **Status:** LOCAL IMPLEMENTATION / CI EVIDENCE UPDATED — EXTERNAL AND DEVICE GATES REMAIN OPEN
 
@@ -100,14 +100,14 @@ No account, OAuth application, secret, or paid identity service was created.
 
 ### W4 — Deadlines and cancellation
 
-**Status: REQUEST-WIDE COOPERATIVE IMPLEMENTATION AND AUTOMATED TESTS PRESENT; ANDROID PROCESS-LEVEL PROOF DEFERRED.**
+**Status: REQUEST-WIDE COOPERATIVE IMPLEMENTATION AND CHILD-PROCESS STDIO TEST VERIFIED; ANDROID OS-LEVEL FIELD PROOF DEFERRED.**
 
 Present on main:
 - Request-scoped deadline and AbortSignal propagation through STDIO and private HTTP.
 - Propagation through Termux provider operations, Workspace bridge calls, approval wait, repair execution, and Smart Test.
 - Audit distinguishes cancelled, deadline-exceeded, and completed-after-abort outcomes.
 - Interrupted remote writes are reported as outcome-unknown; the system does not falsely claim rollback.
-- Latest MCP package CI passed the generic STDIO cancellation/deadline tests, Workspace signal propagation test, and private HTTP cancellation/deadline tests.
+- Latest MCP package CI passed the generic STDIO cancellation/deadline tests, Workspace signal propagation test, and private HTTP cancellation/deadline tests.\n- PR #250 added a separate Node child-process test: the client sends a long-running tool request, sends `notifications/cancelled` through the child STDIN, verifies the cancelled result and durable audit event, and confirms the same child remains responsive to `tools/list`.
 
 Limitations:
 - Synchronous bounded operations cannot be forcibly interrupted mid-call.
@@ -153,7 +153,7 @@ The repository-local implementation and automated checks that can be completed w
 1. W1 needs an owner-approved, zero-cost supported relay/tunnel environment and real credentials.
 2. W2's independent anti-rollback guarantee needs a separate trust anchor; local HMAC alone must not be overstated.
 3. W3 needs an owner-selected real identity provider and client registration.
-4. W4's remaining process-level proof belongs to the Android field test.
+4. W4's remaining OS-level process supervision and cleanup proof belongs to the Android field test; the Node child-process STDIO boundary is now CI-tested.
 5. W5 remains deferred until the APK is built and installed.
 6. W6 proceeds with the approved local APK build/sign/install sequence; the helper smoke is not an APK.
 
@@ -192,3 +192,26 @@ Main-push validation triggered by merge commit `7fdf8f73ab2c53d8248bb7adf311de11
 - Web Persistence: run `49744031822` — success.
 
 All three post-merge main-push workflows completed successfully. No APK was built or signed by these workflows.
+
+
+## 6. Update — PR #250 child-process STDIO cancellation (2026-12-16)
+
+PR #250 was merged to `main` as `e165e4863df9e35a371c4ac5944099673ba689a8`.
+
+The new test `integrations/mcp-server/test/stdio-transport-process.test.js` starts a separate Node process running the MCP STDIO transport and a deliberately waiting test tool. The parent sends the tool request, waits until execution begins, then sends `notifications/cancelled` over the child's STDIN. The test verifies:
+- The child process returns a cancelled tool result with `QX_MCP_REQUEST_CANCELLED`.
+- The cancelled request is written to the audit callback with outcome `cancelled`.
+- The same child process remains alive and successfully answers a subsequent `tools/list` request.
+
+PR #250 CI on the final source head `0255397f9d7fe64c50f4f5626dd9d36f83392e29`:
+- MCP package: **133/133 passed**, 0 failed.
+- QIR, VM, browser, Web Persistence, and Flutter checks: success.
+- Release helper tests: success.
+- Gradle lock/SBOM smoke: the same release configuration passed on preceding PR head `cdf7605bcae7b0f37641d4bdc1b4fec0a7421178` in run `49744473877`; the only later source change was test-harness timeout cleanup. A duplicate Gradle smoke run on the final head was still in progress when PR #250 was merged, so it is not recorded as a final-head pass.
+
+Main-push workflows triggered by merge commit `e165e4863df9e35a371c4ac5944099673ba689a8`:
+- Release Engineering helpers: run `49745381998` (queued at record time).
+- Flutter checks: run `49745381983` (in progress at record time).
+- Web Persistence: run `49745381880` (queued at record time).
+
+This process-level test is not Android/Termux OS process-supervision proof. W4 field validation remains NOT RUN. No APK was built or signed, no app was installed, and no physical field test was performed.
