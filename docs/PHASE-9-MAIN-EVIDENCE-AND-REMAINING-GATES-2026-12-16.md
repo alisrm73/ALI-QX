@@ -272,6 +272,8 @@ A focused implementation is under review on branch `work/mcp-w4-termux-process-c
 The previous Android bridge timeout only stopped waiting for the result and unregistered its receiver. That did not itself terminate the Termux Node process. The Termux `RUN_COMMAND` entrypoint forwards work to `TermuxService`; its global stop-service action kills all Termux sessions/tasks, so it is not safe for cancelling one QX request. The implementation therefore uses a request-scoped process-control wrapper rather than a global Termux stop.
 
 The review branch adds:
+- A 130-second Android-side hard timeout, leaving a 10-second window after the MCP transport's 120-second cooperative deadline to persist cancellation/audit results before process-level escalation.
+- AbortSignal propagation into the Android toolchain probe; active Java/Gradle version child processes receive SIGTERM on request cancellation and SIGKILL after a bounded one-second grace period if needed. A focused QX Core regression test was added for this path (pending CI execution).
 - A per-request cryptographically random 128-bit token.
 - A Termux runner that records PID, Linux process start time, MCP entrypoint, and runner identity in a private state directory (directory mode 0700; record mode 0600).
 - A cancellation command that serializes start/cancel with a per-token lock, writes a cancellation tombstone to prevent a late start, validates PID plus process start time and exact command identity, then sends SIGTERM and escalates to SIGKILL only to that one process after a bounded grace period.
