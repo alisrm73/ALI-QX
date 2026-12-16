@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, lstat, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, lstat, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -77,6 +77,27 @@ test("audit export refuses an invalid source chain", async () => {
     const result = runExport(home, destination);
     assert.notEqual(result.status, 0);
     await assert.rejects(() => lstat(destination), error => error.code === "ENOENT");
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+
+test("audit export rejects destination paths with symlink ancestors", async () => {
+  const home = await makeHome();
+  const realParent = join(home, "real-backups");
+  const linkedParent = join(home, "linked-backups");
+  const destination = join(linkedParent, "snapshot");
+  try {
+    await mkdir(realParent);
+    await symlink(realParent, linkedParent, "dir");
+    const sink = await createDurableAuditSink({ homeDirectory: home });
+    await sink({ requestId: 6, method: "tools/call", toolName: "test", outcome: "success" });
+    await sink.close();
+
+    const result = runExport(home, destination);
+    assert.notEqual(result.status, 0);
+    await assert.rejects(() => lstat(join(realParent, "snapshot")), error => error.code === "ENOENT");
   } finally {
     await rm(home, { recursive: true, force: true });
   }
