@@ -94,7 +94,7 @@ test("reverse tunnel rejects SSH key paths that escape HOME/.ssh", async t => {
     }
   });
   assert.equal(result.status, 2);
-  assert.match(result.stderr, /SSH private key must be stored directly under HOME\\/.ssh/);
+  assert.ok(result.stderr.includes("SSH private key must be stored directly under HOME/.ssh"));
   await assert.rejects(() => readFile(f.capture, "utf8"), error => error.code === "ENOENT");
 });
 
@@ -116,7 +116,7 @@ test("reverse tunnel rejects known_hosts paths that escape HOME/.ssh", async t =
     }
   });
   assert.equal(result.status, 2);
-  assert.match(result.stderr, /Pinned known_hosts file must be stored directly under HOME\\/.ssh/);
+  assert.ok(result.stderr.includes("Pinned known_hosts file must be stored directly under HOME/.ssh"));
   await assert.rejects(() => readFile(f.capture, "utf8"), error => error.code === "ENOENT");
 });
 
@@ -137,6 +137,6 @@ test("reverse tunnel rejects a symbolic-link HOME/.ssh directory", async t => {
     }
   });
   assert.equal(result.status, 2);
-  assert.match(result.stderr, /HOME\\/.ssh must be a real directory/);
+  assert.ok(result.stderr.includes("HOME/.ssh must be a real directory"));
   await assert.rejects(() => readFile(f.capture, "utf8"), error => error.code === "ENOENT");
 });
