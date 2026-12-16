@@ -416,3 +416,18 @@ Do not assume one command covers every package. Select tests from the changed de
 
 
 - **Archive verification:** GitHub Actions run `49852070866` on commit `5ca8700dab149898a1544728e3bf67f2369ae19c` completed its Web build and test steps successfully: **63 tests passed, 0 failed**. Archive/restore, stale-revision rejection and source-file preservation are covered.
+
+
+### Local MCP integration audit — 2026-12-16
+
+- **Inspected current main:** `c6230a9fece06246a6bf64f6b416d1aef4a52d0e`. The Web Persistence workflow run `49852179172` completed successfully: static Web build passed; **63 tests passed, 0 failed**.
+- Read `integrations/mcp-server/src/termux-provider.js`, `src/mobile-stdio.js`, `src/android-build-jobs.js`, `src/index.js`, `engine/qx-core/src/project-smart-test-runner.js`, `engine/qx-core/src/project-test-suite.js`, and the MCP README.
+- Confirmed Termux provider currently declares only project list/open, Android toolchain inspect, Android Debug build start/status, and optional Workspace write. It does **not** declare or implement smart-test capability.
+- Confirmed `openProject()` returns only the approved project manifest (and a Workspace handle when the optional Workspace bridge is configured). It does not supply `buildPlan`, `testCases`, `testCapabilities`, or `testExecutors`; therefore the existing `qx_smart_test` tool cannot run against this provider as currently configured.
+- Confirmed MCP smart-test execution deliberately requires host-provided test cases and trusted executors. The engine runner validates executor level, timeout/cancellation, project digest, build-plan digest, file digests, and report integrity. A placeholder executor would create misleading test evidence and is rejected as an implementation approach.
+- Confirmed the Android build-job path is already present in the Termux provider, but it is a separate backend capability and does not itself embed the local Node/MCP process in the personal Android application.
+- **Files changed in this audit:** this document only. No source code, provider registry, Android build settings, dependencies, or app files were changed.
+- **Tests:** no new package tests run for this documentation-only audit. Existing evidence remains the exact current-main Web run above; it does not verify MCP or Android runtime behavior.
+- **Next implementation gate:** define a trusted, local test-adapter contract that derives test cases from an approved project/build plan and supplies only real QX Core/host test executors; add provider capability negotiation and contract tests for unavailable/malformed/timeout/cancelled outcomes. Separately design the no-login Android host lifecycle for the local Node/MCP process. Do not expose smart tests or Android build controls in the Web UI until those paths are connected and tested.
+- **Cost/install state:** no paid service, new dependency, tool installation, APK build, APK installation, public deployment, or field trial.
+- **Decision:** keep the current capability cards truthful; keep login/public release deferred; keep APK installation and field testing behind the owner's later approval gate.
