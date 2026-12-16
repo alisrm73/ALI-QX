@@ -4,7 +4,7 @@ import { persistenceClient } from "./persistence/client.js";
 const translations = {
   "حالة المحرر":"Editor status","غير محفوظ":"Unsaved","تم الحفظ":"Saved","السطر":"Line","العمود":"Column","محرف":"Characters","محرر مصدر QX":"QX source editor","جاهز للتحليل والبناء":"Ready to analyze and build","فتح المحلل":"Open analyzer","فتح أدوات التشخيص":"Open diagnostics","مكونات النواة متصلة بالمحلل والتحليل الدلالي والتحقق من QIR":"Core parser, semantic analyzer and QIR validation are connected",
   "المحلل والتحليل الدلالي":"Parser and semantic analysis","QIR وبيئة التنفيذ":"QIR validation and runtime","الرموز وUnicode":"Geometric symbols and Unicode",
-  "تحليل المصدر":"Source analysis","التحليل الدلالي":"Semantic analysis","التحقق من QIR":"QIR validation",
+  "تحليل المصدر":"Source analysis","التحليل الدلالي":"Semantic analysis","التحقق من QIR":"QIR validation","أنواع العبارات":"Statement types","عدد الوحدات":"Modules","عدد المكونات":"Components","عدد الأحداث":"Events","عدد المشغلات":"Triggers","إصدار QIR":"QIR version","دوال QIR":"QIR functions",
 
   "تحليل QX":"Analyze QX","جارٍ التحليل…":"Analyzing…","يتم تحليل البنية والدلالات والتحقق من QIR.":"Parsing source, analyzing semantics and validating QIR.",
   "نجح تحليل QX والتحقق من QIR.":"QX analysis and QIR validation passed.","فشل التحليل":"Analysis failed","عدد التعليمات":"Instructions",
