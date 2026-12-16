@@ -254,6 +254,24 @@ test("QX analysis endpoint connects parser, semantic analyzer and QIR validation
   });
 });
 
+test("QX analysis endpoint returns semantic diagnostics with source locations", async () => {
+  await withServer(async (base) => {
+    const result = await jsonRequest(base, "/api/qx/analyze", "POST", {
+      source: ["DATA.CREATE(value, 1)", "DATA.CREATE(value, 2)", "DATA.SET(missing, 3)"].join("\n")
+    });
+    assert.equal(result.response.status, 422);
+    assert.equal(result.body.status, "invalid");
+    assert.equal(result.body.phase, "semantic");
+    assert.ok(result.body.diagnostics.some((item) => item.code === "QX3001"));
+    assert.ok(result.body.diagnostics.some((item) => item.code === "QX3003"));
+    for (const item of result.body.diagnostics) {
+      assert.equal(typeof item.code, "string");
+      assert.equal(typeof item.message, "string");
+      assert.ok(Number.isInteger(item.location?.line) && item.location.line > 0);
+      assert.ok(Number.isInteger(item.location?.column) && item.location.column > 0);
+    }
+  });
+});
 test("QX analysis endpoint rejects unsupported methods and oversized or unknown input fields", async () => {
   await withServer(async (base) => {
     const method = await fetch(base + "/api/qx/analyze");
@@ -267,6 +285,20 @@ test("QX analysis endpoint rejects unsupported methods and oversized or unknown 
   });
 });
 
+test("QX analysis endpoint enforces JSON and source-size boundaries", async () => {
+  await withServer(async (base) => {
+    const wrongType = await fetch(base + "/api/qx/analyze", { method: "POST", body: "source" });
+    assert.equal(wrongType.status, 415);
+
+    const empty = await jsonRequest(base, "/api/qx/analyze", "POST", { source: "" });
+    assert.equal(empty.response.status, 400);
+    assert.equal(empty.body.error, "INVALID_ANALYSIS_INPUT");
+
+    const oversized = await jsonRequest(base, "/api/qx/analyze", "POST", { source: "x".repeat(100_001) });
+    assert.equal(oversized.response.status, 400);
+    assert.equal(oversized.body.error, "INVALID_ANALYSIS_INPUT");
+  });
+});
 test("QX build endpoint compiles a valid source through the existing Web Backend", async () => {
   await withServer(async (base) => {
     const response = await fetch(base + "/api/qx/build", {
