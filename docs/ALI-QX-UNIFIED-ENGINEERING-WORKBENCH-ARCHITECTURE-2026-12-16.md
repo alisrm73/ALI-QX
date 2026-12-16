@@ -122,7 +122,7 @@ The following is a source-level mapping based on the repository tree and files i
 | Delivery/export | `project-delivery.js`, `project-export.js` | Delivery area with manifest/hash/status | Modules and tests exist; browser download journey to verify |
 | Integrations/policy | `integration-definitions.js`, `integration-broker.js`, `policy-evaluator.js` | Integrations and Security | Broker/policy foundations exist; provider-specific live connections are separate |
 | MCP | `integrations/mcp-server/src/` including STDIO, trusted server, audit, OIDC, Termux provider and Workspace tools | MCP & Local Tools | Package and tests exist; real local/browser and external identity/tunnel trials remain distinct |
-| Web projects/persistence | `src/persistence/client.js`, provider contract, Netlify persistence functions | Projects and Workspace | API/client/provider code exists; current public/shared access model is not private |
+| Web projects/persistence | `src/persistence/client.js`, local provider, persistence handler, Netlify persistence functions | Projects and Workspace | Local API connected and 57/57 Web tests passed at `b13b0d4`; Netlify shared provider remains separate |
 | CI evidence | `.github/workflows/` | Evidence links and verified status indicators | Multiple workflow definitions exist; exact current-HEAD run status must be reconciled before release claims |
 
 ## 6. Important boundaries and blockers
@@ -131,19 +131,17 @@ The following is a source-level mapping based on the repository tree and files i
 
 The owner's current target is a personal application installed and used on his own phone. Login, accounts, public signup, and public deployment are explicitly deferred; they are not prerequisites for completing the personal build.
 
-The existing `server.mjs` defaults to loopback (`127.0.0.1`) and exposes health/build endpoints. However, the inspected `persistence/client.js` calls `/api/projects` routes that are not implemented in that local server. The Netlify persistence function is a separate hosted path and currently assigns a shared public workspace identity. Therefore the current local UI cannot yet be described as a complete, private, persistent phone workspace.
+The local `server.mjs` now connects `/api/projects` to the local provider through the existing persistence-handler contract. The default data directory is `~/.ali-qx/data` (overridable with `ALI_QX_DATA_DIR`); project snapshots are written through a temporary file and atomic replacement, with optimistic revision checks and bounded history. The server reports local owner-device storage and is configured to reject non-loopback bind addresses. The Netlify/Neon persistence function remains a separate hosted path with a shared public workspace identity.
 
-Current-phase requirements:
+Current personal-phase implementation status:
 
-- implement a local persistence provider/API for the personal installation, with data stored in an app-controlled local directory and safe atomic writes/revision snapshots;
-- bind the local service to loopback only; do not expose it to the LAN or public internet;
-- do not route personal project data through the shared Netlify/Neon workspace;
-- keep login and account screens absent from the personal application;
-- preserve explicit backup/export and restore paths so a phone loss does not silently destroy project work;
-- clearly report when storage is unavailable or a save fails; never claim a project is saved until the local write succeeds;
-- keep the hosted Netlify shared workspace separate and visibly labelled as shared/non-private.
+- **Implemented:** local provider, same-origin project API, create/list/read/update/delete, file save/read, revision list/restore, project export, bounded storage, and server-side path validation.
+- **Automated-test verified:** API lifecycle create/save/reload/export/restore/delete, revision conflict handling, unsafe relative path rejection, cross-origin mutation rejection, and local health reporting. GitHub Actions run `49839926982` on commit `b13b0d4e` passed all 57 Web tests.
+- **Implemented, awaiting latest CI confirmation:** loopback-only bind enforcement; dedicated module pages; editor file creation and tabs.
+- **Not yet verified:** symlink and concurrent-process races, crash/power-loss recovery on Android storage, browser/device interaction, and actual APK sandbox storage.
+- **Not yet implemented:** embedding the Node local service into the Android application host. The current service is a local Node process, not an installed APK.
 
-The local storage design must be tested for path traversal, symlink handling, concurrent writes, revision conflicts, crash-safe replacement, and data recovery before it is trusted with important projects. Local-only access reduces exposure but is not a substitute for device encryption or a verified Android application sandbox.
+The personal UI does not require login or accounts. Do not route personal project data through the shared Netlify/Neon workspace. Local-only access reduces exposure but is not a substitute for device encryption or a verified Android application sandbox.
 
 ### 6.2 Later public-release phase — authentication deferred
 
@@ -178,7 +176,7 @@ Work proceeds in vertical slices. A slice is not complete until its UI, adapter,
 
 **Acceptance:** a current-HEAD evidence matrix with exact SHAs/run IDs and explicit not-run/blocked states.
 
-### Slice 1 — Local phone workspace foundation (current priority)
+### Slice 1 — Local phone workspace foundation (implemented; Android host pending)
 
 - Add a local persistence provider/API behind the existing persistence client contract.
 - Store project manifests, files, and revision snapshots in an app-controlled local data directory.
@@ -186,9 +184,9 @@ Work proceeds in vertical slices. A slice is not complete until its UI, adapter,
 - Keep the local service loopback-only and keep authentication out of the personal application.
 - Verify create/list/open/edit/save/reload/export/restore/delete and recovery behavior.
 
-**Acceptance:** local API contract tests prove all project operations, path traversal and symlink attempts are rejected, revision conflicts are reported, and failed writes never appear as successful saves.
+**Acceptance status:** create/list/read/save/reload/export/restore/delete, unsafe path rejection and revision conflicts are covered by passing server tests. Symlink/concurrent-process/crash-recovery tests and Android app-sandbox verification remain open.
 
-### Slice 2 — Capability registry and application adapters
+### Slice 2 — Capability registry and application adapters (next integration priority)
 
 - Define typed capability descriptors and normalized operation results.
 - Add provider discovery and explicit unavailable states.
@@ -271,7 +269,7 @@ Work proceeds in vertical slices. A slice is not complete until its UI, adapter,
 
 **Acceptance:** cross-owner access tests prove isolation for list/read/write/export/delete/revisions; no public/private-cloud mode before all tests pass.
 
-### Slice 9 — Release readiness
+### Slice 11 — Release readiness
 
 - Reconcile every package/workflow against current source.
 - Run only relevant suites for changed areas, then the agreed integration matrix.
@@ -279,6 +277,41 @@ Work proceeds in vertical slices. A slice is not complete until its UI, adapter,
 - Keep field trial, APK installation, signing, publication and external integrations as separately approved gates.
 
 **Acceptance:** all required gates have exact evidence, and every remaining limitation is explicit. “Ready” is not declared while a mandatory gate is blocked or untested.
+
+
+
+### 12.1 Personal local workbench implementation — 2026-12-16
+
+**Baseline before this implementation slice:** `af57ef83ae9323010296e14aa77a3e126ef61e96`.
+
+**Commits on `main`:**
+- `ff9e385` — initial local persistence provider.
+- `cc2321b` — connect local project persistence API to the server.
+- `65e90ab` — add end-to-end API lifecycle tests.
+- `983df4f`, `16d3538`, `9426b9d`, `5178c98`, `3ec472f`, `4c9aa98` — personal-mode UI labels, dashboard status, and localization/test alignment.
+- `fd3536d`, `b13b0d4` — file creation, editor tabs, and styling.
+- `8094ca3`, `faa1468`, `243a114` — dedicated engineering capability pages and styling.
+- `10857fb`, `83f961d` — loopback-only bind enforcement and tests.
+- `ce9d42d` — local-workspace README and operating limits.
+
+**Files changed:**
+- `applications/ali-qx-web/src/persistence/local-provider.mjs`
+- `applications/ali-qx-web/server.mjs`
+- `applications/ali-qx-web/tests/server.test.mjs`
+- `applications/ali-qx-web/src/app.js`
+- `applications/ali-qx-web/index.html`
+- `applications/ali-qx-web/styles.css`
+- `applications/ali-qx-web/README.md`
+- `applications/ali-qx-web/tests/architecture.test.mjs`
+- this architecture document
+
+**Verified:** GitHub Actions Web suite passed 57/57 on `b13b0d4e7ad0ea9c3240716a44d10f1474997cd9` (run `49839926982`). Earlier intermediate runs failed only on outdated UI assertions/localization and were corrected; do not count those as final passing evidence. A newer run for the latest loopback/module-page changes is pending and must be checked before claiming current-HEAD CI success.
+
+**Not verified:** browser visual QA, Android APK packaging, local Node host embedded in APK, Android sandbox data path, symlink/concurrent process/power-loss tests, QX language editor enhancements, Android target live build, test/diagnostic/repair UI adapters, or live MCP local connector.
+
+**Cost and approval:** no paid services, accounts, public deployment, or APK installation were used. Login/public release remain deferred by owner decision.
+
+**Next step:** verify current-HEAD Web CI, then connect one real QX Core analysis/diagnostic use case end-to-end; keep all other capability cards explicitly pending until connected and tested.
 
 ## 8. Standard capability lifecycle
 
