@@ -2,12 +2,15 @@ import { createSandboxedPreviewDocument } from "./preview.js";
 import { persistenceClient } from "./persistence/client.js";
 
 const translations = {
+  "تطبيق شخصي":"Personal app","على هذا الجهاز":"On this device","تشغيل محلي":"Local runtime","نسخة الهاتف الشخصية":"Personal phone edition",
+  "نسخة شخصية قيد التجهيز":"Personal edition in preparation","تعمل هذه النسخة على جهازك دون حسابات أو نشر عام. تحفظ المشاريع في التخزين المحلي لهذا الجهاز؛ استخدم التصدير للاحتفاظ بنسخة احتياطية.":"This edition runs on your device without accounts or public deployment. Projects are stored locally on this device; use export to keep a backup.",
+  "مشاريع محفوظة على الجهاز":"Projects saved on this device","جارٍ الفحص":"Checking","التحقق من خادم QX المحلي":"Checking the local QX server","التحقق من الاتصال":"Checking connection","متاح":"Available","غير متاح":"Unavailable","التخزين المحلي نشط":"Local storage active","التخزين غير متاح":"Local storage unavailable","مضيف بناء Android":"Android build host","لم يتم ربط مضيف الهاتف بعد":"The phone build host is not connected yet","غير موصول":"Not connected","لا توجد جلسة محلية نشطة":"No active local session","مشاريع هذا الجهاز":"Projects on this device","المشاريع المحفوظة على هذا الجهاز":"Projects saved on this device","افتح المشروع":"Open project","لا توجد مشاريع محلية بعد":"No local projects yet","تعذر قراءة المشاريع المحلية":"Could not read local projects",
   "لوحة التحكم":"Dashboard","المشاريع":"Projects","المحرر":"Editor","نواة QX":"QX Core","مركز البناء":"Build Center","الأدوات":"Tools","المكتبة":"Library","التكاملات":"Integrations","الأمان والصلاحيات":"Security & Permissions","الإعدادات":"Settings","أدوات التطوير":"Development tools","النظام":"System",
-  "ALI-QX الرئيسية":"ALI-QX home","التنقل الرئيسي":"Main navigation","الإشعارات":"Notifications","الوضع الحالي":"Current status","المشاريع الأخيرة":"Recent projects","حالة المنظومة":"System status","مساحة العمل العامة":"Shared workspace","بيئة ويب مشتركة":"Shared web environment","مساحة العمل":"Workspace","واجهة أولية · الخدمات غير موصولة":"Initial interface · services not connected","فتح القائمة":"Open menu","بيئة تطوير":"Development environment",
-  "نظرة عامة على بيئة تطوير ALI-QX وحالة مكوناتها.":"Overview of the ALI-QX development environment and its components.","فتح المحرر":"Open editor","＋ مشروع جديد":"＋ New project","نسخة تأسيسية قيد التطوير":"Foundational version in development",
-  "واجهة ALI-QX قيد التطوير. مساحة المشاريع الحالية مشتركة وليست خاصة؛ لا تحفظ أسراراً أو بيانات شخصية. الحفظ الدائم يحتاج إعداد قاعدة البيانات.":"ALI-QX is under development. The current project workspace is shared, not private; do not store secrets or personal data. Persistent storage requires database configuration.",
-  "التخزين ينتظر إعداد قاعدة البيانات":"Storage is waiting for database configuration","بانتظار الإعداد":"Awaiting configuration","حالة محرك QX":"QX Core status","غير متصل":"Disconnected","لم يتم تحميل Runtime":"Runtime not loaded","آخر عملية بناء":"Last build","لا توجد عمليات مسجلة بعد":"No operations recorded yet","0 متصل":"0 connected","تحتاج إلى موفّرات موثوقة":"Trusted providers required",
-  "المشاريع المتاحة في مساحة العمل":"Projects available in this workspace","عرض الكل ←":"View all →","لا توجد مشاريع معروضة":"No projects to display","يمكنك عرض المشاريع المحفوظة وإدارتها من صفحة المشاريع.":"You can view and manage saved projects from the Projects page.","إنشاء مشروع":"Create project","إنشاء المشروع":"Create the project","عرض المشاريع":"View projects",
+  "ALI-QX الرئيسية":"ALI-QX home","التنقل الرئيسي":"Main navigation","الإشعارات":"Notifications","الوضع الحالي":"Current status","المشاريع الأخيرة":"Recent projects","حالة المنظومة":"System status","مساحة العمل العامة":"Personal workspace","بيئة ويب مشتركة":"On this device","مساحة العمل":"Workspace","واجهة أولية · الخدمات غير موصولة":"Personal local application","فتح القائمة":"Open menu","بيئة تطوير":"Development environment",
+  "نظرة عامة على بيئة تطوير ALI-QX وحالة مكوناتها.":"Overview of the ALI-QX development environment and its components.","فتح المحرر":"Open editor","＋ مشروع جديد":"＋ New project","نسخة تأسيسية قيد التطوير":"Personal edition in preparation",
+  "واجهة ALI-QX قيد التطوير. مساحة المشاريع الحالية مشتركة وليست خاصة؛ لا تحفظ أسراراً أو بيانات شخصية. الحفظ الدائم يحتاج إعداد قاعدة البيانات.":"This edition runs locally on your device without accounts or public deployment. Projects are stored in local device storage; export backups regularly.",
+  "التخزين ينتظر إعداد قاعدة البيانات":"Local device storage","بانتظار الإعداد":"Awaiting configuration","حالة محرك QX":"QX Core status","غير متصل":"Disconnected","لم يتم تحميل Runtime":"Runtime not loaded","آخر عملية بناء":"Last build","لا توجد عمليات مسجلة بعد":"No operations recorded yet","0 متصل":"0 connected","تحتاج إلى موفّرات موثوقة":"Trusted providers required",
+  "المشاريع المتاحة في مساحة العمل":"Projects on this device","عرض الكل ←":"View all →","لا توجد مشاريع معروضة":"No projects to display","يمكنك عرض المشاريع المحفوظة وإدارتها من صفحة المشاريع.":"You can view and manage saved projects from the Projects page.","إنشاء مشروع":"Create project","إنشاء المشروع":"Create the project","عرض المشاريع":"View projects",
   "حالة الاتصال الفعلية للمكونات":"Live component connection status","مباشر محلياً":"Live locally","لم يتم الربط":"Not connected","تخزين المشاريع":"Project storage","طبقة التخزين غير منفذة":"Storage layer not implemented","قيد التطوير":"In development","مساعد الذكاء الاصطناعي":"AI assistant","لا يوجد مزود مضبوط":"No provider configured","موفّر MCP":"MCP provider","لا توجد جلسة نشطة":"No active session",
   "مسارات التطوير":"Development workflow","المراحل الأساسية في دورة عمل ALI-QX":"Core stages in the ALI-QX workflow","تحليل الفكرة":"Idea analysis","مخطط المشروع":"Project blueprint","الموافقة والبنية":"Approval and structure","التحرير":"Editing","مصدر QX":"QX source","التحقق والبناء":"Validation and build","اختبارات ومخرجات":"Tests and artifacts","التسليم":"Delivery","تصدير موثّق":"Verified export",
   "واجهة تأسيسية · الخدمات الخارجية غير مهيأة":"Foundational interface · external services are not configured","الإصدار الأولي 0.1.0":"Initial release 0.1.0",
@@ -88,6 +91,85 @@ function persistenceMessage(error) {
   if (error?.code === "PROJECT_NOT_FOUND") return tr("المشروع غير موجود أو لا تملك صلاحية الوصول إليه");
   if (error?.code === "REVISION_NOT_FOUND") return tr("الإصدار المطلوب غير موجود");
   return tr("تعذر الاتصال بالتخزين");
+}
+
+async function initializeDashboard() {
+  const count = document.querySelector("#dashboardProjectCount");
+  const coreStatus = document.querySelector("#dashboardCoreStatus");
+  const coreDetail = document.querySelector("#dashboardCoreDetail");
+  const backendState = document.querySelector("#dashboardBackendState");
+  const backendDetail = document.querySelector("#dashboardBackendDetail");
+  const storageState = document.querySelector("#dashboardStorageState");
+  const storageDetail = document.querySelector("#dashboardStorageDetail");
+  const recentPanel = document.querySelector(".project-panel .empty-state");
+
+  try {
+    const response = await fetch("/api/health", { cache: "no-store" });
+    if (!response.ok) throw new Error("LOCAL_SERVER_UNAVAILABLE");
+    const health = await response.json();
+    const available = health.qxCore === "available";
+    if (coreStatus) coreStatus.textContent = tr(available ? "متاح" : "غير متاح");
+    if (coreDetail) coreDetail.textContent = tr(available ? "خادم QX المحلي متصل" : "خادم QX المحلي غير متاح");
+    if (backendState) {
+      backendState.textContent = tr(available ? "متاح" : "غير متاح");
+      backendState.className = "state " + (available ? "state-ready" : "state-off");
+    }
+    if (backendDetail) backendDetail.textContent = tr(available ? "خدمة البناء المحلية جاهزة" : "تعذر الاتصال بخدمة البناء");
+    const localStorageReady = health.persistence === "local" && health.workspace === "owner-device";
+    if (storageState) {
+      storageState.textContent = tr(localStorageReady ? "متاح" : "غير متاح");
+      storageState.className = "state " + (localStorageReady ? "state-ready" : "state-off");
+    }
+    if (storageDetail) storageDetail.textContent = tr(localStorageReady ? "التخزين المحلي نشط" : "التخزين غير متاح");
+  } catch {
+    if (coreStatus) coreStatus.textContent = tr("غير متاح");
+    if (coreDetail) coreDetail.textContent = tr("تعذر الاتصال بالخادم المحلي");
+    if (backendState) {
+      backendState.textContent = tr("غير متاح");
+      backendState.className = "state state-off";
+    }
+    if (backendDetail) backendDetail.textContent = tr("تعذر الاتصال بالخادم المحلي");
+    if (storageState) {
+      storageState.textContent = tr("غير متاح");
+      storageState.className = "state state-off";
+    }
+    if (storageDetail) storageDetail.textContent = tr("التخزين غير متاح");
+    if (count) count.textContent = "—";
+    if (recentPanel) recentPanel.querySelector("p")?.replaceChildren(document.createTextNode(tr("تعذر قراءة المشاريع المحلية")));
+    return;
+  }
+
+  try {
+    const projects = await persistenceClient.listProjects();
+    if (count) count.textContent = String(projects.length);
+    if (!recentPanel || !projects.length) {
+      if (recentPanel && !projects.length) {
+        const title = recentPanel.querySelector("b");
+        const description = recentPanel.querySelector("p");
+        if (title) title.textContent = tr("لا توجد مشاريع محلية بعد");
+        if (description) description.textContent = tr("يمكنك إنشاء مشروع جديد للبدء.");
+      }
+      return;
+    }
+    const list = makeNode("div", "dashboard-recent-projects");
+    for (const project of projects.slice(0, 4)) {
+      const row = makeNode("div", "dashboard-recent-project");
+      const info = makeNode("div", "dashboard-recent-info");
+      info.append(
+        makeNode("b", "", project.name),
+        makeNode("small", "", tr("الإصدار الحالي") + ": " + project.revision)
+      );
+      const open = makeNode("button", "button button-secondary", tr("افتح المشروع"));
+      open.type = "button";
+      open.addEventListener("click", () => showView("workspace", project.id));
+      row.append(info, open);
+      list.append(row);
+    }
+    recentPanel.replaceWith(list);
+  } catch {
+    if (count) count.textContent = "—";
+    if (recentPanel) recentPanel.querySelector("p")?.replaceChildren(document.createTextNode(tr("تعذر قراءة المشاريع المحلية")));
+  }
 }
 
 function renderProjects() {
@@ -623,6 +705,7 @@ document.querySelector("#languageToggle")?.addEventListener("click", () => {
 let savedLanguage = "ar";
 try { savedLanguage = localStorage.getItem("ali-qx-language") || "ar"; } catch {}
 applyLanguage(savedLanguage);
+if (!initialView || initialView === "dashboard") initializeDashboard();
 if (savedLanguage === "en") {
   const { view: activeView, projectId } = readRoute();
   if (activeView && activeView !== "dashboard" && pageNames[activeView]) showView(activeView, projectId);
