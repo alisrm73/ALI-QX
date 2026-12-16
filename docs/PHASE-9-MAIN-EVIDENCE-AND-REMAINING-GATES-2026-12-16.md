@@ -2,7 +2,7 @@
 
 **Record date:** 2026-12-16  
 **Repository:** `alisrm73/ALI-QX`  
-**Verified main SHA:** `4ceba78f33b2108224b93e13c562dacb82c9d57b`  
+**Verified main SHA at this update:** `7fdf8f73ab2c53d8248bb7adf311de111d194ad1`  
 **Scope:** W1–W6 implementation readiness and evidence reconciliation  
 **Status:** LOCAL IMPLEMENTATION / CI EVIDENCE UPDATED — EXTERNAL AND DEVICE GATES REMAIN OPEN
 
@@ -164,3 +164,31 @@ Next sequence:
 - Keep W1/W3 live integrations blocked unless their required external resources are confirmed free and explicitly approved.
 
 **No secrets, accounts, paid services, public listeners, APK builds, signing operations, installation, or field tests were created or performed by this record.**
+
+
+## 5. Update — PR #248 reverse-tunnel credential path boundary (2026-12-16)
+
+PR #248 was merged to `main` as `7fdf8f73ab2c53d8248bb7adf311de111d194ad1`.
+
+The Termux reverse SSH launcher now:
+- Requires `$HOME/.ssh` itself to be a real directory, not a symbolic link.
+- Requires the SSH private key and pinned `known_hosts` file to be direct regular-file children of that directory.
+- Rejects traversal such as `$HOME/.ssh/../outside-key`, nested credential paths, missing files, and symbolic-link files before invoking SSH.
+
+Three process-level regression tests cover key-path traversal, known_hosts-path traversal, and a symbolic-link `.ssh` directory. The tests use fake SSH and do not read or modify real credentials or establish a network connection.
+
+PR #248 CI for source head `751cf839552e5080de7abda4924a8e01572d278b` completed successfully:
+- MCP package: **132/132 passed**, 0 failed.
+- QIR, VM, Web Persistence, browser, and Flutter checks: success.
+- Release helper tests: success.
+- Android Gradle lock strict verification: success on retry after the first attempt encountered Maven Central HTTP 429.
+- SPDX SBOM generation and Android Gradle SBOM coverage: success.
+
+The PR checks did not build or sign an APK. No relay, tunnel ID, runtime key, real SSH session, identity provider, account, or paid service was provisioned. W1 live relay validation remains NOT RUN.
+
+Main-push validation triggered by merge commit `7fdf8f73ab2c53d8248bb7adf311de111d194ad1`:
+- Flutter checks: run `49744031792` — success.
+- Release Engineering helpers: run `49744031784` — success, including strict Gradle lock verification and SPDX SBOM coverage.
+- Web Persistence: run `49744031822` — success.
+
+All three post-merge main-push workflows completed successfully. No APK was built or signed by these workflows.
