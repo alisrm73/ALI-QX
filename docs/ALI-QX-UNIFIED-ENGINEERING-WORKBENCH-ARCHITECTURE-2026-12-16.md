@@ -394,3 +394,13 @@ Do not assume one command covers every package. Select tests from the changed de
 - Added server contract coverage for every registry state and rejection of unsupported methods.
 - No login, public listener, hosted service, paid dependency, APK build, or device installation was introduced.
 - **Verification:** implementation and tests are on `main`; the new commit's GitHub Actions result is pending. Do not mark this slice automated-test verified until that run passes.
+
+
+### Project lifecycle UI slice — 2026-12-16
+
+- Added inline project rename in the Projects page using the existing same-origin `PATCH /api/projects/:id` contract.
+- Rename submits the project's expected revision; stale revisions return the existing conflict error instead of overwriting a newer change.
+- Added a server integration test proving rename increments the revision, rejects stale rename attempts, and preserves project description and source files.
+- Added compact responsive styling and Arabic/English labels; no new dependency or hosted service.
+- **Verification:** GitHub Actions run `49851742039` on commit `3e1c948fc93681532bb287a61bbfea0ccd0ffbe0` completed successfully: **62 tests passed, 0 failed**. Static Web build also passed.
+- **Scope:** rename only. Project archive, duplicate, import and full manifest lifecycle are not claimed as implemented.
