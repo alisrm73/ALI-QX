@@ -2,7 +2,7 @@
 
 **Record date:** 2026-12-16  
 **Repository:** `alisrm73/ALI-QX`  
-**Verified main SHA at this update:** `e165e4863df9e35a371c4ac5944099673ba689a8`  
+**Verified main SHA at this update:** `25de4b5bbe90fdda193660b7bb47f110008acf11`  
 **Scope:** W1–W6 implementation readiness and evidence reconciliation  
 **Status:** LOCAL IMPLEMENTATION / CI EVIDENCE UPDATED — EXTERNAL AND DEVICE GATES REMAIN OPEN
 
@@ -107,7 +107,8 @@ Present on main:
 - Propagation through Termux provider operations, Workspace bridge calls, approval wait, repair execution, and Smart Test.
 - Audit distinguishes cancelled, deadline-exceeded, and completed-after-abort outcomes.
 - Interrupted remote writes are reported as outcome-unknown; the system does not falsely claim rollback.
-- Latest MCP package CI passed the generic STDIO cancellation/deadline tests, Workspace signal propagation test, and private HTTP cancellation/deadline tests.\n- PR #250 added a separate Node child-process test: the client sends a long-running tool request, sends `notifications/cancelled` through the child STDIN, verifies the cancelled result and durable audit event, and confirms the same child remains responsive to `tools/list`.
+- Latest MCP package CI passed the generic STDIO cancellation/deadline tests, Workspace signal propagation test, and private HTTP cancellation/deadline tests.
+- PR #250 added a separate Node child-process test: the client sends a long-running tool request, sends `notifications/cancelled` through the child STDIN, verifies the cancelled result and durable audit event, and confirms the same child remains responsive to `tools/list`.
 
 Limitations:
 - Synchronous bounded operations cannot be forcibly interrupted mid-call.
@@ -155,12 +156,12 @@ The repository-local implementation and automated checks that can be completed w
 3. W3 needs an owner-selected real identity provider and client registration.
 4. W4's remaining OS-level process supervision and cleanup proof belongs to the Android field test; the Node child-process STDIO boundary is now CI-tested.
 5. W5 remains deferred until the APK is built and installed.
-6. W6 proceeds with the approved local APK build/sign/install sequence; the helper smoke is not an APK.
+6. W6 release execution is blocked: the owner cancelled the personal persistent-signing route, and no alternative signing/installation route has been approved. Helper smoke is not an APK.
 
 Next sequence:
 - Review the full current `main` and preserve unrelated local web-login changes.
 - Complete only any newly identified repository-local gaps with focused tests and reviewed PRs.
-- Then build the APK, verify its signature and artifact hash, install it, and run the documented field trial.
+- Do not build, sign, or install an APK until the owner explicitly selects an allowed signing and installation route consistent with the W6 owner-direction record. After that decision, perform the APK build, independent signature/hash verification, installation, and documented field trial.
 - Keep W1/W3 live integrations blocked unless their required external resources are confirmed free and explicitly approved.
 
 **No secrets, accounts, paid services, public listeners, APK builds, signing operations, installation, or field tests were created or performed by this record.**
@@ -227,3 +228,21 @@ On 2026-12-16, main-push Release Engineering run `49745381998` attempt 1 failed 
 - Verify Android Gradle SBOM coverage.
 
 The companion `release-helper-tests` job also succeeded. Main-push Flutter run `49745381983` and Web Persistence run `49745381880` succeeded. Current `main` remained `e165e4863df9e35a371c4ac5944099673ba689a8`; this validation did not build/sign an APK or modify runtime source.
+
+
+## 7. Reconciliation update — main-push CI and W6 owner direction (2026-12-16)
+
+Verified current main: `25de4b5bbe90fdda193660b7bb47f110008acf11`. The commit is GitHub-verified and contains the documentation-only merge of PR #251. No runtime MCP code changed in that merge.
+
+Post-merge main-push workflows for this exact main head:
+- Release Engineering run `49746818078`: **success**. Both release-helper-tests and android-gradle-lock-smoke completed successfully, including strict Gradle lock generation/verification, SPDX SBOM generation, and Android Gradle SBOM coverage.
+- QX Studio Flutter checks run `49746817962`: **success**. Flutter lockfile enforcement, analysis, Linux QuickJS native-library build, and remaining test steps completed successfully.
+- ALI-QX Web Persistence run `49746818075`: **success**.
+- These workflows did not build or sign an APK/AAB.
+
+W6 owner-direction reconciliation:
+- `docs/PHASE-9-W6-OWNER-DIRECTION-2026-12-10.md` explicitly cancels the personal persistent Android signing identity and prohibits generating an owner keystore/password or running the withdrawn personal build scripts.
+- The hosted signed-release workflow remains inactive and requires a separately selected and explicitly approved signing arrangement and owner-controlled signing material.
+- Therefore, the older sequence text in this evidence record must not be read as authorization to build/sign/install now. APK build, signing, installation, and field trial remain blocked until an installation/signing route is explicitly selected by the owner. No credentials, secrets, accounts, release artifacts, or publication were created.
+
+The W4 line-break formatting error is corrected in this update. The Node child-process STDIO cancellation test remains distinct from Android OS-level process supervision, which remains deferred to the later device field trial.
