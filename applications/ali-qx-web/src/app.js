@@ -2,6 +2,11 @@ import { createSandboxedPreviewDocument } from "./preview.js";
 import { persistenceClient } from "./persistence/client.js";
 
 const translations = {
+  "تحليل QX":"Analyze QX","جارٍ التحليل…":"Analyzing…","يتم تحليل البنية والدلالات والتحقق من QIR.":"Parsing source, analyzing semantics and validating QIR.",
+  "نجح تحليل QX والتحقق من QIR.":"QX analysis and QIR validation passed.","فشل التحليل":"Analysis failed","عدد التعليمات":"Instructions",
+  "عدد الرموز":"Symbols","عدد الدوال":"Functions","عدد المتغيرات العامة":"Global variables","عدد العبارات":"Top-level statements",
+  "مرحلة التحليل":"Analysis phase","موقع الخطأ":"Error location","تحليل المحلل":"Parser analysis","التحليل الدلالي":"Semantic analysis","التحقق من QIR":"QIR validation",
+
   "ملفات المحرك موجودة؛ ربط الواجهة قيد التنفيذ":"Engine modules exist; UI connection is in progress",
   "متصل محلياً":"Connected locally","موجود في المحرك · غير موصول بالواجهة":"Present in engine · not connected to UI",
   "غير موصول بالمضيف المحلي":"Not connected to the local host","مؤجل لمرحلة النشر العام":"Deferred to public-release phase",
@@ -369,9 +374,12 @@ function renderWorkspace(projectId = null) {
   editor.value = 'DATA.CREATE(total, 4 + 5)';
 
   const actions = makeNode("div", "editor-actions");
-  const buildButton = makeNode("button", "button button-primary", tr(tr("بناء مشروع Web")));
+  const buildButton = makeNode("button", "button button-primary", tr("بناء مشروع Web"));
   buildButton.type = "button";
   buildButton.id = "qxBuildButton";
+  const analyzeButton = makeNode("button", "button button-secondary", tr("تحليل QX"));
+  analyzeButton.type = "button";
+  analyzeButton.id = "qxAnalyzeButton";
   const saveButton = makeNode("button", "button button-secondary", tr("حفظ المشروع"));
   saveButton.type = "button";
   saveButton.disabled = !projectId;
@@ -384,7 +392,7 @@ function renderWorkspace(projectId = null) {
   restoreButton.type = "button";
   restoreButton.disabled = true;
   const hint = makeNode("span", "editor-hint", tr("الحد الأقصى للمصدر 100,000 محرف"));
-  actions.append(saveButton, revisionsSelect, restoreButton, hint, buildButton);
+  actions.append(saveButton, revisionsSelect, restoreButton, hint, analyzeButton, buildButton);
   editorPanel.append(editorTop, editorTabs, editor, actions);
 
   const resultPanel = makeNode("section", "panel build-result-panel");
@@ -620,6 +628,61 @@ function renderWorkspace(projectId = null) {
   });
 
   loadProject();
+
+  analyzeButton.addEventListener("click", async () => {
+    analyzeButton.disabled = true;
+    analyzeButton.textContent = tr("جارٍ التحليل…");
+    status.className = "build-status pending";
+    status.textContent = tr("يتم تحليل البنية والدلالات والتحقق من QIR.");
+    diagnostics.replaceChildren();
+    artifacts.replaceChildren();
+    previewPanel.hidden = true;
+    previewFrame.removeAttribute("srcdoc");
+    try {
+      const response = await fetch("/api/qx/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ source: editor.value })
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        status.className = "build-status error";
+        status.textContent = tr("فشل التحليل") + (result.phase ? " · " + tr(result.phase === "parse" ? "تحليل المحلل" : result.phase === "semantic" ? "التحليل الدلالي" : "التحقق من QIR") : "");
+        for (const diagnostic of result.diagnostics || []) {
+          const item = makeNode("div", "diagnostic-item");
+          const location = diagnostic.location
+            ? " · " + tr("موقع الخطأ") + ": " + diagnostic.location.line + ":" + diagnostic.location.column
+            : "";
+          item.append(
+            makeNode("b", "", diagnostic.code || "QX_DIAGNOSTIC"),
+            makeNode("span", "", (diagnostic.message || tr("تفاصيل التشخيص غير متاحة")) + location)
+          );
+          diagnostics.append(item);
+        }
+        return;
+      }
+      status.className = "build-status success";
+      status.textContent = tr("نجح تحليل QX والتحقق من QIR.");
+      const metrics = [
+        [tr("عدد العبارات"), result.syntax?.topLevelStatements ?? 0],
+        [tr("عدد الرموز"), result.semantic?.symbols?.length ?? 0],
+        [tr("عدد الدوال"), result.semantic?.functions?.length ?? 0],
+        [tr("عدد المتغيرات العامة"), result.qir?.globalCount ?? 0],
+        [tr("عدد التعليمات"), result.qir?.instructionCount ?? 0]
+      ];
+      for (const [label, value] of metrics) {
+        const row = makeNode("div", "artifact-row");
+        row.append(makeNode("span", "artifact-name", label), makeNode("strong", "analysis-metric", String(value)));
+        artifacts.append(row);
+      }
+    } catch {
+      status.className = "build-status error";
+      status.textContent = tr("تعذّر الوصول إلى خادم ALI-QX المحلي. شغّل server.mjs ثم أعد المحاولة.");
+    } finally {
+      analyzeButton.disabled = false;
+      analyzeButton.textContent = tr("تحليل QX");
+    }
+  });
 
   buildButton.addEventListener("click", async () => {
     buildButton.disabled = true;
