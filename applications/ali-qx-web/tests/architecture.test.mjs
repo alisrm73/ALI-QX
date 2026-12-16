@@ -32,6 +32,14 @@ test("navigation only advertises known product areas", async () => {
   }
 });
 
+test("navigation uses a consistent accessible inline SVG icon set", async () => {
+  const html = await read("index.html");
+  const icons = html.match(/class="nav-icon"/g) || [];
+  assert.equal(icons.length, 10);
+  assert.equal((html.match(/aria-hidden="true" focusable="false"/g) || []).length, 10);
+  assert.doesNotMatch(html, /<a class="nav-link"[^>]*><span>[▦▣⌘⬡⚒⌁▤⤳⚙]<\/span>/);
+});
+
 test("unimplemented services are not represented as connected", async () => {
   const html = await read("index.html");
   const js = await read("src/app.js");
