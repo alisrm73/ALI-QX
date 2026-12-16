@@ -72,7 +72,7 @@ if [[ -f "$pid_file" ]]; then
   if process_matches; then
     kill -TERM "$pid" 2>/dev/null || true
     status="term-sent"
-    for _ in {1..40}; do
+    for _ in {1..60}; do
       process_matches || break
       sleep 0.1
     done
