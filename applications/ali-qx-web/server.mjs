@@ -7,6 +7,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildWebProject, QXWebBuildError } from "../../engine/qx-core/src/web-backend.js";
 import { createLocalPersistenceProvider } from "./src/persistence/local-provider.mjs";
 import { createPersistenceHandler } from "../../netlify/functions/persistence-handler.mjs";
+import { parse as parseQX } from "../../engine/qx-core/src/parser.js";
+import { analyze as analyzeQX } from "../../engine/qx-core/src/semantic-analyzer.js";
+import { lowerToQIR, validateQIR } from "../../engine/qx-core/src/qir.js";
 
 const APP_ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)));
 const PUBLISH_ROOT = resolve(APP_ROOT, "dist");
@@ -183,6 +186,111 @@ async function handleApi(request, response, pathname, persistenceHandler) {
       send(response, apiResponse.status, payload, Object.fromEntries(apiResponse.headers.entries()));
     } catch {
       sendJson(response, 500, { error: "LOCAL_PERSISTENCE_INTERNAL_ERROR" });
+    }
+    return;
+  }
+
+  if (pathname === "/api/qx/analyze") {
+    if (request.method !== "POST") {
+      sendJson(response, 405, { error: "METHOD_NOT_ALLOWED" });
+      return;
+    }
+    let input;
+    try {
+      input = await readJson(request);
+    } catch (error) {
+      sendJson(response, error.status || 400, { error: "INVALID_REQUEST", message: error.message });
+      return;
+    }
+    if (Object.keys(input).some((key) => key !== "source") ||
+        typeof input.source !== "string" ||
+        input.source.length === 0 ||
+        input.source.length > MAX_SOURCE_CHARS) {
+      sendJson(response, 400, { error: "INVALID_ANALYSIS_INPUT" });
+      return;
+    }
+
+    let ast;
+    try {
+      ast = parseQX(input.source);
+    } catch (error) {
+      sendJson(response, 422, {
+        status: "invalid",
+        phase: "parse",
+        diagnostics: [{
+          code: error.code || "QX_PARSE_ERROR",
+          message: error.message,
+          location: error.location || null
+        }]
+      });
+      return;
+    }
+
+    let semantic;
+    try {
+      semantic = analyzeQX(ast);
+    } catch {
+      sendJson(response, 500, { error: "QX_ANALYSIS_INTERNAL_ERROR" });
+      return;
+    }
+    if (!semantic.valid) {
+      sendJson(response, 422, {
+        status: "invalid",
+        phase: "semantic",
+        diagnostics: semantic.diagnostics.slice(0, 200)
+      });
+      return;
+    }
+
+    try {
+      const qir = lowerToQIR(ast, semantic);
+      const qirDiagnostics = validateQIR(qir);
+      if (qirDiagnostics.length) {
+        sendJson(response, 422, {
+          status: "invalid",
+          phase: "qir",
+          diagnostics: qirDiagnostics.slice(0, 200)
+        });
+        return;
+      }
+      const statements = ast.body || [];
+      const statementTypes = [...new Set(statements.map((node) => node.type))].sort();
+      const instructionCount = [qir.initializer, ...(qir.functions || [])]
+        .flatMap((fn) => fn.blocks || [])
+        .reduce((total, block) => total + (block.instructions || []).length, 0);
+      sendJson(response, 200, {
+        status: "analyzed",
+        syntax: {
+          topLevelStatements: statements.length,
+          statementTypes
+        },
+        semantic: {
+          valid: true,
+          symbols: (semantic.symbols || []).slice(0, 200),
+          functions: (semantic.functions || []).slice(0, 200),
+          moduleCount: (semantic.module_metadata || []).length,
+          componentCount: (semantic.component_metadata || []).length,
+          eventCount: (semantic.event_metadata || []).length,
+          triggerCount: (semantic.trigger_metadata || []).length
+        },
+        qir: {
+          valid: true,
+          version: qir.version || "unknown",
+          globalCount: (qir.globals || []).length,
+          functionCount: (qir.functions || []).length,
+          instructionCount
+        },
+        diagnostics: []
+      });
+    } catch (error) {
+      sendJson(response, 422, {
+        status: "invalid",
+        phase: "qir-lowering",
+        diagnostics: [{
+          code: error.code || "QX_QIR_LOWERING_ERROR",
+          message: error.message
+        }]
+      });
     }
     return;
   }
