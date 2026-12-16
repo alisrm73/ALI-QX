@@ -104,7 +104,7 @@ test("stale process records never signal a reused unrelated PID", async () => {
   try {
     const state = join(f.home, ".local", "share", "ali-qx", "mobile-processes");
     await mkdir(state, { recursive: true, mode: 0o700 });
-    await writeFile(join(state, token + ".pid"), `${process.pid}\n1\n${f.mobileScript}\n`, { mode: 0o600 });
+    await writeFile(join(state, token + ".pid"), `${process.pid}\n1\n${f.mobileScript}\n${runner.pathname}\n`, { mode: 0o600 });
     const result = runCancel(f);
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /stale-record/);
