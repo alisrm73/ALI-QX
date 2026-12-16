@@ -263,3 +263,21 @@ PR branch checks verified before merge:
 - Browser smoke run `49753788537` — success.
 
 Post-merge verification confirmed `refs/heads/main` points to `095fbc9be71ec79c765247c46b38635dbc864979`. The merge did not authorize or perform APK build/sign/install. Those steps remain gated by the owner selecting an approved signing and installation route; the field trial remains deferred until after APK installation.
+
+
+## 7. W4 Android/Termux process cancellation — implementation branch review (2026-12-16)
+
+A focused implementation is under review on branch `work/mcp-w4-termux-process-cancellation`; it is not merged to `main`.
+
+The previous Android bridge timeout only stopped waiting for the result and unregistered its receiver. That did not itself terminate the Termux Node process. The Termux `RUN_COMMAND` entrypoint forwards work to `TermuxService`; its global stop-service action kills all Termux sessions/tasks, so it is not safe for cancelling one QX request. The implementation therefore uses a request-scoped process-control wrapper rather than a global Termux stop.
+
+The review branch adds:
+- A per-request cryptographically random 128-bit token.
+- A Termux runner that records PID, Linux process start time, MCP entrypoint, and runner identity in a private state directory (directory mode 0700; record mode 0600).
+- A cancellation command that serializes start/cancel with a per-token lock, writes a cancellation tombstone to prevent a late start, validates PID plus process start time and exact command identity, then sends SIGTERM and escalates to SIGKILL only to that one process after a bounded grace period.
+- A Node SIGTERM handler that closes the MCP transport, allowing the existing AbortSignal path to cancel cooperative tool work; a bounded forced-exit fallback prevents a non-cooperative request from running indefinitely.
+- Android timeout and Activity-destruction hooks that request cancellation of the active request only. The UI wording says a cancellation request was sent, not that termination was confirmed.
+
+Focused host-side process-control tests: **6/6 passed** on the review implementation, covering exact-process termination, cancel-before-start, cancellation during runner startup, stale/reused PID rejection, symlinked state-path rejection, and malformed-token rejection.
+
+**Not yet proven:** the host-side tests do not substitute for running the scripts through the installed Termux `RunCommandService` on the target Android device. Kotlin/Flutter CI for this branch has not yet been run. W5 remains deferred until the approved APK is available. No APK was built, signed, or installed, and no global Termux service stop was used.
