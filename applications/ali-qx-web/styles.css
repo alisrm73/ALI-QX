@@ -115,3 +115,28 @@ html[dir="ltr"] .app-footer{direction:ltr}
  .editor-hint{width:100%;order:3}
  .workspace-heading{margin-bottom:12px}
 }
+
+
+/* Personal phone IDE refinement — compact, calm and tool-oriented. */
+.local-mode-label{display:inline-flex;align-items:center;gap:7px;padding:7px 11px;border:1px solid #D6EEE6;border-radius:8px;background:#F0FAF6;color:#167D68;font-size:10px;font-weight:700;white-space:nowrap}
+.local-mode-label:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--green)}
+.state-ready{background:#E7F7F1;color:#167D68}
+.dashboard-recent-projects{display:grid;gap:0;margin-top:12px}
+.dashboard-recent-project{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 2px;border-top:1px solid #EEF2F6}
+.dashboard-recent-info{display:grid;gap:4px;min-width:0}
+.dashboard-recent-info b{font-size:11px;color:var(--ink);overflow-wrap:anywhere}
+.dashboard-recent-info small{font-size:9px;color:var(--muted)}
+.dashboard-recent-project .button{flex:0 0 auto}
+.workspace-panel-heading{min-height:38px}
+.workspace-file-item{min-height:38px}
+.workspace-editor-panel .qx-source-editor{font-size:13px;line-height:1.9;letter-spacing:0}
+.editor-toolbar{border-bottom-color:#E8EDF3}
+.build-result-panel .panel-heading h2{font-size:13px}
+@media(max-width:700px){
+  .local-mode-label{font-size:9px;padding:6px 8px}
+  .dashboard-recent-project{align-items:flex-start}
+  .dashboard-recent-project .button{padding:7px 9px;font-size:9px}
+  .workspace-layout{gap:9px}
+  .workspace-files-panel{border-radius:11px}
+  .workspace-file-tree{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
