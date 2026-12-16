@@ -119,7 +119,7 @@ test("stdio cancellation crosses a real child-process boundary and leaves transp
     id: 701,
     method: "tools/call",
     params: { _meta: meta, name: "slow_probe", arguments: {} }
-  }) + "\\n");
+  }) + "\n");
 
   await Promise.race([
     callStarted,
@@ -130,7 +130,7 @@ test("stdio cancellation crosses a real child-process boundary and leaves transp
     jsonrpc: "2.0",
     method: "notifications/cancelled",
     params: { requestId: 701, reason: "process-boundary cancellation test" }
-  }) + "\\n");
+  }) + "\n");
 
   const cancelled = await responsePromise;
   assert.equal(cancelled.error, undefined);
@@ -143,7 +143,7 @@ test("stdio cancellation crosses a real child-process boundary and leaves transp
     id: 702,
     method: "tools/list",
     params: { _meta: meta }
-  }) + "\\n");
+  }) + "\n");
   const listed = await listPromise;
   assert.deepEqual(listed.result?.tools?.map(tool => tool.name), ["slow_probe"]);
 
