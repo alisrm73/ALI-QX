@@ -183,3 +183,23 @@ html[dir="ltr"] .app-footer{direction:ltr}
 @media(max-width:700px){
   .editor-actions #qxAnalyzeButton,.editor-actions #qxBuildButton{width:100%}
 }
+
+
+/* Editor workbench details: line gutter, cursor position and save state. */
+.editor-surface{display:flex;flex:1;min-height:420px;min-width:0;overflow:hidden;background:#FFFFFF}
+.editor-gutter{display:flex;flex:0 0 42px;flex-direction:column;align-items:flex-end;gap:0;overflow:hidden;padding:15px 9px 15px 5px;border-inline-end:1px solid #EEF2F6;background:#FAFBFD;color:#A0AABD;font:11px/1.9 ui-monospace,SFMono-Regular,Consolas,monospace;user-select:none}
+.editor-line-number{display:block;min-height:1.9em}
+.editor-surface .qx-source-editor{flex:1;min-width:0;width:0;min-height:420px;resize:vertical;border:0;border-radius:0;outline:0;box-shadow:none;padding:15px 14px;background:transparent;white-space:pre;overflow:auto;tab-size:2}
+.editor-surface .qx-source-editor:focus{box-shadow:none}
+.editor-statusbar{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:29px;padding:5px 11px;border-top:1px solid #E8EDF3;background:#F8FAFC;color:#77859A;font-size:9px;font-variant-numeric:tabular-nums}
+.editor-save-state{margin-inline-start:auto;color:#167D68}
+.editor-save-state.is-dirty{color:#A36A13;font-weight:700}
+@media(max-width:700px){
+  .workspace-files-panel{order:1}
+  .workspace-editor-panel{order:0}
+  .build-result-panel{order:2}
+  .editor-surface{min-height:48vh}
+  .editor-gutter{flex-basis:34px;padding-inline:5px}
+  .editor-surface .qx-source-editor{min-height:48vh;padding:13px 10px;font-size:12px}
+  .editor-statusbar{position:sticky;bottom:0;z-index:1}
+}
