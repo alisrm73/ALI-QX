@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -72,5 +72,71 @@ test("reverse tunnel rejects host injection before invoking SSH", async t => {
   });
   assert.equal(result.status, 2);
   assert.match(result.stderr, /QX_RELAY_SSH_HOST/);
+  await assert.rejects(() => readFile(f.capture, "utf8"), error => error.code === "ENOENT");
+});
+
+
+test("reverse tunnel rejects SSH key paths that escape HOME/.ssh", async t => {
+  const f = await fixture(t);
+  const outsideKey = join(f.home, "outside-key");
+  await writeFile(outsideKey, "outside-private-key");
+  const result = spawnSync("bash", [script.pathname], {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      HOME: f.home,
+      PATH: f.binDir + ":" + process.env.PATH,
+      CAPTURE: f.capture,
+      QX_RELAY_SSH_HOST: "relay.example.test",
+      QX_RELAY_SSH_USER: "qx",
+      QX_RELAY_SSH_KEY: join(f.home, ".ssh", "..", "outside-key"),
+      QX_RELAY_KNOWN_HOSTS: f.knownHosts
+    }
+  });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /SSH private key must be stored directly under HOME\\/.ssh/);
+  await assert.rejects(() => readFile(f.capture, "utf8"), error => error.code === "ENOENT");
+});
+
+test("reverse tunnel rejects known_hosts paths that escape HOME/.ssh", async t => {
+  const f = await fixture(t);
+  const outsideKnownHosts = join(f.home, "outside-known-hosts");
+  await writeFile(outsideKnownHosts, "relay.example.test ssh-ed25519 AAAATEST");
+  const result = spawnSync("bash", [script.pathname], {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      HOME: f.home,
+      PATH: f.binDir + ":" + process.env.PATH,
+      CAPTURE: f.capture,
+      QX_RELAY_SSH_HOST: "relay.example.test",
+      QX_RELAY_SSH_USER: "qx",
+      QX_RELAY_SSH_KEY: f.key,
+      QX_RELAY_KNOWN_HOSTS: join(f.home, ".ssh", "..", "outside-known-hosts")
+    }
+  });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /Pinned known_hosts file must be stored directly under HOME\\/.ssh/);
+  await assert.rejects(() => readFile(f.capture, "utf8"), error => error.code === "ENOENT");
+});
+
+test("reverse tunnel rejects a symbolic-link HOME/.ssh directory", async t => {
+  const f = await fixture(t);
+  const realSshDir = join(f.root, "real-ssh");
+  await rename(join(f.home, ".ssh"), realSshDir);
+  await symlink(realSshDir, join(f.home, ".ssh"));
+  const result = spawnSync("bash", [script.pathname], {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      HOME: f.home,
+      PATH: f.binDir + ":" + process.env.PATH,
+      CAPTURE: f.capture,
+      QX_RELAY_SSH_HOST: "relay.example.test",
+      QX_RELAY_SSH_USER: "qx"
+    }
+  });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /HOME\\/.ssh must be a real directory/);
   await assert.rejects(() => readFile(f.capture, "utf8"), error => error.code === "ENOENT");
 });
