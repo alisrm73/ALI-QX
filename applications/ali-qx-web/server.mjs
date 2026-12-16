@@ -240,6 +240,14 @@ async function handleApi(request, response, pathname, persistenceHandler) {
   sendJson(response, 404, { error: "NOT_FOUND" });
 }
 
+export function getLocalListenHost(value = process.env.HOST) {
+  const host = value || "127.0.0.1";
+  if (!["127.0.0.1", "::1", "localhost"].includes(host)) {
+    throw new Error("ALI-QX personal server must bind to loopback only.");
+  }
+  return host;
+}
+
 export function createAppServer({ dataDirectory } = {}) {
   const localDataDirectory = dataDirectory ||
     process.env.ALI_QX_DATA_DIR ||
@@ -287,7 +295,7 @@ export function createAppServer({ dataDirectory } = {}) {
 
 const invokedPath = process.argv[1] ? pathToFileURL(resolve(process.argv[1])).href : "";
 if (invokedPath === import.meta.url) {
-  const host = process.env.HOST || "127.0.0.1";
+  const host = getLocalListenHost();
   const port = Number(process.env.PORT || 4173);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error("PORT must be an integer between 1 and 65535");
