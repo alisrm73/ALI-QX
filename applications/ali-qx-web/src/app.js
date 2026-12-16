@@ -437,6 +437,7 @@ function renderWorkspace(projectId = null) {
 
   function renderFileTree() {
     fileTree.replaceChildren();
+    fileCount.textContent = String(activeProjectFiles.length);
     const paths = activeProjectFiles.map((file) => file.path).sort((left, right) => left.localeCompare(right));
     if (!paths.length) {
       fileTree.append(makeNode("p", "workspace-file-empty", projectId ? tr("لا توجد ملفات محفوظة في هذا المشروع") : tr("main.qx · ملف عمل مؤقت")));
