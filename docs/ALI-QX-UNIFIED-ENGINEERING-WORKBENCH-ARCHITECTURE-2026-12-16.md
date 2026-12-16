@@ -431,3 +431,34 @@ Do not assume one command covers every package. Select tests from the changed de
 - **Next implementation gate:** define a trusted, local test-adapter contract that derives test cases from an approved project/build plan and supplies only real QX Core/host test executors; add provider capability negotiation and contract tests for unavailable/malformed/timeout/cancelled outcomes. Separately design the no-login Android host lifecycle for the local Node/MCP process. Do not expose smart tests or Android build controls in the Web UI until those paths are connected and tested.
 - **Cost/install state:** no paid service, new dependency, tool installation, APK build, APK installation, public deployment, or field trial.
 - **Decision:** keep the current capability cards truthful; keep login/public release deferred; keep APK installation and field testing behind the owner's later approval gate.
+
+## 14. Work log — 2026-12-16 — Web navigation refinement and Android-path reconciliation
+
+**Phase:** Personal Web workbench polish; current-main scope reconciliation.
+
+**Repository state reviewed:**
+- The current main source contains the personal local Web workbench at applications/ali-qx-web; its README documents Node.js local operation, loopback-only binding, local persistence, and no login/public distribution.
+- The previous Flutter host paths applications/qx-studio/tool/android/MainActivity.kt, applications/qx-studio/lib/services/termux_mcp_bridge.dart, and applications/qx-studio/pubspec.yaml are absent from current main (GitHub returned 404). The retained QX/spec/TERMUX-LOCAL-ANDROID-BUILD-PROVIDER.md is explicitly marked retired/historical by the owner decision. Do not revive that Flutter application or treat its old build instructions as active.
+- The branch work/mcp-w4-termux-process-cancellation still exists, but comparison against current main reports 0 commits ahead / 57 behind. It currently contains no unique implementation to review or merge. The historical W4 review notes must not be interpreted as an available code change.
+- integrations/mcp-server/src/mobile-stdio.js remains in the repository, but the retired Flutter Android host files are not present on main; this is not proof of a connected personal Android application.
+
+**Implementation performed on main:**
+- Replaced the ten navigation text glyphs in applications/ali-qx-web/index.html with consistent inline SVG line icons. Each icon is decorative and marked aria-hidden=true; no external icon library or dependency was added.
+- Refined applications/ali-qx-web/styles.css so icon sizing is independent of navigation labels, labels can use the available row width, and hover/active icon colors follow the navigation state.
+- Added a regression test in applications/ali-qx-web/tests/architecture.test.mjs requiring all ten accessible SVG icons and rejecting the old glyph-only navigation pattern.
+
+**Files changed:**
+- applications/ali-qx-web/index.html
+- applications/ali-qx-web/styles.css
+- applications/ali-qx-web/tests/architecture.test.mjs
+- this work log
+
+**Validation:** GitHub Actions Web Persistence run 49853878060 on implementation commit e63c998032ada61811c3b4b8ffc15ef323a29a77 completed successfully. Static Web build passed; test output: 64 tests, 64 passed, 0 failed, 0 cancelled, 0 skipped.
+
+**Errors:** none reported by this CI run.
+
+**Install/build state:** no APK/AAB build, signing, installation, device test, field trial, deployment, paid service, or dependency installation was performed.
+
+**Decision:** continue the active personal Web workbench on main. Keep login/public release deferred. Keep smart tests unavailable until a real trusted local test contract exists. Do not reopen the retired Flutter route; Android packaging remains gated by a separately approved zero-cost route and owner authorization.
+
+**Next step:** continue with a real, bounded QX Core testing use case in the active local Web host; expose it only after deriving genuine test cases and using actual engine checks, with focused server/UI regression tests. Do not represent the existing generic Smart Test Runner as connected merely because its engine module exists.
