@@ -207,11 +207,23 @@ PR #250 CI on the final source head `0255397f9d7fe64c50f4f5626dd9d36f83392e29`:
 - MCP package: **133/133 passed**, 0 failed.
 - QIR, VM, browser, Web Persistence, and Flutter checks: success.
 - Release helper tests: success.
-- Gradle lock/SBOM smoke: the same release configuration passed on preceding PR head `cdf7605bcae7b0f37641d4bdc1b4fec0a7421178` in run `49744473877`; the only later source change was test-harness timeout cleanup. A duplicate Gradle smoke run on the final head was still in progress when PR #250 was merged, so it is not recorded as a final-head pass.
+- Gradle lock/SBOM smoke: PR validation run `49744473877` passed on the preceding PR head. The post-merge `main` run `49745381998` initially hit Maven Central HTTP 429, then attempt 2 completed successfully: strict Gradle lock generation/verification, SPDX SBOM generation, and Android Gradle SBOM coverage all passed. Release helper tests also passed. No APK/AAB build or signing occurred.
 
 Main-push workflows triggered by merge commit `e165e4863df9e35a371c4ac5944099673ba689a8`:
-- Release Engineering helpers: run `49745381998` (queued at record time).
-- Flutter checks: run `49745381983` (in progress at record time).
-- Web Persistence: run `49745381880` (queued at record time).
+- Release Engineering helpers and Gradle lock/SBOM: run `49745381998` — success on attempt 2; both jobs succeeded.
+- Flutter checks: run `49745381983` — success.
+- Web Persistence: run `49745381880` — success.
 
 This process-level test is not Android/Termux OS process-supervision proof. W4 field validation remains NOT RUN. No APK was built or signed, no app was installed, and no physical field test was performed.
+
+
+### Post-merge Gradle lock retry closure
+
+On 2026-12-16, main-push Release Engineering run `49745381998` attempt 1 failed only because Maven Central returned HTTP 429 while resolving Kotlin Gradle plugin artifacts. The Android Gradle lock smoke job was rerun independently (attempt 2) and completed successfully. Confirmed successful steps:
+- Prepare generated Android platform.
+- Enforce Flutter lockfile.
+- Generate and strictly verify Gradle locks without building or signing.
+- Generate SPDX SBOM from verified Gradle dependency locks.
+- Verify Android Gradle SBOM coverage.
+
+The companion `release-helper-tests` job also succeeded. Main-push Flutter run `49745381983` and Web Persistence run `49745381880` succeeded. Current `main` remained `e165e4863df9e35a371c4ac5944099673ba689a8`; this validation did not build/sign an APK or modify runtime source.
