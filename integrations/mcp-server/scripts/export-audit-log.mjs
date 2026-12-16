@@ -8,7 +8,7 @@ import {
 } from "node:fs/promises";
 import { constants as fsConstants } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 import { verifyDurableAuditLog, withDurableAuditSnapshot } from "../src/audit-store.js";
 
 const FILES = ["mcp-audit.key", "mcp-audit.jsonl", "mcp-audit.head"];
@@ -28,9 +28,15 @@ function isWithin(parent, candidate) {
 }
 
 async function assertRealDirectory(path) {
-  const info = await lstat(path);
-  if (info.isSymbolicLink() || !info.isDirectory()) {
-    fail("Export path components must be real directories, not symlinks");
+  const absolute = resolve(path);
+  const root = parse(absolute).root;
+  let current = root;
+  for (const segment of absolute.slice(root.length).split(sep).filter(Boolean)) {
+    current = join(current, segment);
+    const info = await lstat(current);
+    if (info.isSymbolicLink() || !info.isDirectory()) {
+      fail("Export path components must be real directories, not symlinks");
+    }
   }
 }
 
