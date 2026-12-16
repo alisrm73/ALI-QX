@@ -9,7 +9,7 @@ import {
 import { constants as fsConstants } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { withDurableAuditSnapshot } from "../src/audit-store.js";
+import { verifyDurableAuditLog, withDurableAuditSnapshot } from "../src/audit-store.js";
 
 const FILES = ["mcp-audit.key", "mcp-audit.jsonl", "mcp-audit.head"];
 const sourceDirectory = resolve(
