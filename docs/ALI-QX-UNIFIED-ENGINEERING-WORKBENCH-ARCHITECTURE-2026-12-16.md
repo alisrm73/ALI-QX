@@ -307,7 +307,9 @@ Work proceeds in vertical slices. A slice is not complete until its UI, adapter,
 
 **Verified:** GitHub Actions Web suite passed 57/57 on `b13b0d4e7ad0ea9c3240716a44d10f1474997cd9` (run `49839926982`). Earlier intermediate runs failed only on outdated UI assertions/localization and were corrected; do not count those as final passing evidence. A newer run for the latest loopback/module-page changes is pending and must be checked before claiming current-HEAD CI success.
 
-**Not verified:** browser visual QA, Android APK packaging, local Node host embedded in APK, Android sandbox data path, symlink/concurrent process/power-loss tests, QX language editor enhancements, Android target live build, test/diagnostic/repair UI adapters, or live MCP local connector.
+**Implemented after the initial slice:** QX source analysis endpoint (lexer/parser, semantic analysis, QIR lowering and validation) and workspace UI action with structured diagnostics; editor tabs, file creation, line-number gutter, cursor position, character count and unsaved-state indicator; dedicated core/quality module pages now link to the live analyzer. Current-HEAD Web CI run `49840526287` passed before these latest editor changes.
+
+**Not verified:** browser visual QA, Android APK packaging, local Node host embedded in APK, Android sandbox data path, symlink/concurrent process/power-loss tests, QX syntax highlighting/autocomplete/LSP, Android target live build, smart test runner/repair UI adapters, or live MCP local connector.
 
 **Cost and approval:** no paid services, accounts, public deployment, or APK installation were used. Login/public release remain deferred by owner decision.
 
