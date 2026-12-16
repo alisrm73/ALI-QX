@@ -44,7 +44,7 @@ if [[ -e "$pid_file" || -L "$pid_file" ]]; then
   fail "process token already exists"
 fi
 
-start_time="$(awk '{print $22}' "/proc/$$/stat")"
+start_time="$(sed 's/^.*) //' "/proc/$$/stat" | awk '{print $20}')"
 [[ "$start_time" =~ ^[0-9]+$ ]] || { rmdir "$lock_dir"; fail "cannot read process start time"; }
 (
   set -o noclobber
