@@ -64,6 +64,40 @@ test("static app entry is served with a restrictive policy and private source fi
   });
 });
 
+test("local project archive and restore are revision-safe and preserve files", async () => {
+  await withServer(async (base) => {
+    const created = await jsonRequest(base, "/api/projects", "POST", { name: "Archive me" });
+    const id = created.body.project.id;
+    await jsonRequest(base, "/api/projects/" + id + "/files", "PUT", {
+      expectedRevision: 1,
+      files: [{ path: "main.qx", content: "DATA.CREATE(kept, true)" }]
+    });
+    const archived = await jsonRequest(base, "/api/projects/" + id, "PATCH", {
+      status: "archived",
+      expectedRevision: 2
+    });
+    assert.equal(archived.response.status, 200);
+    assert.equal(archived.body.project.status, "archived");
+    assert.equal(archived.body.project.revision, 3);
+
+    const stale = await jsonRequest(base, "/api/projects/" + id, "PATCH", {
+      status: "active",
+      expectedRevision: 2
+    });
+    assert.equal(stale.response.status, 409);
+
+    const restored = await jsonRequest(base, "/api/projects/" + id, "PATCH", {
+      status: "active",
+      expectedRevision: 3
+    });
+    assert.equal(restored.response.status, 200);
+    assert.equal(restored.body.project.status, "active");
+    assert.equal(restored.body.project.revision, 4);
+    const files = await jsonRequest(base, "/api/projects/" + id + "/files");
+    assert.equal(files.body.files[0].content, "DATA.CREATE(kept, true)");
+  });
+});
+
 test("local project rename uses revision checks and preserves project files", async () => {
   await withServer(async (base) => {
     const created = await jsonRequest(base, "/api/projects", "POST", {

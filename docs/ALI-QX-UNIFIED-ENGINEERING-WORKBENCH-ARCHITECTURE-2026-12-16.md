@@ -404,3 +404,12 @@ Do not assume one command covers every package. Select tests from the changed de
 - Added compact responsive styling and Arabic/English labels; no new dependency or hosted service.
 - **Verification:** GitHub Actions run `49851742039` on commit `3e1c948fc93681532bb287a61bbfea0ccd0ffbe0` completed successfully: **62 tests passed, 0 failed**. Static Web build also passed.
 - **Scope:** rename only. Project archive, duplicate, import and full manifest lifecycle are not claimed as implemented.
+
+
+### Project archive lifecycle slice — 2026-12-16
+
+- Added reversible archive/restore controls to the local Projects page using the existing revision-checked project update API.
+- Project cards now display active/archived state; archiving never deletes project files or revision history.
+- Added integration coverage for archive, stale-revision rejection, restore, and file preservation.
+- No new dependency, account flow, hosted storage, or destructive operation.
+- **Verification:** pending GitHub Actions for the new commit.

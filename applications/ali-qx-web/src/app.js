@@ -37,7 +37,7 @@ const translations = {
   "تطبيق شخصي":"Personal app","على هذا الجهاز":"On this device","تشغيل محلي":"Local runtime","نسخة الهاتف الشخصية":"Personal phone edition",
   "نسخة شخصية قيد التجهيز":"Personal edition in preparation","تعمل هذه النسخة على جهازك دون حسابات أو نشر عام. تحفظ المشاريع في التخزين المحلي لهذا الجهاز؛ استخدم التصدير للاحتفاظ بنسخة احتياطية.":"This edition runs on your device without accounts or public deployment. Projects are stored locally on this device; use export to keep a backup.",
   "مشاريع محفوظة على الجهاز":"Projects saved on this device",
-  "إعادة تسمية":"Rename","حفظ الاسم":"Save name","إلغاء":"Cancel","تم تحديث اسم المشروع":"Project name updated","تخزين محلي على الجهاز":"Local storage on this device","جارٍ الفحص":"Checking","التحقق من خادم QX المحلي":"Checking the local QX server","التحقق من الاتصال":"Checking connection","متاح":"Available","غير متاح":"Unavailable","التخزين المحلي نشط":"Local storage active","التخزين غير متاح":"Local storage unavailable","مضيف بناء Android":"Android build host","لم يتم ربط مضيف الهاتف بعد":"The phone build host is not connected yet","غير موصول":"Not connected","لا توجد جلسة محلية نشطة":"No active local session","مشاريع هذا الجهاز":"Projects on this device","المشاريع المحفوظة على هذا الجهاز":"Projects saved on this device","افتح المشروع":"Open project","لا توجد مشاريع محلية بعد":"No local projects yet","تعذر قراءة المشاريع المحلية":"Could not read local projects",
+  "إعادة تسمية":"Rename","حفظ الاسم":"Save name","إلغاء":"Cancel","تم تحديث اسم المشروع":"Project name updated","أرشفة المشروع":"Archive project","استعادة المشروع":"Restore project","نشط":"Active","مؤرشف":"Archived","تم تحديث حالة المشروع":"Project status updated","تخزين محلي على الجهاز":"Local storage on this device","جارٍ الفحص":"Checking","التحقق من خادم QX المحلي":"Checking the local QX server","التحقق من الاتصال":"Checking connection","متاح":"Available","غير متاح":"Unavailable","التخزين المحلي نشط":"Local storage active","التخزين غير متاح":"Local storage unavailable","مضيف بناء Android":"Android build host","لم يتم ربط مضيف الهاتف بعد":"The phone build host is not connected yet","غير موصول":"Not connected","لا توجد جلسة محلية نشطة":"No active local session","مشاريع هذا الجهاز":"Projects on this device","المشاريع المحفوظة على هذا الجهاز":"Projects saved on this device","افتح المشروع":"Open project","لا توجد مشاريع محلية بعد":"No local projects yet","تعذر قراءة المشاريع المحلية":"Could not read local projects",
   "لوحة التحكم":"Dashboard","المشاريع":"Projects","المحرر":"Editor","نواة QX":"QX Core","مركز البناء":"Build Center","الأدوات":"Tools","المكتبة":"Library","التكاملات":"Integrations","الأمان والصلاحيات":"Security & Permissions","الإعدادات":"Settings","أدوات التطوير":"Development tools","النظام":"System",
   "ALI-QX الرئيسية":"ALI-QX home","التنقل الرئيسي":"Main navigation","الإشعارات":"Notifications","الوضع الحالي":"Current status","المشاريع الأخيرة":"Recent projects","حالة المنظومة":"System status","مساحة العمل العامة":"Personal workspace","بيئة ويب مشتركة":"On this device","مساحة العمل":"Workspace","واجهة أولية · الخدمات غير موصولة":"Personal local application","فتح القائمة":"Open menu","بيئة تطوير":"Development environment",
   "نظرة عامة على بيئة تطوير ALI-QX وحالة مكوناتها.":"Overview of the ALI-QX development environment and its components.","فتح المحرر":"Open editor","＋ مشروع جديد":"＋ New project","نسخة تأسيسية قيد التطوير":"Personal edition in preparation",
@@ -256,7 +256,8 @@ function renderProjects() {
         details.append(
           makeNode("h3", "", project.name),
           makeNode("p", "muted", project.description || ""),
-          makeNode("small", "", tr("الإصدار الحالي") + ": " + project.revision)
+          makeNode("small", "", tr("الإصدار الحالي") + ": " + project.revision),
+          makeNode("small", "project-status-label", tr(project.status === "archived" ? "مؤرشف" : "نشط"))
         );
         const actions = makeNode("div", "persistence-project-actions");
         const open = makeNode("button", "button button-primary", tr("فتح المشروع"));
@@ -316,6 +317,23 @@ function renderProjects() {
           }
         });
         details.append(renameForm);
+        const archiveButton = makeNode("button", "button button-secondary",
+          tr(project.status === "archived" ? "استعادة المشروع" : "أرشفة المشروع"));
+        archiveButton.type = "button";
+        archiveButton.addEventListener("click", async () => {
+          archiveButton.disabled = true;
+          try {
+            await persistenceClient.updateProject(project.id, {
+              status: project.status === "archived" ? "active" : "archived",
+              expectedRevision: project.revision
+            });
+            notify(tr("تم تحديث حالة المشروع"));
+            await loadProjects();
+          } catch (error) {
+            notify(persistenceMessage(error));
+            archiveButton.disabled = false;
+          }
+        });
         const exportButton = makeNode("button", "button button-secondary", tr("تصدير المشروع"));
         exportButton.type = "button";
         exportButton.addEventListener("click", async () => {
@@ -349,7 +367,7 @@ function renderProjects() {
             remove.disabled = false;
           }
         });
-        actions.append(open, renameButton, exportButton, remove);
+        actions.append(open, renameButton, archiveButton, exportButton, remove);
         card.append(details, actions);
         list.append(card);
       }
