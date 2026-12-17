@@ -18,34 +18,46 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ali-qx-android-workbench-checks
+  cancel-in-progress: false
+
 jobs:
   verify-phone-workbench:
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - name: Checkout main source
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up Node.js 22
-        uses: actions/setup-node@v4
+      - name: Set up Node.js 24 for verification scripts
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22.16.0"
+          node-version: "24"
 
       - name: Set up Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880b1 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - name: Set up Gradle 9.9.4
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           gradle-version: "9.9.4"
+          cache-provider: basic
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
 
-      - name: Synchronize exact QX Core source modules
-        run: node applications/ali-qx-android/scripts/sync-qx-core-assets.mjs "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/applications/ali-qx-android/app/src/main/assets/qx-core"
+      - name: Install pinned Android SDK packages
+        run: |
+          set -euo pipefail
+          sdkmanager --install "platforms;android-37.1" "build-tools;36.0.0"
+          sdkmanager --list_installed
+
+      - name: Synchronize embedded QX Core through Gradle
+        run: gradle -p applications/ali-qx-android :app:syncQxCoreAssets --no-daemon
 
       - name: Verify browser-compatible QX runtime
         run: node applications/ali-qx-android/scripts/test-browser-runtime.mjs applications/ali-qx-android/app/src/main/assets/qx-core
