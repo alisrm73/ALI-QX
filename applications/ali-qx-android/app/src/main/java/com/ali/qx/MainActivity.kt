@@ -570,8 +570,29 @@ class MainActivity : Activity() {
                     source.take(20000) + "\n\n… تم اختصار المعاينة بعد 20,000 حرف."
                 } else source
                 AlertDialog.Builder(this)
-                    .setTitle("معاينة نسخة سابقة — للقراءة فقط")
+                    .setTitle("معاينة نسخة سابقة")
                     .setMessage(preview.ifEmpty { "(ملف فارغ)" })
+                    .setNeutralButton("استعادة هذه النسخة") { _, _ ->
+                        confirmEditorChange {
+                            AlertDialog.Builder(this)
+                                .setTitle("تأكيد استعادة النسخة")
+                                .setMessage("سيُحفظ محتوى الملف الحالي كنسخة جديدة قبل الاستعادة. لن تُحذف النسخ السابقة. هل تريد المتابعة؟")
+                                .setNegativeButton("إلغاء", null)
+                                .setPositiveButton("استعادة") { _, _ ->
+                                    runCatching {
+                                        store.restoreProjectFile(project.id, fileName, revision.fileName)
+                                    }.onSuccess { updated ->
+                                        activeProject = updated
+                                        lastAnalyzedSource = null
+                                        render("editor")
+                                        toast("تمت استعادة النسخة مع حفظ المحتوى السابق في السجل")
+                                    }.onFailure {
+                                        toast(it.message ?: "تعذرت استعادة النسخة")
+                                    }
+                                }
+                                .show()
+                        }
+                    }
                     .setPositiveButton("إغلاق", null)
                     .show()
             }
