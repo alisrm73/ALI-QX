@@ -73,11 +73,11 @@ internal object HardwareKeyDiagnostics {
             )
             val info = factory.getKeySpec(key, KeyInfo::class.java)
 
-            return when (info.securityLevel) {
+            return when (info.getSecurityLevel()) {
                 KeyProperties.SECURITY_LEVEL_STRONGBOX -> "StrongBox (عتاد أمني مخصص)"
                 KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT -> "TEE (بيئة تنفيذ موثوقة)"
                 KeyProperties.SECURITY_LEVEL_SOFTWARE -> "Software (برمجي، دون إثبات حماية عتادية)"
-                else -> "مستوى غير معروف: " + info.securityLevel
+                else -> "مستوى غير معروف: " + info.getSecurityLevel()
             }
         } catch (error: Exception) {
             val reason = error.javaClass.simpleName.ifBlank { "خطأ غير محدد" }
