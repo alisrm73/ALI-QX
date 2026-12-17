@@ -398,6 +398,7 @@ class MainActivity : Activity() {
         actions.addView(button("حفظ الملف", false) { saveSource() })
         actions.addView(button("تحليل", false) { analyzeSource() }, LinearLayout.LayoutParams(-2, dp(40)).apply { marginStart = dp(6) })
         actions.addView(button("▶ تشغيل", true) { runSource() }, LinearLayout.LayoutParams(-2, dp(40)).apply { marginStart = dp(6) })
+        actions.addView(button("التشخيص", false) { render("diagnostics") }, LinearLayout.LayoutParams(-2, dp(40)).apply { marginStart = dp(6) })
         body.addView(actions)
         gap(body, 10)
         val resultPanel = card()
