@@ -71,7 +71,9 @@ internal object HardwareKeyDiagnostics {
                 KeyProperties.KEY_ALGORITHM_AES,
                 "AndroidKeyStore"
             )
-            val info = factory.getKeySpec(key, KeyInfo::class.java)
+            // getKeySpec is generic at the Java boundary; cast its KeySpec result
+            // to KeyInfo so Kotlin exposes the API 31 getSecurityLevel() method.
+            val info = factory.getKeySpec(key, KeyInfo::class.java) as KeyInfo
 
             return when (info.getSecurityLevel()) {
                 KeyProperties.SECURITY_LEVEL_STRONGBOX -> "StrongBox (عتاد أمني مخصص)"
