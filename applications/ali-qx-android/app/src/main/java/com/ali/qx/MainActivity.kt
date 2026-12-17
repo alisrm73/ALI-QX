@@ -385,7 +385,7 @@ class MainActivity : Activity() {
         }
         fileActions.addView(label("ملف محلي · " + files.size + " ملف", 10f, muted),
             LinearLayout.LayoutParams(0, -2, 1f))
-        fileActions.addView(button("سجل النسخ", false) { showRevisionHistory(project, activeFileName) })
+        fileActions.addView(button("سجل النسخ", false) { confirmEditorChange { showRevisionHistory(project, activeFileName) } })
         fileBar.addView(fileActions)
         body.addView(fileBar)
         gap(body, 9)
