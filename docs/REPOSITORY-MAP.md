@@ -9,7 +9,7 @@
 | README.md | واجهة الدخول والرؤية والروابط السريعة | ابدأ منه ثم انتقل إلى هذا الدليل |
 | QX/ | مواصفات اللغة والعقود والخطة والأدلة | QX/spec/ALI-QX-MASTER-INTEGRATED-PLAN.md |
 | engine/ | تنفيذ محرك QX | engine/qx-core/README.md |
-| applications/ | لا يحتوي حالياً تطبيق Flutter قديم؛ واجهة المنتج الحالية موثقة في مرجعية الويب | docs/ALI-QX-WEB-ENGINEERING-BLUEPRINT.md |
+| applications/ | يحتوي تطبيق Android الأصلي Kotlin النشط في `ali-qx-android/`؛ واجهة Web المستقلة مؤجلة ومحفوظة، وFlutter القديم متقاعد | docs/ALI-QX-ANDROID-APP-WORKLOG.md وdocs/ALI-QX-WEB-ENGINEERING-BLUEPRINT.md |
 | integrations/ | خدمات MCP والربط | integrations/mcp-server/README.md |
 | docs/ | التدقيق والحالة والقرارات وإجراءات التشغيل | فهرس الوثائق في docs/README.md |
 | .github/workflows/ | اختبارات CI والبناء والتحقق والإصدار | راجع أسماء workflow وملفاتها قبل تغييرها |
@@ -31,11 +31,12 @@
 - examples/: أمثلة قابلة للفحص.
 - package.json: أوامر واعتماديات حزمة المحرك.
 
-## واجهة المنتج الحالية
+## واجهة المنتج النشطة والمسارات المؤجلة
 
-- مرجع تطبيق ALI-QX Web ومعماريته وخطة تنفيذه: `docs/ALI-QX-WEB-ENGINEERING-BLUEPRINT.md`.
-- أُزيل تطبيق Flutter القديم `applications/qx-studio/` بالكامل بقرار المالك بتاريخ 2026-12-16.
-- لا تخلط بين واجهة المنتج على الويب وبين المشاريع التي يولدها Android Backend.
+- **المنتج النشط: Android Native App** في `applications/ali-qx-android/`؛ سجل العمل والحدود والأدلة: `docs/ALI-QX-ANDROID-APP-WORKLOG.md`.
+- **Web App: مؤجل ومحفوظ**؛ مرجعه ومعماريته وخطة استئنافه: `docs/ALI-QX-WEB-ENGINEERING-BLUEPRINT.md`. لا يعني التأجيل حذف الشيفرة أو الاختبارات أو Web Backend.
+- تطبيق Flutter القديم `applications/qx-studio/` متقاعد ومحذوف بقرار المالك بتاريخ 2026-12-16.
+- لا تخلط بين تطبيق Android الأصلي وبين مشاريع Android APK التي يولدها Android Backend، ولا بين واجهة Web المؤجلة وبين Web Backend لتوليد المشاريع.
 ## التكامل — integrations/mcp-server/
 
 - src/: MCP server والنقل وموفرو Termux وWorkspace وTrusted Runtime وBroker/Audit/Identity.
