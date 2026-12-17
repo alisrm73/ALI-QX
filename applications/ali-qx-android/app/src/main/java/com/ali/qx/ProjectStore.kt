@@ -164,7 +164,7 @@ class ProjectStore(context: Context) {
     }
 
     companion object {
-        private val REVISION_FILE_PATTERN = Regex("[0-9]{13}-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\\\\.qx")
+        private val REVISION_FILE_PATTERN = Regex("[0-9]{13}-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\\.qx")
     }
 
     private fun File.isSymbolicLinkCompat(): Boolean =
