@@ -170,6 +170,15 @@ class ProjectStore(context: Context) {
             .toList()
     }
 
+    /**
+     * Restores a saved revision while preserving the current file as a new revision.
+     * The current content is never discarded by a restore operation.
+     */
+    fun restoreProjectFile(projectId: String, fileName: String, revisionName: String): LocalProject {
+        val restoredContent = readRevision(projectId, fileName, revisionName)
+        return saveProjectFile(projectId, fileName, restoredContent)
+    }
+
     fun readRevision(projectId: String, fileName: String, revisionName: String): String {
         validateProjectFileName(fileName)
         if (fileName == "main.qx") return readRevision(projectId, revisionName)
