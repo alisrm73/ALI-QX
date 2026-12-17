@@ -3,7 +3,8 @@ import {
   chmod,
   open,
   mkdir,
-  rm
+  rmdir,
+  unlink
 } from "node:fs/promises";
 import { constants as fsConstants } from "node:fs";
 import { homedir } from "node:os";
@@ -108,6 +109,7 @@ async function main() {
       destinationHandle = await open(anchoredDestination, fsConstants.O_RDONLY | fsConstants.O_DIRECTORY | fsConstants.O_NOFOLLOW);
       const anchoredDestinationDirectory = destination;
       let complete = false;
+      const createdNames = [];
       try {
         await chmod(descriptorPath(destinationHandle), 0o700);
         for (const [name, content] of files) {
@@ -117,6 +119,7 @@ async function main() {
             fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL | fsConstants.O_NOFOLLOW,
             0o600
           );
+          createdNames.push(name);
           try {
             await handle.writeFile(content);
             await handle.sync();
@@ -143,7 +146,16 @@ async function main() {
           warning: "The export contains the HMAC key. Keep this directory in owner-controlled protected storage."
         }) + "\n");
       } finally {
-        if (!complete) await rm(anchoredDestination, { recursive: true, force: true });
+        if (!complete) {
+          for (const name of createdNames) {
+            await unlink(descriptorPath(destinationHandle, name)).catch(error => {
+              if (error?.code !== "ENOENT") throw error;
+            });
+          }
+          await rmdir(anchoredDestination).catch(error => {
+            if (error?.code !== "ENOENT" && error?.code !== "ENOTEMPTY") throw error;
+          });
+        }
       }
     });
   } finally {
