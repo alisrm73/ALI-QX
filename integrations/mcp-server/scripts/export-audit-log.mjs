@@ -2,7 +2,6 @@
 import {
   chmod,
   open,
-  lstat,
   mkdir,
   rm
 } from "node:fs/promises";
@@ -106,11 +105,11 @@ async function main() {
       ]));
 
       await mkdir(anchoredDestination, { mode: 0o700 });
-       destinationHandle = await open(anchoredDestination, fsConstants.O_RDONLY | fsConstants.O_DIRECTORY | fsConstants.O_NOFOLLOW);
+      destinationHandle = await open(anchoredDestination, fsConstants.O_RDONLY | fsConstants.O_DIRECTORY | fsConstants.O_NOFOLLOW);
       const anchoredDestinationDirectory = destination;
       let complete = false;
       try {
-        await chmod(anchoredDestinationDirectory, 0o700);
+        await chmod(descriptorPath(destinationHandle), 0o700);
         for (const [name, content] of files) {
           const target = descriptorPath(destinationHandle, name);
           const handle = await open(
@@ -144,7 +143,7 @@ async function main() {
           warning: "The export contains the HMAC key. Keep this directory in owner-controlled protected storage."
         }) + "\n");
       } finally {
-        if (!complete) await rm(anchoredDestinationDirectory, { recursive: true, force: true });
+        if (!complete) await rm(anchoredDestination, { recursive: true, force: true });
       }
     });
   } finally {
