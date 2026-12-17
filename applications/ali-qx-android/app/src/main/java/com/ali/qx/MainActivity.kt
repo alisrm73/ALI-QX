@@ -945,6 +945,30 @@ class MainActivity : Activity() {
         statusCard("تخزين المشاريع", "داخل مساحة التطبيق", "الملفات لا تُعرض على تطبيقات أخرى افتراضياً.", green)
         statusCard("QX VM", "محدودة الصلاحيات", "لا وصول إلى الشبكة أو نظام الملفات من VM.", green)
         statusCard("المضيف المحلي", "غير موصول", "لا يتم تشغيل أوامر نظام أو MCP دون موفّر موثوق وموافقة.", amber)
+        body.addView(button("فحص الحماية العتادية", false) { runHardwareKeyDiagnostic() })
+    }
+
+    private fun runHardwareKeyDiagnostic() {
+        val progress = AlertDialog.Builder(this)
+            .setTitle("فحص Keystore")
+            .setMessage("جارٍ إنشاء مفاتيح اختبار مؤقتة وقراءة مستوى حمايتها...")
+            .setCancelable(false)
+            .create()
+        progress.show()
+
+        Thread {
+            val result = HardwareKeyDiagnostics.run()
+            runOnUiThread {
+                progress.dismiss()
+                if (!isFinishing) {
+                    AlertDialog.Builder(this)
+                        .setTitle("نتيجة فحص الحماية")
+                        .setMessage(result)
+                        .setPositiveButton("حسناً", null)
+                        .show()
+                }
+            }
+        }.start()
     }
 
     private fun showSettings() {
