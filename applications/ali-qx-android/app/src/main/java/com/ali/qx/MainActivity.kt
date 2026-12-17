@@ -45,6 +45,8 @@ class MainActivity : Activity() {
     private lateinit var engineView: WebView
     private lateinit var body: LinearLayout
     private var activeProject: LocalProject? = null
+    private var activeFileName = "main.qx"
+    private var loadedEditorContent = ""
     private var activePage = "home"
     private var engineReady = false
     private var lastAnalysis: JSONObject? = null
@@ -296,6 +298,7 @@ class MainActivity : Activity() {
         }
         actions.addView(button("فتح المشروع", false) {
             activeProject = project
+            activeFileName = "main.qx"
             render("editor")
         })
         actions.addView(button("إعادة تسمية", false) {
@@ -314,23 +317,50 @@ class MainActivity : Activity() {
             return
         }
         activeProject = project
-        heading("محرر QX", project.title + "  /  main.qx")
+        val files = runCatching { store.listProjectFiles(project.id) }
+            .getOrElse { toast(it.message ?: "تعذر قراءة ملفات المشروع"); emptyList() }
+        if (files.none { it.name == activeFileName }) activeFileName = "main.qx"
+        val source = runCatching { store.readProjectFile(project.id, activeFileName) }
+            .getOrElse {
+                activeFileName = "main.qx"
+                runCatching { store.readSource(project.id) }.getOrDefault("")
+            }
+
+        heading("محرر QX", project.title + "  /  " + activeFileName)
         val fileBar = card()
-        fileBar.addView(label("مستكشف الملفات", 11f, muted))
-        gap(fileBar, 4)
-        val fileRow = LinearLayout(this).apply {
+        val fileHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
-        fileRow.addView(label("◈  main.qx", 14f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
-        fileRow.addView(button("سجل النسخ", false) { showRevisionHistory(project) })
-        fileBar.addView(fileRow)
+        fileHeader.addView(label("ملفات المشروع", 12f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
+        fileHeader.addView(button("＋ ملف QX", false) { createProjectFileDialog(project) })
+        fileBar.addView(fileHeader)
+        gap(fileBar, 8)
+        files.forEach { file ->
+            val selected = file.name == activeFileName
+            val fileButton = button(
+                (if (selected) "●  " else "◈  ") + file.name,
+                selected
+            ) { requestOpenProjectFile(project, file.name) }
+            fileBar.addView(fileButton, LinearLayout.LayoutParams(-1, dp(38)).apply {
+                bottomMargin = dp(5)
+            })
+        }
+        val fileActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        fileActions.addView(label("ملف محلي · " + files.size + " ملف", 10f, muted),
+            LinearLayout.LayoutParams(0, -2, 1f))
+        fileActions.addView(button("سجل النسخ", false) { showRevisionHistory(project, activeFileName) })
+        fileBar.addView(fileActions)
         body.addView(fileBar)
         gap(body, 9)
 
         val editor = EditText(this).apply {
-            setText(runCatching { store.readSource(project.id) }.getOrDefault(""))
+            setText(source)
             setTextColor(ink)
             setHintTextColor(muted)
             textSize = 13f
@@ -342,6 +372,7 @@ class MainActivity : Activity() {
             setPadding(dp(13), dp(13), dp(13), dp(13))
             background = rounded(white, 13, line)
         }
+        loadedEditorContent = source
         sourceEditor = editor
         body.addView(editor, LinearLayout.LayoutParams(-1, dp(280)))
         gap(body, 9)
@@ -350,7 +381,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
-        actions.addView(button("حفظ", false) { saveSource() })
+        actions.addView(button("حفظ الملف", false) { saveSource() })
         actions.addView(button("تحليل", false) { analyzeSource() }, LinearLayout.LayoutParams(-2, dp(40)).apply { marginStart = dp(6) })
         actions.addView(button("▶ تشغيل", true) { runSource() }, LinearLayout.LayoutParams(-2, dp(40)).apply { marginStart = dp(6) })
         body.addView(actions)
@@ -372,12 +403,75 @@ class MainActivity : Activity() {
         resultPanel.addView(outputView)
         body.addView(resultPanel)
         editor.setOnFocusChangeListener { _, hasFocus ->
-            if (hasFocus) analysisState?.text = "تعديلات محتملة"
+            if (hasFocus) analysisState?.text = "تعديلات غير محفوظة"
         }
     }
 
-    private fun showRevisionHistory(project: LocalProject) {
-        val revisions = runCatching { store.listRevisions(project.id) }
+    private fun requestOpenProjectFile(project: LocalProject, fileName: String) {
+        if (fileName == activeFileName) return
+        confirmEditorChange {
+            activeFileName = fileName
+            lastAnalyzedSource = null
+            render("editor")
+        }
+    }
+
+    private fun confirmEditorChange(proceed: () -> Unit) {
+        val current = sourceEditor?.text?.toString()
+        if (current == null || current == loadedEditorContent) {
+            proceed()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("تعديلات غير محفوظة")
+            .setMessage("هل تريد حفظ التعديلات قبل الانتقال؟")
+            .setPositiveButton("حفظ والمتابعة") { _, _ ->
+                val project = activeProject ?: return@setPositiveButton
+                runCatching { store.saveProjectFile(project.id, activeFileName, current) }
+                    .onSuccess { updated ->
+                        activeProject = updated
+                        loadedEditorContent = current
+                        proceed()
+                    }
+                    .onFailure { toast(it.message ?: "تعذر حفظ التعديلات") }
+            }
+            .setNeutralButton("تجاهل التعديلات") { _, _ -> proceed() }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
+    private fun createProjectFileDialog(project: LocalProject) {
+        val input = EditText(this).apply {
+            hint = "مثال: helpers.qx"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            setSingleLine(true)
+            textDirection = View.TEXT_DIRECTION_LTR
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("إضافة ملف QX")
+            .setMessage("سيُنشأ ملف جديد داخل المشروع دون استبدال أي ملف موجود.")
+            .setView(input)
+            .setNegativeButton("إلغاء", null)
+            .setPositiveButton("إنشاء") { _, _ ->
+                confirmEditorChange {
+                    val typed = input.text.toString().trim()
+                    val fileName = if (typed.endsWith(".qx")) typed else "$typed.qx"
+                    runCatching { store.createProjectFile(project.id, fileName) }
+                        .onSuccess {
+                            activeFileName = fileName
+                            lastAnalyzedSource = null
+                            render("editor")
+                            toast("تم إنشاء الملف داخل المشروع")
+                        }
+                        .onFailure { toast(it.message ?: "تعذر إنشاء الملف") }
+                }
+            }
+            .show()
+    }
+
+    private fun showRevisionHistory(project: LocalProject, fileName: String) {
+        val revisions = runCatching { store.listRevisions(project.id, fileName) }
             .getOrElse { toast(it.message ?: "تعذر قراءة سجل النسخ"); return }
         if (revisions.isEmpty()) {
             AlertDialog.Builder(this)
@@ -391,10 +485,10 @@ class MainActivity : Activity() {
             formatDate(revision.updatedAt) + "  ·  " + revision.sizeBytes + " بايت"
         }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("النسخ السابقة — " + project.title)
+            .setTitle("النسخ السابقة — " + fileName)
             .setItems(labels) { _, index ->
                 val revision = revisions[index]
-                val source = runCatching { store.readRevision(project.id, revision.fileName) }
+                val source = runCatching { store.readRevision(project.id, fileName, revision.fileName) }
                     .getOrElse { toast(it.message ?: "تعذرت قراءة النسخة"); return@setItems }
                 val preview = if (source.length > 20000) {
                     source.take(20000) + "\n\n… تم اختصار المعاينة بعد 20,000 حرف."
@@ -412,10 +506,11 @@ class MainActivity : Activity() {
     private fun saveSource() {
         val project = activeProject ?: return toast("افتح مشروعاً أولاً")
         val source = sourceEditor?.text?.toString() ?: return
-        runCatching { store.saveSource(project.id, source) }
+        runCatching { store.saveProjectFile(project.id, activeFileName, source) }
             .onSuccess {
                 activeProject = it
-                toast("تم حفظ main.qx وإنشاء نسخة سابقة")
+                loadedEditorContent = source
+                toast("تم حفظ " + activeFileName + " وإنشاء نسخة سابقة")
             }
             .onFailure { toast(it.message ?: "تعذر الحفظ") }
     }
