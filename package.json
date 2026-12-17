@@ -10,9 +10,6 @@
     "build:web": "node applications/ali-qx-web/scripts/prepare-static.mjs",
     "test:web": "npm run build:web && node --test applications/ali-qx-web/tests/*.test.mjs"
   },
-  "dependencies": {
-    "@neondatabase/serverless": "1.2.2"
-  },
   "devDependencies": {
     "esbuild": "0.28.2"
   }
