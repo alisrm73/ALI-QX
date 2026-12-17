@@ -89,64 +89,61 @@ function normalizeAuditPayload(record) {
   });
 }
 
-async function ensureExactAuditDirectory(directoryPath) {
+function descriptorPath(handle, name = "") {
+  return name ? join("/proc/self/fd", String(handle.fd), name)
+    : join("/proc/self/fd", String(handle.fd));
+}
+
+async function openSecureDirectory(directoryPath, { create = false } = {}) {
+  if (!(process.platform === "linux" || process.platform === "android") ||
+      typeof fsConstants.O_NOFOLLOW !== "number" ||
+      typeof fsConstants.O_DIRECTORY !== "number") {
+    fail("QX_AUDIT_PLATFORM_UNSUPPORTED",
+      "Secure durable audit storage is supported only on Linux and Android/Termux");
+  }
   const absolute = resolve(directoryPath);
   const root = parse(absolute).root;
-  if (absolute === root) {
-    fail("QX_AUDIT_DIRECTORY_UNSAFE", "Filesystem root cannot be used as the audit directory");
+  if (absolute === root) fail("QX_AUDIT_DIRECTORY_UNSAFE", "Filesystem root cannot be used as the audit directory");
+  const flags = fsConstants.O_RDONLY | fsConstants.O_DIRECTORY | fsConstants.O_NOFOLLOW;
+  let handle = await open(root, flags);
+  try {
+    for (const segment of absolute.slice(root.length).split(sep).filter(Boolean)) {
+      const childPath = descriptorPath(handle, segment);
+      if (create) {
+        try { await mkdir(childPath, { mode: 0o700 }); }
+        catch (error) { if (error?.code !== "EEXIST") throw error; }
+      }
+      let next;
+      try { next = await open(childPath, flags); }
+      catch (error) {
+        if (!create && error?.code === "ENOENT") { await handle.close(); return null; }
+        if (error?.code === "ELOOP" || error?.code === "ENOTDIR") {
+          fail("QX_AUDIT_DIRECTORY_UNSAFE", "Audit path contains a non-directory or symbolic link");
+        }
+        throw error;
+      }
+      await handle.close();
+      handle = next;
+    }
+    if (create) await handle.chmod(0o700);
+    return handle;
+  } catch (error) {
+    await handle.close().catch(() => {});
+    throw error;
   }
+}
 
-  const segments = absolute.slice(root.length).split(sep).filter(Boolean);
-  let current = root;
-  for (const segment of segments) {
-    current = join(current, segment);
-    try {
-      await mkdir(current, { mode: 0o700 });
-    } catch (error) {
-      if (error?.code !== "EEXIST") throw error;
-    }
-    const info = await lstat(current);
-    if (info.isSymbolicLink() || !info.isDirectory()) {
-      fail("QX_AUDIT_DIRECTORY_UNSAFE", "Audit path contains a non-directory or symbolic link");
-    }
-  }
-  await chmod(absolute, 0o700);
-  return absolute;
+async function ensureExactAuditDirectory(directoryPath) {
+  return openSecureDirectory(directoryPath, { create: true });
 }
 
 async function ensureAuditDirectory(homeDirectory) {
-  const home = resolve(homeDirectory);
-  const homeInfo = await lstat(home);
-  if (homeInfo.isSymbolicLink() || !homeInfo.isDirectory()) {
-    fail("QX_AUDIT_HOME_UNSAFE", "Audit home must be a real directory");
-  }
-  const exactDirectory = DIRECTORY_PARTS.reduce((current, segment) => join(current, segment), home);
-  return ensureExactAuditDirectory(exactDirectory);
+  const exactDirectory = DIRECTORY_PARTS.reduce((current, segment) => join(current, segment), resolve(homeDirectory));
+  return openSecureDirectory(exactDirectory, { create: true });
 }
 
 async function findExistingAuditDirectory(directoryPath) {
-  const absolute = resolve(directoryPath);
-  const root = parse(absolute).root;
-  if (absolute === root) {
-    fail("QX_AUDIT_DIRECTORY_UNSAFE", "Filesystem root cannot be used as the audit directory");
-  }
-
-  const segments = absolute.slice(root.length).split(sep).filter(Boolean);
-  let current = root;
-  for (const segment of segments) {
-    current = join(current, segment);
-    let info;
-    try {
-      info = await lstat(current);
-    } catch (error) {
-      if (error?.code === "ENOENT") return null;
-      throw error;
-    }
-    if (info.isSymbolicLink() || !info.isDirectory()) {
-      fail("QX_AUDIT_DIRECTORY_UNSAFE", "Audit path contains a non-directory or symbolic link");
-    }
-  }
-  return absolute;
+  return openSecureDirectory(directoryPath, { create: false });
 }
 
 async function pathExists(path) {
@@ -413,14 +410,25 @@ export async function createDurableAuditSink({
   if (!Number.isSafeInteger(maxLogBytes) || maxLogBytes < 1024 || maxLogBytes > MAX_LOG_BYTES) {
     throw new TypeError("maxLogBytes must be between 1024 bytes and 64 MiB");
   }
-  const directory = exactDirectory === undefined
+  const directoryHandle = exactDirectory === undefined
     ? await ensureAuditDirectory(homeDirectory)
     : await ensureExactAuditDirectory(exactDirectory);
-  const key = await loadOrCreateKey(directory);
-  await readVerifiedState(directory, key, { recoverHead: true });
+  const directory = descriptorPath(directoryHandle);
+  const displayDirectory = exactDirectory === undefined
+    ? join(resolve(homeDirectory), ...DIRECTORY_PARTS)
+    : resolve(exactDirectory);
+  let key;
+  try {
+    key = await loadOrCreateKey(directory);
+    await readVerifiedState(directory, key, { recoverHead: true });
+  } catch (error) {
+    await directoryHandle.close();
+    throw error;
+  }
   const logPath = join(directory, LOG_FILE);
   const headPath = join(directory, HEAD_FILE);
   let queue = Promise.resolve();
+  let closed = false;
 
   const sink = record => {
     const operation = queue.then(async () => {
@@ -471,71 +479,59 @@ export async function createDurableAuditSink({
   };
   sink.close = async () => {
     await queue;
+    if (!closed) { closed = true; await directoryHandle.close(); }
   };
-  sink.directory = directory;
-  sink.logPath = logPath;
-  sink.headPath = headPath;
+  sink.directory = displayDirectory;
+  sink.logPath = join(displayDirectory, LOG_FILE);
+  sink.headPath = join(displayDirectory, HEAD_FILE);
   return sink;
 }
 
 export async function withDurableAuditSnapshot({
   directory: exactDirectory
 } = {}, callback) {
-  if (typeof callback !== "function") {
-    throw new TypeError("A snapshot callback is required");
-  }
+  if (typeof callback !== "function") throw new TypeError("A snapshot callback is required");
   if (typeof exactDirectory !== "string" || exactDirectory.length === 0) {
     throw new TypeError("An exact audit directory is required for a locked snapshot");
   }
-  const directory = await findExistingAuditDirectory(exactDirectory);
-  if (directory === null) {
-    fail("QX_AUDIT_DIRECTORY_MISSING", "Audit directory does not exist");
-  }
-
-  const release = await acquireLock(directory);
+  const directoryHandle = await findExistingAuditDirectory(exactDirectory);
+  if (directoryHandle === null) fail("QX_AUDIT_DIRECTORY_MISSING", "Audit directory does not exist");
+  const directory = descriptorPath(directoryHandle);
   try {
-    const keyPath = join(directory, KEY_FILE);
-    await assertRegularFile(keyPath, "QX_AUDIT_KEY_UNSAFE");
-    const key = await readFile(keyPath);
-    if (key.length !== KEY_BYTES) {
-      fail("QX_AUDIT_KEY_INVALID", "Audit key has an invalid length");
-    }
-    const state = await readVerifiedState(directory, key);
-    return await callback({ directory, ...state });
-  } finally {
-    await release();
-  }
+    const release = await acquireLock(directory);
+    try {
+      const keyPath = join(directory, KEY_FILE);
+      await assertRegularFile(keyPath, "QX_AUDIT_KEY_UNSAFE");
+      const key = await readFile(keyPath);
+      if (key.length !== KEY_BYTES) fail("QX_AUDIT_KEY_INVALID", "Audit key has an invalid length");
+      const state = await readVerifiedState(directory, key);
+      return await callback({ directory, ...state });
+    } finally { await release(); }
+  } finally { await directoryHandle.close(); }
 }
 
 export async function verifyDurableAuditLog({
   homeDirectory = homedir(),
   directory: exactDirectory
 } = {}) {
-  let directory;
-  if (exactDirectory === undefined) {
-    const home = resolve(homeDirectory);
-    const homeInfo = await lstat(home);
-    if (homeInfo.isSymbolicLink() || !homeInfo.isDirectory()) {
-      fail("QX_AUDIT_HOME_UNSAFE", "Audit home must be a real directory");
+  const expectedDirectory = exactDirectory === undefined
+    ? DIRECTORY_PARTS.reduce((current, segment) => join(current, segment), resolve(homeDirectory))
+    : exactDirectory;
+  const directoryHandle = await findExistingAuditDirectory(expectedDirectory);
+  if (directoryHandle === null) return { valid: true, sequence: 0, bytes: 0, empty: true };
+  const directory = descriptorPath(directoryHandle);
+  try {
+    const keyPath = join(directory, KEY_FILE);
+    if (!(await pathExists(keyPath))) {
+      if (await pathExists(join(directory, LOG_FILE)) || await pathExists(join(directory, HEAD_FILE))) {
+        fail("QX_AUDIT_KEY_MISSING", "Audit key is missing while audit history exists");
+      }
+      return { valid: true, sequence: 0, bytes: 0, empty: true };
     }
-    const expectedDirectory = DIRECTORY_PARTS.reduce((current, segment) => join(current, segment), home);
-    directory = await findExistingAuditDirectory(expectedDirectory);
-  } else {
-    directory = await findExistingAuditDirectory(exactDirectory);
-  }
-  if (directory === null) {
-    return { valid: true, sequence: 0, bytes: 0, empty: true };
-  }
-  const keyPath = join(directory, KEY_FILE);
-  if (!(await pathExists(keyPath))) {
-    if (await pathExists(join(directory, LOG_FILE)) || await pathExists(join(directory, HEAD_FILE))) {
-      fail("QX_AUDIT_KEY_MISSING", "Audit key is missing while audit history exists");
-    }
-    return { valid: true, sequence: 0, bytes: 0, empty: true };
-  }
-  await assertRegularFile(keyPath, "QX_AUDIT_KEY_UNSAFE");
-  const key = await readFile(keyPath);
-  if (key.length !== KEY_BYTES) fail("QX_AUDIT_KEY_INVALID", "Audit key has an invalid length");
-  const state = await readVerifiedState(directory, key);
-  return { valid: true, sequence: state.sequence, bytes: state.bytes, empty: state.sequence === 0 };
+    await assertRegularFile(keyPath, "QX_AUDIT_KEY_UNSAFE");
+    const key = await readFile(keyPath);
+    if (key.length !== KEY_BYTES) fail("QX_AUDIT_KEY_INVALID", "Audit key has an invalid length");
+    const state = await readVerifiedState(directory, key);
+    return { valid: true, sequence: state.sequence, bytes: state.bytes, empty: state.sequence === 0 };
+  } finally { await directoryHandle.close(); }
 }

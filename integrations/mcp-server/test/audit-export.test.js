@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, lstat, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, lstat, rm, symlink, writeFile, rename } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -145,6 +145,50 @@ test("audit snapshot holds the append lock until the complete snapshot callback 
     await sink.close();
   } finally {
     releaseSnapshot();
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("audit export refuses symlinked source files without following them", async () => {
+  const home = await makeHome();
+  const destination = join(home, "snapshot");
+  try {
+    const sink = await createDurableAuditSink({ homeDirectory: home });
+    await sink({ requestId: 7, method: "tools/call", toolName: "test", outcome: "success" });
+    await sink.close();
+
+    const sourceLog = join(sink.directory, "mcp-audit.jsonl");
+    const externalLog = join(home, "external-audit.jsonl");
+    await writeFile(externalLog, await readFile(sourceLog));
+    await rm(sourceLog);
+    await symlink(externalLog, sourceLog);
+
+    const result = runExport(home, destination);
+    assert.notEqual(result.status, 0);
+    await assert.rejects(() => lstat(destination), error => error.code === "ENOENT");
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("audit export refuses source paths with symlinked ancestor directories", async () => {
+  const home = await makeHome();
+  const destination = join(home, "snapshot");
+  try {
+    const sink = await createDurableAuditSink({ homeDirectory: home });
+    await sink({ requestId: 8, method: "tools/call", toolName: "test", outcome: "success" });
+    await sink.close();
+
+    const localDirectory = join(home, ".local");
+    const realLocalDirectory = join(home, ".local-real");
+    await rename(localDirectory, realLocalDirectory);
+    await symlink(realLocalDirectory, localDirectory, "dir");
+
+    const result = runExport(home, destination);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /ELOOP|symbolic|symlink|not a directory/i);
+    await assert.rejects(() => lstat(destination), error => error.code === "ENOENT");
+  } finally {
     await rm(home, { recursive: true, force: true });
   }
 });
