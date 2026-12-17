@@ -122,6 +122,8 @@ function persistenceMessage(error) {
   if (error?.code === "PERSISTENCE_NOT_CONFIGURED") return tr("التخزين غير مهيأ بعد");
   if (error?.code === "REVISION_CONFLICT") return tr("تعارض في الإصدار؛ أعد تحميل المشروع قبل الحفظ.");
   if (error?.code === "PROJECT_NOT_FOUND") return tr("المشروع غير موجود أو لا تملك صلاحية الوصول إليه");
+  if (error?.code === "PROJECT_NAME_CONFLICT") return tr("يوجد مشروع بالاسم نفسه؛ غيّر اسم النسخة أو المشروع الحالي ثم أعد المحاولة.");
+  if (error?.code === "INVALID_PROJECT_EXPORT") return tr("ملف النسخة الاحتياطية غير صالح أو يحتوي بيانات غير آمنة.");
   if (error?.code === "REVISION_NOT_FOUND") return tr("الإصدار المطلوب غير موجود");
   return tr("تعذر الاتصال بالتخزين");
 }
@@ -216,6 +218,41 @@ function renderProjects() {
 
   const createPanel = makeNode("section", "panel persistence-create-panel");
   createPanel.append(makeNode("h2", "", tr("إنشاء مشروع جديد")));
+  const importInput = makeNode("input", "persistence-import-input");
+  importInput.type = "file";
+  importInput.accept = ".aliqx.json,application/json,.json";
+  importInput.hidden = true;
+  importInput.setAttribute("aria-label", tr("ملف النسخة الاحتياطية"));
+  const importButton = makeNode("button", "button button-secondary", tr("استيراد نسخة احتياطية"));
+  importButton.type = "button";
+  importButton.addEventListener("click", () => importInput.click());
+  importInput.addEventListener("change", async () => {
+    const file = importInput.files?.[0];
+    if (!file) return;
+    if (file.size > 64 * 1024 * 1024) {
+      notify(tr("حجم ملف النسخة الاحتياطية يتجاوز الحد المسموح."));
+      importInput.value = "";
+      return;
+    }
+    if (!window.confirm(tr("سيُنشأ مشروع جديد دون استبدال أي مشروع موجود. سيتم استيراد الملفات الحالية فقط، وليس تاريخ الإصدارات القديم. متابعة؟"))) {
+      importInput.value = "";
+      return;
+    }
+    importButton.disabled = true;
+    try {
+      const exported = JSON.parse(await file.text());
+      const result = await persistenceClient.importProject(exported);
+      notify(tr("تم استيراد المشروع كنسخة جديدة") + " · " + result.project.name);
+      await loadProjects();
+    } catch (error) {
+      if (error instanceof SyntaxError) notify(tr("ملف النسخة الاحتياطية ليس JSON صالحاً."));
+      else notify(persistenceMessage(error));
+    } finally {
+      importButton.disabled = false;
+      importInput.value = "";
+    }
+  });
+  createPanel.append(importButton, importInput);
   const form = makeNode("form", "persistence-create-form");
   const name = makeNode("input", "persistence-input");
   name.type = "text";
