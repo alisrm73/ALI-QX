@@ -53,6 +53,17 @@ permission boundaries are connected and tested. The HTML/CSS workbench preview
 files are retained in the repository for design reference but excluded from
 the packaged APK; the visible UI is native Android.
 
+## Native phone APK
+
+- The native phone app has a dedicated GitHub Actions workflow:
+  `.github/workflows/ali-qx-native-phone-apk.yml`.
+- It builds the current `main` source as a Debug APK, verifies the Android
+  debug signature and ZIP alignment, and publishes the APK plus SHA-256 record
+  as short-lived workflow artifacts for owner download.
+- This is a test/install build signed with the Android debug certificate, not
+  a production release signature. It does not publish to an app store or
+  install on a device automatically.
+
 ## Build and validation
 
 - The former incomplete shell APK workflow is paused and must not be used to
