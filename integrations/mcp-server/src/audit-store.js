@@ -535,36 +535,3 @@ export async function verifyDurableAuditLog({
     return { valid: true, sequence: state.sequence, bytes: state.bytes, empty: state.sequence === 0 };
   } finally { await directoryHandle.close(); }
 }
-
-export async function verifyDurableAuditLog({
-  homeDirectory = homedir(),
-  directory: exactDirectory
-} = {}) {
-  let directory;
-  if (exactDirectory === undefined) {
-    const home = resolve(homeDirectory);
-    const homeInfo = await lstat(home);
-    if (homeInfo.isSymbolicLink() || !homeInfo.isDirectory()) {
-      fail("QX_AUDIT_HOME_UNSAFE", "Audit home must be a real directory");
-    }
-    const expectedDirectory = DIRECTORY_PARTS.reduce((current, segment) => join(current, segment), home);
-    directory = await findExistingAuditDirectory(expectedDirectory);
-  } else {
-    directory = await findExistingAuditDirectory(exactDirectory);
-  }
-  if (directory === null) {
-    return { valid: true, sequence: 0, bytes: 0, empty: true };
-  }
-  const keyPath = join(directory, KEY_FILE);
-  if (!(await pathExists(keyPath))) {
-    if (await pathExists(join(directory, LOG_FILE)) || await pathExists(join(directory, HEAD_FILE))) {
-      fail("QX_AUDIT_KEY_MISSING", "Audit key is missing while audit history exists");
-    }
-    return { valid: true, sequence: 0, bytes: 0, empty: true };
-  }
-  await assertRegularFile(keyPath, "QX_AUDIT_KEY_UNSAFE");
-  const key = await readFile(keyPath);
-  if (key.length !== KEY_BYTES) fail("QX_AUDIT_KEY_INVALID", "Audit key has an invalid length");
-  const state = await readVerifiedState(directory, key);
-  return { valid: true, sequence: state.sequence, bytes: state.bytes, empty: state.sequence === 0 };
-}
