@@ -19,6 +19,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -337,16 +338,28 @@ class MainActivity : Activity() {
         fileHeader.addView(button("＋ ملف QX", false) { createProjectFileDialog(project) })
         fileBar.addView(fileHeader)
         gap(fileBar, 8)
+        val tabsScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            isFillViewport = false
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        val tabs = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
         files.forEach { file ->
             val selected = file.name == activeFileName
             val fileButton = button(
                 (if (selected) "●  " else "◈  ") + file.name,
                 selected
             ) { requestOpenProjectFile(project, file.name) }
-            fileBar.addView(fileButton, LinearLayout.LayoutParams(-1, dp(38)).apply {
-                bottomMargin = dp(5)
+            tabs.addView(fileButton, LinearLayout.LayoutParams(-2, dp(38)).apply {
+                marginStart = dp(5)
             })
         }
+        tabsScroll.addView(tabs)
+        fileBar.addView(tabsScroll, LinearLayout.LayoutParams(-1, dp(42)))
         val fileActions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
