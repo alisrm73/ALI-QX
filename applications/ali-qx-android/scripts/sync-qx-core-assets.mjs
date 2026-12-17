@@ -13,6 +13,7 @@ const compatFile = resolve(repoRoot, "applications/ali-qx-android/engine-compat/
 const moduleNames = [
   "action-registry.js",
   "command-registry.js",
+  "completion.js",
   "creation-definitions.js",
   "geometric-ast-adapter.js",
   "geometric-symbols.js",
