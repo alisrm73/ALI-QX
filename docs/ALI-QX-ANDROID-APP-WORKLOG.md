@@ -379,3 +379,26 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 **Remaining limitation:** suggestions currently cover enabled executable command/domain prefixes and lexer keywords. Parameter values, variable names, and full geometric-symbol/LSP suggestions remain pending.
 
 **Next action:** wait for the exact current-main runtime smoke, Kotlin compile, APK packaging, signature/alignment checks and artifact upload before treating completion as active and verified.
+
+
+## Current-main command completion and native APK verification — 2026-12-17
+
+**Source commit:** `a016b17a57f723f8fff51ee224ea337c3004875c` on `main`.
+
+**Verification completed:**
+- Android Workbench run `50078240182`: SUCCESS. All job steps completed, including Gradle QX Core asset synchronization, browser-compatible runtime tests, embedded UI JavaScript syntax check, Kotlin compilation, Debug APK packaging, APK staging, and both artifact uploads.
+- Dedicated native APK run `50078240174`: SUCCESS. Native Debug APK build, signature verification, ZIP alignment, and artifact uploads all completed.
+- Workbench artifact `17127654193`; verification artifact `17127074224`.
+- Dedicated APK artifact `17127947359`; verification artifact `17127429844`.
+- APK log confirms `assets/qx-core/completion.js` is present in the packaged APK.
+- APK package: `com.ali.qx.debug`; version `1.1.0-debug`, versionCode 2; Android Debug certificate. Signature verification: PASS. Zipalign: PASS.
+- Downloaded Workbench artifact `17127654193` into the working session and extracted it. APK size: 1,047,586 bytes. Independently calculated SHA-256: `218e1a718c9fef7cd5dfaecb2ab78eefc2257ced5e0f5e79562c7a1c332a3da3`, matching the workflow verification log.
+- The build is a debug/test APK, not a production-signed release.
+
+**Completion feature status:** the deterministic local command/domain/keyword completion slice is now verified through runtime tests, Kotlin compilation, packaging, and APK contents on current `main`. Parameter/value, variable-name, and full geometric-symbol completion remain unimplemented.
+
+**Device state:** APK is downloaded and verified in the working session; it has not been installed or launched on the owner's phone. No device or field test was performed.
+
+**No-go boundaries respected:** no release signing, publishing, paid service, external network permission, automatic phone installation, or W1–W6 execution.
+
+**Next step:** continue the next existing native ALI-QX capability in a separate bounded implementation slice; do not mark the entire application complete based on this APK.
