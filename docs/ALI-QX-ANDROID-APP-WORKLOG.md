@@ -230,3 +230,28 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 
 **Next action within application scope:** verify the tab-strip commit on CI, then continue improving the native Workspace and editor integration only.
 
+## Native structured diagnostics integration — 2026-12-17
+
+**Implementation on `main`:**
+- Replaced the diagnostics placeholder with a native view backed by the actual `lastAnalysis` result returned by the embedded QX runtime.
+- Displays compilation/runtime status, token count, semantic diagnostic count, QIR diagnostic count, error code/message, and line/column when supplied by the engine.
+- Displays semantic and QIR diagnostics individually, plus QIR summary metadata when available.
+- Added a direct diagnostics action beside Analyze and Run in the editor.
+- The view explicitly shows an empty state when no analysis has been run; it does not fabricate results or run hidden tests.
+
+**Files changed:**
+- `applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt`
+- `applications/ali-qx-android/README.md`
+- this work log
+
+**Commits:**
+- `029134b6de6fba4ca796a3231cdc99abd6b6344e` — structured diagnostics view.
+- `dc0be88cf8db2699d6a8d4ee5b53c78597dec345` — editor diagnostics shortcut.
+- `cf119e5cbaac01198905c4a1409386a555ac0db1` — README update.
+
+**Verification status:** the latest commits have not yet returned an Android Workbench run at the time of this entry. Compilation and runtime checks are pending; no success is claimed for this diagnostics change.
+
+**APK/device state:** no APK packaging, signing, download, installation, or field test.
+
+**Next action within the same app scope:** verify this native diagnostics integration, resolve any concrete compile/runtime failures, then continue wiring the remaining existing ALI-QX app capabilities.
+
