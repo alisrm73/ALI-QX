@@ -181,3 +181,30 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 
 **Install/build state:** no APK packaging, signing, installation, device interaction, or field testing.
 
+## Native multi-file QX workspace — 2026-12-17
+
+**Implementation on `main`:**
+- Extended the private Android project store with a bounded multi-file workspace for root-level `.qx` files (maximum 100 files; maximum 2,000,000 UTF-8 bytes per file).
+- Added safe file listing, create-without-overwrite, bounded read, and atomic save operations. File names are restricted to a simple ASCII `.qx` name; path separators and nested paths are not accepted in this slice.
+- Additional files receive per-file timestamped snapshots under their own revision directory. The existing `main.qx` revision format and behavior remain unchanged.
+- Connected the native editor to list, create, open, save and preview revisions for project files.
+- Added an explicit unsaved-change decision before switching files or creating another file: save and continue, discard changes, or cancel.
+- No file delete, rename, move, import/export, nested folder, or revision restore action was introduced.
+
+**Files changed:**
+- `applications/ali-qx-android/app/src/main/java/com/ali/qx/ProjectStore.kt`
+- `applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt`
+- `applications/ali-qx-android/README.md`
+- this work log
+
+**Commits:**
+- `d20f3cd12f6059121927418dad03ba94083bdae3` — multi-file storage APIs.
+- `99105c687e72756eab9c47a5420791299b9d4c84` — native editor integration.
+- `fe968a19c4b1c8b6def495b08e04dfeea6f6ed55` — README update.
+
+**Verification status:** no workflow run was returned for source commit `99105c687e72756eab9c47a5420791299b9d4c84` when queried. Therefore Kotlin compilation and runtime checks for this slice are **pending / not verified**. No local-device UI test was run.
+
+**Install/build state:** no APK packaging, signing, zipalign, download, install, or field test. No dependency, permission, paid service, or external host was added.
+
+**Next within the same application scope:** obtain compile/runtime verification for this workspace slice, correct any concrete failures, then continue integrating the next existing app capability. Do not start APK packaging or W1–W6 here.
+
