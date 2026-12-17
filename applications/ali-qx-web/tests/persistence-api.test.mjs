@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createPersistenceHandler } from "../../../netlify/functions/persistence-handler.mjs";
+import { createPersistenceHandler } from "../src/server/persistence-handler.mjs";
 import { PERSISTENCE_METHODS } from "../src/persistence/provider.mjs";
 
 const base = "https://ali-qx.example";
