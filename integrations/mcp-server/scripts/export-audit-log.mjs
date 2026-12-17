@@ -28,7 +28,7 @@ function isWithin(parent, candidate) {
 }
 
 async function openDirectoryNoFollow(path) {
-  if (process.platform !== "linux" || typeof fsConstants.O_NOFOLLOW !== "number" ||
+  if (!(process.platform === "linux" || process.platform === "android") || typeof fsConstants.O_NOFOLLOW !== "number" ||
       typeof fsConstants.O_DIRECTORY !== "number") {
     fail("Secure descriptor-relative export requires Linux O_NOFOLLOW and O_DIRECTORY support");
   }
