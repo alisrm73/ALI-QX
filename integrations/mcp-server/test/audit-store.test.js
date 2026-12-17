@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile, writeFile, unlink, lstat, mkdtemp, mkdir, symlink, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { rename } from "node:fs/promises";
 
 import {
   createDurableAuditSink,
@@ -322,3 +323,37 @@ test("explicit audit directory is used exactly and verified without an extra hom
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("open audit directory descriptor remains anchored when its parent path is replaced", async () => {
+  const home = await makeHome("qx-audit-parent-swap-");
+  const outside = await makeHome("qx-audit-parent-swap-outside-");
+  const sink = await createDurableAuditSink({ homeDirectory: home });
+  const originalDirectory = sink.directory;
+  const parentDirectory = dirname(originalDirectory);
+  const movedParent = parentDirectory + ".pinned";
+  try {
+    await sink(event(1));
+    await rename(parentDirectory, movedParent);
+    await symlink(outside, parentDirectory);
+
+    await sink(event(2));
+    const inProcess = await sink.verify();
+    assert.equal(inProcess.sequence, 2);
+    await sink.close();
+
+    const pinnedDirectory = join(movedParent, "audit");
+    const external = await verifyDurableAuditLog({ directory: pinnedDirectory });
+    assert.equal(external.valid, true);
+    assert.equal(external.sequence, 2);
+    await assert.rejects(
+      () => lstat(join(outside, "audit")),
+      error => error.code === "ENOENT"
+    );
+  } finally {
+    await sink.close().catch(() => {});
+    await rm(home, { recursive: true, force: true });
+    await rm(outside, { recursive: true, force: true });
+    await rm(movedParent, { recursive: true, force: true });
+  }
+});
+
