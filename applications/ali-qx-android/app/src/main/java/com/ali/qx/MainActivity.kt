@@ -1,100 +1,662 @@
 package com.ali.qx
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.text.InputType
+import android.view.Gravity
 import android.view.View
-import android.webkit.JavascriptInterface
+import android.view.WindowInsets
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import org.json.JSONArray
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import android.util.TypedValue
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : Activity() {
-    private lateinit var webView: WebView
+    private val pageBackground = Color.rgb(248, 246, 242)
+    private val white = Color.WHITE
+    private val ink = Color.rgb(11, 19, 41)
+    private val muted = Color.rgb(117, 131, 154)
+    private val line = Color.rgb(226, 232, 240)
+    private val green = Color.rgb(37, 185, 154)
+    private val blue = Color.rgb(61, 155, 233)
+    private val amber = Color.rgb(227, 154, 77)
+    private val red = Color.rgb(226, 138, 138)
+    private val violet = Color.rgb(124, 108, 255)
+
+    private lateinit var store: ProjectStore
+    private lateinit var engineView: WebView
+    private lateinit var body: LinearLayout
+    private var activeProject: LocalProject? = null
+    private var activePage = "home"
+    private var engineReady = false
+    private var lastAnalysis: JSONObject? = null
+    private var lastQir: JSONObject? = null
+    private var lastAnalyzedSource: String? = null
+    private var sourceEditor: EditText? = null
+    private var outputView: TextView? = null
+    private var analysisState: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.rgb(248, 246, 242)
-        window.navigationBarColor = Color.WHITE
+        store = ProjectStore(this)
+        window.statusBarColor = pageBackground
+        window.navigationBarColor = white
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility =
             View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
 
-        val store = ProjectStore(this)
-        webView = WebView(this).apply {
-            setBackgroundColor(Color.rgb(248, 246, 242))
-            settings.apply {
-                javaScriptEnabled = true
-                domStorageEnabled = false
-                databaseEnabled = false
-                allowFileAccess = false
-                allowContentAccess = false
-                javaScriptCanOpenWindowsAutomatically = false
-                setSupportMultipleWindows(false)
-                setSupportZoom(false)
-                builtInZoomControls = false
-                displayZoomControls = false
-                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                safeBrowsingEnabled = true
-            }
-            addJavascriptInterface(AndroidHostBridge(store), "AndroidHost")
-            webViewClient = LocalAssetsClient()
-        }
-        setContentView(webView)
-        webView.loadUrl(APP_URL)
+        engineView = createRuntimeView()
+        val frame = FrameLayout(this)
+        frame.addView(buildAppShell(), FrameLayout.LayoutParams(-1, -1))
+        engineView.alpha = 0f
+        engineView.isClickable = false
+        engineView.isFocusable = false
+        engineView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        frame.addView(engineView, FrameLayout.LayoutParams(dp(1), dp(1), Gravity.BOTTOM or Gravity.END))
+        setContentView(frame)
+        engineView.loadUrl(RUNTIME_URL)
     }
 
-    override fun onDestroy() {
-        if (::webView.isInitialized) {
-            webView.removeJavascriptInterface("AndroidHost")
-            webView.stopLoading()
-            webView.destroy()
+    private fun createRuntimeView(): WebView = WebView(this).apply {
+        setBackgroundColor(Color.TRANSPARENT)
+        settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = false
+            databaseEnabled = false
+            allowFileAccess = false
+            allowContentAccess = false
+            javaScriptCanOpenWindowsAutomatically = false
+            setSupportMultipleWindows(false)
+            setSupportZoom(false)
+            builtInZoomControls = false
+            displayZoomControls = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            safeBrowsingEnabled = true
         }
-        super.onDestroy()
+        webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+                !isLocalAsset(request.url)
+
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
+                val uri = request.url
+                if (request.method != "GET" || !isLocalAsset(uri)) return blockedResponse()
+                val encodedPath = uri.encodedPath ?: return notFoundResponse()
+                val relativePath = encodedPath.removePrefix("/assets/")
+                if (relativePath.isBlank() || relativePath.contains('\\') ||
+                    relativePath.split('/').any { it == "." || it == ".." }) return notFoundResponse()
+                return try {
+                    WebResourceResponse(
+                        mimeType(relativePath), "UTF-8", 200, "OK",
+                        mapOf("Cache-Control" to "no-store", "X-Content-Type-Options" to "nosniff"),
+                        assets.open(relativePath)
+                    )
+                } catch (_: Exception) {
+                    notFoundResponse()
+                }
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                view.evaluateJavascript("window.QXEngineReady === true") { result ->
+                    engineReady = result == "true"
+                    if (!engineReady) toast("تعذر تهيئة محرك QX المضمّن")
+                }
+            }
+        }
     }
 
-    private inner class LocalAssetsClient : WebViewClient() {
-        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-            return !isLocalAsset(request.url)
+    private fun buildAppShell(): View {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(pageBackground)
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setOnApplyWindowInsetsListener { view, insets ->
+                val top: Int
+                val bottom: Int
+                if (Build.VERSION.SDK_INT >= 30) {
+                    val bars = insets.getInsets(WindowInsets.Type.systemBars())
+                    top = bars.top
+                    bottom = bars.bottom
+                } else {
+                    @Suppress("DEPRECATION")
+                    top = insets.systemWindowInsetTop
+                    @Suppress("DEPRECATION")
+                    bottom = insets.systemWindowInsetBottom
+                }
+                view.setPadding(0, top, 0, bottom)
+                insets
+            }
+        }
+        root.addView(buildToolbar(), LinearLayout.LayoutParams(-1, dp(70)))
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            setPadding(dp(15), dp(12), dp(15), dp(18))
+        }
+        body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        scroll.addView(body)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(buildBottomBar(), LinearLayout.LayoutParams(-1, dp(64)))
+        render("home")
+        return root
+    }
+
+    private fun buildToolbar(): View {
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(15), dp(7), dp(15), dp(7))
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setBackgroundColor(white)
+        }
+        val mark = TextView(this).apply {
+            text = "QX"
+            textSize = 16f
+            setTextColor(white)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            background = rounded(green, 13)
+        }
+        bar.addView(mark, LinearLayout.LayoutParams(dp(43), dp(43)))
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), 0, 0, 0)
+        }
+        brand.addView(label("ALI-QX", 17f, ink, true))
+        brand.addView(label("بيئة العمل الهندسية", 10f, muted))
+        bar.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        bar.addView(button("الأقسام", false) { openSections() }, LinearLayout.LayoutParams(-2, dp(39)))
+        return bar
+    }
+
+    private fun buildBottomBar(): View {
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(white)
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(7), dp(5), dp(7), dp(5))
+        }
+        val items = listOf(
+            Triple("الرئيسية", "home", "⌂"),
+            Triple("المشاريع", "projects", "▤"),
+            Triple("المحرر", "editor", "</>"),
+            Triple("البناء", "build", "⚒")
+        )
+        items.forEach { item ->
+            val cell = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(3), dp(2), dp(3), dp(2))
+                setOnClickListener { render(item.second) }
+            }
+            val selected = activePage == item.second
+            cell.addView(label(item.third, 16f, if (selected) green else muted, true))
+            cell.addView(label(item.first, 9f, if (selected) ink else muted, selected))
+            bar.addView(cell, LinearLayout.LayoutParams(0, -1, 1f))
+        }
+        return bar
+    }
+
+    private fun render(page: String) {
+        activePage = page
+        body.removeAllViews()
+        sourceEditor = null
+        outputView = null
+        analysisState = null
+        when (page) {
+            "home" -> showHome()
+            "projects" -> showProjects()
+            "editor" -> showEditor()
+            "language" -> showLanguageLab()
+            "qir" -> showQir()
+            "build" -> showBuildCenter()
+            "quality" -> showQuality()
+            "diagnostics" -> showDiagnostics()
+            "repair" -> showRepair()
+            "delivery" -> showDelivery()
+            "integrations" -> showIntegrations()
+            "security" -> showSecurity()
+            "settings" -> showSettings()
+            else -> showHome()
+        }
+    }
+
+    private fun showHome() {
+        heading("مساحة العمل الهندسية", "بيئة متكاملة لكتابة QX وتحليلها وتشغيل ما يدعمه المحرك.")
+        val hero = card()
+        hero.addView(label("مرحباً بك في ALI-QX", 20f, ink, true))
+        gap(hero, 6)
+        hero.addView(label("واجهة هندسية احترافية تعمل محلياً على هاتفك، وليست واجهة محادثة.", 12f, muted))
+        gap(hero, 13)
+        hero.addView(button("＋  إنشاء مشروع جديد", true) { createProjectDialog() })
+        body.addView(hero)
+        gap(body, 12)
+
+        val stats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        stats.addView(statCard("المشاريع", store.listProjects().size.toString(), green), LinearLayout.LayoutParams(0, -2, 1f))
+        stats.addView(statCard("محرك QX", if (engineReady) "متصل" else "يتهيأ", if (engineReady) green else amber),
+            LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(8) })
+        body.addView(stats)
+        gap(body, 12)
+        sectionLabel("مسارات العمل")
+        quickCard("المشاريع ومساحة الملفات", "إنشاء مشروع وحفظ مصدر QX محلياً", blue) { render("projects") }
+        quickCard("محرر QX ومختبر اللغة", "تحليل حقيقي من Lexer إلى Semantic Analyzer", green) { render("editor") }
+        quickCard("QIR وبيئة التشغيل", "التحقق من QIR وتنفيذ VM ضمن حدود المحرك", violet) { render("qir") }
+        quickCard("مركز البناء والجودة", "مضيف البناء والاختبارات المتقدمة قيد الربط", amber) { render("build") }
+        gap(body, 5)
+        sectionLabel("حالة المكونات")
+        statusCard("QX Core", if (engineReady) "متصل داخل التطبيق" else "جارٍ تهيئة المحرك",
+            "Lexer وParser والتحليل الدلالي وQIR وVM من المصدر الموجود على main.", if (engineReady) green else amber)
+        statusCard("التخزين المحلي", "فعّال داخل مساحة التطبيق",
+            "إنشاء المشاريع وحفظ main.qx مع سجل نسخ محلي.", green)
+        statusCard("Build Host وMCP", "يحتاجان إلى موفّر محلي موثوق",
+            "لن نعرض البناء أو التكاملات كوظائف فعالة قبل توصيل المضيف والتحقق منه.", amber)
+    }
+
+    private fun showProjects() {
+        heading("المشاريع", "مساحة مشاريع محلية خاصة بالتطبيق.")
+        body.addView(button("＋  مشروع جديد", true) { createProjectDialog() })
+        gap(body, 12)
+        val projects = store.listProjects()
+        if (projects.isEmpty()) body.addView(infoCard("لا توجد مشاريع بعد", "أنشئ مشروعك الأول وسيُنشأ ملف main.qx تلقائياً."))
+        else projects.forEach { projectCard(it) }
+    }
+
+    private fun projectCard(project: LocalProject) {
+        val panel = card()
+        panel.addView(label(project.title, 15f, ink, true))
+        gap(panel, 4)
+        panel.addView(label("main.qx  ·  آخر تحديث: " + formatDate(project.updatedAt), 10f, muted))
+        gap(panel, 10)
+        panel.addView(button("فتح المشروع", false) {
+            activeProject = project
+            render("editor")
+        })
+        body.addView(panel)
+        gap(body, 9)
+    }
+
+    private fun showEditor() {
+        val project = activeProject ?: store.listProjects().firstOrNull()
+        if (project == null) {
+            heading("محرر QX", "أنشئ مشروعاً أولاً لفتح مساحة التحرير.")
+            body.addView(button("إنشاء مشروع", true) { createProjectDialog() })
+            return
+        }
+        activeProject = project
+        heading("محرر QX", project.title + "  /  main.qx")
+        val fileBar = card()
+        fileBar.addView(label("مستكشف الملفات", 11f, muted))
+        gap(fileBar, 4)
+        fileBar.addView(label("◈  main.qx", 14f, ink, true))
+        body.addView(fileBar)
+        gap(body, 9)
+
+        val editor = EditText(this).apply {
+            setText(runCatching { store.readSource(project.id) }.getOrDefault(""))
+            setTextColor(ink)
+            setHintTextColor(muted)
+            textSize = 13f
+            typeface = Typeface.MONOSPACE
+            gravity = Gravity.TOP or Gravity.START
+            textDirection = View.TEXT_DIRECTION_LTR
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            minLines = 12
+            setPadding(dp(13), dp(13), dp(13), dp(13))
+            background = rounded(white, 13, line)
+        }
+        sourceEditor = editor
+        body.addView(editor, LinearLayout.LayoutParams(-1, dp(280)))
+        gap(body, 9)
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        actions.addView(button("حفظ", false) { saveSource() })
+        actions.addView(button("تحليل", false) { analyzeSource() }, LinearLayout.LayoutParams(-2, dp(40)).apply { marginStart = dp(6) })
+        actions.addView(button("▶ تشغيل", true) { runSource() }, LinearLayout.LayoutParams(-2, dp(40)).apply { marginStart = dp(6) })
+        body.addView(actions)
+        gap(body, 10)
+        val resultPanel = card()
+        val resultHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        resultHeader.addView(label("نتائج التحليل والتنفيذ", 12f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
+        analysisState = label("بانتظار التحليل", 10f, muted, true)
+        resultHeader.addView(analysisState)
+        resultPanel.addView(resultHeader)
+        gap(resultPanel, 8)
+        outputView = label("نتائج المحرك الحقيقي ستظهر هنا بعد التحليل أو التشغيل.", 10f, muted)
+        outputView?.typeface = Typeface.MONOSPACE
+        outputView?.textDirection = View.TEXT_DIRECTION_LTR
+        outputView?.setTextIsSelectable(true)
+        resultPanel.addView(outputView)
+        body.addView(resultPanel)
+        editor.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus) analysisState?.text = "تعديلات محتملة"
+        }
+    }
+
+    private fun saveSource() {
+        val project = activeProject ?: return toast("افتح مشروعاً أولاً")
+        val source = sourceEditor?.text?.toString() ?: return
+        runCatching { store.saveSource(project.id, source) }
+            .onSuccess {
+                activeProject = it
+                toast("تم حفظ main.qx وإنشاء نسخة سابقة")
+            }
+            .onFailure { toast(it.message ?: "تعذر الحفظ") }
+    }
+
+    private fun analyzeSource() {
+        if (!engineReady) return toast("محرك QX لم يجهز بعد")
+        val source = sourceEditor?.text?.toString() ?: return toast("افتح مشروعاً أولاً")
+        val script = "window.QXEngine.analyze(" + JSONObject.quote(source) + ")"
+        engineView.evaluateJavascript(script) { raw ->
+            val result = parseRuntimeResult(raw)
+            if (result == null) return@evaluateJavascript toast("تعذر قراءة نتيجة المحرك")
+            lastAnalysis = result
+            lastAnalyzedSource = source
+            lastQir = result.optJSONObject("qir")
+            outputView?.text = result.toString(2)
+            val valid = result.optString("status") == "ok"
+            analysisState?.text = if (valid) "نجح التحليل والتحقق" else "يوجد تشخيص"
+            analysisState?.setTextColor(if (valid) green else amber)
+            toast(if (valid) "نجح تحليل QX والتحقق من QIR" else "اكتمل التحليل مع ملاحظات")
+        }
+    }
+
+    private fun runSource() {
+        if (!engineReady) return toast("محرك QX لم يجهز بعد")
+        val source = sourceEditor?.text?.toString() ?: return toast("افتح مشروعاً أولاً")
+        if (lastAnalyzedSource != source) {
+            val compiled = "window.QXEngine.analyze(" + JSONObject.quote(source) + ")"
+            engineView.evaluateJavascript(compiled) { raw ->
+                val result = parseRuntimeResult(raw)
+                if (result == null || result.optString("status") != "ok") {
+                    lastAnalysis = result
+                    outputView?.text = result?.toString(2) ?: "تعذر تحليل المصدر"
+                    analysisState?.text = "فشل التحليل"
+                    return@evaluateJavascript
+                }
+                lastAnalysis = result
+                lastQir = result.optJSONObject("qir")
+                lastAnalyzedSource = source
+                executeSource(source)
+            }
+        } else executeSource(source)
+    }
+
+    private fun executeSource(source: String) {
+        val script = "window.QXEngine.run(" + JSONObject.quote(source) + ")"
+        engineView.evaluateJavascript(script) { raw ->
+            val result = parseRuntimeResult(raw)
+            if (result == null) return@evaluateJavascript toast("تعذر قراءة نتيجة التنفيذ")
+            outputView?.text = result.toString(2)
+            val completed = result.optString("status") == "execution-completed"
+            analysisState?.text = if (completed) "اكتمل التنفيذ" else "فشل التنفيذ"
+            analysisState?.setTextColor(if (completed) green else red)
+            toast(if (completed) "اكتمل تنفيذ QX محلياً" else "تعذر تنفيذ المصدر")
+        }
+    }
+
+    private fun parseRuntimeResult(raw: String?): JSONObject? = runCatching {
+        val value = raw ?: return null
+        JSONObject(value)
+    }.getOrNull()
+
+    private fun showLanguageLab() {
+        heading("مختبر لغة QX", "نتائج Lexer وParser والتحليل الدلالي من المحرك المضمّن.")
+        statusCard("Lexer", "متصل", "تحويل المصدر إلى رموز مع مواضعها.", green)
+        statusCard("Parser", "متصل", "بناء AST والتحقق من قواعد اللغة.", green)
+        statusCard("Semantic Analyzer", "متصل", "التحقق من التعريفات والعقود المدعومة.", green)
+        statusCard("Unicode 18", "متصل", "بيانات Unicode المضمّنة في QX Core.", green)
+        gap(body, 8)
+        body.addView(infoCard("آخر تقرير", lastAnalysis?.toString(2) ?: "افتح المحرر ونفّذ تحليل المصدر لعرض التقرير."))
+    }
+
+    private fun showQir() {
+        heading("QIR وبيئة التشغيل", "التمثيل الوسيط والتحقق والتنفيذ المحلي.")
+        statusCard("QIR Lowering", "متصل", "تحويل AST صالح دلالياً إلى QIR.", green)
+        statusCard("QIR Validator", "متصل", "التحقق من بنية الوحدة والأنواع وتدفق التحكم.", green)
+        statusCard("QX Virtual Machine", "متصل", "تنفيذ محلي بحدود المحرك، دون وصول للشبكة أو نظام الملفات.", green)
+        gap(body, 8)
+        body.addView(infoCard("آخر وحدة QIR", lastQir?.toString(2) ?: "حلّل مصدراً من المحرر لعرض QIR."))
+    }
+
+    private fun showBuildCenter() {
+        heading("مركز البناء", "تجهيز المشاريع الناتجة ومتابعة عمليات البناء.")
+        statusCard("Android Backend", "مصدره موجود", "يولّد مشروع Android من مواصفات QX المعتمدة.", green)
+        statusCard("Android Build Host", "غير موصول بالتطبيق", "يتطلب Java وGradle وAndroid SDK وأدوات تحقق داخل مضيف محلي موثوق.", amber)
+        statusCard("Web Build Host", "غير موصول بالتطبيق", "خدمة Node المحلية مؤجلة عن نسخة الهاتف الحالية.", amber)
+        statusCard("APK artifacts", "غير متاح من داخل التطبيق حالياً", "لن تظهر ملفات أو بصمات قبل تنفيذ بناء حقيقي والتحقق منه.", red)
+    }
+
+    private fun showQuality() {
+        heading("الاختبارات والجودة", "تمييز واضح بين تشغيل المحرك واختبار المشروع.")
+        statusCard("W1–W6", "مؤجلة حسب توجيهك", "لا نعيد هذه الفحوص قبل تنزيل النسخة المقبولة.", amber)
+        statusCard("Project Test Suite", "موجودة في المصدر — غير موصولة", "تعتمد على Project Model وخدمات Node ومشغّل موثوق.", amber)
+        statusCard("Smart Test Runner", "غير موصول بالتطبيق", "لا نعرض نجاح اختبارات غير منفذة.", red)
+    }
+
+    private fun showDiagnostics() {
+        heading("التشخيص", "أخطاء التحليل وQIR وVM المرتبطة بالمصدر.")
+        body.addView(infoCard("آخر التشخيصات", lastAnalysis?.toString(2) ?: "شغّل تحليل المصدر من المحرر لعرض التشخيصات."))
+    }
+
+    private fun showRepair() {
+        heading("الإصلاح الموجّه", "مراجعة التغيير والموافقة قبل التنفيذ.")
+        body.addView(infoCard("غير مفعّل بعد", "وحدات الاقتراح والتفويض والتنفيذ والتحقق موجودة في QX Core، لكنها تحتاج إلى ربط Project Workspace ومضيف موثوق. لن يُعدّل أي ملف دون موافقتك."))
+    }
+
+    private fun showDelivery() {
+        heading("التسليم والتصدير", "حزم المشروع وبيان الملفات والبصمات.")
+        body.addView(infoCard("قيد الربط", "الحفظ المحلي لملف main.qx يعمل. حزم التسليم والاستيراد والتصدير الكامل تحتاج إلى ربط Workspace وDelivery Host."))
+    }
+
+    private fun showIntegrations() {
+        heading("التكاملات وMCP", "اكتشاف الموفّرات والصلاحيات والاتصال المحلي.")
+        statusCard("MCP Server", "المصدر موجود — غير موصول", "STDIO يحتاج إلى عميل محلي وجلسة عملية موثوقة.", amber)
+        statusCard("Termux Provider", "غير متصل", "لم يتم تشغيل عملية أو مصافحة محلية من التطبيق.", red)
+        statusCard("الخدمات الخارجية", "غير مفعّلة", "لا حسابات ولا خدمات مدفوعة ولا مستمعات عامة.", green)
+    }
+
+    private fun showSecurity() {
+        heading("الأمان والخصوصية", "نسخة شخصية محلية دون تسجيل دخول.")
+        statusCard("صلاحيات Android", "محدودة", "لا إذن إنترنت ولا وصول عام للملفات.", green)
+        statusCard("تخزين المشاريع", "داخل مساحة التطبيق", "الملفات لا تُعرض على تطبيقات أخرى افتراضياً.", green)
+        statusCard("QX VM", "محدودة الصلاحيات", "لا وصول إلى الشبكة أو نظام الملفات من VM.", green)
+        statusCard("المضيف المحلي", "غير موصول", "لا يتم تشغيل أوامر نظام أو MCP دون موفّر موثوق وموافقة.", amber)
+    }
+
+    private fun showSettings() {
+        heading("الإعدادات", "إعدادات النسخة الشخصية.")
+        statusCard("اللغة", "العربية — RTL", "تبقى الشيفرة والمسارات باتجاه LTR.", green)
+        statusCard("المظهر", "فاتح", "خلفية #F8F6F2 وأسطح بيضاء وألوان ALI-QX الوظيفية.", green)
+        statusCard("المحرك", if (engineReady) "QX Core جاهز" else "جارٍ التهيئة", "محرك اللغة يعمل من ملفات main المضمّنة.", if (engineReady) green else amber)
+        statusCard("الإصدار", "نسخة تطوير", "لا يوجد APK تسليم أو تثبيت ميداني حتى الآن.", blue)
+    }
+
+    private fun heading(title: String, subtitle: String) {
+        body.addView(label(title, 22f, ink, true))
+        gap(body, 5)
+        body.addView(label(subtitle, 11f, muted))
+        gap(body, 14)
+    }
+
+    private fun sectionLabel(value: String) {
+        body.addView(label(value, 14f, ink, true))
+        gap(body, 8)
+    }
+
+    private fun quickCard(title: String, detail: String, accent: Int, action: () -> Unit) {
+        val panel = card()
+        panel.addView(label(title, 14f, ink, true))
+        gap(panel, 4)
+        panel.addView(label(detail, 10f, muted))
+        gap(panel, 9)
+        panel.addView(button("فتح القسم  ←", false, action))
+        body.addView(panel)
+        gap(body, 8)
+    }
+
+    private fun statusCard(title: String, state: String, detail: String, color: Int) {
+        val panel = card()
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        val dot = TextView(this).apply { text = " "; background = rounded(color, 20) }
+        row.addView(dot, LinearLayout.LayoutParams(dp(8), dp(8)))
+        val titleView = label(title, 12f, ink, true)
+        titleView.setPadding(dp(8), 0, 0, 0)
+        row.addView(titleView, LinearLayout.LayoutParams(0, -2, 1f))
+        panel.addView(row)
+        gap(panel, 6)
+        panel.addView(label(state, 11f, color, true))
+        gap(panel, 4)
+        panel.addView(label(detail, 10f, muted))
+        body.addView(panel)
+        gap(body, 8)
+    }
+
+    private fun statCard(title: String, value: String, accent: Int): View {
+        val panel = card()
+        panel.addView(label(title, 10f, muted))
+        gap(panel, 5)
+        panel.addView(label(value, 18f, accent, true))
+        return panel
+    }
+
+    private fun infoCard(title: String, detail: String): View {
+        val panel = card()
+        panel.addView(label(title, 13f, ink, true))
+        gap(panel, 6)
+        val value = label(detail, 10f, muted)
+        value.typeface = Typeface.MONOSPACE
+        value.textDirection = View.TEXT_DIRECTION_LTR
+        value.setTextIsSelectable(true)
+        panel.addView(value)
+        return panel
+    }
+
+    private fun card(): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(14), dp(13), dp(14), dp(13))
+            background = rounded(white, 15, line)
+            elevation = dp(1).toFloat()
         }
 
-        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
-            val uri = request.url
-            if (request.method != "GET" || !isLocalAsset(uri)) return blockedResponse()
-            val encodedPath = uri.encodedPath ?: return notFoundResponse()
-            val relativePath = encodedPath.removePrefix("/assets/")
-            if (relativePath.isBlank() || relativePath.contains('\\') ||
-                relativePath.split('/').any { it == "." || it == ".." }) {
-                return notFoundResponse()
-            }
-            return try {
-                val stream = assets.open(relativePath)
-                WebResourceResponse(
-                    mimeType(relativePath),
-                    "UTF-8",
-                    200,
-                    "OK",
-                    mapOf(
-                        "Cache-Control" to "no-store",
-                        "X-Content-Type-Options" to "nosniff",
-                        "Content-Security-Policy" to "default-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'"
-                    ),
-                    stream
-                )
-            } catch (_: Exception) {
-                notFoundResponse()
-            }
+    private fun label(value: String, size: Float, color: Int, bold: Boolean = false): TextView =
+        TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+            typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            gravity = Gravity.START
+            textDirection = View.TEXT_DIRECTION_RTL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
+
+    private fun button(value: String, primary: Boolean, action: () -> Unit): TextView =
+        TextView(this).apply {
+            text = value
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(if (primary) white else ink)
+            setPadding(dp(13), dp(10), dp(13), dp(10))
+            background = if (primary) rounded(green, 11) else rounded(white, 11, line)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
+        }
+
+    private fun rounded(color: Int, radius: Int, stroke: Int? = null): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+            if (stroke != null) setStroke(dp(1), stroke)
+        }
+
+    private fun gap(parent: LinearLayout, height: Int) {
+        parent.addView(View(this), LinearLayout.LayoutParams(1, dp(height)))
+    }
+
+    private fun dp(value: Int): Int =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics).toInt()
+
+    private fun createProjectDialog() {
+        val input = EditText(this).apply {
+            hint = "اسم المشروع"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            setSingleLine(true)
+            textDirection = View.TEXT_DIRECTION_RTL
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("إنشاء مشروع")
+            .setMessage("سيُحفظ المشروع داخل مساحة التطبيق الخاصة.")
+            .setView(input)
+            .setNegativeButton("إلغاء", null)
+            .setPositiveButton("إنشاء") { _, _ ->
+                runCatching { store.createProject(input.text.toString()) }
+                    .onSuccess {
+                        activeProject = it
+                        render("editor")
+                        toast("تم إنشاء المشروع محلياً")
+                    }
+                    .onFailure { toast(it.message ?: "تعذر إنشاء المشروع") }
+            }
+            .show()
+    }
+
+    private fun openSections() {
+        val titles = arrayOf(
+            "الرئيسية", "المشاريع", "محرر QX", "مختبر لغة QX",
+            "QIR وبيئة التشغيل", "مركز البناء", "الاختبارات والجودة",
+            "التشخيص", "الإصلاح الموجّه", "التسليم والتصدير",
+            "التكاملات وMCP", "الأمان والخصوصية", "الإعدادات"
+        )
+        val routes = arrayOf(
+            "home", "projects", "editor", "language", "qir", "build",
+            "quality", "diagnostics", "repair", "delivery",
+            "integrations", "security", "settings"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("أقسام ALI-QX")
+            .setItems(titles) { _, index -> render(routes[index]) }
+            .show()
     }
 
     private fun isLocalAsset(uri: Uri): Boolean =
-        uri.scheme == "https" &&
-            uri.host == ASSET_HOST &&
+        uri.scheme == "https" && uri.host == ASSET_HOST &&
             (uri.encodedPath ?: "").startsWith("/assets/")
 
     private fun blockedResponse(): WebResourceResponse =
@@ -105,58 +667,28 @@ class MainActivity : Activity() {
 
     private fun mimeType(path: String): String = when (path.substringAfterLast('.', "").lowercase()) {
         "html" -> "text/html"
-        "css" -> "text/css"
         "js", "mjs" -> "application/javascript"
         "json" -> "application/json"
-        "svg" -> "image/svg+xml"
-        "png" -> "image/png"
-        "jpg", "jpeg" -> "image/jpeg"
-        "webp" -> "image/webp"
         else -> "application/octet-stream"
+    }
+
+    private fun formatDate(timestamp: Long): String =
+        SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.getDefault()).format(Date(timestamp))
+
+    private fun toast(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onDestroy() {
+        if (::engineView.isInitialized) {
+            engineView.stopLoading()
+            engineView.destroy()
+        }
+        super.onDestroy()
     }
 
     companion object {
         private const val ASSET_HOST = "appassets.androidplatform.net"
-        private const val APP_URL = "https://appassets.androidplatform.net/assets/index.html"
+        private const val RUNTIME_URL = "https://appassets.androidplatform.net/assets/runtime.html"
     }
-}
-
-private class AndroidHostBridge(private val store: ProjectStore) {
-    @JavascriptInterface
-    fun listProjects(): String = JSONArray().apply {
-        store.listProjects().forEach { put(projectJson(it)) }
-    }.toString()
-
-    @JavascriptInterface
-    fun createProject(title: String): String = runCatching {
-        val project = store.createProject(title)
-        JSONObject().put("ok", true).put("project", projectJson(project)).toString()
-    }.getOrElse { errorJson(it) }
-
-    @JavascriptInterface
-    fun readSource(projectId: String): String = runCatching {
-        JSONObject()
-            .put("ok", true)
-            .put("source", store.readSource(projectId))
-            .toString()
-    }.getOrElse { errorJson(it) }
-
-    @JavascriptInterface
-    fun saveSource(projectId: String, source: String): String = runCatching {
-        val project = store.saveSource(projectId, source)
-        JSONObject().put("ok", true).put("project", projectJson(project)).toString()
-    }.getOrElse { errorJson(it) }
-
-    private fun projectJson(project: LocalProject): JSONObject =
-        JSONObject()
-            .put("id", project.id)
-            .put("title", project.title)
-            .put("createdAt", project.createdAt)
-            .put("updatedAt", project.updatedAt)
-
-    private fun errorJson(error: Throwable): String =
-        JSONObject()
-            .put("ok", false)
-            .put("error", error.message ?: "تعذرت العملية المحلية")
-            .toString()
 }

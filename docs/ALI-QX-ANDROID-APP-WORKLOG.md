@@ -81,3 +81,12 @@ The Android app must not require Node.js as an installed build tool. The canonic
 The first focused CI attempt on commit 2c3c668a47f6e43d3d7460088e9eb53c46e0155d stopped at Android SDK setup because the unpinned setup-android action attempted to install a removed legacy tools package. No runtime or Kotlin compile test ran in that attempt. The workflow now uses the same pinned Android SDK setup action and SDK package versions already used by the repository's established Android Build Host workflow.
 
 No APK was packaged. The new workflow remains compile/runtime validation only.
+
+
+## Native presentation boundary correction — 2026-12-17
+
+The installed application presentation remains native Android Views in Kotlin. The bundled WebView is now a hidden, 1×1 local JavaScript runtime host only; it does not render the workbench UI and is not a wrapper around the postponed Web edition. The new runtime page exposes only QX analyze/run calls to the native Activity. The previously authored HTML/CSS workbench preview files remain preserved in source but are excluded from the packaged APK.
+
+The visible native Activity now uses the agreed light ALI-QX palette, Arabic RTL layout, project navigation, local editor, analysis/run controls, and dedicated status pages. QX Core operations are invoked from the hidden local runtime and their actual results are displayed in native Android views.
+
+This is still an implementation slice, not a complete product or APK release. Multi-file workspace, host-only services, project tests/repair/delivery, MCP/Termux, and end-to-end evidence remain open.
