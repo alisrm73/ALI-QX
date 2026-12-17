@@ -297,3 +297,14 @@ The earlier W2 register above is superseded by this update:
 - Storage/export path hardening is explicitly Linux/Android; physical Android/Termux field validation remains outstanding.
 
 **Revised W2 status:** local tamper-evident audit, safe snapshot export, and path/descriptor hardening are merged and CI-validated. Independent anti-rollback is still not implemented or proven. A restored older valid copy of the key, log, and checkpoint remains outside the protection provided by local HMAC alone. No TPM provisioning or W2-to-W3 transition is authorized by this documentation update.
+
+
+## 10. W2 crash-consistency test evidence — PR #260 (2026-12-17)
+
+PR #260 is open for owner review, unmerged, on branch `test/w2-audit-crash-consistency` at head `a43b567cf2145cafb9610083176b744960df73bf`. It targets `main`; the base remains `96033382321c28549792f9c6a65ae6a8077ff206` and no PR #260 changes are present on `main`.
+
+- Adds five real child-process SIGKILL/restart scenarios around the append and checkpoint publication boundaries.
+- Adds an authenticated sequence-0 checkpoint before the first log append, enabling recovery against that checkpoint after a process crash between log persistence and first checkpoint publication.
+- MCP package workflow `50133690199`: **153/153 passed**, zero failures. QIR `50133690557`, VM `50133690206`, browser `50133690343`, and Web Persistence `50133690219`: all **success**.
+- These are process-crash tests, not power-loss, storage-controller cache-loss, or physical Android/Termux tests. No claim of power-failure durability is made.
+- PR #260 has not been merged; owner review/merge approval remains required. Independent anti-rollback is still not implemented. No TPM, external witness, paid service, W3 transition, or device field test was performed.
