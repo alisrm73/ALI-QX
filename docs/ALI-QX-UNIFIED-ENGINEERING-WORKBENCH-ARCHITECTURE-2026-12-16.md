@@ -114,7 +114,7 @@ The following is a source-level mapping based on the repository tree and files i
 | Project planning | `idea-analyzer.js`, review session/package, `requirement-build-map.js`, `requirement-coverage.js` | Project intake and Build Center planning | Modules exist; user journey connection to be verified |
 | Source generation/workspace | `project-source-generator.js`, `project-model.js`, `project-workspace.js` | Projects and Workspace | Modules exist; web persistence and UI boundaries need reconciliation |
 | Build orchestration | `build-blueprint.js`, `build-plan.js`, `build-orchestrator.js`, `project-build-workflow.js` | Build Center job lifecycle | Modules and tests exist; end-to-end adapter to be verified |
-| Web target | `web-backend.js`, `web-build-adapter.js`, `netlify/functions/qx-build-handler.mjs`, `preview.js` | Web build, preview and export | Existing server build route calls Web backend; browser journey needs runtime verification |
+| Web target | `web-backend.js`, `web-build-adapter.js`, local `server.mjs`, `preview.js` | Web build, preview and export | Existing server build route calls Web backend; browser journey needs runtime verification |
 | Android target | `android-backend.js`, `android-build-adapter.js`, `android-build-host.js`, `android-build-runtime.js`, `android-toolchain.js` | Android Target and build-job panel | Engine and MCP job paths exist; local environment/device path remains separately gated |
 | Project tests | `project-test-suite.js`, `project-smart-test-runner.js` | Tests area and project validation | Modules/tests exist; supported runner adapter and UI reporting to verify |
 | Diagnostics | `project-diagnostics.js` | Diagnostics panel and build/test issue links | Core module exists; UI integration to verify |
@@ -122,7 +122,7 @@ The following is a source-level mapping based on the repository tree and files i
 | Delivery/export | `project-delivery.js`, `project-export.js` | Delivery area with manifest/hash/status | Modules and tests exist; browser download journey to verify |
 | Integrations/policy | `integration-definitions.js`, `integration-broker.js`, `policy-evaluator.js` | Integrations and Security | Broker/policy foundations exist; provider-specific live connections are separate |
 | MCP | `integrations/mcp-server/src/` including STDIO, trusted server, audit, OIDC, Termux provider and Workspace tools | MCP & Local Tools | Package and tests exist; real local/browser and external identity/tunnel trials remain distinct |
-| Web projects/persistence | `src/persistence/client.js`, local provider, persistence handler, Netlify persistence functions | Projects and Workspace | Local API connected and 57/57 Web tests passed at `b13b0d4`; Netlify shared provider remains separate |
+| Web projects/persistence | `src/persistence/client.js`, local provider, local server persistence handler | Projects and Workspace | Local API connected and 57/57 Web tests passed at `b13b0d4`; hosted persistence provider retired |
 | CI evidence | `.github/workflows/` | Evidence links and verified status indicators | Multiple workflow definitions exist; exact current-HEAD run status must be reconciled before release claims |
 
 ## 6. Important boundaries and blockers
@@ -131,7 +131,7 @@ The following is a source-level mapping based on the repository tree and files i
 
 The owner's current target is a personal application installed and used on his own phone. Login, accounts, public signup, and public deployment are explicitly deferred; they are not prerequisites for completing the personal build.
 
-The local `server.mjs` now connects `/api/projects` to the local provider through the existing persistence-handler contract. The default data directory is `~/.ali-qx/data` (overridable with `ALI_QX_DATA_DIR`); project snapshots are written through a temporary file and atomic replacement, with optimistic revision checks and bounded history. The server reports local owner-device storage and is configured to reject non-loopback bind addresses. The Netlify/Neon persistence function remains a separate hosted path with a shared public workspace identity.
+The local `server.mjs` now connects `/api/projects` to the local provider through the existing persistence-handler contract. The default data directory is `~/.ali-qx/data` (overridable with `ALI_QX_DATA_DIR`); project snapshots are written through a temporary file and atomic replacement, with optimistic revision checks and bounded history. The server reports local owner-device storage and is configured to reject non-loopback bind addresses. The hosted persistence path has been retired; the local provider is the only active project-storage path.
 
 Current personal-phase implementation status:
 
@@ -141,7 +141,7 @@ Current personal-phase implementation status:
 - **Not yet verified:** symlink and concurrent-process races, crash/power-loss recovery on Android storage, browser/device interaction, and actual APK sandbox storage.
 - **Not yet implemented:** embedding the Node local service into the Android application host. The current service is a local Node process, not an installed APK.
 
-The personal UI does not require login or accounts. Do not route personal project data through the shared Netlify/Neon workspace. Local-only access reduces exposure but is not a substitute for device encryption or a verified Android application sandbox.
+The personal UI does not require login or accounts. Keep personal project data exclusively in the local owner-device store. Local-only access reduces exposure but is not a substitute for device encryption or a verified Android application sandbox.
 
 ### 6.2 Later public-release phase — authentication deferred
 
@@ -149,7 +149,7 @@ Only when the owner explicitly approves public distribution should the project a
 
 ### 6.2 Web server routes
 
-The inspected Node server exposes health and QX Web build routes. Persistence is implemented through separate Netlify function/provider files. The application API map must be checked against the actual deployment routing before consolidating or renaming endpoints.
+The inspected Node server exposes health and QX Web build routes. Persistence is implemented by the local server handler and local provider; no hosted function routing is part of the application.
 
 ### 6.3 Android build
 
@@ -180,7 +180,7 @@ Work proceeds in vertical slices. A slice is not complete until its UI, adapter,
 
 - Add a local persistence provider/API behind the existing persistence client contract.
 - Store project manifests, files, and revision snapshots in an app-controlled local data directory.
-- Use atomic, bounded, validated writes and safe path handling; do not reuse the shared Netlify workspace for personal projects.
+- Use atomic, bounded, validated writes and safe path handling; keep personal project data in the local owner-device store.
 - Keep the local service loopback-only and keep authentication out of the personal application.
 - Verify create/list/open/edit/save/reload/export/restore/delete and recovery behavior.
 
@@ -536,5 +536,28 @@ Do not assume one command covers every package. Select tests from the changed de
 
 **Install/build state:** no dependency or paid service added; no APK/AAB build, signing, installation, device test, public deployment, or field trial.
 
-**Decision:** keep import local to the personal owner-device provider; do not extend the separate Netlify/Neon shared provider. Do not claim backup round-trip verification until the final CI run passes.
+**Decision:** keep import local to the personal owner-device provider; keep import local to the personal owner-device provider. Do not claim backup round-trip verification until the final CI run passes.
 
+
+
+## 17. Work log — 2026-12-17 — retire hosted deployment and persistence integration
+
+**Phase:** ALI-QX Web local-only architecture cleanup.
+
+**Owner direction:** remove Netlify deployment and Neon hosted-persistence integration from the repository. Preserve the personal local application, local project store, QX Core, MCP, and durable audit.
+
+**Implementation prepared on branch `chore/remove-netlify-neon`:**
+- Move the reusable HTTP persistence handler into `applications/ali-qx-web/src/server/persistence-handler.mjs`.
+- Keep `server.mjs` and the persistence API tests connected to that local handler; the local provider remains the only project storage provider.
+- Remove hosting functions/configuration, the hosted PostgreSQL provider and SQL migration, the hosted database dependency and lock entry, hosting-specific tests, and hosting-only documentation.
+- Update the application README and engineering architecture documents to state the local-only storage and execution model.
+
+**Preservation:** no QX Core implementation, local provider data format, MCP/OIDC/audit code, or user-device project data is intentionally changed by this cleanup.
+
+**External-resource boundary:** repository cleanup does not delete a hosted account/site, database project, backups, or hosted records. Those resources have not been accessed or deleted and require a separate verified owner action.
+
+**Validation state:** CI and local runtime tests are pending for the cleanup commit. No success is claimed yet.
+
+**Cost/install state:** no paid service or new dependency; one hosted database dependency is removed. No package installation, APK build, deployment, or device modification performed.
+
+**Next gate:** inspect the complete diff, run Web build and tests plus QX Core tests, and review CI before merging.
