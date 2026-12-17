@@ -301,7 +301,7 @@ The earlier W2 register above is superseded by this update:
 
 ## 10. W2 crash-consistency test evidence — PR #260 (2026-12-17)
 
-PR #260 is open for owner review, unmerged, on branch `test/w2-audit-crash-consistency` at head `a43b567cf2145cafb9610083176b744960df73bf`. It targets `main`; the base remains `96033382321c28549792f9c6a65ae6a8077ff206` and no PR #260 changes are present on `main`.
+PR #260 is open for owner review, unmerged, on branch `test/w2-audit-crash-consistency`. The source code tested by CI is commit `a43b567cf2145cafb9610083176b744960df73bf`; subsequent commits on the branch only update the evidence documentation. It targets `main`; the base remains `96033382321c28549792f9c6a65ae6a8077ff206` and no PR #260 changes are present on `main`.
 
 - Adds five real child-process SIGKILL/restart scenarios around the append and checkpoint publication boundaries.
 - Adds an authenticated sequence-0 checkpoint before the first log append, enabling recovery against that checkpoint after a process crash between log persistence and first checkpoint publication.
