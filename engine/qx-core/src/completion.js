@@ -4,7 +4,7 @@ import { QX_KEYWORDS, tokenize } from "./lexer.js";
 const MAX_SOURCE_LENGTH = 100000;
 const MAX_SUGGESTIONS = 8;
 const asciiUpper = value => value.replace(/[a-z]/g, ch => ch.toUpperCase());
-const normalize = value => /^[\\x00-\\x7F]+$/.test(value) ? asciiUpper(value) : value;
+const normalize = value => /^[\x00-\x7F]+$/.test(value) ? asciiUpper(value) : value;
 
 function findDomain(value) {
   const key = normalize(value);
@@ -93,8 +93,8 @@ export function completeQXSource(source, cursor = source?.length) {
   }
 
   const before = source.slice(0, cursor);
-  const lineStart = Math.max(before.lastIndexOf("\\n"), before.lastIndexOf("\\r")) + 1;
-  if (/^\\s*\\/\\//.test(before.slice(lineStart))) return finish([], "comment");
+  const lineStart = Math.max(before.lastIndexOf("\n"), before.lastIndexOf("\r")) + 1;
+  if (/^\s*\/\//.test(before.slice(lineStart))) return finish([], "comment");
 
   let tokens;
   try {
