@@ -21,7 +21,7 @@ test("records a deterministic SHA-256 digest of the exact QX source in build met
   const source = "DATA.CREATE(total, 4 + 5)";
   const first = buildWebProject(source);
   const second = buildWebProject(source);
-  const changed = buildWebProject(source + "\\nDATA.SET(total, 10)");
+  const changed = buildWebProject(source + "\nDATA.SET(total, 10)");
   const expected = "sha256:" + createHash("sha256").update(source, "utf8").digest("hex");
   assert.equal(first.metadata.sourceDigest, expected);
   assert.equal(second.metadata.sourceDigest, expected);
