@@ -447,3 +447,29 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 - TPM / monotonic anti-rollback remains design-only and not implemented.
 
 **Decision:** record the current-main debug APK as owner-confirmed installed and working. W2 implementation and CI gates remain verified; broader application completion and unimplemented capabilities are not inferred from this confirmation. No transition to W3 or TPM implementation is authorized by this entry.
+
+
+## Phase 1 — Safe nested project storage foundation — 2026-12-17
+
+**Owner authorization:** approved the first storage phase and JUnit 4.13.2 as the only new test dependency. Work is isolated on `feat/android-project-nested-storage-tests`, based on `main` commit `7a2ba605ad6ce14a285c5cea6f65db5696842681`. The `main` branch has not been changed.
+
+**Implemented on the review branch:**
+- Extended `ProjectStore` to accept safe relative `.qx` paths inside projects and recursively list project files.
+- Added safe nested directory creation, rejecting absolute paths, traversal segments, backslashes, invalid names, and symbolic links in traversed path components.
+- Preserved the existing project directory format, `main.qx`, and legacy revision layout for root-level files.
+- Stored nested-file revisions under a path-specific revision namespace so files with the same basename in different folders cannot share history.
+- Kept the existing 100-project-file and 2,000,000-byte limits; byte limits are checked using UTF-8 encoded size.
+- Added JUnit 4.13.2 as the sole new dependency and authored eight local unit tests covering legacy project continuity, nested read/write/list, revision separation, path traversal, overwrite prevention, symbolic links, file/byte limits, and main-source revisions.
+- Added the JUnit task to Android Workbench checks. APK packaging/signing/artifact steps are explicitly skipped for pull-request events; the existing main-branch APK workflow remains unchanged.
+
+**Files changed:**
+- `applications/ali-qx-android/app/src/main/java/com/ali/qx/ProjectStore.kt`
+- `applications/ali-qx-android/app/build.gradle.kts`
+- `applications/ali-qx-android/app/src/test/java/com/ali/qx/ProjectStoreTest.java` (new)
+- `.github/workflows/ali-qx-android-workbench-checks.yml`
+
+**Verification:** tests have been authored but have **not yet run**. No compile, unit-test, runtime, or CI success is claimed at this point. A pull request will run the compile and unit-test gates without packaging an APK.
+
+**APK/device/install state:** no APK build, signing, artifact upload, installation, or device test was initiated by this phase. Existing installed application state was not changed.
+
+**Decision / next step:** open a review-only PR from this branch, inspect Android Workbench compile and JUnit results, fix only evidenced failures, then present the full diff and test report for owner review. Do not merge or proceed to the next phase without explicit approval.
