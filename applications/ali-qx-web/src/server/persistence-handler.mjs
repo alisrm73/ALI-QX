@@ -1,7 +1,7 @@
 import { PersistenceProvider } from "../persistence/provider.mjs";
 
 const API_PREFIX = "/api/projects";
-const PUBLIC_WORKSPACE_ID = "ali-qx-public-workspace";
+const LOCAL_OWNER_ID = "ali-qx-public-workspace";
 const MAX_BODY_BYTES = 1024 * 1024;
 const MAX_FILES_PER_SAVE = 100;
 const MAX_FILE_BYTES = 1024 * 1024;
@@ -114,7 +114,7 @@ function providerError(error) {
   return response(503, { error: "PERSISTENCE_UNAVAILABLE" });
 }
 
-export function createPersistenceHandler({ verifyRequestOrigin, provider, workspaceId = PUBLIC_WORKSPACE_ID }) {
+export function createPersistenceHandler({ verifyRequestOrigin, provider, workspaceId = LOCAL_OWNER_ID }) {
   if (typeof verifyRequestOrigin !== "function") throw new TypeError("Request-origin adapter is required.");
   if (typeof workspaceId !== "string" || !workspaceId.trim()) throw new TypeError("A workspace identifier is required.");
 
