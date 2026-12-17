@@ -40,3 +40,32 @@ const manifest = JSON.parse(await (await import("node:fs/promises")).readFile(re
 assert.equal(manifest.modules.length, 17);
 assert.equal(manifest.runtime, "Android WebView local assets");
 console.log("PASS: browser SHA-256 adapter, lexer, parser, semantic analysis, QIR validation, VM execution and UI registry bootstrap");
+
+// Exercise the exact API surface consumed by the native Android Activity.
+globalThis.window = {};
+await import(pathToFileURL(resolve(engineDir, "../runtime.js")).href);
+assert.equal(window.QXEngineReady, true, "native runtime bridge must finish initialization");
+assert.equal(typeof window.QXEngine?.analyze, "function", "native bridge must expose analyze()");
+assert.equal(typeof window.QXEngine?.run, "function", "native bridge must expose run()");
+
+const bridgeAnalysis = window.QXEngine.analyze(source);
+assert.equal(bridgeAnalysis.status, "ok", "native analyze() must return a valid QX compilation");
+assert.equal(bridgeAnalysis.summary.globals, 1);
+
+const bridgeExecution = window.QXEngine.run(source);
+assert.equal(bridgeExecution.status, "execution-completed", "native run() must complete valid QX source");
+assert.equal(bridgeExecution.execution.globals.total, 9);
+
+assert.equal(
+  window.QXEngine.analyze(null).error.code,
+  "QX_SOURCE_LIMIT",
+  "native analyze() must reject non-text input"
+);
+assert.equal(
+  window.QXEngine.run("x".repeat(100001)).error.code,
+  "QX_SOURCE_LIMIT",
+  "native run() must enforce the source-size limit"
+);
+
+console.log("PASS: native Android runtime bridge initialization, analyze/run API, execution result and source-size guards");
+
