@@ -62,7 +62,8 @@ the packaged APK; the visible UI is native Android.
   debug signature and ZIP alignment, and publishes the APK plus SHA-256 record
   as short-lived workflow artifacts for owner download.
 - This is a test/install build signed with the Android debug certificate, not
-  a production release signature. It does not publish to an app store or
+  a production release signature. Debug package ID: `com.ali.qx.debug`, version
+  `1.1.0-debug` (versionCode `2`). It does not publish to an app store or
   install on a device automatically.
 
 ## Build and validation
@@ -70,11 +71,11 @@ the packaged APK; the visible UI is native Android.
 - The former incomplete shell APK workflow is paused and must not be used to
   produce a deliverable.
 - The active workflow .github/workflows/ali-qx-android-workbench-checks.yml
-  synchronizes the engine assets, runs the focused QX runtime smoke test,
-  checks UI JavaScript syntax, and compiles the Android host. It does not
-  package an APK.
-- APK packaging remains blocked until the agreed workbench capabilities are
-  integrated and the focused validation gates pass on the exact source SHA.
+  synchronizes QX Core, runs the runtime and JavaScript checks, compiles the
+  Android host, then builds and verifies the native Debug APK and uploads it
+  with a SHA-256 record.
+- This first APK is the owner-directed phone baseline; remaining app features
+  continue to be connected and activated in subsequent updates.
 - W1–W6 remain deferred until the owner downloads the accepted new APK.
 - Production signing, installation, field testing and publication are separate
   owner-approved gates.
