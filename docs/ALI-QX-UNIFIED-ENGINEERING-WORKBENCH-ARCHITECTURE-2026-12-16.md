@@ -536,7 +536,7 @@ Do not assume one command covers every package. Select tests from the changed de
 
 **Install/build state:** no dependency or paid service added; no APK/AAB build, signing, installation, device test, public deployment, or field trial.
 
-**Decision:** keep import local to the personal owner-device provider; keep import local to the personal owner-device provider. Do not claim backup round-trip verification until the final CI run passes.
+**Decision:** keep import local to the personal owner-device provider. Do not claim backup round-trip verification until the final CI run passes.
 
 
 
