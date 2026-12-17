@@ -49,6 +49,16 @@ function compile(source) {
 }
 
 window.QXEngine = Object.freeze({
+  tokenize(source) {
+    try {
+      if (typeof source !== "string" || source.length > 100000) {
+        return { status: "error", error: { code: "QX_SOURCE_LIMIT", message: "Source must be text and no longer than 100,000 characters" } };
+      }
+      return { status: "ok", tokens: tokenize(source) };
+    } catch (error) {
+      return errorResult(error);
+    }
+  },
   analyze(source) {
     try { return compile(source); }
     catch (error) { return errorResult(error); }
