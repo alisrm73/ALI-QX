@@ -500,3 +500,41 @@ Do not assume one command covers every package. Select tests from the changed de
 - The separate QX Phase 6 validation workflow run `50047728133` (run 486) also completed successfully.
 - Final verified source commit for the successful Web workflow: `60894a79af709f649b59f2eb0e801427e17b7c62`. The earlier failures are retained here as corrected failures, not represented as passes.
 - No APK build, signing, installation, device testing, deployment, paid service, or field trial.
+
+## 16. Work log — 2026-12-17 — local project backup import
+
+**Phase:** Personal Web workbench — portable project backup round trip.
+
+**Implementation on main:**
+- Added a local-only `POST /api/local/import` endpoint and connected it to the existing project page backup-file picker.
+- The importer accepts only `ALI_QX_PROJECT_EXPORT_V1` with the exact expected metadata shape. It validates the source UUID, project metadata, revision metadata, file count, UTF-8 file size, duplicate paths, and relative file paths; absolute paths, backslashes, NUL bytes, dot segments, and parent traversal are rejected.
+- Import creates a fresh project UUID and a new local revision 1. It never replaces a project by ID. A case-insensitive project-name collision is rejected with HTTP 409 so the owner can rename either project before retrying.
+- The provider appends the new project to the in-memory store and commits through the existing bounded temporary-file + fsync + atomic-rename write path. A storage-limit failure occurs before replacement of the existing store.
+- The endpoint accepts JSON up to 64 MiB, while preserving the existing 1 MiB request limit for other server operations. Existing file constraints remain: at most 100 files and 1 MiB per file; total local store cap remains 64 MiB.
+- The UI clearly confirms that an import creates a new project and does not overwrite existing projects. It also discloses that historical revision contents are not imported. Export V1 contains current files and revision numbers/timestamps only, not historical file snapshots; imported projects therefore start at revision 1.
+
+**Files changed:**
+- `applications/ali-qx-web/src/persistence/local-provider.mjs`
+- `applications/ali-qx-web/server.mjs`
+- `applications/ali-qx-web/src/persistence/client.js`
+- `applications/ali-qx-web/src/app.js`
+- `applications/ali-qx-web/tests/server.test.mjs`
+- `applications/ali-qx-web/README.md`
+- this architecture/work log document
+
+**Tests added (automated execution pending):**
+- Valid import creates a new project ID, preserves current file contents, starts at revision 1, and leaves the source project unchanged.
+- Duplicate project name is rejected.
+- Unsupported export format, parent-directory traversal, and duplicate file paths are rejected without creating extra projects.
+- Malformed JSON and unsupported HTTP methods are rejected.
+- The existing Web workflow run 208 was cancelled by subsequent commits in the rapid update sequence. The latest code/documentation commit's CI run must be checked before marking this work verified.
+
+**Repository safety incident and recovery:**
+- An initial Git tree assembly omitted the original base tree and produced a commit whose tree contained only the six intended files. A compare immediately exposed unintended removals of unrelated repository files, including workflow definitions.
+- The main ref was restored to the exact prior verified commit `768a2909bca0679f9170e78882d1907cf9018cd3` using an expected-SHA lease. The workflow file and architecture document were then fetched successfully from main, confirming restoration. The malformed attempt commit remains unreferenced and is not on main.
+- The six intended source/documentation files were re-applied individually through the contents API, which preserves all unrelated repository paths. A fresh compare against the restored baseline reports only the six intended paths (plus this work-log document after this entry is committed).
+
+**Install/build state:** no dependency or paid service added; no APK/AAB build, signing, installation, device test, public deployment, or field trial.
+
+**Decision:** keep import local to the personal owner-device provider; do not extend the separate Netlify/Neon shared provider. Do not claim backup round-trip verification until the final CI run passes.
+
