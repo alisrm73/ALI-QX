@@ -588,22 +588,57 @@ class MainActivity : Activity() {
     }.getOrNull()
 
     private fun showLanguageLab() {
-        heading("مختبر لغة QX", "نتائج Lexer وParser والتحليل الدلالي من المحرك المضمّن.")
-        statusCard("Lexer", "متصل", "تحويل المصدر إلى رموز مع مواضعها.", green)
-        statusCard("Parser", "متصل", "بناء AST والتحقق من قواعد اللغة.", green)
-        statusCard("Semantic Analyzer", "متصل", "التحقق من التعريفات والعقود المدعومة.", green)
-        statusCard("Unicode 18", "متصل", "بيانات Unicode المضمّنة في QX Core.", green)
+        heading("مختبر لغة QX", "حالة التحليل الفعلية ونتائج مراحل اللغة من آخر مصدر فُحص.")
+        val result = lastAnalysis
+        val status = result?.optString("status", "unknown") ?: "لم يُشغّل بعد"
+        val summary = result?.optJSONObject("summary")
+        val semantic = result?.optJSONArray("semanticDiagnostics")?.length() ?: 0
+        val qir = result?.optJSONArray("qirDiagnostics")?.length() ?: 0
+        val tokens = result?.optInt("tokenCount", 0) ?: 0
+        val ready = status == "ok" || status == "execution-completed"
+        statusCard("Lexer", if (result == null) "بانتظار التحليل" else "اكتمل", if (result == null) "لم تُحلّل أي عينة بعد." else "عدد الرموز الناتجة: $tokens", if (result == null) amber else green)
+        statusCard("Parser", if (result == null) "بانتظار التحليل" else if (status == "error") "راجع التشخيص" else "اكتمل", "يُنفّذ ضمن مسار التحليل نفسه في QX Core.", if (result == null) amber else if (status == "error") red else green)
+        statusCard("Semantic Analyzer", if (result == null) "بانتظار التحليل" else if (semantic == 0) "لا توجد أخطاء" else "$semantic تشخيص", "نتائج التحليل الدلالي الفعلية للمصدر الأخير.", if (result == null) amber else if (semantic == 0) green else amber)
+        statusCard("Unicode 18", "ضمن QX Core", "بيانات Unicode المضمّنة في المحرك.", green)
         gap(body, 8)
-        body.addView(infoCard("آخر تقرير", lastAnalysis?.toString(2) ?: "افتح المحرر ونفّذ تحليل المصدر لعرض التقرير."))
+        if (result == null) {
+            body.addView(infoCard("لا يوجد تقرير بعد", "افتح ملفاً في المحرر واضغط «تحليل» لتشغيل Lexer وParser والتحليل الدلالي."))
+        } else {
+            body.addView(infoCard("نتيجة آخر تحليل", "الحالة: $status · الرموز: $tokens · التشخيصات الدلالية: $semantic · تشخيصات QIR: $qir"))
+            if (summary != null) {
+                gap(body, 7)
+                body.addView(infoCard("ملخص البنية", "إصدار QIR: " + summary.optString("version", "—") + " · الدوال: " + summary.optInt("functions", 0) + " · المتغيرات العامة: " + summary.optInt("globals", 0)))
+            }
+        }
+        gap(body, 8)
+        body.addView(button("عرض التشخيصات", true) { render("diagnostics") })
+        gap(body, 6)
+        body.addView(button("فتح المحرر وإعادة التحليل", false) { render("editor") })
     }
 
     private fun showQir() {
-        heading("QIR وبيئة التشغيل", "التمثيل الوسيط والتحقق والتنفيذ المحلي.")
-        statusCard("QIR Lowering", "متصل", "تحويل AST صالح دلالياً إلى QIR.", green)
-        statusCard("QIR Validator", "متصل", "التحقق من بنية الوحدة والأنواع وتدفق التحكم.", green)
-        statusCard("QX Virtual Machine", "متصل", "تنفيذ محلي بحدود المحرك، دون وصول للشبكة أو نظام الملفات.", green)
+        heading("QIR وبيئة التشغيل", "ملخص الوحدة الوسيطة وحالة التحقق والتنفيذ المحلي.")
+        val result = lastAnalysis
+        val unit = lastQir
+        val summary = result?.optJSONObject("summary")
+        val status = result?.optString("status", "unknown") ?: "لم يُحلّل بعد"
+        val qirDiagnostics = result?.optJSONArray("qirDiagnostics")?.length() ?: 0
+        val valid = status == "ok" || status == "execution-completed"
+        statusCard("QIR Lowering", if (unit != null) "تم إنشاء الوحدة" else "بانتظار تحليل صالح", "تُنشأ الوحدة بعد نجاح التحليل الدلالي.", if (unit != null) green else amber)
+        statusCard("QIR Validator", if (unit == null) "لم يُنفّذ بعد" else if (qirDiagnostics == 0) "اجتاز التحقق" else "$qirDiagnostics تشخيص", "نتيجة التحقق المرتبطة بآخر مصدر محلّل.", if (unit == null) amber else if (qirDiagnostics == 0) green else red)
+        statusCard("QX Virtual Machine", if (status == "execution-completed") "اكتمل التنفيذ" else "لم يُنفّذ", "التنفيذ المحلي يتم عبر QX VM المضمّنة.", if (status == "execution-completed") green else amber)
         gap(body, 8)
-        body.addView(infoCard("آخر وحدة QIR", lastQir?.toString(2) ?: "حلّل مصدراً من المحرر لعرض QIR."))
+        if (unit == null) {
+            body.addView(infoCard("لا توجد وحدة QIR", "حلّل مصدراً صالحاً من المحرر أولاً. لن نعرض وحدة غير موجودة."))
+        } else {
+            body.addView(infoCard("ملخص الوحدة", "الحالة: $status · الإصدار: " + (summary?.optString("version") ?: "—") + " · الدوال: " + (summary?.optInt("functions") ?: 0) + " · المتغيرات العامة: " + (summary?.optInt("globals") ?: 0)))
+            gap(body, 7)
+            body.addView(infoCard("تمثيل QIR", unit.toString(2)))
+        }
+        gap(body, 8)
+        body.addView(button("عرض التشخيصات", true) { render("diagnostics") })
+        gap(body, 6)
+        body.addView(button("فتح المحرر", false) { render("editor") })
     }
 
     private fun showBuildCenter() {
