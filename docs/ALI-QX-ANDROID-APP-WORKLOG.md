@@ -72,3 +72,12 @@ The earlier native Kotlin Activity was only a local project shell with a single-
 - W1–W6 remain unrun by design.
 
 **Next step:** run the new focused workflow. Fix only concrete runtime/compile failures, then extend the local workspace to multiple files and implement the remaining capability adapters in vertical slices. Do not re-enable the APK packaging workflow until the approved feature set and UI integration are complete.
+
+
+## Build portability correction — 2026-12-17
+
+The Android app must not require Node.js as an installed build tool. The canonical Gradle task now copies the allowlisted QX Core ES modules directly from the repository into Android assets and applies only the reviewed crypto-import adapter. It records GITHUB_SHA in CI, or the local Git HEAD when building locally. Node.js remains used only by the CI smoke-test scripts, not by the APK build itself.
+
+The first focused CI attempt on commit 2c3c668a47f6e43d3d7460088e9eb53c46e0155d stopped at Android SDK setup because the unpinned setup-android action attempted to install a removed legacy tools package. No runtime or Kotlin compile test ran in that attempt. The workflow now uses the same pinned Android SDK setup action and SDK package versions already used by the repository's established Android Build Host workflow.
+
+No APK was packaged. The new workflow remains compile/runtime validation only.
