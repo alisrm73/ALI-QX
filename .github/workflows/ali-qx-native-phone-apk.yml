@@ -1,0 +1,95 @@
+name: ALI-QX Native Phone APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "applications/ali-qx-android/**"
+      - "engine/qx-core/src/**"
+      - ".github/workflows/ali-qx-native-phone-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ali-qx-native-phone-apk
+  cancel-in-progress: false
+
+jobs:
+  build-native-phone-apk:
+    name: Build and verify native ALI-QX phone APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Java 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880b1 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle 9.9.4
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: "9.9.4"
+          cache-provider: basic
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+
+      - name: Install pinned Android SDK packages
+        run: |
+          set -euo pipefail
+          sdkmanager --install "platforms;android-37.1" "build-tools;36.0.0"
+          sdkmanager --list_installed
+
+      - name: Build native debug APK from main
+        run: |
+          set -euo pipefail
+          gradle -p applications/ali-qx-android :app:assembleDebug --no-daemon
+
+      - name: Verify APK signature, alignment and checksum
+        id: verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="applications/ali-qx-android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          ZIPALIGN="$ANDROID_HOME/build-tools/36.0.0/zipalign"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          "$ZIPALIGN" -c -v 4 "$APK"
+          mkdir -p "$RUNNER_TEMP/ali-qx-native-apk"
+          cp "$APK" "$RUNNER_TEMP/ali-qx-native-apk/ALI-QX-native-debug.apk"
+          SIZE="$(stat -c '%s' "$APK")"
+          HASH="$(sha256sum "$APK" | awk '{print $1}')"
+          {
+            echo "Artifact: ALI-QX native Android debug APK"
+            echo "Source SHA: $GITHUB_SHA"
+            echo "APK size: $SIZE bytes"
+            echo "SHA-256: $HASH"
+            echo "Application ID: com.ali.qx.debug"
+            echo "Version: 1.1.0-debug (versionCode 2)"
+            echo "Signature verification: PASS (Android debug certificate)"
+            echo "Zipalign verification: PASS"
+            echo "Build task: :app:assembleDebug"
+          } | tee "$RUNNER_TEMP/ali-qx-native-apk/SHA256.txt"
+
+      - name: Upload native debug APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ALI-QX-Native-Phone-Debug-APK
+          path: "$RUNNER_TEMP/ali-qx-native-apk/ALI-QX-native-debug.apk"
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload APK verification record
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ALI-QX-Native-Phone-APK-Verification
+          path: "$RUNNER_TEMP/ali-qx-native-apk/SHA256.txt"
+          if-no-files-found: error
+          retention-days: 7
