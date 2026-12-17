@@ -51,6 +51,18 @@ class ProjectStore(context: Context) {
         return source.readText(Charsets.UTF_8)
     }
 
+    fun renameProject(projectId: String, title: String): LocalProject {
+        val cleanTitle = title.trim()
+        require(cleanTitle.isNotEmpty() && cleanTitle.length <= 80) {
+            "اسم المشروع يجب أن يكون بين حرف واحد و80 حرفاً"
+        }
+        val directory = projectDirectory(projectId)
+        val current = readManifest(directory)
+        val updated = current.copy(title = cleanTitle, updatedAt = System.currentTimeMillis())
+        writeManifest(directory, updated)
+        return updated
+    }
+
     fun listRevisions(projectId: String): List<LocalRevision> {
         val directory = File(projectDirectory(projectId), "revisions")
         if (!directory.exists()) return emptyList()
