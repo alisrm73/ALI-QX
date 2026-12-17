@@ -478,6 +478,35 @@ export async function createDurableAuditSink({
   return sink;
 }
 
+export async function withDurableAuditSnapshot({
+  directory: exactDirectory
+} = {}, callback) {
+  if (typeof callback !== "function") {
+    throw new TypeError("A snapshot callback is required");
+  }
+  if (typeof exactDirectory !== "string" || exactDirectory.length === 0) {
+    throw new TypeError("An exact audit directory is required for a locked snapshot");
+  }
+  const directory = await findExistingAuditDirectory(exactDirectory);
+  if (directory === null) {
+    fail("QX_AUDIT_DIRECTORY_MISSING", "Audit directory does not exist");
+  }
+
+  const release = await acquireLock(directory);
+  try {
+    const keyPath = join(directory, KEY_FILE);
+    await assertRegularFile(keyPath, "QX_AUDIT_KEY_UNSAFE");
+    const key = await readFile(keyPath);
+    if (key.length !== KEY_BYTES) {
+      fail("QX_AUDIT_KEY_INVALID", "Audit key has an invalid length");
+    }
+    const state = await readVerifiedState(directory, key);
+    return await callback({ directory, ...state });
+  } finally {
+    await release();
+  }
+}
+
 export async function verifyDurableAuditLog({
   homeDirectory = homedir(),
   directory: exactDirectory

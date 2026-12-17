@@ -52,7 +52,7 @@ The local HMAC chain must therefore not be described as immutable, externally wi
 - Do not delete the key to reset the log.
 - Do not truncate or edit the JSONL file.
 - Before any owner-approved backup/export, run the verifier and preserve the key/checkpoint relationship with the audit log under the owner's protected backup policy.
-- At the 64 MiB limit, required-audit calls fail closed. Rotation/export tooling and a retention schedule remain unimplemented; no automatic rotation, deletion, or export is performed.
+- At the 64 MiB limit, required-audit calls fail closed. A non-destructive export helper is under review; automatic rotation, deletion, and retention scheduling remain unimplemented.
 - A stale lock that cannot be safely attributed to a dead process causes append to fail closed after the bounded wait. Manual recovery must first verify the log and confirm no writer is active.
 
 ## 5. Tests
@@ -87,3 +87,21 @@ PR #243 was merged to `main`. The current main evidence register is maintained i
 ## 8. Remaining security decision
 
 A stronger anti-rollback design must identify and validate a truly independent monotonic trust source before implementation. A Keystore signing key by itself is insufficient because a previously signed checkpoint can be replayed. Any external append-only service, hosted dependency, account, or paid component requires the owner's explicit approval and a zero-cost/compatibility review first.
+
+## 9. Non-destructive verified export — review branch
+
+A first owner-review implementation is available on branch `work/mcp-w2-safe-audit-export`:
+
+- Command: `npm run audit:export`.
+- Requires `QX_AUDIT_EXPORT_DIR` to name a new absolute destination directory whose parent already exists.
+- Acquires the same exclusive lock used by append operations, verifies the source while holding that lock, copies the key/log/checkpoint before releasing it, and independently verifies the copied chain, sequence, and byte count afterward. Concurrent appends wait until the snapshot callback completes.
+- Refuses an existing destination; it does not overwrite, rotate, truncate, or delete source history.
+- Creates the destination directory with mode `0700` and copied files with mode `0600`.
+- Exports the HMAC key together with the JSONL log and authenticated head because a restorable/verifiable snapshot must preserve their relationship. The destination is therefore sensitive and must remain in owner-controlled protected storage. Never place it in a repository, shared folder, or untrusted cloud location.
+- A failed export removes only the new destination directory created by that invocation; an existing destination is never touched.
+- Follow-up hardening on the current review head validates every destination-parent path component with `lstat`, rejecting symbolic-link ancestors; the dedicated regression test passed in MCP workflow run `50081694977`.
+
+This is a verified snapshot export, not encryption, remote backup, automatic retention, or log rotation. Rotation and retention remain deliberately unimplemented until a safe multi-segment chain/restore design is specified and tested. The anti-rollback limitation in section 3 is unchanged.
+
+**Review status (2026-12-17):** implementation and regression tests are on review branch `work/mcp-w2-safe-audit-export` at source head `3aa90fff33fae39f22c9dd1e7df3cb5a5a892ec2`; PR #254 remains open and draft, not merged. The latest MCP package workflow run `50081694977` completed successfully: **145/145 tests passed**, zero failures, zero cancellations, and zero skips. This includes the locked-snapshot concurrency and symlink-ancestor rejection regressions. The independent child-process STDIO smoke passed (`server/discover`, `tools/list` with 17 tools, and `qx_environment_list`); `npm run audit:verify` returned `valid=true`, `empty=false`, `sequence=2`, `bytes=891`. The latest five PR checks visible on this head all completed successfully: MCP package, Web Persistence, QIR, VM, and browser validation. The latest MCP log contains a non-blocking Node.js 20 deprecation warning from third-party GitHub Actions; the job itself succeeded. No APK, signing, install, live tunnel, or real identity-provider test was performed. The branch remains unmerged pending owner review. W2 is still not 100% complete: the independent anti-rollback trust anchor is unresolved and cannot be claimed from the local HMAC chain or this export helper.
+
