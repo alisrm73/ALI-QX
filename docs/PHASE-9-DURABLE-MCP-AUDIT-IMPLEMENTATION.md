@@ -120,14 +120,15 @@ This section supersedes the historical review-branch status in Section 9.
 **Current W2 status:** local durable HMAC audit, verified non-destructive snapshot export, and descriptor-anchored path hardening are merged on `main` and CI-validated. Independent anti-rollback remains unresolved and unimplemented. The local HMAC chain still cannot detect restoration of an older valid key/log/checkpoint set. No TPM/counter provisioning or Android field test is claimed.
 
 
-## 11. Crash-consistency review — PR #260 (2026-12-17)
+## 11. Crash-consistency implementation — PR #260 merged (2026-12-17)
 
-A focused crash-recovery test and first-append checkpoint correction are under owner review on PR #260: https://github.com/alisrm73/ALI-QX/pull/260 (branch `test/w2-audit-crash-consistency`). The source code tested by CI is commit `a43b567cf2145cafb9610083176b744960df73bf`; later commits on the same branch add only the evidence-register updates. This PR is open and unmerged; `main` remains unchanged.
+PR #260 was merged to `main` as merge commit `abef03131d147c8ffb4a229d8af22143e39a9cde`:
+https://github.com/alisrm73/ALI-QX/pull/260
 
-- The first append now starts only after an authenticated sequence-0 checkpoint has been durably written. This closes the startup gap where a process killed after creating/writing the first log record but before publishing its first checkpoint could leave history without a checkpoint and force fail-closed startup.
+- The source change was tested at commit `a43b567cf2145cafb9610083176b744960df73bf`; later PR commits updated only evidence documentation. The merged PR head was `0e313b1ed060c050808720e221f2b5cba73e7095`.
+- The first append now starts only after an authenticated sequence-0 checkpoint has been durably written, closing the initial checkpoint gap.
 - Five subprocess SIGKILL boundaries are tested: log opened before write; write completed before fsync; log fsync completed before checkpoint update; temporary checkpoint fsynced before rename; checkpoint renamed before parent-directory fsync.
-- The abandoned test lock is aged only inside each isolated temporary test directory to exercise restart without waiting for the production stale-lock interval.
-- Test-only kill injection requires both `NODE_ENV=test` and the explicit `QX_AUDIT_TEST_CRASH_POINT` variable.
-- PR-head CI: MCP package **153/153 passed** (run `50133690199`), QIR `50133690557`, VM `50133690206`, browser `50133690343`, and Web Persistence `50133690219` all succeeded.
+- Test-only kill injection requires both `NODE_ENV=test` and the explicit `QX_AUDIT_TEST_CRASH_POINT` variable. Stale-lock aging is confined to isolated temporary test directories.
+- Current PR-head CI on `0e313b1...`: MCP package **153/153 passed** (run `50134017294`), QIR `50134017497`, VM `50134017397`, browser `50134017434`, and Web Persistence `50134017488` all succeeded.
 
-**Evidence boundary:** SIGKILL/restart tests verify process-crash consistency on CI; they do not simulate sudden power loss, storage-controller cache loss, or actual Android/Termux field behavior. No physical device crash test was run. Independent anti-rollback remains unimplemented, and this PR has not been merged.
+**Evidence boundary:** SIGKILL/restart tests verify process-crash consistency on CI; they do not simulate sudden power loss, storage-controller cache loss, or actual Android/Termux field behavior. No physical device crash test was run. Independent anti-rollback remains unimplemented; no TPM or external witness is configured.
