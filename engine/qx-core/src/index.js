@@ -10,7 +10,8 @@ export {
 export { executeProjectRepair } from "./project-repair-execution.js";
 export { executeProjectRepairAndVerify } from "./project-repair-verification.js";
 export { GEOMETRIC_SYMBOLS, GEOMETRIC_SYMBOL_BY_GLYPH } from "./geometric-symbols.js";
-export { Lexer, QXLexError, tokenize } from "./lexer.js";
+export { Lexer, QXLexError, QX_KEYWORDS, tokenize } from "./lexer.js";
+export { completeQXSource } from "./completion.js";
 export { Parser, QXParseError, parse } from "./parser.js";
 export { COMMAND_DOMAINS, COMMAND_REGISTRY, isCommandEnabled, resolveCommand } from "./command-registry.js";
 export { ACTION_REGISTRY, isActionEnabled, isPermissionGranted, resolveAction } from "./action-registry.js";
