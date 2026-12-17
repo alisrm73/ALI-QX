@@ -146,3 +146,16 @@ Remaining completion gates:
 4. Re-run the complete MCP regression and independent client/audit verification after implementation; merge only reviewed, passing changes.
 
 No TPM provisioning, destructive hardware operation, external witness, paid service, or device-side change is authorized by this correction. Any hardware provisioning or irreversible trust-state change requires a separately presented exact plan and explicit approval. W2 remains the only active workstream; do not begin W3.
+
+
+## 13. Owner scope decision — anti-rollback removed from W2 acceptance (2026-12-17)
+
+The owner has explicitly directed that W2 must not be blocked by an independent anti-rollback anchor. This decision supersedes the anti-rollback completion gates in Sections 3, 8, and 12 as W2 acceptance requirements.
+
+**Revised W2 scope:** deliver and validate the existing durable, tamper-evident local MCP audit implementation, including its HMAC chain, authenticated checkpoint, safe export, descriptor-anchored storage, crash-consistency behavior, fail-closed transport integration, and regression coverage. An independent monotonic counter, TPM provider, remote witness, GitHub witness, second device, and anti-rollback integration are out of scope and are not required to complete W2.
+
+**Accepted limitation:** restoring an older internally valid copy of the local audit key, log, and checkpoint can roll the local history back. W2 makes no anti-rollback, immutable-ledger, or independently witnessed-history claim. Existing local integrity and durability controls remain in place; this decision does not remove or weaken implemented controls.
+
+**Remaining W2 work:** perform the focused Android/Termux field validation of the existing audit implementation and record actual results. Then rerun the MCP regression and independent STDIO audit verification if the field validation requires or introduces any code change. No TPM provisioning, external service, second device, paid dependency, or new trust infrastructure is to be pursued for W2.
+
+This is an owner-approved scope reduction, not evidence that anti-rollback has been implemented. W2 remains the only active workstream; do not begin W3.
