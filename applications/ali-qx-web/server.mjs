@@ -14,6 +14,7 @@ import { lowerToQIR, validateQIR } from "../../engine/qx-core/src/qir.js";
 const APP_ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)));
 const PUBLISH_ROOT = resolve(APP_ROOT, "dist");
 const MAX_JSON_BYTES = 1024 * 1024;
+const MAX_IMPORT_BYTES = 64 * 1024 * 1024;
 const MAX_SOURCE_CHARS = 100_000;
 const STATIC_FILES = new Set(["index.html", "styles.css", "src/app.js"]);
 const CONTENT_TYPES = Object.freeze({
@@ -52,7 +53,7 @@ function sendJson(response, status, value) {
   });
 }
 
-async function readJson(request) {
+async function readJson(request, maxBytes = MAX_JSON_BYTES) {
   const contentType = String(request.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
   if (contentType !== "application/json") {
     const error = new Error("Content-Type must be application/json");
@@ -64,9 +65,9 @@ async function readJson(request) {
   let size = 0;
   for await (const chunk of request) {
     size += chunk.length;
-    if (size > MAX_JSON_BYTES) {
+    if (size > maxBytes) {
       request.resume();
-      const error = new Error("Request body exceeds the 1 MiB limit");
+      const error = new Error("Request body exceeds the configured limit");
       error.status = 413;
       throw error;
     }
@@ -163,7 +164,35 @@ const CAPABILITIES = Object.freeze([
   Object.freeze({ id: "qx.approved-repair", state: "engine_only", operation: null })
 ]);
 
-async function handleApi(request, response, pathname, persistenceHandler) {
+async function handleApi(request, response, pathname, persistenceHandler, localProvider) {
+  if (pathname === "/api/local/import") {
+    if (request.method !== "POST") {
+      sendJson(response, 405, { error: "METHOD_NOT_ALLOWED" });
+      return;
+    }
+    let input;
+    try {
+      input = await readJson(request, MAX_IMPORT_BYTES);
+    } catch (error) {
+      sendJson(response, error.status || 400, { error: "INVALID_REQUEST", message: error.message });
+      return;
+    }
+    if (Object.keys(input).length !== 1 || !Object.hasOwn(input, "export")) {
+      sendJson(response, 400, { error: "INVALID_PROJECT_EXPORT" });
+      return;
+    }
+    try {
+      const result = await localProvider.importProject("ali-qx-local-workspace", input.export);
+      sendJson(response, 201, result);
+    } catch (error) {
+      const status = error.code === "PROJECT_NAME_CONFLICT" ? 409 :
+        error.code === "LOCAL_STORE_LIMIT" ? 413 :
+        error.code === "INVALID_PROJECT_EXPORT" ? 400 : 503;
+      sendJson(response, status, { error: error.code || "LOCAL_IMPORT_FAILED" });
+    }
+    return;
+  }
+
   if (pathname === "/api/capabilities") {
     if (request.method !== "GET") {
       sendJson(response, 405, { error: "METHOD_NOT_ALLOWED" });
@@ -415,7 +444,7 @@ export function createAppServer({ dataDirectory } = {}) {
     }
 
     if (url.pathname.startsWith("/api/")) {
-      await handleApi(request, response, url.pathname, persistenceHandler);
+      await handleApi(request, response, url.pathname, persistenceHandler, localProvider);
       return;
     }
     await serveStatic(request, response, url.pathname);
