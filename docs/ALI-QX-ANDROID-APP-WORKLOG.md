@@ -97,3 +97,22 @@ This is still an implementation slice, not a complete product or APK release. Mu
 The focused workbench check on commit `c574be1618e03cc755b8be83d1313ca7942070a2` reached the Gradle asset synchronization task and failed during Kotlin DSL configuration: `sourceSets["main"].assets.exclude(...)` is not supported by the active Android Gradle Plugin API. The failure occurred before the runtime smoke test and Kotlin compilation, so neither test result is available from that run.
 
 Removed only the unsupported exclusion call in commit `71004e5b8f2e027cf2062538c1409662562e140e`. Preview HTML/CSS/JS files remain preserved and are not loaded by the native Activity; the runtime host explicitly loads `runtime.html`. A fresh focused workflow run is expected from this commit. No APK was packaged.
+
+
+## Android Workbench verification result — 2026-12-17
+
+Focused workflow run **50060286422** completed successfully on source commit `71004e5b8f2e027cf2062538c1409662562e140e` (workflow: `ALI-QX Android Workbench Checks`).
+
+Verified steps:
+- Java 21, Gradle 9.9.4 and Android SDK setup.
+- Pinned SDK platform/build-tools installation.
+- Gradle synchronization of all 17 declared QX Core browser-runtime modules.
+- Browser runtime smoke assertions: SHA-256 adapter parity, Lexer, Parser, semantic analysis, QIR validation, VM arithmetic execution, and UI registry bootstrap.
+- Embedded UI JavaScript syntax check.
+- Android host Kotlin compilation (`:app:compileDebugKotlin`).
+
+Result: **all workflow steps passed**. Kotlin compilation emitted deprecation warnings for `statusBarColor`, `navigationBarColor`, and WebView `databaseEnabled`; Gradle also reported deprecated features that may be incompatible with Gradle 10. These are warnings, not test failures, and remain follow-up cleanup items.
+
+No APK was packaged by this workflow; artifact list is empty. The dedicated Android Build Host APK workflow and generated-project backend compile workflow have definitions in the repository, but no runs for them were present in the recent Actions history inspected. No device install or field test occurred.
+
+The run tested source commit `71004e5...`; the subsequent work-log-only commit does not change app source. Do not infer APK readiness from this compile-only success.
