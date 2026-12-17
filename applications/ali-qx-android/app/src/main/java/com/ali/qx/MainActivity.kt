@@ -309,7 +309,14 @@ class MainActivity : Activity() {
         val fileBar = card()
         fileBar.addView(label("مستكشف الملفات", 11f, muted))
         gap(fileBar, 4)
-        fileBar.addView(label("◈  main.qx", 14f, ink, true))
+        val fileRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        fileRow.addView(label("◈  main.qx", 14f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
+        fileRow.addView(button("سجل النسخ", false) { showRevisionHistory(project) })
+        fileBar.addView(fileRow)
         body.addView(fileBar)
         gap(body, 9)
 
@@ -358,6 +365,39 @@ class MainActivity : Activity() {
         editor.setOnFocusChangeListener { _, hasFocus ->
             if (hasFocus) analysisState?.text = "تعديلات محتملة"
         }
+    }
+
+    private fun showRevisionHistory(project: LocalProject) {
+        val revisions = runCatching { store.listRevisions(project.id) }
+            .getOrElse { toast(it.message ?: "تعذر قراءة سجل النسخ"); return }
+        if (revisions.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("سجل النسخ")
+                .setMessage("لا توجد نسخ سابقة بعد. تُحفظ نسخة من المصدر السابق عند حفظ تعديل جديد.")
+                .setPositiveButton("إغلاق", null)
+                .show()
+            return
+        }
+        val labels = revisions.map { revision ->
+            formatDate(revision.updatedAt) + "  ·  " + revision.sizeBytes + " بايت"
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("النسخ السابقة — " + project.title)
+            .setItems(labels) { _, index ->
+                val revision = revisions[index]
+                val source = runCatching { store.readRevision(project.id, revision.fileName) }
+                    .getOrElse { toast(it.message ?: "تعذرت قراءة النسخة"); return@setItems }
+                val preview = if (source.length > 20000) {
+                    source.take(20000) + "\\n\\n… تم اختصار المعاينة بعد 20,000 حرف."
+                } else source
+                AlertDialog.Builder(this)
+                    .setTitle("معاينة نسخة سابقة — للقراءة فقط")
+                    .setMessage(preview.ifEmpty { "(ملف فارغ)" })
+                    .setPositiveButton("إغلاق", null)
+                    .show()
+            }
+            .setNegativeButton("إغلاق", null)
+            .show()
     }
 
     private fun saveSource() {
