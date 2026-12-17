@@ -6,7 +6,7 @@ import { extname, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildWebProject, QXWebBuildError } from "../../engine/qx-core/src/web-backend.js";
 import { createLocalPersistenceProvider } from "./src/persistence/local-provider.mjs";
-import { createPersistenceHandler } from "../../netlify/functions/persistence-handler.mjs";
+import { createPersistenceHandler } from "./src/server/persistence-handler.mjs";
 import { parse as parseQX } from "../../engine/qx-core/src/parser.js";
 import { analyze as analyzeQX } from "../../engine/qx-core/src/semantic-analyzer.js";
 import { lowerToQIR, validateQIR } from "../../engine/qx-core/src/qir.js";
