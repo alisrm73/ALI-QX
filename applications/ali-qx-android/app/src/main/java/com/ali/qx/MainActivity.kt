@@ -64,6 +64,8 @@ class MainActivity : Activity() {
     private var outputView: TextView? = null
     private var analysisState: TextView? = null
     private var editorStatus: TextView? = null
+    private var completionPanel: LinearLayout? = null
+    private var completionSuggestions: LinearLayout? = null
     private val highlightHandler = Handler(Looper.getMainLooper())
     private var highlightTask: Runnable? = null
 
@@ -130,7 +132,10 @@ class MainActivity : Activity() {
                 view.evaluateJavascript("window.QXEngineReady === true") { result ->
                     engineReady = result == "true"
                     if (!engineReady) toast("تعذر تهيئة محرك QX المضمّن")
-                    else sourceEditor?.let { scheduleSyntaxHighlighting(it, it.text.toString()) }
+                    else sourceEditor?.let {
+                        scheduleSyntaxHighlighting(it, it.text.toString())
+                        refreshCompletionSuggestions(it)
+                    }
                 }
             }
         }
@@ -238,6 +243,8 @@ class MainActivity : Activity() {
         sourceEditor = null
         outputView = null
         analysisState = null
+        completionPanel = null
+        completionSuggestions = null
         when (page) {
             "home" -> showHome()
             "projects" -> showProjects()
@@ -383,7 +390,12 @@ class MainActivity : Activity() {
         body.addView(fileBar)
         gap(body, 9)
 
-        val editor = EditText(this).apply {
+        val editor = object : EditText(this) {
+            override fun onSelectionChanged(selStart: Int, selEnd: Int) {
+                super.onSelectionChanged(selStart, selEnd)
+                if (sourceEditor === this) refreshCompletionSuggestions(this)
+            }
+        }.apply {
             setText(source)
             setTextColor(ink)
             setHintTextColor(muted)
@@ -402,6 +414,24 @@ class MainActivity : Activity() {
         editorStatus = label("", 10f, muted)
         updateEditorStatus(editor)
         body.addView(editorStatus)
+        val completionCard = card().apply { visibility = View.GONE }
+        completionCard.addView(label("اقتراحات QX المحلية", 11f, ink, true))
+        gap(completionCard, 6)
+        val completionScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            isFillViewport = false
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        val completionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        completionScroll.addView(completionRow)
+        completionCard.addView(completionScroll, LinearLayout.LayoutParams(-1, dp(40)))
+        completionPanel = completionCard
+        completionSuggestions = completionRow
+        body.addView(completionCard)
         editor.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
@@ -412,10 +442,12 @@ class MainActivity : Activity() {
                     analysisState?.setTextColor(amber)
                 }
                 scheduleSyntaxHighlighting(editor, s?.toString().orEmpty())
+                refreshCompletionSuggestions(editor)
             }
         })
         // Highlight the initial file contents when the editor opens after the runtime is ready.
         scheduleSyntaxHighlighting(editor, source)
+        refreshCompletionSuggestions(editor)
         gap(body, 9)
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -444,7 +476,10 @@ class MainActivity : Activity() {
         outputView?.setTextIsSelectable(true)
         resultPanel.addView(outputView)
         body.addView(resultPanel)
-        editor.setOnFocusChangeListener { _, _ -> updateEditorStatus(editor) }
+        editor.setOnFocusChangeListener { _, hasFocus ->
+            updateEditorStatus(editor)
+            if (hasFocus) refreshCompletionSuggestions(editor)
+        }
     }
 
     private fun requestOpenProjectFile(project: LocalProject, fileName: String) {
@@ -557,6 +592,57 @@ class MainActivity : Activity() {
             "   ·   $lineCount أسطر" +
             "   ·   ${text.length} حرف"
         editorStatus?.setTextColor(if (changed) amber else muted)
+    }
+
+    private fun refreshCompletionSuggestions(editor: EditText) {
+        val panel = completionPanel ?: return
+        val row = completionSuggestions ?: return
+        if (!engineReady || sourceEditor !== editor) {
+            panel.visibility = View.GONE
+            return
+        }
+        val source = editor.text.toString()
+        val cursor = editor.selectionStart.coerceAtLeast(0)
+        val script = "window.QXEngine.complete(" + JSONObject.quote(source) + "," + cursor + ")"
+        engineView.evaluateJavascript(script) { raw ->
+            val result = parseRuntimeResult(raw) ?: return@evaluateJavascript
+            if (sourceEditor !== editor || editor.text.toString() != source ||
+                editor.selectionStart.coerceAtLeast(0) != cursor) return@evaluateJavascript
+            row.removeAllViews()
+            val suggestions = result.optJSONArray("suggestions")
+            if (result.optString("status") != "ok" || suggestions == null || suggestions.length() == 0) {
+                panel.visibility = View.GONE
+                return@evaluateJavascript
+            }
+            panel.visibility = View.VISIBLE
+            for (index in 0 until suggestions.length()) {
+                val suggestion = suggestions.optJSONObject(index) ?: continue
+                val title = suggestion.optString("label")
+                val detail = suggestion.optString("detail")
+                val chip = button(if (detail.isBlank()) title else "$title  ·  $detail", false) {
+                    applyCompletion(editor, suggestion)
+                }
+                chip.textSize = 10f
+                row.addView(chip, LinearLayout.LayoutParams(-2, dp(36)).apply {
+                    marginStart = dp(6)
+                })
+            }
+            if (row.childCount == 0) panel.visibility = View.GONE
+        }
+    }
+
+    private fun applyCompletion(editor: EditText, suggestion: JSONObject) {
+        if (sourceEditor !== editor) return
+        val start = suggestion.optInt("replaceStart", -1)
+        val end = suggestion.optInt("replaceEnd", -1)
+        val insertion = suggestion.optString("insertText")
+        if (start < 0 || end < start || end > editor.text.length || insertion.isEmpty()) return
+        val cursorOffset = suggestion.optInt("cursorOffset", insertion.length)
+            .coerceIn(0, insertion.length)
+        editor.text.replace(start, end, insertion)
+        val selection = (start + cursorOffset).coerceIn(0, editor.text.length)
+        editor.requestFocus()
+        editor.setSelection(selection)
     }
 
     private fun scheduleSyntaxHighlighting(editor: EditText, source: String) {
