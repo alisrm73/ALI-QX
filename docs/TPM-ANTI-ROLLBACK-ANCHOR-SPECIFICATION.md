@@ -163,3 +163,10 @@ Before implementation, present a separate implementation plan identifying:
 - performance/endurance results or the plan to obtain them.
 
 Implementation may begin only after the owner explicitly approves that separate plan. Until then, W2 must continue to be described as lacking an implemented independent anti-rollback anchor.
+
+
+## 11. Superseded for ALI-QX W2 — owner removed anti-rollback requirement (2026-12-17)
+
+This TPM design is retained as historical technical reference only. The owner has explicitly removed the independent anti-rollback condition from W2 acceptance. No TPM provider, TPM provisioning, NV counter, enrollment manifest, external witness, or implementation work is required or authorized for W2 under the revised scope.
+
+The W2 target is the existing durable, tamper-evident local audit implementation plus Android/Termux field validation. The known limitation is accepted: restoration of an older valid local key/log/checkpoint set can roll history back. Do not describe the local audit as rollback-proof or immutable. This document is not an active implementation gate.
