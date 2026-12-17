@@ -71,10 +71,17 @@ class ProjectStore(context: Context) {
 
     fun readRevision(projectId: String, fileName: String): String {
         require(REVISION_FILE_PATTERN.matches(fileName)) { "اسم نسخة المشروع غير صالح" }
-        val directory = File(projectDirectory(projectId), "revisions").canonicalFile
-        val revision = File(directory, fileName).canonicalFile
-        require(revision.parentFile == directory && revision.isFile &&
-            !revision.isSymbolicLinkCompat()) { "نسخة المشروع غير موجودة أو غير صالحة" }
+        val revisionsDirectory = File(projectDirectory(projectId), "revisions")
+        require(revisionsDirectory.isDirectory && !revisionsDirectory.isSymbolicLinkCompat()) {
+            "سجل النسخ غير موجود أو غير صالح"
+        }
+        val directory = revisionsDirectory.canonicalFile
+        val candidate = File(revisionsDirectory, fileName)
+        require(!candidate.isSymbolicLinkCompat()) { "نسخة المشروع غير صالحة" }
+        val revision = candidate.canonicalFile
+        require(revision.parentFile == directory && revision.isFile) {
+            "نسخة المشروع غير موجودة أو غير صالحة"
+        }
         require(revision.length() <= 2_000_000L) { "حجم النسخة يتجاوز الحد المحلي المسموح" }
         return revision.readText(Charsets.UTF_8)
     }
