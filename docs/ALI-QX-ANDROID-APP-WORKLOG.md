@@ -85,8 +85,15 @@ No APK was packaged. The new workflow remains compile/runtime validation only.
 
 ## Native presentation boundary correction — 2026-12-17
 
-The installed application presentation remains native Android Views in Kotlin. The bundled WebView is now a hidden, 1×1 local JavaScript runtime host only; it does not render the workbench UI and is not a wrapper around the postponed Web edition. The new runtime page exposes only QX analyze/run calls to the native Activity. The previously authored HTML/CSS workbench preview files remain preserved in source but are excluded from the packaged APK.
+The installed application presentation remains native Android Views in Kotlin. The bundled WebView is now a hidden, 1×1 local JavaScript runtime host only; it does not render the workbench UI and is not a wrapper around the postponed Web edition. The new runtime page exposes only QX analyze/run calls to the native Activity. The previously authored HTML/CSS workbench preview files remain preserved as inert assets; the native Activity does not load or render them. The hidden runtime loads only runtime.html and runtime.js.
 
 The visible native Activity now uses the agreed light ALI-QX palette, Arabic RTL layout, project navigation, local editor, analysis/run controls, and dedicated status pages. QX Core operations are invoked from the hidden local runtime and their actual results are displayed in native Android views.
 
 This is still an implementation slice, not a complete product or APK release. Multi-file workspace, host-only services, project tests/repair/delivery, MCP/Termux, and end-to-end evidence remain open.
+
+
+## Gradle asset-source compatibility fix — 2026-12-17
+
+The focused workbench check on commit `c574be1618e03cc755b8be83d1313ca7942070a2` reached the Gradle asset synchronization task and failed during Kotlin DSL configuration: `sourceSets["main"].assets.exclude(...)` is not supported by the active Android Gradle Plugin API. The failure occurred before the runtime smoke test and Kotlin compilation, so neither test result is available from that run.
+
+Removed only the unsupported exclusion call in commit `71004e5b8f2e027cf2062538c1409662562e140e`. Preview HTML/CSS/JS files remain preserved and are not loaded by the native Activity; the runtime host explicitly loads `runtime.html`. A fresh focused workflow run is expected from this commit. No APK was packaged.
