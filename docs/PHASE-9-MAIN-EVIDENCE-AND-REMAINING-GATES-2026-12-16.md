@@ -335,3 +335,18 @@ The owner explicitly directed that the independent anti-rollback condition be re
 **Only remaining W2 field gate:** validate the existing audit runtime on the actual Android/Termux device (restart and recovery behavior) and document the observed results. Do not add TPM support, a second device, remote witness, GitHub witness, paid service, or new dependencies. Do not start W3.
 
 This is a scope decision, not a claim that the removed anti-rollback capability exists.
+
+
+## 13. W2 owner-approved field evidence and closeout (2026-12-17)
+
+The owner approved stopping additional device-side test iterations, recording the observed evidence, and closing W2 without starting W3.
+
+**Actual Android/Termux observations (Samsung SM-G988B, Android 13 / API 33):**
+- Local audit verification returned `valid=true`, sequence **3**, bytes **1376**, non-empty.
+- The actual `mcp-audit.key`, `mcp-audit.jsonl`, and `mcp-audit.head` each had mode **0600**.
+- The sink was closed and reopened in a separate operation before verification. The on-device process close/reopen check passed.
+- The initial isolated-directory attempt exposed that the installed local checkout ignored the optional exact-directory argument and used the real default audit path. Two field-validation records and one diagnostic record were appended to the live audit history and were deliberately retained; no history was removed or rewritten.
+
+**Not tested / not claimed:** physical phone reboot, device-level crash injection, sudden power loss, or storage-controller cache-loss behavior. Existing CI SIGKILL evidence is limited to process-crash recovery in CI.
+
+**Owner closeout:** W2 is **CLOSED by explicit owner acceptance of the implemented scope and the evidence above**, with all untested limits disclosed. The accepted rollback limitation remains: restoration of an older valid local key/log/checkpoint set can roll back local history. No anti-rollback, immutable-history, or independent-witness claim is made. W3 has not started.
