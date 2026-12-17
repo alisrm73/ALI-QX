@@ -33,10 +33,14 @@ test("audit export copies and independently verifies a protected snapshot", asyn
 
     const result = runExport(home, destination);
     assert.equal(result.status, 0, result.stderr);
+    const directory = await lstat(destination);
     const key = await lstat(join(destination, "mcp-audit.key"));
     const log = await lstat(join(destination, "mcp-audit.jsonl"));
+    const head = await lstat(join(destination, "mcp-audit.head"));
+    assert.equal(directory.mode & 0o777, 0o700);
     assert.equal(key.mode & 0o777, 0o600);
     assert.equal(log.mode & 0o777, 0o600);
+    assert.equal(head.mode & 0o777, 0o600);
     assert.match(result.stdout, /"exported":true/);
     assert.match(result.stdout, /contains the HMAC key/);
     await sink.close();
