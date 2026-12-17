@@ -255,3 +255,27 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 
 **Next action within the same app scope:** verify this native diagnostics integration, resolve any concrete compile/runtime failures, then continue wiring the remaining existing ALI-QX app capabilities.
 
+## Live Language Lab and QIR result views — 2026-12-17
+
+**Implementation on `main`:**
+- Reworked Language Lab to consume the latest real `lastAnalysis` result rather than showing static connected labels alone.
+- Displays the actual token count, semantic diagnostic count, QIR diagnostic count, compilation status, and summary metadata when available.
+- Reworked QIR & Runtime to reflect whether a QIR unit actually exists, whether its validator reported diagnostics, and whether VM execution has completed.
+- Shows the real QIR unit only when returned by the engine; empty states direct the owner to analyze a source file first.
+- Added direct navigation between Language Lab, QIR, diagnostics, and the editor.
+
+**Files changed:**
+- `applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt`
+- `applications/ali-qx-android/README.md`
+- this work log
+
+**Commits:**
+- `95197a4b8b48eb3e936a00f3a44ece9b09a64d44` — live Language Lab and QIR views.
+- `5e2d66cd4d1bca8e296e36390f1eec32c8bcc5a6` — README update.
+
+**Verification status:** Android Workbench verification for this new UI change is pending; no success is claimed yet.
+
+**APK/device state:** no APK packaging, signing, download, installation, or field test.
+
+**Next action within the same app scope:** verify the Language Lab/QIR UI compilation, correct any concrete failure, then continue connecting existing native app capabilities.
+
