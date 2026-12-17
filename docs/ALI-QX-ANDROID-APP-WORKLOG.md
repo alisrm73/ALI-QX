@@ -7,7 +7,7 @@
 
 ## Owner direction and gates
 
-- Android phone application is the active product target; Web edition remains postponed.
+- Owner decision (2026-12-17): Android-first. The native Kotlin Android phone app is the active product target. The standalone Web edition is postponed, not retired; preserve its source, tests, design, documentation and Web Backend as a future resumption path.
 - Retired Flutter QX Studio and closed Ali-App route remain retired.
 - Preserve QX Core, Android backend, MCP, Web source, historical evidence and existing app foundation.
 - No W1–W6 reruns until the accepted new app has built and the owner has downloaded it.
