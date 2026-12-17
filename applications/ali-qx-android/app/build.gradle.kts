@@ -6,6 +6,7 @@ val repositoryRoot = rootProject.projectDir.resolve("../..").canonicalFile
 val qxCoreModules = listOf(
     "action-registry.js",
     "command-registry.js",
+    "completion.js",
     "creation-definitions.js",
     "geometric-ast-adapter.js",
     "geometric-symbols.js",
