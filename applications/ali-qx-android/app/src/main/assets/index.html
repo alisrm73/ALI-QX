@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F8F6F2">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>ALI-QX — مساحة العمل الهندسية</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="التنقل الرئيسي">
+      <div class="brand">
+        <span class="brand-mark">QX</span>
+        <span class="brand-copy"><strong>ALI-QX</strong><small>Engineering Workbench</small></span>
+        <button class="icon-button close-sidebar" id="closeSidebar" aria-label="إغلاق القائمة">×</button>
+      </div>
+      <div class="device-card">
+        <span class="device-avatar">A</span>
+        <span><b>مساحة شخصية</b><small>على هذا الجهاز فقط</small></span>
+        <span class="device-dot"></span>
+      </div>
+      <nav class="nav-groups">
+        <p class="nav-caption">مساحة العمل</p>
+        <button class="nav-link active" data-page-link="dashboard"><span class="nav-icon">▦</span><span>لوحة التحكم</span></button>
+        <button class="nav-link" data-page-link="projects"><span class="nav-icon">▤</span><span>المشاريع</span></button>
+        <button class="nav-link" data-page-link="workspace"><span class="nav-icon code-icon">⌘</span><span>المحرر</span></button>
+        <button class="nav-link" data-page-link="language"><span class="nav-icon">⌕</span><span>مختبر لغة QX</span></button>
+        <button class="nav-link" data-page-link="qir"><span class="nav-icon">⬡</span><span>QIR وبيئة التشغيل</span></button>
+        <p class="nav-caption">أدوات الهندسة</p>
+        <button class="nav-link" data-page-link="build"><span class="nav-icon">⚒</span><span>مركز البناء</span></button>
+        <button class="nav-link" data-page-link="quality"><span class="nav-icon">✓</span><span>الاختبارات والجودة</span></button>
+        <button class="nav-link" data-page-link="diagnostics"><span class="nav-icon">⌁</span><span>التشخيص</span></button>
+        <button class="nav-link" data-page-link="repair"><span class="nav-icon">✳</span><span>الإصلاح الموجّه</span></button>
+        <button class="nav-link" data-page-link="delivery"><span class="nav-icon">⇧</span><span>التسليم والتصدير</span></button>
+        <p class="nav-caption">النظام</p>
+        <button class="nav-link" data-page-link="integrations"><span class="nav-icon">⌘</span><span>التكاملات وMCP</span></button>
+        <button class="nav-link" data-page-link="security"><span class="nav-icon">◇</span><span>الأمان والخصوصية</span></button>
+        <button class="nav-link" data-page-link="settings"><span class="nav-icon">⚙</span><span>الإعدادات</span></button>
+      </nav>
+      <div class="sidebar-footer"><span class="online-dot"></span><span><b>التشغيل المحلي</b><small>لا يوجد اتصال خارجي</small></span></div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="topbar-start">
+          <button class="icon-button menu-button" id="openSidebar" aria-label="فتح القائمة">☰</button>
+          <div class="breadcrumbs"><span>ALI-QX</span><i>/</i><b id="breadcrumb">لوحة التحكم</b></div>
+        </div>
+        <div class="topbar-end">
+          <span class="local-pill"><i></i> تشغيل على الجهاز</span>
+          <span class="branch-pill">● main · محلي</span>
+        </div>
+      </header>
+
+      <section class="page-content active" data-page="dashboard">
+        <div class="page-heading">
+          <div><p class="eyebrow">ENGINEERING OVERVIEW</p><h1>مساحة العمل الهندسية</h1><p class="muted">إدارة مشاريع QX وتحليلها وتشغيل ما يدعمه المحرك محلياً.</p></div>
+          <button class="button primary" data-action="new-project">＋ مشروع جديد</button>
+        </div>
+        <div class="status-banner"><span class="banner-mark">QX</span><div><b>نواة QX متصلة داخل التطبيق</b><p>المحلل والمحلل الدلالي وQIR وVM تعمل محلياً من ملفات المحرك الموجودة على main.</p></div><span class="state-chip ready">متصل</span></div>
+        <div class="stats-grid">
+          <article class="stat-card"><span>المشاريع المحلية</span><strong id="projectCount">0</strong><small>ضمن مساحة التطبيق الخاصة</small></article>
+          <article class="stat-card"><span>نواة اللغة</span><strong class="stat-ready">جاهزة</strong><small>Lexer · Parser · Semantic</small></article>
+          <article class="stat-card"><span>QIR وVM</span><strong class="stat-ready">متصلان</strong><small>تحقق وتنفيذ محدود</small></article>
+          <article class="stat-card"><span>الأدوات المضيفة</span><strong class="stat-pending">مؤجلة</strong><small>تحتاج موفّراً محلياً موثوقاً</small></article>
+        </div>
+        <div class="section-heading"><div><h2>ابدأ العمل</h2><p>اختر مشروعاً أو افتح مختبر اللغة مباشرة.</p></div></div>
+        <div class="quick-grid">
+          <button class="quick-card" data-page-link="projects"><span class="quick-icon blue">▤</span><b>المشاريع</b><small>إنشاء وفتح ملفات QX</small><span class="quick-arrow">←</span></button>
+          <button class="quick-card" data-page-link="workspace"><span class="quick-icon green">⌘</span><b>محرر QX</b><small>كتابة المصدر وحفظه محلياً</small><span class="quick-arrow">←</span></button>
+          <button class="quick-card" data-page-link="language"><span class="quick-icon amber">⌕</span><b>مختبر اللغة</b><small>تحليل الرموز والبنية والدلالات</small><span class="quick-arrow">←</span></button>
+          <button class="quick-card" data-page-link="qir"><span class="quick-icon violet">⬡</span><b>QIR وVM</b><small>فحص التمثيل وتشغيله ضمن الحدود</small><span class="quick-arrow">←</span></button>
+        </div>
+        <div class="section-heading"><div><h2>حالة مكونات المنظومة</h2><p>حالة الاتصال الفعلية وليست مجرد وجود ملفات في المستودع.</p></div></div>
+        <div class="service-list">
+          <div class="service-row"><span class="service-symbol green">QX</span><span><b>QX Core</b><small>Lexer / Parser / Semantic Analyzer</small></span><em class="state ready">متصل فعلياً</em></div>
+          <div class="service-row"><span class="service-symbol blue">QIR</span><span><b>QIR Compiler + VM</b><small>Lowering / Validation / Execution</small></span><em class="state ready">متصل فعلياً</em></div>
+          <div class="service-row"><span class="service-symbol amber">APK</span><span><b>Android Build Host</b><small>يحتاج إلى مضيف أدوات محلي منفصل</small></span><em class="state pending">غير موصول</em></div>
+          <div class="service-row"><span class="service-symbol red">MCP</span><span><b>MCP وTermux</b><small>لا توجد جلسة محلية موثقة داخل التطبيق</small></span><em class="state pending">غير موصول</em></div>
+        </div>
+      </section>
+
+      <section class="page-content" data-page="projects">
+        <div class="page-heading"><div><p class="eyebrow">PROJECTS</p><h1>المشاريع</h1><p class="muted">مشاريعك محفوظة داخل مساحة التطبيق الخاصة.</p></div><button class="button primary" data-action="new-project">＋ مشروع جديد</button></div>
+        <div class="project-list" id="projectList"></div>
+      </section>
+
+      <section class="page-content" data-page="workspace">
+        <div class="page-heading compact"><div><p class="eyebrow">SOURCE WORKSPACE</p><h1>محرر QX</h1><p class="muted" id="activeProjectLabel">افتح مشروعاً للبدء.</p></div><span class="state-chip" id="saveState">لا يوجد ملف مفتوح</span></div>
+        <div class="workspace-layout">
+          <aside class="file-explorer"><div class="panel-title"><b>مستكشف المشروع</b><span>⌄</span></div><div id="fileTree" class="file-tree"><p class="empty-note">افتح مشروعاً لعرض ملفاته.</p></div></aside>
+          <div class="editor-column">
+            <div class="editor-toolbar"><span class="file-tab active">◈ <b>main.qx</b></span><span class="editor-spacer"></span><span class="language-badge">QX V1</span></div>
+            <textarea id="sourceEditor" class="source-editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="# اكتب تعليمات QX هنا..." disabled></textarea>
+            <div class="editor-actions"><button class="button secondary" id="saveSource" disabled>حفظ الملف</button><span class="editor-spacer"></span><button class="button secondary" id="analyzeSource" disabled>تحليل المصدر</button><button class="button primary" id="runSource" disabled>▶ تشغيل QX</button></div>
+            <div class="output-panel"><div class="output-heading"><b>نتائج التنفيذ والتحليل</b><span id="analysisState" class="state-chip">بانتظار التحليل</span></div><pre id="output" class="output-content">لن تظهر نتائج إلا بعد تشغيل المحرك الحقيقي.</pre></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="page-content" data-page="language">
+        <div class="page-heading"><div><p class="eyebrow">LANGUAGE LAB</p><h1>مختبر لغة QX</h1><p class="muted">فحص المصدر من خلال محرك QX الحقيقي المضمّن في التطبيق.</p></div><button class="button primary" data-page-link="workspace">فتح المحرر</button></div>
+        <div class="tool-grid">
+          <article class="tool-card"><span class="tool-mark blue">01</span><h3>Lexer</h3><p>تحويل المصدر إلى رموز مع مواضعها.</p><em class="state ready">متصل</em></article>
+          <article class="tool-card"><span class="tool-mark green">02</span><h3>Parser</h3><p>بناء شجرة AST والتحقق من قواعد اللغة.</p><em class="state ready">متصل</em></article>
+          <article class="tool-card"><span class="tool-mark amber">03</span><h3>Semantic Analyzer</h3><p>فحص التعريفات والأنواع والعقود المدعومة.</p><em class="state ready">متصل</em></article>
+          <article class="tool-card"><span class="tool-mark violet">04</span><h3>Unicode 18</h3><p>معالجة الرموز والتطبيع وفق بيانات Unicode المضمّنة.</p><em class="state ready">متصل</em></article>
+        </div>
+        <div class="panel result-panel"><div class="panel-title"><b>آخر تقرير تحليل</b><span>محلي</span></div><pre id="languageOutput" class="output-content">افتح المحرر ثم نفّذ «تحليل المصدر» لعرض التقرير هنا.</pre></div>
+      </section>
+
+      <section class="page-content" data-page="qir">
+        <div class="page-heading"><div><p class="eyebrow">INTERMEDIATE REPRESENTATION</p><h1>QIR وبيئة التشغيل</h1><p class="muted">تحويل المصدر إلى QIR والتحقق منه وتشغيل VM بحدود التنفيذ المعرّفة في المحرك.</p></div></div>
+        <div class="tool-grid three">
+          <article class="tool-card"><span class="tool-mark blue">QIR</span><h3>Lowering</h3><p>تحويل AST صالح دلالياً إلى QIR.</p><em class="state ready">متصل</em></article>
+          <article class="tool-card"><span class="tool-mark green">✓</span><h3>Validator</h3><p>التحقق من بنية الوحدات والأنواع وتدفق التحكم.</p><em class="state ready">متصل</em></article>
+          <article class="tool-card"><span class="tool-mark violet">VM</span><h3>Virtual Machine</h3><p>تنفيذ محلي بلا واجهة ملفات أو شبكة أو شيفرة ديناميكية.</p><em class="state ready">متصل</em></article>
+        </div>
+        <div class="panel result-panel"><div class="panel-title"><b>آخر وحدة QIR</b><span id="qirVersion">غير متاحة بعد</span></div><pre id="qirOutput" class="output-content">حلّل مشروعاً من المحرر لعرض QIR.</pre></div>
+      </section>
+
+      <section class="page-content" data-page="build">
+        <div class="page-heading"><div><p class="eyebrow">BUILD CENTER</p><h1>مركز البناء</h1><p class="muted">إدارة خطط البناء وأهداف المنصات.</p></div></div>
+        <div class="notice warning"><b>المضيف غير موصول داخل التطبيق</b><p>Android Backend وBuild Host موجودان في المستودع، لكنهما يعتمدان على خدمات Node وأدوات نظام محلية. لا يتم تشغيلهما من واجهة الهاتف قبل ربط موفّر محلي موثوق.</p></div>
+        <div class="tool-grid"><article class="tool-card"><span class="tool-mark blue">WEB</span><h3>Web Backend</h3><p>مصدره موجود، لكن خدمة Node المحلية غير مضمّنة في هذا التطبيق.</p><em class="state pending">مضيف مطلوب</em></article><article class="tool-card"><span class="tool-mark amber">APK</span><h3>Android Build Host</h3><p>يتطلب Java وGradle وAndroid SDK وأدوات التحقق ضمن مضيف معتمد.</p><em class="state pending">مضيف مطلوب</em></article></div>
+      </section>
+
+      <section class="page-content" data-page="quality">
+        <div class="page-heading"><div><p class="eyebrow">QUALITY GATES</p><h1>الاختبارات والجودة</h1><p class="muted">لا نخلط بين تشغيل المحرك وبين اختبار المشروع كاملاً.</p></div></div>
+        <div class="notice warning"><b>اختبارات W1–W6 مؤجلة</b><p>حسب قرارك، لا نعيد هذه الفحوص الآن. تعود بعد بناء النسخة المقبولة وتنزيلها على الهاتف.</p></div>
+        <div class="tool-card"><h3>اختبارات QX Core داخل التطبيق</h3><p>المحرك يعمل، لكن مشغّل اختبارات المشاريع الذكي وخدمات Node المرتبطة به لم تُربط ببيئة الهاتف بعد.</p><em class="state pending">غير موصول</em></div>
+      </section>
+
+      <section class="page-content" data-page="diagnostics">
+        <div class="page-heading"><div><p class="eyebrow">DIAGNOSTICS</p><h1>التشخيص</h1><p class="muted">الأخطاء الناتجة من المحلل وQIR وVM.</p></div></div>
+        <div class="panel result-panel"><div class="panel-title"><b>آخر التشخيصات</b><span>من المصدر الحالي</span></div><pre id="diagnosticsOutput" class="output-content">لا توجد نتائج بعد. شغّل تحليل المصدر من المحرر.</pre></div>
+      </section>
+
+      <section class="page-content" data-page="repair">
+        <div class="page-heading"><div><p class="eyebrow">APPROVED REPAIR</p><h1>الإصلاح الموجّه</h1><p class="muted">اقتراح ومراجعة وموافقة قبل التنفيذ.</p></div></div>
+        <div class="notice warning"><b>مسار الإصلاح غير مفعّل بعد</b><p>وحدات الاقتراح والتفويض والتنفيذ والتحقق موجودة في QX Core، لكنها تعتمد على نموذج المشروع ومساحة العمل ومضيف موثوق. لن نسمح بتعديل ملفات عشوائي من داخل الواجهة.</p></div>
+      </section>
+
+      <section class="page-content" data-page="delivery">
+        <div class="page-heading"><div><p class="eyebrow">DELIVERY</p><h1>التسليم والتصدير</h1><p class="muted">حزم المشاريع وبيان الملفات والبصمات.</p></div></div>
+        <div class="notice warning"><b>التصدير الكامل لم يُربط بعد</b><p>وحدة التسليم تعتمد على Project Workspace وواجهات الملفات في مضيف Node. الحفظ المحلي لملف main.qx يعمل، لكن حزمة التسليم والتحقق من الملفات ليست متاحة بعد.</p></div>
+      </section>
+
+      <section class="page-content" data-page="integrations">
+        <div class="page-heading"><div><p class="eyebrow">INTEGRATIONS</p><h1>التكاملات وMCP</h1><p class="muted">الاتصال المحلي يحتاج إلى اكتشاف ومصافحة وصلاحيات واضحة.</p></div></div>
+        <div class="notice warning"><b>لا توجد جلسة MCP محلية متصلة</b><p>خادم MCP ومزوّد Termux موجودان في المستودع، لكن لا يوجد اتصال تطبيق موثّق أو عملية محلية مفعّلة هنا.</p></div>
+      </section>
+
+      <section class="page-content" data-page="security">
+        <div class="page-heading"><div><p class="eyebrow">SECURITY</p><h1>الأمان والخصوصية</h1><p class="muted">تشغيل محلي دون حسابات أو نشر عام.</p></div></div>
+        <div class="service-list">
+          <div class="service-row"><span class="service-symbol green">01</span><span><b>صلاحيات التطبيق</b><small>لا إذن إنترنت ولا وصول عام للملفات.</small></span><em class="state ready">مقيّد</em></div>
+          <div class="service-row"><span class="service-symbol green">02</span><span><b>تخزين المشاريع</b><small>داخل مساحة التطبيق الخاصة.</small></span><em class="state ready">محلي</em></div>
+          <div class="service-row"><span class="service-symbol green">03</span><span><b>QX VM</b><small>لا وصول إلى الشبكة أو نظام الملفات من VM.</small></span><em class="state ready">محدود</em></div>
+          <div class="service-row"><span class="service-symbol amber">04</span><span><b>المضيف المحلي</b><small>لم يتم ربط MCP أو Termux بعد.</small></span><em class="state pending">غير موصول</em></div>
+        </div>
+      </section>
+
+      <section class="page-content" data-page="settings">
+        <div class="page-heading"><div><p class="eyebrow">SETTINGS</p><h1>الإعدادات</h1><p class="muted">إعدادات النسخة الشخصية.</p></div></div>
+        <div class="settings-list"><div><span><b>لغة الواجهة</b><small>العربية — RTL</small></span><em>افتراضي</em></div><div><span><b>المظهر</b><small>فاتح وفق هوية ALI-QX</small></span><em>نشط</em></div><div><span><b>محرك اللغة</b><small id="engineSource">مصدر QX Core</small></span><em>مضمّن</em></div><div><span><b>إصدار التطبيق</b><small>نسخة تطوير شخصية</small></span><em>Debug</em></div></div>
+      </section>
+
+      <footer class="app-footer"><span>ALI-QX</span><span>بيئة هندسية محلية · لا حسابات · لا خدمات مدفوعة</span><span id="engineCommit">محرك QX</span></footer>
+    </main>
+  </div>
+
+  <div class="sidebar-scrim" id="sidebarScrim"></div>
+  <div class="modal-backdrop" id="projectModal" hidden>
+    <form class="modal" id="projectForm">
+      <div class="modal-heading"><h2>إنشاء مشروع جديد</h2><button type="button" class="icon-button" id="closeProjectModal" aria-label="إغلاق">×</button></div>
+      <p>سيُحفظ المشروع داخل مساحة ALI-QX الخاصة على هذا الجهاز.</p>
+      <label for="projectName">اسم المشروع</label>
+      <input id="projectName" maxlength="80" required placeholder="مثال: مشروعي الأول">
+      <div class="modal-actions"><button type="button" class="button secondary" id="cancelProject">إلغاء</button><button type="submit" class="button primary">إنشاء المشروع</button></div>
+    </form>
+  </div>
+  <div class="toast-region" id="toastRegion" aria-live="polite"></div>
+</body>
+</html>
