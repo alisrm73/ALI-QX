@@ -91,9 +91,7 @@ tasks.named("preBuild").configure {
 }
 
 android {
-    sourceSets["main"].assets {
-        exclude("index.html", "styles.css", "app.js")
-    }
+    sourceSets["main"].assets.exclude("index.html", "styles.css", "app.js")
     namespace = "com.ali.qx"
     compileSdk = 37
     defaultConfig {
