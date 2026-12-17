@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import {
   chmod,
-  copyFile,
+  open,
   lstat,
   mkdir,
   rm
@@ -40,10 +40,28 @@ async function assertRealDirectory(path) {
   }
 }
 
-async function assertRegularFile(path) {
-  const info = await lstat(path);
-  if (info.isSymbolicLink() || !info.isFile()) {
-    fail("Audit export accepts regular files only; refusing symlinks or special files");
+async function readRegularFileSnapshot(path) {
+  if (typeof fsConstants.O_NOFOLLOW !== "number") {
+    fail("This platform cannot safely open audit export sources without following symlinks");
+  }
+
+  const handle = await open(path, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW);
+  try {
+    const before = await handle.stat({ bigint: true });
+    if (!before.isFile()) {
+      fail("Audit export accepts regular files only; refusing symlinks or special files");
+    }
+
+    const content = await handle.readFile();
+    const after = await handle.stat({ bigint: true });
+    if (before.dev !== after.dev || before.ino !== after.ino ||
+        before.size !== after.size || before.mtimeNs !== after.mtimeNs ||
+        before.ctimeNs !== after.ctimeNs || BigInt(content.length) !== after.size) {
+      fail("Audit source changed while its export snapshot was being read");
+    }
+    return content;
+  } finally {
+    await handle.close();
   }
 }
 
@@ -64,29 +82,29 @@ async function main() {
   await withDurableAuditSnapshot({ directory: sourceDirectory }, async source => {
     if (source.sequence === 0) fail("Refusing to export an empty audit history");
 
-    const existing = await Promise.all(FILES.map(async name => {
-      try {
-        await assertRegularFile(join(sourceDirectory, name));
-        return name;
-      } catch (error) {
-        if (error?.code === "ENOENT" && name === "mcp-audit.jsonl" && source.sequence === 0) return null;
-        throw error;
-      }
-    }));
-    const files = existing.filter(Boolean);
-    if (!files.includes("mcp-audit.key") || !files.includes("mcp-audit.head") ||
-        !files.includes("mcp-audit.jsonl")) {
-      fail("Audit export requires the key, log, and authenticated checkpoint");
-    }
+    const files = await Promise.all(FILES.map(async name => [
+      name,
+      await readRegularFileSnapshot(join(sourceDirectory, name))
+    ]));
 
     await mkdir(destination, { mode: 0o700 });
     let complete = false;
     try {
       await chmod(destination, 0o700);
-      for (const name of files) {
+      for (const [name, content] of files) {
         const target = join(destination, name);
-        await copyFile(join(sourceDirectory, name), target, fsConstants.COPYFILE_EXCL);
-        await chmod(target, 0o600);
+        const handle = await open(
+          target,
+          fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL | fsConstants.O_NOFOLLOW,
+          0o600
+        );
+        try {
+          await handle.writeFile(content);
+          await handle.sync();
+          await handle.chmod(0o600);
+        } finally {
+          await handle.close();
+        }
       }
 
       const copied = await verifyDurableAuditLog({ directory: destination });
