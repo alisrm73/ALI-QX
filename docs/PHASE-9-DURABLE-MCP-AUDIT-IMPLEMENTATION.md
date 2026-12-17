@@ -132,3 +132,16 @@ https://github.com/alisrm73/ALI-QX/pull/260
 - Current PR-head CI on `0e313b1...`: MCP package **153/153 passed** (run `50134017294`), QIR `50134017497`, VM `50134017397`, browser `50134017434`, and Web Persistence `50134017488` all succeeded.
 
 **Evidence boundary:** SIGKILL/restart tests verify process-crash consistency on CI; they do not simulate sudden power loss, storage-controller cache loss, or actual Android/Termux field behavior. No physical device crash test was run. Independent anti-rollback remains unimplemented; no TPM or external witness is configured.
+
+
+## 12. Final W2 closure — owner decision (2026-12-17)
+
+**Administrative workstream status: CLOSED — no further W2 implementation is scheduled or implied.**
+
+The owner directed that W2 be finished and closed finally. The delivered W2 scope on `main` is accepted as the completed repository implementation for this workstream: durable local HMAC audit, fail-closed required-audit transport integration, authenticated head checkpoint, descriptor-anchored storage hardening, verified non-destructive snapshot export, and crash-consistency recovery tests. PR #260 is merged as recorded in Section 11, with the cited CI evidence.
+
+This closure is a scope/administrative decision, not a claim of complete rollback-proof or device-validated security. The following limitations remain explicitly documented and are accepted as outside the closed W2 implementation scope:
+- No independent anti-rollback counter or external append-only witness is configured. Restoring an older valid key/log/checkpoint set is not detected by the local HMAC design.
+- No physical Android/Termux field validation or sudden-power-loss/storage-cache-loss test is claimed. CI SIGKILL/restart tests establish process-crash recovery only.
+
+No additional service, account, paid component, TPM, external witness, APK installation, or device test was provisioned or performed as part of this closure. Do not reopen W2 or begin W3 by implication; any future work requires a separate explicit owner decision.
