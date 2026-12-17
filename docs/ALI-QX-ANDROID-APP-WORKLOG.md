@@ -300,3 +300,20 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 **Install/build state:** no APK packaged, signed, downloaded, or installed. No dependencies, permissions, paid services, or external hosts added.
 
 **Next step:** verify the exact commit in Android Workbench, then continue within the native application scope.
+
+## Owner-directed first native phone APK — 2026-12-17
+
+**Decision clarified by owner:** build a first installable APK from the current native app on `main` now, use it as the phone baseline, then continue connecting and activating the remaining existing features in later app updates. Do not wait for every planned capability before producing this first APK.
+
+**Implemented:**
+- Added `.github/workflows/ali-qx-native-phone-apk.yml` at commit `6c944e08f2c77f2135f60ac4b162505b0d0cc2c6`.
+- Workflow builds `:app:assembleDebug` from `applications/ali-qx-android`, synchronizes QX Core via the existing Gradle preBuild task, verifies the APK with `apksigner` and `zipalign`, and uploads the APK plus SHA-256 record as GitHub Actions artifacts (7-day retention).
+- No release signing secrets, paid services, publication, or automatic device installation are used.
+- Package is the debug variant `com.ali.qx.debug`, version `1.1.0-debug`, versionCode 2. It is a first install/test build, not a production-signed release.
+- README updated to document this workflow in commit `942eb2601f61eda7b93a8d70a82e16299a8bbbda`.
+
+**Verification status:** the preceding native Android Workbench compile check passed on the current editor source. The new APK packaging workflow has been added; its build result and artifacts are pending. No APK is claimed as built or downloadable until the workflow succeeds and its artifact is confirmed.
+
+**Device state:** not installed on the owner's phone. Installation/launch requires the APK artifact to be downloaded and transferred/opened on the phone; no connected ADB path to the owner's handset is available in this session.
+
+**Next step:** confirm the packaging workflow run, inspect signature/alignment results and artifact availability, then provide the APK artifact for phone installation. Continue feature activation after the owner confirms the app is installed and launches.
