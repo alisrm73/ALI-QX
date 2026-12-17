@@ -301,7 +301,7 @@ async function readVerifiedState(directory, key, { recoverHead = false } = {}) {
   return { sequence, mac: previousMac, bytes: Buffer.byteLength(logText, "utf8") };
 }
 
-async function writeHead(directory, key, body) {
+async function writeHead(directory, key, body, { testCrashHooks = true } = {}) {
   const head = {
     ...body,
     signature: macFor(key, { purpose: "audit-head-v1", ...body })
@@ -317,11 +317,11 @@ async function writeHead(directory, key, body) {
     );
     await handle.writeFile(JSON.stringify(head) + "\n", "utf8");
     await handle.sync();
-    crashAt("head-after-temp-sync");
+    if (testCrashHooks) crashAt("head-after-temp-sync");
     await handle.close();
     handle = null;
     await rename(tempPath, targetPath);
-    crashAt("head-after-rename");
+    if (testCrashHooks) crashAt("head-after-rename");
     const directoryHandle = await open(directory, fsConstants.O_RDONLY);
     try { await directoryHandle.sync(); } finally { await directoryHandle.close(); }
   } finally {
@@ -432,7 +432,7 @@ export async function createDurableAuditSink({
     try {
       const state = await readVerifiedState(directory, key, { recoverHead: true });
       if (state.sequence === 0 && !(await pathExists(join(directory, HEAD_FILE)))) {
-        await writeHead(directory, key, { version: 1, sequence: 0, mac: null });
+        await writeHead(directory, key, { version: 1, sequence: 0, mac: null }, { testCrashHooks: false });
       }
     } finally {
       await release();
