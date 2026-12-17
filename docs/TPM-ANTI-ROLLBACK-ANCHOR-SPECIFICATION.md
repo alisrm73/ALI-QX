@@ -34,24 +34,48 @@ The provider must use a TPM 2.0 NV index defined as a counter (TPM_NT_COUNTER) w
 - The counter must not be decremented or reset by application code.
 - Behavior for undefine/redefine, TPM clear, firmware updates, TPM replacement, and platform reset must be validated against the supported TPM implementation and documented before production use.
 
-The TPM specification describes NV counter semantics, including retention of the highest counter value for a given index across undefine/redefine on the same TPM. This must not be generalized into a claim that a different TPM or a cleared/re-provisioned platform is the same trust anchor.
+The TPM specification describes NV counter semantics, including initialization above previously used counter values on that TPM; it does not provide a zero-based starting value. Same-TPM undefine/redefine behavior must be tested for the exact index Name and supported TPM. This must not be generalized into a claim that a different TPM or a cleared/re-provisioned platform is the same trust anchor. See the TCG TPM 2.0 Library Specification, Part 3, NV Counters: https://trustedcomputinggroup.org/wp-content/uploads/TPM-Rev-2.0-Part-3-Commands-01.38.pdf and the TCG TPM 2.0 Library specification index: https://trustedcomputinggroup.org/resources/documents/tpm-library-specification.
+
+### 3.1 Counter baseline and trusted enrollment
+
+A newly defined TPM NV counter must not be assumed to start at zero. TCG specifies that a new counter is initialized above the highest counter value previously used on that TPM; the first increment establishes its usable value. Therefore, direct equality between the audit sequence and the raw TPM counter is invalid.
+
+Provisioning must establish a non-zero-capable baseline using this owner-controlled sequence:
+
+1. Define and validate the intended NV counter under the approved authorization/attribute policy.
+2. Perform exactly one explicit provisioning increment. This is an enrollment operation, not an audit event.
+3. Read back the resulting counter value and record it as baseline **B** for audit sequence zero.
+4. Create an enrollment manifest containing at least the TPM identity binding, NV index Name and attributes, baseline B, audit genesis sequence (zero), and manifest format/version.
+5. Authenticate that manifest with an owner-controlled offline signing key (or an equivalently strong, separately reviewed trust mechanism). The runtime must possess only the verification material; it must not be able to mint or change enrollment manifests.
+6. Preserve the authenticated manifest and its verification trust material so rollback of ordinary audit files cannot replace the enrolled baseline. A local HMAC or an unsigned/local-only baseline file is not sufficient.
+
+The signed manifest establishes the fixed baseline for that enrollment. Replaying the same manifest is acceptable; changing B, the TPM identity, NV Name, or enrollment generation requires a new explicit owner-authorized enrollment and trust transition. If the manifest or its verification trust cannot be validated, fail closed. Do not infer a baseline from the current counter and local log during normal startup.
+
+For audit sequence **S**, the only valid counter value is:
+
+**expectedCounter = B + S**
+
+All arithmetic must be checked as unsigned 64-bit arithmetic. Reject overflow, underflow, malformed values, or a sequence that cannot be represented. The first committed audit event therefore advances the counter from B to B+1 and is recorded with sequence 1.
+
+The exact offline signing-key custody, verification-key pinning, manifest storage/backup, and recovery process are security design gates that must be specified before implementation. This specification does not authorize creating or storing such keys now.
 
 ## 4. Event commit protocol
 
 All audit writers must share the existing exclusive writer lock. The TPM provider and audit store must not permit concurrent writers to interleave counter and log updates.
 
-For a currently verified audit sequence C:
+For a currently verified audit sequence **S**, with authenticated enrollment baseline **B**:
 
 1. Acquire the exclusive audit writer lock.
 2. Read and validate the TPM identity, NV index configuration, and counter value.
-3. Verify the complete local HMAC chain and authenticated checkpoint.
-4. Require the last durable audit sequence to equal the TPM counter value C. Any mismatch is a fail-closed integrity condition.
-5. Increment the TPM NV counter exactly once, to C+1, and verify the returned/read-back value is exactly C+1.
-6. Append the next audit event with sequence C+1, preserving the existing chain and metadata allowlist.
-7. Flush the event and log file with fsync.
-8. Update the authenticated head checkpoint for the new event and flush it with fsync.
-9. Verify the resulting log/checkpoint state and confirm its sequence equals the TPM counter.
-10. Release the lock only after the operation has completed or entered an explicit fail-closed state.
+3. Verify the enrollment manifest and its signature; obtain the fixed baseline B. Reject a missing, invalid, or mismatched manifest.
+4. Verify the complete local HMAC chain and authenticated checkpoint.
+5. Require the last durable audit sequence to be S and the TPM counter to equal **B+S**. Any mismatch is a fail-closed integrity condition.
+6. Compute **B+S+1** using checked unsigned 64-bit arithmetic. Increment the TPM NV counter exactly once and verify the returned/read-back value is exactly **B+S+1**.
+7. Append the next audit event with sequence **S+1**, preserving the existing chain and metadata allowlist.
+8. Flush the event and log file with fsync.
+9. Update the authenticated head checkpoint for the new event and flush it with fsync.
+10. Verify the resulting log/checkpoint state and confirm its sequence is S+1 and its TPM counter is B+(S+1).
+11. Release the lock only after the operation has completed or entered an explicit fail-closed state.
 
 The event is not reported as durably audited until steps 5–9 complete successfully. A tool operation requiring audit must not execute if its required start event cannot be committed.
 
@@ -63,11 +87,11 @@ The following states are mandatory:
 
 | Observed state | Required behavior |
 |---|---|
-| TPM counter equals verified log sequence and checkpoint is valid | Normal operation may continue. |
-| TPM counter is greater than the verified log sequence | Fail closed. Treat as an interrupted increment or missing audit event. Never fabricate an event or silently advance the log. |
-| Verified log sequence is greater than TPM counter | Fail closed. Treat as rollback or trust-state mismatch. |
+| TPM counter equals B + verified log sequence, and enrollment manifest/checkpoint are valid | Normal operation may continue. |
+| TPM counter is greater than B + verified log sequence | Fail closed. Treat as an interrupted increment or missing audit event. Never fabricate an event or silently advance the log. |
+| Verified log sequence is greater than TPM counter minus B, or counter is below B | Fail closed. Treat as rollback, invalid baseline, or trust-state mismatch. |
 | Log chain is invalid, key is missing/invalid, or checkpoint is inconsistent | Fail closed; no counter changes. |
-| Log is valid and its last sequence equals the TPM counter, but checkpoint is missing/stale | A separately reviewed recovery routine may reconstruct the checkpoint from the fully verified log; it must not increment/decrement the TPM counter. |
+| Log is valid and its last sequence S satisfies TPM counter = B+S, but checkpoint is missing/stale | A separately reviewed recovery routine may reconstruct the checkpoint from the fully verified log; it must not increment/decrement the TPM counter. |
 | TPM is unavailable, index attributes differ, authorization fails, or identity differs | Fail closed for required-audit operations. No local-only fallback. |
 
 If power is lost after the TPM increment but before the event is durably appended, the counter will be ahead of the log. This is an explicit unresolved audit gap, not permission to invent an event. Any recovery that records a gap/loss marker or re-enrolls a new anchor requires a separately documented policy and explicit owner authorization. No automatic gap filling is allowed.
@@ -84,11 +108,11 @@ A changed, missing, or unverifiable TPM identity is a trust change and must fail
 
 Keep TPM operations behind a narrow provider interface, with no TPM-specific logic leaking into the audit event schema:
 
-- initializeAnchor() — inspect an already provisioned anchor; do not create one.
+- initializeAnchor() — validate an already provisioned counter and authenticated enrollment manifest; do not create either one. Load the immutable baseline B only after manifest verification.
 - inspectAnchor() — return validated provider state and configuration metadata.
 - readCounter() — read the current NV counter.
 - incrementCounter() — perform one authorized monotonic increment and verify it.
-- verifyAnchor(expectedSequence) — compare TPM state with the verified audit sequence.
+- verifyAnchor(expectedSequence) — compare the TPM counter with checked B + expectedSequence, using the authenticated enrollment baseline.
 - close() — release provider resources.
 
 Any separate provisioning utility must be explicitly designed and approved. It is not part of runtime startup.
@@ -132,6 +156,7 @@ This document records an approved design direction only. It does not authorize c
 Before implementation, present a separate implementation plan identifying:
 - supported Linux distribution/kernel and TPM hardware;
 - TPM identity and NV authorization design;
+- baseline enrollment manifest format, offline signing-key custody, verification-key pinning, anti-rollback storage/backup, and owner-authorized re-enrollment;
 - exact free tooling/library strategy and compatibility evidence;
 - provisioning and recovery procedures;
 - fault-injection and hardware test plan;
