@@ -26,7 +26,7 @@ render the interface and does not wrap or reuse the postponed Web edition.
 - Timestamped read-only revision previews for `main.qx` and per-file snapshots for additional QX files.
 - Native editor live status: saved/unsaved indicator, current line/column at the latest edit, and live line/character counts.
 - Live syntax highlighting is driven by actual QX Core lexer tokens and source offsets; it does not use a separate or approximate keyword parser.
-- Local QX completion suggestions are driven by the canonical enabled-command registry, command signatures and lexer keyword catalog; domain/prefix context is respected, disabled commands are excluded, and no AI or network service is used.
+- Local QX completion suggestions are driven by the canonical enabled executable-command registry, command signatures and lexer keyword catalog; domain/prefix context is respected, disabled commands are excluded, and no AI or network service is used.
 - Native structured diagnostics for semantic and QIR validation, including error code, message, source line/column when supplied by QX Core, plus a direct editor-to-diagnostics path.
 - Language Lab and QIR screens consume the latest real engine analysis result, show token/diagnostic and QIR summary counts, and link directly to diagnostics/editor instead of presenting static connection claims.
 - QX Core modules are synchronized from engine/qx-core/src by a Gradle task;
