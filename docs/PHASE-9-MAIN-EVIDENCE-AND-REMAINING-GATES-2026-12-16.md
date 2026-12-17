@@ -285,3 +285,15 @@ The review branch adds:
 Focused host-side process-control tests: **7/7 passed** on the review implementation, covering exact-process termination, cancel-before-start, cancellation during runner startup, stale/reused PID rejection, symlinked state paths and state records, and malformed-token rejection.
 
 **Not yet proven:** the host-side tests do not substitute for running the scripts through the installed Termux `RunCommandService` on the target Android device. Kotlin/Flutter CI for this branch has not yet been run. W5 remains deferred until the approved APK is available. No APK was built, signed, or installed, and no global Termux service stop was used.
+
+## 9. W2 reconciliation — PRs #254 and #257 (2026-12-17)
+
+The earlier W2 register above is superseded by this update:
+
+- PR #254, verified non-destructive audit snapshot export, merged to `main` as `95cda2485092d151a9534c66adc41d04b22d9317`.
+- PR #257, descriptor-anchored durable audit storage and export hardening, merged to `main` as `1f1af03a8605f34487698468ea3a201941370320`.
+- PR #257 CI source-head validation succeeded for MCP package tests and independent STDIO/audit smoke, Android host Kotlin compilation, Native Debug APK build/verification/artifact upload, QIR, VM, browser runtime/JavaScript syntax, and Web Persistence. Post-merge main runs succeeded: Web Persistence `50100169351`, Native Phone APK `50100169587`, Android Workbench `50100169322`.
+- The export path is non-destructive and refuses an existing destination. It exports the HMAC key with the log and checkpoint; the destination must remain in owner-controlled protected storage. Automatic rotation, retention scheduling, and remote backup are not implemented.
+- Storage/export path hardening is explicitly Linux/Android; physical Android/Termux field validation remains outstanding.
+
+**Revised W2 status:** local tamper-evident audit, safe snapshot export, and path/descriptor hardening are merged and CI-validated. Independent anti-rollback is still not implemented or proven. A restored older valid copy of the key, log, and checkpoint remains outside the protection provided by local HMAC alone. No TPM provisioning or W2-to-W3 transition is authorized by this documentation update.
