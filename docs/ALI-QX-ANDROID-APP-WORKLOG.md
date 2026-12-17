@@ -140,3 +140,28 @@ The same push also triggered Web Persistence Tests run **50063368681**, which co
 
 **Boundary:** this remains runtime + Kotlin compile validation only. No APK packaging, signing, zipalign, download, install, or device/field test was performed. The W1–W6 device-validation gate remains closed until the accepted APK is downloaded by the owner.
 
+## Local project revision browser — 2026-12-17
+
+**Implementation on `main`:**
+- Added a typed local revision record and read-only `ProjectStore.listRevisions()` / `readRevision()` operations for the existing per-project `revisions/` snapshots.
+- Revision enumeration accepts only timestamp + UUID `.qx` filenames, regular files, and direct children of the project revisions directory.
+- Revision reads validate the project UUID, reject a symbolic-link revisions directory and symbolic-link revision file before canonical-path checks, and enforce the existing 2 MiB source-file bound.
+- Added an editor entry to open the revision history and preview a selected prior `main.qx` snapshot. Preview is read-only and is truncated to 20,000 characters for UI safety. No restore/overwrite action was added.
+
+**Files changed:**
+- `applications/ali-qx-android/app/src/main/java/com/ali/qx/ProjectStore.kt`
+- `applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt`
+- this work log
+
+**Verification:** Android Workbench Checks run **50064142534** completed successfully on commit `a9f3eaeaa4c1477e6738f5dde64033ac74c332c4`:
+- QX Core asset synchronization passed.
+- Browser-compatible QX runtime smoke passed.
+- Native runtime bridge API assertions passed.
+- Embedded UI JavaScript syntax check passed.
+- Android host Kotlin compilation passed (`BUILD SUCCESSFUL`).
+Web Persistence Tests run **50064143268** also completed successfully. These workflows verify compilation and existing runtime checks; they do not execute Android UI/device interactions or directly exercise revision storage behavior on a device.
+
+**Warnings:** existing Android API deprecations and Gradle 10 compatibility warnings remain; no new failure was reported.
+
+**Install/build state:** no APK packaging, signing, zipalign, download, installation, device interaction, or field testing. W1–W6 remain deferred until the owner downloads the accepted APK. No paid dependency/service or new external permission was introduced.
+
