@@ -322,3 +322,16 @@ Remaining W2 gates:
 - Integrate the approved trust anchor with fail-closed commit/recovery semantics and fault-injection coverage, then run the full MCP suite and independent audit smoke again.
 
 No TPM provisioning, destructive hardware operation, external witness, paid service, or device-side change is authorized by this correction. Any irreversible hardware enrollment requires a separately reviewed exact plan and explicit approval. W2 remains the sole active workstream; no W3 transition is authorized.
+
+
+## 12. Owner scope decision — simplify W2 and remove anti-rollback gate (2026-12-17)
+
+The owner explicitly directed that the independent anti-rollback condition be removed from W2. This supersedes the prior W2 remaining-gate wording above wherever it requires a TPM, monotonic counter, remote witness, GitHub witness, second device, or anti-rollback integration.
+
+**Revised W2 acceptance:** the durable local MCP audit implementation already merged to `main` is the target. Its existing HMAC chain, authenticated checkpoint, safe export, descriptor-anchored storage, crash-consistency tests, fail-closed transport behavior, and CI regression evidence remain in scope. No independent anti-rollback anchor is required.
+
+**Explicit accepted limitation:** restoring an older valid local key/log/checkpoint set can roll history back. W2 will not claim anti-rollback, immutable history, or independent witnessing. This does not remove the implemented local tamper-evidence and durability protections.
+
+**Only remaining W2 field gate:** validate the existing audit runtime on the actual Android/Termux device (restart and recovery behavior) and document the observed results. Do not add TPM support, a second device, remote witness, GitHub witness, paid service, or new dependencies. Do not start W3.
+
+This is a scope decision, not a claim that the removed anti-rollback capability exists.
