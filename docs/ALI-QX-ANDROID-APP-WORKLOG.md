@@ -279,3 +279,24 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 
 **Next action within the same app scope:** verify the Language Lab/QIR UI compilation, correct any concrete failure, then continue connecting existing native app capabilities.
 
+
+## Native editor live status — 2026-12-17
+
+**Implementation on `main`:**
+- Added a live saved/unsaved indicator below the QX editor.
+- Displays current line and column at the latest text edit, plus live line and character counts.
+- Marks the previous analysis as stale when the source changes, so the UI does not imply that old diagnostics describe the edited source.
+- Refreshes the saved state after a successful save or save-before-switch operation.
+
+**Files changed:**
+- `applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt`
+- `applications/ali-qx-android/README.md`
+- this work log
+
+**Commit:** `d950a501fa750df0688292113a2f3258733c6c65` — native editor live status.
+
+**Verification:** Android Workbench compile/runtime check has been requested by the push-triggered workflow; its final result is pending. No APK packaging or device test.
+
+**Install/build state:** no APK packaged, signed, downloaded, or installed. No dependencies, permissions, paid services, or external hosts added.
+
+**Next step:** verify the exact commit in Android Workbench, then continue within the native application scope.
