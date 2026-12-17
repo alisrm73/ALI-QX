@@ -402,3 +402,35 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 **No-go boundaries respected:** no release signing, publishing, paid service, external network permission, automatic phone installation, or W1–W6 execution.
 
 **Next step:** continue the next existing native ALI-QX capability in a separate bounded implementation slice; do not mark the entire application complete based on this APK.
+
+## W2 StrongBox diagnostic and current-main APK verification — 2026-12-17
+
+**Merged diagnostic clarification:**
+- PR #258, `Clarify W2 StrongBox diagnostic result labels`, merged into `main`.
+- Merge commit: `0573d586d11078207e784bd1ed14f0ee46e14a2d`.
+- Scope: one Kotlin diagnostic file; clearer StrongBox success, TEE, and software labels. No key lifecycle, security policy, TPM, manifest, or dependency changes.
+
+**Owner-reported physical-device result (after the updated diagnostic UI was shown):**
+- Device context shown in the app: Android 13 / API 33.
+- Ordinary Android Keystore key: `TEE — بيئة تنفيذ موثوقة`.
+- StrongBox result displayed: `عتاد أمني مخصص`.
+- This displayed result is recorded as an owner-provided device observation and indicates the diagnostic reported the StrongBox security level. It is not an independently captured device log.
+- The app's warning remains applicable: this key-protection check does not prove a monotonic counter or anti-rollback protection.
+
+**Post-merge current-main verification:**
+- Source branch: `main`; source commit: `0573d586d11078207e784bd1ed14f0ee46e14a2d`.
+- Native APK workflow run `50104432164` (#32): SUCCESS. Build, APK signature verification, ZIP alignment, APK upload, and verification-record upload all completed successfully.
+- Android Workbench run `50104431669` (#65): SUCCESS. Android host compilation, Debug APK build, staging, and artifact uploads all completed successfully.
+- Web Persistence run `50104431619` (#319): SUCCESS.
+- APK artifact: `ALI-QX-Native-Phone-Debug-APK`, ID `17139257333`, size 1,041,030 bytes, SHA-256 `13536120583b7b709210bb6187da01bba1737513b2d2f9b8f3090cdf858a53df`.
+- Verification artifact: `ALI-QX-Native-Phone-APK-Verification`, ID `17139297370`, SHA-256 `6fad53fec69b81b48dbeb1b8a3f6dd1f2ada1090a6a83b74817951ae71d2a242`.
+- Both artifacts expire 2026-12-24. They are GitHub Actions ZIP artifacts; the APK must be extracted from the downloaded ZIP.
+
+**Install state and limits:**
+- Build and CI verification are complete. The current-main APK has not been confirmed installed or launched on the owner's phone in this session.
+- The StrongBox text above is the owner's supplied screen result; no fresh independent device log was collected after this build.
+- TPM / monotonic anti-rollback anchor remains **design-only, not implemented**. No TPM provisioning, counter, or rollback prevention is claimed.
+
+**Decision / next step:**
+- W2 diagnostic implementation and current-main CI/APK packaging gates are verified.
+- Keep the physical-device install/launch confirmation separate from CI success. Do not proceed to TPM implementation or another phase without separate owner authorization.
