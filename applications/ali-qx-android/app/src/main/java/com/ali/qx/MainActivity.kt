@@ -388,7 +388,7 @@ class MainActivity : Activity() {
                 val source = runCatching { store.readRevision(project.id, revision.fileName) }
                     .getOrElse { toast(it.message ?: "تعذرت قراءة النسخة"); return@setItems }
                 val preview = if (source.length > 20000) {
-                    source.take(20000) + "\\n\\n… تم اختصار المعاينة بعد 20,000 حرف."
+                    source.take(20000) + "\n\n… تم اختصار المعاينة بعد 20,000 حرف."
                 } else source
                 AlertDialog.Builder(this)
                     .setTitle("معاينة نسخة سابقة — للقراءة فقط")
