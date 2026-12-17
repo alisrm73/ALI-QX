@@ -11,6 +11,7 @@ import java.util.UUID
 
 data class LocalProject(val id: String, val title: String, val createdAt: Long, val updatedAt: Long)
 data class LocalRevision(val fileName: String, val updatedAt: Long, val sizeBytes: Long)
+data class LocalProjectFile(val name: String, val sizeBytes: Long, val updatedAt: Long)
 
 /** Private app-sandbox storage. No network or shared-storage access is used. */
 class ProjectStore(context: Context) {
@@ -43,6 +44,155 @@ class ProjectStore(context: Context) {
         val project = LocalProject(id, cleanTitle, now, now)
         writeManifest(directory, project)
         return project
+    }
+
+    fun listProjectFiles(projectId: String): List<LocalProjectFile> {
+        val directory = projectDirectory(projectId)
+        return (directory.listFiles() ?: emptyArray())
+            .asSequence()
+            .filter { file ->
+                file.isFile && !file.isSymbolicLinkCompat() &&
+                    PROJECT_FILE_PATTERN.matches(file.name) &&
+                    file.canonicalFile.parentFile == directory.canonicalFile
+            }
+            .map { LocalProjectFile(it.name, it.length(), it.lastModified()) }
+            .sortedWith(compareBy<LocalProjectFile> { if (it.name == "main.qx") 0 else 1 }.thenBy { it.name })
+            .toList()
+    }
+
+    fun createProjectFile(projectId: String, fileName: String): LocalProjectFile {
+        validateProjectFileName(fileName)
+        val directory = projectDirectory(projectId)
+        require(listProjectFiles(projectId).size < MAX_PROJECT_FILES) {
+            "وصل المشروع إلى الحد الأقصى لعدد الملفات"
+        }
+        val target = File(directory, fileName)
+        require(!target.exists() && !target.isSymbolicLinkCompat()) {
+            "يوجد ملف بهذا الاسم مسبقاً"
+        }
+        check(target.createNewFile()) { "تعذر إنشاء ملف المشروع" }
+        try {
+            FileOutputStream(target).use { it.fd.sync() }
+            val now = System.currentTimeMillis()
+            writeManifest(directory, readManifest(directory).copy(updatedAt = now))
+            return LocalProjectFile(fileName, 0L, now)
+        } catch (error: Exception) {
+            target.delete()
+            throw error
+        }
+    }
+
+    fun readProjectFile(projectId: String, fileName: String): String {
+        validateProjectFileName(fileName)
+        val directory = projectDirectory(projectId)
+        val target = File(directory, fileName)
+        require(!target.isSymbolicLinkCompat() && target.isFile &&
+            target.canonicalFile.parentFile == directory.canonicalFile) {
+            "ملف المشروع غير موجود أو غير صالح"
+        }
+        require(target.length() <= MAX_PROJECT_FILE_BYTES) {
+            "حجم الملف يتجاوز الحد المحلي المسموح"
+        }
+        return target.readText(Charsets.UTF_8)
+    }
+
+    fun saveProjectFile(projectId: String, fileName: String, content: String): LocalProject {
+        validateProjectFileName(fileName)
+        if (fileName == "main.qx") return saveSource(projectId, content)
+        require(content.toByteArray(Charsets.UTF_8).size <= MAX_PROJECT_FILE_BYTES) {
+            "حجم الملف يتجاوز الحد المحلي المسموح"
+        }
+        val directory = projectDirectory(projectId)
+        val target = File(directory, fileName)
+        require(target.isFile && !target.isSymbolicLinkCompat() &&
+            target.canonicalFile.parentFile == directory.canonicalFile) {
+            "ملف المشروع غير موجود أو غير صالح"
+        }
+
+        val revisionsRoot = File(directory, "revisions")
+        if (!revisionsRoot.exists() && !revisionsRoot.mkdirs()) {
+            error("تعذر إنشاء سجل نسخ الملفات")
+        }
+        require(revisionsRoot.isDirectory && !revisionsRoot.isSymbolicLinkCompat()) {
+            "سجل النسخ غير صالح"
+        }
+        val fileRevisions = File(revisionsRoot, fileName)
+        if (!fileRevisions.exists() && !fileRevisions.mkdir()) {
+            error("تعذر إنشاء سجل نسخ الملف")
+        }
+        require(fileRevisions.isDirectory && !fileRevisions.isSymbolicLinkCompat()) {
+            "مجلد نسخ الملف غير صالح"
+        }
+        val revision = File(
+            fileRevisions,
+            System.currentTimeMillis().toString() + "-" + UUID.randomUUID().toString() + ".qx"
+        )
+        target.copyTo(revision, overwrite = false)
+
+        val temporary = File(directory, fileName + ".tmp-" + UUID.randomUUID().toString())
+        try {
+            FileOutputStream(temporary).use { output ->
+                output.write(content.toByteArray(Charsets.UTF_8))
+                output.fd.sync()
+            }
+            try {
+                Files.move(temporary.toPath(), target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+        } finally {
+            if (temporary.exists()) temporary.delete()
+        }
+
+        val updated = readManifest(directory).copy(updatedAt = System.currentTimeMillis())
+        writeManifest(directory, updated)
+        return updated
+    }
+
+    fun listRevisions(projectId: String, fileName: String): List<LocalRevision> {
+        validateProjectFileName(fileName)
+        if (fileName == "main.qx") return listRevisions(projectId)
+        val revisions = File(projectDirectory(projectId), "revisions/$fileName")
+        if (!revisions.exists()) return emptyList()
+        require(revisions.isDirectory && !revisions.isSymbolicLinkCompat()) {
+            "سجل نسخ الملف غير صالح"
+        }
+        return (revisions.listFiles() ?: emptyArray())
+            .asSequence()
+            .filter { file ->
+                file.isFile && !file.isSymbolicLinkCompat() &&
+                    REVISION_FILE_PATTERN.matches(file.name) &&
+                    file.canonicalFile.parentFile == revisions.canonicalFile
+            }
+            .map { LocalRevision(it.name, it.lastModified(), it.length()) }
+            .sortedByDescending { it.updatedAt }
+            .toList()
+    }
+
+    fun readRevision(projectId: String, fileName: String, revisionName: String): String {
+        validateProjectFileName(fileName)
+        if (fileName == "main.qx") return readRevision(projectId, revisionName)
+        require(REVISION_FILE_PATTERN.matches(revisionName)) { "اسم نسخة الملف غير صالح" }
+        val revisions = File(projectDirectory(projectId), "revisions/$fileName")
+        require(revisions.isDirectory && !revisions.isSymbolicLinkCompat()) {
+            "سجل نسخ الملف غير موجود أو غير صالح"
+        }
+        val candidate = File(revisions, revisionName)
+        require(!candidate.isSymbolicLinkCompat() && candidate.isFile &&
+            candidate.canonicalFile.parentFile == revisions.canonicalFile) {
+            "نسخة الملف غير موجودة أو غير صالحة"
+        }
+        require(candidate.length() <= MAX_PROJECT_FILE_BYTES) {
+            "حجم النسخة يتجاوز الحد المحلي المسموح"
+        }
+        return candidate.readText(Charsets.UTF_8)
+    }
+
+    private fun validateProjectFileName(fileName: String) {
+        require(PROJECT_FILE_PATTERN.matches(fileName) && fileName != "." && fileName != "..") {
+            "اسم الملف غير صالح؛ استخدم اسماً بسيطاً بامتداد .qx"
+        }
     }
 
     fun readSource(projectId: String): String {
@@ -183,6 +333,10 @@ class ProjectStore(context: Context) {
     }
 
     companion object {
+        private const val MAX_PROJECT_FILES = 100
+        private const val MAX_PROJECT_FILE_BYTES = 2_000_000L
+        private val PROJECT_FILE_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,62}\\.qx")
+
         private val REVISION_FILE_PATTERN = Regex("[0-9]{13}-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\\.qx")
     }
 
