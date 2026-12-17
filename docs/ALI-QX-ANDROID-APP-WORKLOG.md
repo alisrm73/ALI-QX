@@ -165,3 +165,19 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 
 **Install/build state:** no APK packaging, signing, zipalign, download, installation, device interaction, or field testing. W1–W6 remain deferred until the owner downloads the accepted APK. No paid dependency/service or new external permission was introduced.
 
+## Local project rename — 2026-12-17
+
+**Implementation on `main`:**
+- Added `ProjectStore.renameProject()`, validating the trimmed project title (1–80 characters) and updating only the existing manifest through the established temporary-file + fsync + atomic-move write path.
+- Added a project-card rename action with the current title prefilled. The confirmation action updates the active project reference when applicable.
+- Rename preserves the project UUID, source file, and revision directory. No project deletion or archive behavior was introduced.
+
+**Files changed:**
+- `applications/ali-qx-android/app/src/main/java/com/ali/qx/ProjectStore.kt`
+- `applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt`
+- this work log
+
+**Verification status:** Android Workbench Checks run **50064528099** was created for commit `11bc082908997cd6f01492e6425f00d88efa6c50` and was still pending at the time of this entry. Do not mark rename compilation verified until that run completes. The prior successful run 50064142534 covered the revision-browser implementation, not this later rename change.
+
+**Install/build state:** no APK packaging, signing, installation, device interaction, or field testing.
+
