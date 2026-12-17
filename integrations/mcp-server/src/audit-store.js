@@ -505,7 +505,7 @@ export async function withDurableAuditSnapshot({
       const key = await readFile(keyPath);
       if (key.length !== KEY_BYTES) fail("QX_AUDIT_KEY_INVALID", "Audit key has an invalid length");
       const state = await readVerifiedState(directory, key);
-      return await callback({ directory: exactDirectory, ...state });
+      return await callback({ directory, ...state });
     } finally { await release(); }
   } finally { await directoryHandle.close(); }
 }
