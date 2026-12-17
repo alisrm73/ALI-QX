@@ -71,9 +71,8 @@ test("web application has no remote runtime scripts or Cloudflare integration", 
   const css = await read("styles.css");
   const js = await read("src/app.js");
   const packageJson = await readFile(resolve(root, "../../package.json"), "utf8");
-  assert.doesNotMatch(packageJson, /@netlify\/identity/);
   assert.match(packageJson, /"esbuild": "0\.28\.2"/);
-  assert.match(packageJson, /"@neondatabase\/serverless": "1\.2\.2"/);
+  assert.doesNotMatch(packageJson, /netlify|neon/i);
   assert.doesNotMatch(html + css + js + packageJson, /cloudflare|wrangler|workers\.dev|cdnjs|unpkg\.com/i);
   assert.doesNotMatch(html, /<script[^>]+src="https?:/i);
   assert.doesNotMatch(css, /@import\s+url\(["']https?:/i);
@@ -83,9 +82,7 @@ test("web application has no remote runtime scripts or Cloudflare integration", 
 test("application opens directly without account or password flows", async () => {
   const html = await read("index.html");
   const js = await read("src/app.js");
-  const config = await readFile(resolve(root, "../..", "netlify.toml"), "utf8");
-  assert.doesNotMatch(html + js + config, /profileButton|login\.html|Identity|member role|password recovery/i);
-  assert.doesNotMatch(config, /\[\[redirects\]\]/);
+  assert.doesNotMatch(html + js, /profileButton|login\.html|Identity|member role|password recovery/i);
 });
 
 test("project UI uses the persistence API for create, load, save, revision restore, and delete", async () => {
