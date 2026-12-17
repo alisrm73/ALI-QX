@@ -118,3 +118,16 @@ This section supersedes the historical review-branch status in Section 9.
 - **Export safety:** the snapshot contains the HMAC key as well as log/checkpoint. Keep it only in owner-controlled protected storage. Export is non-destructive; it does not implement encryption, remote backup, automatic rotation, or retention scheduling.
 
 **Current W2 status:** local durable HMAC audit, verified non-destructive snapshot export, and descriptor-anchored path hardening are merged on `main` and CI-validated. Independent anti-rollback remains unresolved and unimplemented. The local HMAC chain still cannot detect restoration of an older valid key/log/checkpoint set. No TPM/counter provisioning or Android field test is claimed.
+
+
+## 11. Crash-consistency review — PR #260 (2026-12-17)
+
+A focused crash-recovery test and first-append checkpoint correction are under owner review on PR #260: https://github.com/alisrm73/ALI-QX/pull/260 (branch `test/w2-audit-crash-consistency`). The source code tested by CI is commit `a43b567cf2145cafb9610083176b744960df73bf`; later commits on the same branch add only the evidence-register updates. This PR is open and unmerged; `main` remains unchanged.
+
+- The first append now starts only after an authenticated sequence-0 checkpoint has been durably written. This closes the startup gap where a process killed after creating/writing the first log record but before publishing its first checkpoint could leave history without a checkpoint and force fail-closed startup.
+- Five subprocess SIGKILL boundaries are tested: log opened before write; write completed before fsync; log fsync completed before checkpoint update; temporary checkpoint fsynced before rename; checkpoint renamed before parent-directory fsync.
+- The abandoned test lock is aged only inside each isolated temporary test directory to exercise restart without waiting for the production stale-lock interval.
+- Test-only kill injection requires both `NODE_ENV=test` and the explicit `QX_AUDIT_TEST_CRASH_POINT` variable.
+- PR-head CI: MCP package **153/153 passed** (run `50133690199`), QIR `50133690557`, VM `50133690206`, browser `50133690343`, and Web Persistence `50133690219` all succeeded.
+
+**Evidence boundary:** SIGKILL/restart tests verify process-crash consistency on CI; they do not simulate sudden power loss, storage-controller cache loss, or actual Android/Termux field behavior. No physical device crash test was run. Independent anti-rollback remains unimplemented, and this PR has not been merged.

@@ -34,6 +34,12 @@ function fail(code, message) {
   throw Object.assign(new Error(message), { code });
 }
 
+function crashAt(point) {
+  if (process.env.NODE_ENV === "test" && process.env.QX_AUDIT_TEST_CRASH_POINT === point) {
+    process.kill(process.pid, "SIGKILL");
+  }
+}
+
 function canonicalJson(value) {
   if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
   if (value && typeof value === "object") {
@@ -295,7 +301,7 @@ async function readVerifiedState(directory, key, { recoverHead = false } = {}) {
   return { sequence, mac: previousMac, bytes: Buffer.byteLength(logText, "utf8") };
 }
 
-async function writeHead(directory, key, body) {
+async function writeHead(directory, key, body, { testCrashHooks = true } = {}) {
   const head = {
     ...body,
     signature: macFor(key, { purpose: "audit-head-v1", ...body })
@@ -311,9 +317,11 @@ async function writeHead(directory, key, body) {
     );
     await handle.writeFile(JSON.stringify(head) + "\n", "utf8");
     await handle.sync();
+    if (testCrashHooks) crashAt("head-after-temp-sync");
     await handle.close();
     handle = null;
     await rename(tempPath, targetPath);
+    if (testCrashHooks) crashAt("head-after-rename");
     const directoryHandle = await open(directory, fsConstants.O_RDONLY);
     try { await directoryHandle.sync(); } finally { await directoryHandle.close(); }
   } finally {
@@ -420,7 +428,15 @@ export async function createDurableAuditSink({
   let key;
   try {
     key = await loadOrCreateKey(directory);
-    await readVerifiedState(directory, key, { recoverHead: true });
+    const release = await acquireLock(directory);
+    try {
+      const state = await readVerifiedState(directory, key, { recoverHead: true });
+      if (state.sequence === 0 && !(await pathExists(join(directory, HEAD_FILE)))) {
+        await writeHead(directory, key, { version: 1, sequence: 0, mac: null }, { testCrashHooks: false });
+      }
+    } finally {
+      await release();
+    }
   } catch (error) {
     await directoryHandle.close();
     throw error;
@@ -458,8 +474,11 @@ export async function createDurableAuditSink({
           const info = await handle.stat();
           if (!info.isFile()) fail("QX_AUDIT_LOG_UNSAFE", "Audit log must be a regular file");
           await chmod(logPath, 0o600);
+          crashAt("append-after-open");
           await handle.writeFile(line, "utf8");
+          crashAt("append-after-write");
           await handle.sync();
+          crashAt("append-after-sync");
         } finally {
           await handle?.close();
         }
