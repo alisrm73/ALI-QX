@@ -54,6 +54,7 @@ files are retained in the repository for design reference but excluded from
 the packaged APK; the visible UI is native Android.
 
 ## Native phone APK
+- The active Android Workbench workflow performs the actual first Debug APK packaging after compile/runtime checks.
 
 - The native phone app has a dedicated GitHub Actions workflow:
   `.github/workflows/ali-qx-native-phone-apk.yml`.
