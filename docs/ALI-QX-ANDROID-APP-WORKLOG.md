@@ -356,3 +356,24 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 **Remaining native-app scope:** smart completion, nested folders and file operations, full revision restore, Workspace/Project Model APIs, project test runner, diagnostics/repair, local Build Host lifecycle, MCP provider operations, and full import/export remain unconnected. No fake-success states were added.
 
 **Next action:** confirm the dedicated current-main APK workflow completes with artifact upload, then continue with the next real native-app capability without entering W1–W6 or field testing.
+
+## Native QX command completion — 2026-12-17
+
+**Implementation on `main`:**
+- Added `engine/qx-core/src/completion.js`: deterministic local suggestions based on the canonical QX command/domain registry, declared command signatures, executable status, and lexer keyword catalog.
+- Suggestions respond to domain and command prefixes, replace only the active prefix, and place the cursor at the useful insertion point.
+- Disabled, unsigned, and non-statement-executable commands are excluded. Comments and argument-expression positions do not receive unrelated statement suggestions.
+- Exposed the API as `window.QXEngine.complete(source, cursor)` and added native editor suggestion chips. Selecting a suggestion inserts text at the cursor; no AI model, network request, external service, or paid dependency is used.
+- Added runtime tests for domain/prefix/keyword suggestions, cursor ranges, expression/comment suppression, disabled commands, and input bounds.
+- Added `completion.js` to both the standalone sync allowlist and the actual Gradle asset-sync allowlist.
+
+**Files changed:** QX Core completion module and exports, lexer keyword catalog export, native runtime bridge, Android Gradle module allowlist, sync script allowlist, browser runtime tests, native `MainActivity.kt`, and Android app README.
+
+**Verification history:**
+- First Android Workbench run `50076725131` failed at the browser runtime smoke step because the Gradle task's separate embedded-module allowlist still contained 17 modules and omitted `completion.js`. The failure was inspected; no successful result was claimed.
+- Corrected the actual `app/build.gradle.kts` allowlist to include `completion.js`; the script allowlist and expected manifest count are also 18.
+- Latest Workbench run `50077214571` and dedicated native APK run `50077214527` are pending at this log update. Web Persistence run `50077214568` passed. Native completion is not yet marked verified.
+
+**Remaining limitation:** suggestions currently cover enabled executable command/domain prefixes and lexer keywords. Parameter values, variable names, and full geometric-symbol/LSP suggestions remain pending.
+
+**Next action:** wait for the exact current-main runtime smoke, Kotlin compile, APK packaging, signature/alignment checks and artifact upload before treating completion as active and verified.
