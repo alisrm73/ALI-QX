@@ -10,6 +10,7 @@ import java.nio.file.StandardCopyOption
 import java.util.UUID
 
 data class LocalProject(val id: String, val title: String, val createdAt: Long, val updatedAt: Long)
+data class LocalRevision(val fileName: String, val updatedAt: Long, val sizeBytes: Long)
 
 /** Private app-sandbox storage. No network or shared-storage access is used. */
 class ProjectStore(context: Context) {
@@ -48,6 +49,34 @@ class ProjectStore(context: Context) {
         val source = File(projectDirectory(projectId), "main.qx")
         require(source.isFile && !source.isSymbolicLinkCompat()) { "ملف المصدر غير موجود أو غير صالح" }
         return source.readText(Charsets.UTF_8)
+    }
+
+    fun listRevisions(projectId: String): List<LocalRevision> {
+        val directory = File(projectDirectory(projectId), "revisions")
+        if (!directory.exists()) return emptyList()
+        require(directory.isDirectory && !directory.isSymbolicLinkCompat()) {
+            "سجل النسخ غير صالح"
+        }
+        return (directory.listFiles() ?: emptyArray())
+            .asSequence()
+            .filter { file ->
+                file.isFile && !file.isSymbolicLinkCompat() &&
+                    REVISION_FILE_PATTERN.matches(file.name) &&
+                    file.canonicalFile.parentFile == directory.canonicalFile
+            }
+            .map { LocalRevision(it.name, it.lastModified(), it.length()) }
+            .sortedByDescending { it.updatedAt }
+            .toList()
+    }
+
+    fun readRevision(projectId: String, fileName: String): String {
+        require(REVISION_FILE_PATTERN.matches(fileName)) { "اسم نسخة المشروع غير صالح" }
+        val directory = File(projectDirectory(projectId), "revisions").canonicalFile
+        val revision = File(directory, fileName).canonicalFile
+        require(revision.parentFile == directory && revision.isFile &&
+            !revision.isSymbolicLinkCompat()) { "نسخة المشروع غير موجودة أو غير صالحة" }
+        require(revision.length() <= 2_000_000L) { "حجم النسخة يتجاوز الحد المحلي المسموح" }
+        return revision.readText(Charsets.UTF_8)
     }
 
     fun saveSource(projectId: String, content: String): LocalProject {
@@ -132,6 +161,10 @@ class ProjectStore(context: Context) {
         } finally {
             if (temporary.exists()) temporary.delete()
         }
+    }
+
+    companion object {
+        private val REVISION_FILE_PATTERN = Regex("[0-9]{13}-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\\\\.qx")
     }
 
     private fun File.isSymbolicLinkCompat(): Boolean =
