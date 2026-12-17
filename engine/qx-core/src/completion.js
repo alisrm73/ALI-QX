@@ -145,7 +145,8 @@ export function completeQXSource(source, cursor = source?.length) {
   if (last?.type === "IDENTIFIER") {
     const prefix = last.raw;
     const domains = COMMAND_DOMAINS
-      .filter(domain => domain.aliases.some(alias => normalize(alias).startsWith(normalize(prefix))))
+      .filter(domain => enabledCommands(domain.id).length > 0 &&
+        domain.aliases.some(alias => normalize(alias).startsWith(normalize(prefix))))
       .map(domain => domainSuggestion(domain, last.offset, last.endOffset));
     const commands = enabledCommands()
       .filter(command => command.id.startsWith(normalize(prefix)))
