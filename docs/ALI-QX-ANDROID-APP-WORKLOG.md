@@ -327,3 +327,31 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 - Existing run `50072291071` was created from the earlier workflow definition before this packaging step was added; it is still compiling Kotlin and does **not** package the APK. No APK artifact is available from that run.
 - The updated packaging workflow has not yet returned a run ID. Therefore build, signature verification, artifact upload and phone installation remain pending—not claimed complete.
 - No release signing, public release, paid service, or phone-side installation was performed.
+
+## Native syntax highlighting and APK verification — 2026-12-17
+
+**Implemented on `main`:**
+- Exposed the real QX Core lexer through a bounded native runtime tokenization API; source over 100,000 characters is rejected with a structured limit error.
+- Connected native editor syntax colors to actual lexer token types and exact source offsets; text and cursor position are preserved.
+- Added an initial highlighting request when the editor opens, including when QX runtime was already ready before navigation to the editor.
+- Fixed the dedicated native APK workflow artifact paths to use the GitHub runner temporary-directory expression. The first workflow run had built and verified the APK but failed only at artifact upload because its path was passed literally.
+
+**Commits:**
+- `61fe796f114d32547e53aac1d0e6d5a3fd1a2504` — bounded QX runtime tokenization API.
+- `050237f524157e01a140007ce10aa74be0e68229` — native lexer-driven highlighting.
+- `f08a282c76d61fb7a11c5ed5afb749c49284a59e` — runtime tokenization smoke coverage.
+- `e9bb56a40296a95cf0eb6b539d5507b3a15b62e1` — README connected-feature update.
+- `c1eb3759aedeef54fa6344fffaf56e19e3649e19` — initial editor highlighting on open.
+- `04f316961a82b222777880362dc4c30462045002` — dedicated APK artifact upload path correction.
+
+**Verification completed:**
+- Android Workbench run `50075140066` on application-source commit `c1eb3759aedeef54fa6344fffaf56e19e3649e19`: SUCCESS. QX Core synchronization, browser runtime smoke, embedded JavaScript syntax, Kotlin compile, APK packaging, debug signature verification, ZIP alignment, and both artifact uploads passed.
+- Web Persistence run `50075156818` on current workflow-fix commit `04f316961a82b222777880362dc4c30462045002`: SUCCESS.
+- APK artifact `17127016474`, extracted and locally checksum-checked: 1,041,356 bytes; SHA-256 `80eebe2b4e7454af9f079efd17c8549cf324ac0ef088ad65fad90c6d5afc96b9`. Package `com.ali.qx.debug`, version `1.1.0-debug` (versionCode 2), Android debug certificate. This is a debug test build, not a production release.
+- Dedicated workflow run `50075156956` on current `main` (including the upload-path fix) is still running; its final artifact-upload result remains pending at this log update.
+
+**Device/install state:** APK has been built and downloaded to the working session; it has not been installed or launched on the owner's phone.
+
+**Remaining native-app scope:** smart completion, nested folders and file operations, full revision restore, Workspace/Project Model APIs, project test runner, diagnostics/repair, local Build Host lifecycle, MCP provider operations, and full import/export remain unconnected. No fake-success states were added.
+
+**Next action:** confirm the dedicated current-main APK workflow completes with artifact upload, then continue with the next real native-app capability without entering W1–W6 or field testing.
