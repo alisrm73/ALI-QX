@@ -491,3 +491,12 @@ Do not assume one command covers every package. Select tests from the changed de
 **Install/build state:** no dependency added, no paid service, no APK/AAB build, signing, installation, device test, public deployment, or field trial.
 
 **Next step:** obtain a completed CI run on the final main commit, then continue closing the export/import gap with a validated, atomic local import contract before presenting project backup as a complete round-trip workflow.
+
+### Verification follow-up — 2026-12-17 — build digest regression corrected
+
+- First main CI run after adding the SHA-256 digest test exposed a test-fixture escaping error: the changed-source case passed a literal backslash instead of an actual newline to the QX parser. The run reported 738/739 Core tests passing; the new test alone failed with `QX1001`.
+- Corrected the fixture to append an actual newline. The next run exposed a separate syntax error in the Arabic/English translation map for the digest label; the 739 Core tests had passed, but static Web preparation stopped at the malformed map.
+- Corrected the translation-map entry. Final GitHub Actions run `50048177928` (run 200) completed successfully: QX Core **739/739**, static Web build passed, Web persistence suite **67/67**, 0 failures. All job steps completed successfully.
+- The separate QX Phase 6 validation workflow run `50047728133` (run 486) also completed successfully.
+- Final verified source commit for the successful Web workflow: `60894a79af709f649b59f2eb0e801427e17b7c62`. The earlier failures are retained here as corrected failures, not represented as passes.
+- No APK build, signing, installation, device testing, deployment, paid service, or field trial.
