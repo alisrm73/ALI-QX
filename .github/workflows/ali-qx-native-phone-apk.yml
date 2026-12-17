@@ -82,7 +82,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ALI-QX-Native-Phone-Debug-APK
-          path: "$RUNNER_TEMP/ali-qx-native-apk/ALI-QX-native-debug.apk"
+          path: ${{ runner.temp }}/ali-qx-native-apk/ALI-QX-native-debug.apk
           if-no-files-found: error
           retention-days: 7
 
@@ -90,6 +90,6 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ALI-QX-Native-Phone-APK-Verification
-          path: "$RUNNER_TEMP/ali-qx-native-apk/SHA256.txt"
+          path: ${{ runner.temp }}/ali-qx-native-apk/SHA256.txt
           if-no-files-found: error
           retention-days: 7
