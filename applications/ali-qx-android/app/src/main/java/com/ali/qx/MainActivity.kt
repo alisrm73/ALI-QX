@@ -289,10 +289,19 @@ class MainActivity : Activity() {
         gap(panel, 4)
         panel.addView(label("main.qx  ·  آخر تحديث: " + formatDate(project.updatedAt), 10f, muted))
         gap(panel, 10)
-        panel.addView(button("فتح المشروع", false) {
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        actions.addView(button("فتح المشروع", false) {
             activeProject = project
             render("editor")
         })
+        actions.addView(button("إعادة تسمية", false) {
+            renameProjectDialog(project)
+        }, LinearLayout.LayoutParams(-2, dp(40)).apply { marginStart = dp(7) })
+        panel.addView(actions)
         body.addView(panel)
         gap(body, 9)
     }
@@ -651,6 +660,31 @@ class MainActivity : Activity() {
 
     private fun dp(value: Int): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics).toInt()
+
+    private fun renameProjectDialog(project: LocalProject) {
+        val input = EditText(this).apply {
+            setText(project.title)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            setSingleLine(true)
+            textDirection = View.TEXT_DIRECTION_RTL
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("إعادة تسمية المشروع")
+            .setMessage("لن تتغير ملفات المشروع أو سجل نسخه.")
+            .setView(input)
+            .setNegativeButton("إلغاء", null)
+            .setPositiveButton("حفظ الاسم") { _, _ ->
+                runCatching { store.renameProject(project.id, input.text.toString()) }
+                    .onSuccess { updated ->
+                        if (activeProject?.id == updated.id) activeProject = updated
+                        render("projects")
+                        toast("تم تحديث اسم المشروع")
+                    }
+                    .onFailure { toast(it.message ?: "تعذرت إعادة التسمية") }
+            }
+            .show()
+    }
 
     private fun createProjectDialog() {
         val input = EditText(this).apply {
