@@ -181,6 +181,78 @@ test("local project API creates, edits, saves, reloads, exports, restores and de
   });
 });
 
+test("local project import creates a new project without replacing existing data", async () => {
+  await withServer(async (base) => {
+    const created = await jsonRequest(base, "/api/projects", "POST", { name: "Original backup" });
+    const id = created.body.project.id;
+    await jsonRequest(base, "/api/projects/" + id + "/files", "PUT", {
+      expectedRevision: 1,
+      files: [{ path: "src/main.qx", content: "DATA.CREATE(total, 42)" }]
+    });
+    const exported = (await jsonRequest(base, "/api/projects/" + id + "/export")).body.export;
+    exported.project.name = "Imported copy";
+
+    const imported = await jsonRequest(base, "/api/local/import", "POST", { export: exported });
+    assert.equal(imported.response.status, 201);
+    assert.notEqual(imported.body.project.id, id);
+    assert.equal(imported.body.project.name, "Imported copy");
+    assert.equal(imported.body.project.revision, 1);
+    assert.equal(imported.body.imported.historyImported, false);
+    assert.equal(imported.body.imported.sourceRevision, 2);
+    const importedFiles = await jsonRequest(base, "/api/projects/" + imported.body.project.id + "/files");
+    assert.deepEqual(importedFiles.body.files, exported.files);
+
+    const originalFiles = await jsonRequest(base, "/api/projects/" + id + "/files");
+    assert.equal(originalFiles.body.files[0].content, "DATA.CREATE(total, 42)");
+    const duplicateName = await jsonRequest(base, "/api/local/import", "POST", { export: exported });
+    assert.equal(duplicateName.response.status, 409);
+    assert.equal(duplicateName.body.error, "PROJECT_NAME_CONFLICT");
+  });
+});
+
+test("local project import rejects invalid formats, unsafe paths and duplicate file paths without writes", async () => {
+  await withServer(async (base) => {
+    const created = await jsonRequest(base, "/api/projects", "POST", { name: "Import guard" });
+    const id = created.body.project.id;
+    const exported = (await jsonRequest(base, "/api/projects/" + id + "/export")).body.export;
+
+    const badFormat = await jsonRequest(base, "/api/local/import", "POST", {
+      export: { ...exported, format: "ALI_QX_PROJECT_EXPORT_V99" }
+    });
+    assert.equal(badFormat.response.status, 400);
+    assert.equal(badFormat.body.error, "INVALID_PROJECT_EXPORT");
+
+    const unsafePath = await jsonRequest(base, "/api/local/import", "POST", {
+      export: { ...exported, project: { ...exported.project, name: "Unsafe copy" },
+        files: [{ path: "../outside.qx", content: "DATA.CREATE(x, 1)" }] }
+    });
+    assert.equal(unsafePath.response.status, 400);
+
+    const duplicatePaths = await jsonRequest(base, "/api/local/import", "POST", {
+      export: { ...exported, project: { ...exported.project, name: "Duplicate paths" },
+        files: [{ path: "main.qx", content: "a" }, { path: "main.qx", content: "b" }] }
+    });
+    assert.equal(duplicatePaths.response.status, 400);
+
+    const projects = await jsonRequest(base, "/api/projects");
+    assert.equal(projects.body.projects.length, 1);
+    assert.equal(projects.body.projects[0].id, id);
+  });
+});
+
+test("local project import rejects malformed JSON and unsupported methods", async () => {
+  await withServer(async (base) => {
+    const method = await fetch(base + "/api/local/import", { method: "GET" });
+    assert.equal(method.status, 405);
+    const malformed = await fetch(base + "/api/local/import", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{"
+    });
+    assert.equal(malformed.status, 400);
+  });
+});
+
 test("local persistence rejects stale revisions, unsafe paths and cross-origin mutations", async () => {
   await withServer(async (base) => {
     const created = await jsonRequest(base, "/api/projects", "POST", { name: "Guarded" });
