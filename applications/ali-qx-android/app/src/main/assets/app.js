@@ -3,6 +3,7 @@ import { parse } from "./qx-core/parser.js";
 import { analyze } from "./qx-core/semantic-analyzer.js";
 import { lowerToQIR, validateQIR } from "./qx-core/qir.js";
 import { runQIR } from "./qx-core/vm.js";
+import { ENGINE_MANIFEST } from "./qx-core/engine-manifest.js";
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => Array.from(document.querySelectorAll(selector));
@@ -241,9 +242,8 @@ $("#sourceEditor").addEventListener("keydown", event => {
 });
 
 try {
-  const manifest = await (await fetch("./qx-core/engine-manifest.json")).json();
-  $("#engineCommit").textContent = "Core " + manifest.engineVersion + " · " + String(manifest.sourceCommit).slice(0, 7);
-  $("#engineSource").textContent = "main · " + String(manifest.sourceCommit).slice(0, 12);
+  $("#engineCommit").textContent = "Core " + ENGINE_MANIFEST.engineVersion + " · " + String(ENGINE_MANIFEST.sourceCommit).slice(0, 7);
+  $("#engineSource").textContent = "main · " + String(ENGINE_MANIFEST.sourceCommit).slice(0, 12);
   loadProjects();
 } catch (error) {
   handleError(error);
