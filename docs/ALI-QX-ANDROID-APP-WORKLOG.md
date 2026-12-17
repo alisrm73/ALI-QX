@@ -208,3 +208,25 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 
 **Next within the same application scope:** obtain compile/runtime verification for this workspace slice, correct any concrete failures, then continue integrating the next existing app capability. Do not start APK packaging or W1–W6 here.
 
+## Native editor tab strip — 2026-12-17
+
+**Implementation on `main`:**
+- Replaced the full-width vertical file list in the native QX editor with a horizontally scrollable RTL tab strip.
+- The active file is visually distinguished; selecting another file continues to use the existing unsaved-change confirmation and safe file-open path.
+- This is a presentation improvement to the already implemented root-level multi-file workspace; it adds no new file permissions, dependencies, or external services.
+
+**Files changed:**
+- `applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt`
+- `applications/ali-qx-android/README.md`
+- this work log
+
+**Commits:**
+- `ee9c32f4f80ad439cdee4390ad4911b54ec1bb24` — native editor tabs.
+- `f303b5fca7183ea18c9559705031245a5f294c3f` — README update.
+
+**Verification:** Android Workbench compile/runtime workflow for the tab-strip change has not yet returned a run at the time of this entry. Earlier multi-file storage/editor integration passed on `99105c687e72756eab9c47a5420791299b9d4c84`, run `50066576649`; that result does not substitute for checking this newer presentation commit.
+
+**APK/device state:** no APK packaging or device installation; no on-device UI test.
+
+**Next action within application scope:** verify the tab-strip commit on CI, then continue improving the native Workspace and editor integration only.
+
