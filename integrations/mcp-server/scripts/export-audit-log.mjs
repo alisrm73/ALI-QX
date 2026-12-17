@@ -8,7 +8,7 @@ import {
 } from "node:fs/promises";
 import { constants as fsConstants } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 import { withDurableAuditSnapshot } from "../src/audit-store.js";
 
 const FILES = ["mcp-audit.key", "mcp-audit.jsonl", "mcp-audit.head"];
@@ -27,17 +27,33 @@ function isWithin(parent, candidate) {
   return rel === "" || (!rel.startsWith(".." + sep) && rel !== ".." && !isAbsolute(rel));
 }
 
-async function assertRealDirectory(path) {
+async function openDirectoryNoFollow(path) {
+  if (process.platform !== "linux" || typeof fsConstants.O_NOFOLLOW !== "number" ||
+      typeof fsConstants.O_DIRECTORY !== "number") {
+    fail("Secure descriptor-relative export requires Linux O_NOFOLLOW and O_DIRECTORY support");
+  }
+
   const absolute = resolve(path);
   const root = parse(absolute).root;
-  let current = root;
-  for (const segment of absolute.slice(root.length).split(sep).filter(Boolean)) {
-    current = join(current, segment);
-    const info = await lstat(current);
-    if (info.isSymbolicLink() || !info.isDirectory()) {
-      fail("Export path components must be real directories, not symlinks");
+  const flags = fsConstants.O_RDONLY | fsConstants.O_DIRECTORY | fsConstants.O_NOFOLLOW;
+  let handle = await open(root, flags);
+  try {
+    for (const segment of absolute.slice(root.length).split(sep).filter(Boolean)) {
+      const next = await open(join("/proc/self/fd", String(handle.fd), segment), flags);
+      await handle.close();
+      handle = next;
     }
+    return handle;
+  } catch (error) {
+    await handle.close();
+    throw error;
   }
+}
+
+function descriptorPath(handle, name = "") {
+  return name
+    ? join("/proc/self/fd", String(handle.fd), name)
+    : join("/proc/self/fd", String(handle.fd));
 }
 
 async function readRegularFileSnapshot(path) {
@@ -75,58 +91,67 @@ async function main() {
     fail("Export destination must be separate from the source audit directory");
   }
 
-  await assertRealDirectory(sourceDirectory);
-  const parent = dirname(destination);
-  await assertRealDirectory(parent);
+  const sourceHandle = await openDirectoryNoFollow(sourceDirectory);
+  const parentHandle = await openDirectoryNoFollow(dirname(destination));
+  const destinationName = basename(destination);
+  const anchoredDestination = descriptorPath(parentHandle, destinationName);
+  let destinationHandle;
+  try {
+    await withDurableAuditSnapshot({ directory: sourceDirectory }, async source => {
+      if (source.sequence === 0) fail("Refusing to export an empty audit history");
 
-  await withDurableAuditSnapshot({ directory: sourceDirectory }, async source => {
-    if (source.sequence === 0) fail("Refusing to export an empty audit history");
+      const files = await Promise.all(FILES.map(async name => [
+        name,
+        await readRegularFileSnapshot(descriptorPath(sourceHandle, name))
+      ]));
 
-    const files = await Promise.all(FILES.map(async name => [
-      name,
-      await readRegularFileSnapshot(join(sourceDirectory, name))
-    ]));
-
-    await mkdir(destination, { mode: 0o700 });
-    let complete = false;
-    try {
-      await chmod(destination, 0o700);
-      for (const [name, content] of files) {
-        const target = join(destination, name);
-        const handle = await open(
-          target,
-          fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL | fsConstants.O_NOFOLLOW,
-          0o600
-        );
-        try {
-          await handle.writeFile(content);
-          await handle.sync();
-          await handle.chmod(0o600);
-        } finally {
-          await handle.close();
+      await mkdir(anchoredDestination, { mode: 0o700 });
+      destinationHandle = await openDirectoryNoFollow(anchoredDestination);
+      const anchoredDestinationDirectory = descriptorPath(destinationHandle);
+      let complete = false;
+      try {
+        await chmod(anchoredDestinationDirectory, 0o700);
+        for (const [name, content] of files) {
+          const target = descriptorPath(destinationHandle, name);
+          const handle = await open(
+            target,
+            fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL | fsConstants.O_NOFOLLOW,
+            0o600
+          );
+          try {
+            await handle.writeFile(content);
+            await handle.sync();
+            await handle.chmod(0o600);
+          } finally {
+            await handle.close();
+          }
         }
-      }
 
-      const copied = await withDurableAuditSnapshot(
-        { directory: destination },
-        snapshot => snapshot
-      );
-      if (copied.sequence !== source.sequence || copied.bytes !== source.bytes ||
-          copied.mac !== source.mac) {
-        fail("Export verification did not match the exact locked source audit history");
+        const copied = await withDurableAuditSnapshot(
+          { directory: anchoredDestinationDirectory },
+          snapshot => snapshot
+        );
+        if (copied.sequence !== source.sequence || copied.bytes !== source.bytes ||
+            copied.mac !== source.mac) {
+          fail("Export verification did not match the exact locked source audit history");
+        }
+        complete = true;
+        process.stdout.write(JSON.stringify({
+          exported: true,
+          sequence: copied.sequence,
+          bytes: copied.bytes,
+          destination,
+          warning: "The export contains the HMAC key. Keep this directory in owner-controlled protected storage."
+        }) + "\n");
+      } finally {
+        if (!complete) await rm(anchoredDestinationDirectory, { recursive: true, force: true });
       }
-      complete = true;
-      process.stdout.write(JSON.stringify({
-        exported: true,
-        sequence: copied.sequence,
-        bytes: copied.bytes,
-        destination,
-        warning: "The export contains the HMAC key. Keep this directory in owner-controlled protected storage."
-      }) + "\n");
-    } finally {
-      if (!complete) await rm(destination, { recursive: true, force: true });
-    }
-  });
+    });
+  } finally {
+    await destinationHandle?.close();
+    await parentHandle.close();
+    await sourceHandle.close();
+  }
 }
 
 main().catch(error => {
