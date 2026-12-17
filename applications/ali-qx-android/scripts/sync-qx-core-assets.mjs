@@ -66,4 +66,5 @@ const manifest = {
   modules: copied
 };
 await writeFile(resolve(outputDir, "engine-manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
+await writeFile(resolve(outputDir, "engine-manifest.js"), "export const ENGINE_MANIFEST = Object.freeze(" + JSON.stringify(manifest) + ");\n", "utf8");
 console.log("QX Core Android assets synchronized: " + copied.length + " modules; source " + sourceCommit);
