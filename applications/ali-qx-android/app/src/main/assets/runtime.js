@@ -1,4 +1,5 @@
 import { tokenize } from "./qx-core/lexer.js";
+import { completeQXSource } from "./qx-core/completion.js";
 import { parse } from "./qx-core/parser.js";
 import { analyze } from "./qx-core/semantic-analyzer.js";
 import { lowerToQIR, validateQIR } from "./qx-core/qir.js";
@@ -49,6 +50,10 @@ function compile(source) {
 }
 
 window.QXEngine = Object.freeze({
+  complete(source, cursor) {
+    try { return completeQXSource(source, cursor); }
+    catch (error) { return errorResult(error); }
+  },
   tokenize(source) {
     try {
       if (typeof source !== "string" || source.length > 100000) {
