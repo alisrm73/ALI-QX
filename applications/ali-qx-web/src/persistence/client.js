@@ -53,6 +53,9 @@ export function createPersistenceClient(fetchImpl = globalThis.fetch) {
       const result = await request(projectPath(id) + "/export");
       return result.export;
     },
+    async importProject(exported) {
+      return request("/api/local/import", "POST", { export: exported });
+    },
     async getFiles(id) {
       const result = await request(projectPath(id) + "/files");
       return result.files;
