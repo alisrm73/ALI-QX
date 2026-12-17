@@ -122,7 +122,7 @@ This section supersedes the historical review-branch status in Section 9.
 
 ## 11. Crash-consistency review — PR #260 (2026-12-17)
 
-A focused crash-recovery test and first-append checkpoint correction are under owner review on PR #260: https://github.com/alisrm73/ALI-QX/pull/260 (branch `test/w2-audit-crash-consistency`, head `a43b567cf2145cafb9610083176b744960df73bf`). This PR is open and unmerged; `main` remains unchanged.
+A focused crash-recovery test and first-append checkpoint correction are under owner review on PR #260: https://github.com/alisrm73/ALI-QX/pull/260 (branch `test/w2-audit-crash-consistency`). The source code tested by CI is commit `a43b567cf2145cafb9610083176b744960df73bf`; later commits on the same branch add only the evidence-register updates. This PR is open and unmerged; `main` remains unchanged.
 
 - The first append now starts only after an authenticated sequence-0 checkpoint has been durably written. This closes the startup gap where a process killed after creating/writing the first log record but before publishing its first checkpoint could leave history without a checkpoint and force fail-closed startup.
 - Five subprocess SIGKILL boundaries are tested: log opened before write; write completed before fsync; log fsync completed before checkpoint update; temporary checkpoint fsynced before rename; checkpoint renamed before parent-directory fsync.
