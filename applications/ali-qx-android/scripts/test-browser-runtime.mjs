@@ -12,14 +12,15 @@ assert.equal(
   "browser SHA-256 adapter must match Node crypto"
 );
 
-const [{ tokenize }, { parse }, { analyze }, { lowerToQIR, validateQIR }, { runQIR }, uiRuntime] =
+const [{ tokenize }, { parse }, { analyze }, { lowerToQIR, validateQIR }, { runQIR }, uiRuntime, { completeQXSource }] =
   await Promise.all([
     importModule("lexer.js"),
     importModule("parser.js"),
     importModule("semantic-analyzer.js"),
     importModule("qir.js"),
     importModule("vm.js"),
-    importModule("ui-component-runtime.js")
+    importModule("ui-component-runtime.js"),
+    importModule("completion.js")
   ]);
 
 const source = "DATA.CREATE(total, 4 + 5)";
@@ -47,6 +48,33 @@ await import(pathToFileURL(resolve(engineDir, "../runtime.js")).href);
 assert.equal(window.QXEngineReady, true, "native runtime bridge must finish initialization");
 assert.equal(typeof window.QXEngine?.analyze, "function", "native bridge must expose analyze()");
 assert.equal(typeof window.QXEngine?.run, "function", "native bridge must expose run()");
+assert.equal(typeof window.QXEngine?.complete, "function", "native bridge must expose complete()");
+
+const domainCompletions = completeQXSource("DATA.", 5);
+assert.equal(domainCompletions.status, "ok");
+assert.ok(domainCompletions.suggestions.some(item => item.label === "CREATE" && item.insertText === "CREATE()"),
+  "domain context must suggest registered DATA commands");
+const prefixCompletions = completeQXSource("DATA.CR", 7);
+assert.equal(prefixCompletions.suggestions[0]?.label, "CREATE",
+  "command prefix must narrow suggestions to the matching registered command");
+assert.equal(prefixCompletions.suggestions[0]?.replaceStart, 5);
+assert.equal(prefixCompletions.suggestions[0]?.replaceEnd, 7);
+assert.ok(completeQXSource("DA", 2).suggestions.some(item => item.kind === "domain" && item.label === "DATA"),
+  "partial domain names must complete from the canonical domain registry");
+assert.ok(completeQXSource("IF", 2).suggestions.some(item => item.kind === "keyword" && item.label === "IF"),
+  "keywords must be suggested from the canonical lexer catalog");
+assert.equal(completeQXSource("QX.", 3).suggestions.length, 0,
+  "disabled or unsigned commands must never be offered as executable completions");
+assert.equal(completeQXSource("DATA.CREATE(", 12).suggestions.length, 0,
+  "completion must not offer statement commands inside argument expressions");
+assert.equal(completeQXSource("// comment", 10).suggestions.length, 0,
+  "comments must not receive code completions");
+assert.equal(completeQXSource("x".repeat(100001), 100001).error.code, "QX_SOURCE_LIMIT");
+assert.equal(completeQXSource("DATA.", 99).error.code, "QX_COMPLETION_CURSOR");
+
+const bridgeCompletions = window.QXEngine.complete("DATA.CR", 7);
+assert.equal(bridgeCompletions.status, "ok", "native runtime must expose registry-backed completion");
+assert.equal(bridgeCompletions.suggestions[0]?.label, "CREATE");
 
 const bridgeTokens = window.QXEngine.tokenize(source);
 assert.equal(bridgeTokens.status, "ok", "native tokenize() must expose real QX lexer tokens");
