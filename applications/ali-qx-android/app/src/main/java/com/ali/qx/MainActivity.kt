@@ -8,7 +8,9 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
@@ -57,6 +59,7 @@ class MainActivity : Activity() {
     private var sourceEditor: EditText? = null
     private var outputView: TextView? = null
     private var analysisState: TextView? = null
+    private var editorStatus: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -389,6 +392,20 @@ class MainActivity : Activity() {
         loadedEditorContent = source
         sourceEditor = editor
         body.addView(editor, LinearLayout.LayoutParams(-1, dp(280)))
+        editorStatus = label("", 10f, muted)
+        updateEditorStatus(editor)
+        body.addView(editorStatus)
+        editor.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                updateEditorStatus(editor)
+                if (source != s?.toString()) {
+                    analysisState?.text = "المصدر تغيّر — أعد التحليل"
+                    analysisState?.setTextColor(amber)
+                }
+            }
+        })
         gap(body, 9)
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -417,9 +434,7 @@ class MainActivity : Activity() {
         outputView?.setTextIsSelectable(true)
         resultPanel.addView(outputView)
         body.addView(resultPanel)
-        editor.setOnFocusChangeListener { _, hasFocus ->
-            if (hasFocus) analysisState?.text = "تعديلات غير محفوظة"
-        }
+        editor.setOnFocusChangeListener { _, _ -> updateEditorStatus(editor) }
     }
 
     private fun requestOpenProjectFile(project: LocalProject, fileName: String) {
@@ -446,6 +461,7 @@ class MainActivity : Activity() {
                     .onSuccess { updated ->
                         activeProject = updated
                         loadedEditorContent = current
+                        updateEditorStatus(sourceEditor)
                         proceed()
                     }
                     .onFailure { toast(it.message ?: "تعذر حفظ التعديلات") }
@@ -518,6 +534,21 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun updateEditorStatus(editor: EditText?) {
+        val text = editor?.text?.toString() ?: return
+        val cursor = editor.selectionStart.coerceAtLeast(0).coerceAtMost(text.length)
+        val lineNumber = text.take(cursor).count { it == '\n' } + 1
+        val lineStart = text.lastIndexOf('\n', (cursor - 1).coerceAtLeast(0)).let { it + 1 }
+        val columnNumber = cursor - lineStart + 1
+        val lineCount = text.count { it == '\n' } + 1
+        val changed = text != loadedEditorContent
+        editorStatus?.text = (if (changed) "● غير محفوظ" else "✓ محفوظ") +
+            "   ·   السطر $lineNumber، العمود $columnNumber" +
+            "   ·   $lineCount أسطر" +
+            "   ·   ${text.length} حرف"
+        editorStatus?.setTextColor(if (changed) amber else muted)
+    }
+
     private fun saveSource() {
         val project = activeProject ?: return toast("افتح مشروعاً أولاً")
         val source = sourceEditor?.text?.toString() ?: return
@@ -525,6 +556,7 @@ class MainActivity : Activity() {
             .onSuccess {
                 activeProject = it
                 loadedEditorContent = source
+                updateEditorStatus(sourceEditor)
                 toast("تم حفظ " + activeFileName + " وإنشاء نسخة سابقة")
             }
             .onFailure { toast(it.message ?: "تعذر الحفظ") }
