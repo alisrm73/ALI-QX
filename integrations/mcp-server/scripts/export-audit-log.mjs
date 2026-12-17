@@ -106,8 +106,8 @@ async function main() {
       ]));
 
       await mkdir(anchoredDestination, { mode: 0o700 });
-      destinationHandle = await openDirectoryNoFollow(anchoredDestination);
-      const anchoredDestinationDirectory = descriptorPath(destinationHandle);
+       destinationHandle = await open(anchoredDestination, fsConstants.O_RDONLY | fsConstants.O_DIRECTORY | fsConstants.O_NOFOLLOW);
+      const anchoredDestinationDirectory = destination;
       let complete = false;
       try {
         await chmod(anchoredDestinationDirectory, 0o700);
