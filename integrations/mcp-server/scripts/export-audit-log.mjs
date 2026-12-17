@@ -91,7 +91,6 @@ async function main() {
     fail("Export destination must be separate from the source audit directory");
   }
 
-  const sourceHandle = await openDirectoryNoFollow(sourceDirectory);
   const parentHandle = await openDirectoryNoFollow(dirname(destination));
   const destinationName = basename(destination);
   const anchoredDestination = descriptorPath(parentHandle, destinationName);
@@ -102,7 +101,7 @@ async function main() {
 
       const files = await Promise.all(FILES.map(async name => [
         name,
-        await readRegularFileSnapshot(descriptorPath(sourceHandle, name))
+        await readRegularFileSnapshot(join(source.directory, name))
       ]));
 
       await mkdir(anchoredDestination, { mode: 0o700 });
@@ -161,7 +160,6 @@ async function main() {
   } finally {
     await destinationHandle?.close();
     await parentHandle.close();
-    await sourceHandle.close();
   }
 }
 
