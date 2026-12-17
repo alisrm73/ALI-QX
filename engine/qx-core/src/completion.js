@@ -20,6 +20,7 @@ function commandMatchesPrefix(command, prefix) {
 function enabledCommands(domainId = null) {
   return COMMAND_REGISTRY.filter(command =>
     command.enabled === true &&
+    command.statementExecutable === true &&
     command.signatureStatus === "specified" &&
     command.signature &&
     (!domainId || command.domain === domainId)
