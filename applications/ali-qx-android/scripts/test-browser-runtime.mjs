@@ -38,9 +38,9 @@ const uiLock = uiRuntime.createDefaultUILock();
 assert.ok(uiLock && typeof uiLock === "object", "UI registry lock must load through the browser crypto adapter");
 
 const manifest = JSON.parse(await (await import("node:fs/promises")).readFile(resolve(engineDir, "engine-manifest.json"), "utf8"));
-assert.equal(manifest.modules.length, 17);
+assert.equal(manifest.modules.length, 18);
 assert.equal(manifest.runtime, "Android WebView local assets");
-console.log("PASS: browser SHA-256 adapter, lexer, parser, semantic analysis, QIR validation, VM execution and UI registry bootstrap");
+console.log("PASS: browser SHA-256 adapter, lexer, parser, completion, semantic analysis, QIR validation, VM execution and UI registry bootstrap");
 
 // Exercise the exact API surface consumed by the native Android Activity.
 globalThis.window = {};
