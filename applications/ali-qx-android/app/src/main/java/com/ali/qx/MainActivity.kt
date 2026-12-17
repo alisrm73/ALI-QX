@@ -25,6 +25,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import android.util.TypedValue
+import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -620,8 +621,81 @@ class MainActivity : Activity() {
     }
 
     private fun showDiagnostics() {
-        heading("التشخيص", "أخطاء التحليل وQIR وVM المرتبطة بالمصدر.")
-        body.addView(infoCard("آخر التشخيصات", lastAnalysis?.toString(2) ?: "شغّل تحليل المصدر من المحرر لعرض التشخيصات."))
+        heading("التشخيص", "نتائج حقيقية من تحليل QX والتحقق من QIR والتنفيذ المحلي.")
+        val result = lastAnalysis
+        if (result == null) {
+            body.addView(infoCard("لا توجد نتائج بعد", "افتح ملفاً في المحرر واضغط «تحليل» أو «تشغيل» لعرض التشخيصات هنا."))
+            body.addView(button("فتح المحرر", true) { render("editor") })
+            return
+        }
+
+        val status = result.optString("status", "unknown")
+        val isValid = status == "ok" || status == "execution-completed"
+        val error = result.optJSONObject("error")
+        val semantic = result.optJSONArray("semanticDiagnostics")
+        val qir = result.optJSONArray("qirDiagnostics")
+        val semanticCount = semantic?.length() ?: 0
+        val qirCount = qir?.length() ?: 0
+        val total = semanticCount + qirCount + if (error != null) 1 else 0
+        statusCard(
+            "حالة المصدر",
+            when (status) {
+                "ok" -> "صالح — اجتاز التحليل والتحقق"
+                "execution-completed" -> "اكتمل التنفيذ المحلي"
+                "semantic-error" -> "أخطاء دلالية"
+                "qir-error" -> "فشل التحقق من QIR"
+                "error" -> "خطأ في التحليل أو المحرك"
+                else -> status
+            },
+            "عدد الرموز: " + result.optInt("tokenCount", 0) + " · التشخيصات: " + total,
+            if (isValid) green else if (total > 0) amber else red
+        )
+
+        if (error != null) {
+            val location = error.optJSONObject("location")
+            val where = if (location != null) {
+                "السطر " + location.optInt("line", 1) + "، العمود " + location.optInt("column", 1)
+            } else "الموضع غير محدد"
+            body.addView(infoCard(
+                error.optString("code", "QX_RUNTIME_ERROR") + " · " + where,
+                error.optString("message", "حدث خطأ غير موصوف")
+            ))
+            gap(body, 7)
+        }
+        addDiagnosticGroup("التشخيصات الدلالية", semantic)
+        addDiagnosticGroup("تشخيصات QIR", qir)
+
+        if (total == 0) {
+            body.addView(infoCard("لا توجد أخطاء", "لم يُرجع المحرك أي تشخيصات دلالية أو تشخيصات QIR لهذا المصدر."))
+        }
+        val summary = result.optJSONObject("summary")
+        if (summary != null) {
+            gap(body, 7)
+            body.addView(infoCard(
+                "ملخص التحليل",
+                "إصدار QIR: " + summary.optString("version", "—") +
+                    " · الدوال: " + summary.optInt("functions", 0) +
+                    " · المتغيرات العامة: " + summary.optInt("globals", 0)
+            ))
+        }
+        gap(body, 7)
+        body.addView(button("العودة إلى المحرر", false) { render("editor") })
+    }
+
+    private fun addDiagnosticGroup(title: String, items: JSONArray?) {
+        if (items == null || items.length() == 0) return
+        sectionLabel(title + " (" + items.length() + ")")
+        for (index in 0 until items.length()) {
+            val item = items.optJSONObject(index) ?: continue
+            val location = item.optJSONObject("location")
+            val where = if (location != null) {
+                "السطر " + location.optInt("line", 1) + "، العمود " + location.optInt("column", 1)
+            } else "الموضع غير محدد"
+            val code = item.optString("code", "QX_DIAGNOSTIC")
+            val message = item.optString("message", item.toString())
+            body.addView(infoCard(code + " · " + where, message))
+            gap(body, 6)
+        }
     }
 
     private fun showRepair() {
