@@ -159,3 +159,19 @@ The owner has explicitly directed that W2 must not be blocked by an independent 
 **Remaining W2 work:** perform the focused Android/Termux field validation of the existing audit implementation and record actual results. Then rerun the MCP regression and independent STDIO audit verification if the field validation requires or introduces any code change. No TPM provisioning, external service, second device, paid dependency, or new trust infrastructure is to be pursued for W2.
 
 This is an owner-approved scope reduction, not evidence that anti-rollback has been implemented. W2 remains the only active workstream; do not begin W3.
+
+
+## 14. Owner-approved W2 field evidence and closeout (2026-12-17)
+
+The owner approved stopping further device-side test iterations, recording the observed results, and closing W2 without opening W3.
+
+**Observed Android/Termux results (Samsung SM-G988B, Android 13 / API 33):**
+- The installed local audit module was exercised on-device. Its local checkout did not honor the optional exact-directory argument used by the initial isolated-test attempt; the sink therefore used its default live audit directory at `~/.local/share/ali-qx/audit`.
+- Two field-validation records and one path-diagnostic record were appended to that existing audit history. They were intentionally left in place; no audit history was deleted or rewritten.
+- The sink was closed and reopened in a separate operation, and verification succeeded. Final observed verification: `valid=true`, sequence **3**, bytes **1376**, non-empty.
+- File modes observed on the actual key, JSONL log, and checkpoint: **0600** for all three.
+- The focused on-device storage-integrity, process close/reopen, verifier, and restrictive-permission checks therefore passed.
+
+**Evidence limits retained:** this session did not reboot the phone, induce an actual device process crash, or simulate sudden power loss/storage-controller cache loss. The CI SIGKILL tests remain process-crash tests on CI only. No claim is made that physical reboot or power-loss behavior was tested.
+
+**Closeout decision:** W2 is **CLOSED by owner-approved scope and evidence acceptance**, with the above validation limits explicitly retained. The accepted local rollback limitation remains: restoring an older internally valid key/log/checkpoint set can restore older history. No anti-rollback, immutable-ledger, or independent-witness claim is made. No further W2 implementation, hardware provisioning, paid service, external witness, or new dependency is authorized by this closeout. W3 has not started.
