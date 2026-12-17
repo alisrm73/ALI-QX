@@ -20,7 +20,7 @@ jobs:
   build-native-phone-apk:
     name: Build and verify native ALI-QX phone APK
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - name: Checkout main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
