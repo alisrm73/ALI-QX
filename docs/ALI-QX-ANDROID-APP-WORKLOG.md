@@ -348,7 +348,8 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 - Android Workbench run `50075140066` on application-source commit `c1eb3759aedeef54fa6344fffaf56e19e3649e19`: SUCCESS. QX Core synchronization, browser runtime smoke, embedded JavaScript syntax, Kotlin compile, APK packaging, debug signature verification, ZIP alignment, and both artifact uploads passed.
 - Web Persistence run `50075156818` on current workflow-fix commit `04f316961a82b222777880362dc4c30462045002`: SUCCESS.
 - APK artifact `17127016474`, extracted and locally checksum-checked: 1,041,356 bytes; SHA-256 `80eebe2b4e7454af9f079efd17c8549cf324ac0ef088ad65fad90c6d5afc96b9`. Package `com.ali.qx.debug`, version `1.1.0-debug` (versionCode 2), Android debug certificate. This is a debug test build, not a production release.
-- Dedicated workflow run `50075156956` on current `main` (including the upload-path fix) is still running; its final artifact-upload result remains pending at this log update.
+- Dedicated workflow run `50075156956` on current `main` commit `04f316961a82b222777880362dc4c30462045002`: SUCCESS. Build, APK signature verification, ZIP alignment, APK artifact upload, and verification-record upload all passed. Artifact IDs: APK `17127670305`; verification `17126771839`.
+- Current-main APK downloaded and checked against its verification record: 1,041,360 bytes; SHA-256 `809226494eb0430869f6a92426fdb10852ebfddd5c5af150173340cfc40af5b6`.
 
 **Device/install state:** APK has been built and downloaded to the working session; it has not been installed or launched on the owner's phone.
 
