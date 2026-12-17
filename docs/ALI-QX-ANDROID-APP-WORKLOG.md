@@ -317,3 +317,13 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 **Device state:** not installed on the owner's phone. Installation/launch requires the APK artifact to be downloaded and transferred/opened on the phone; no connected ADB path to the owner's handset is available in this session.
 
 **Next step:** confirm the packaging workflow run, inspect signature/alignment results and artifact availability, then provide the APK artifact for phone installation. Continue feature activation after the owner confirms the app is installed and launches.
+
+## Native APK packaging gate added to active Workbench checks — 2026-12-17
+
+- Extended the existing, active `.github/workflows/ali-qx-android-workbench-checks.yml` to run `:app:assembleDebug` after the runtime and Kotlin compile gates.
+- Added mandatory APK existence, Android debug-signature verification, ZIP alignment verification, SHA-256 recording, and 7-day GitHub artifact upload.
+- Workflow definition commit: `4801e7791de3ffceb47194787291ee0a0286bd1f`.
+- README clarification commit: `e3c6d37b375d4c13f6427411cf92d36b387b4888`.
+- Existing run `50072291071` was created from the earlier workflow definition before this packaging step was added; it is still compiling Kotlin and does **not** package the APK. No APK artifact is available from that run.
+- The updated packaging workflow has not yet returned a run ID. Therefore build, signature verification, artifact upload and phone installation remain pending—not claimed complete.
+- No release signing, public release, paid service, or phone-side installation was performed.
