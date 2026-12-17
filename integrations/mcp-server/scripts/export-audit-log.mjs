@@ -9,7 +9,7 @@ import {
 import { constants as fsConstants } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
-import { verifyDurableAuditLog, withDurableAuditSnapshot } from "../src/audit-store.js";
+import { withDurableAuditSnapshot } from "../src/audit-store.js";
 
 const FILES = ["mcp-audit.key", "mcp-audit.jsonl", "mcp-audit.head"];
 const sourceDirectory = resolve(
@@ -107,9 +107,13 @@ async function main() {
         }
       }
 
-      const copied = await verifyDurableAuditLog({ directory: destination });
-      if (!copied.valid || copied.sequence !== source.sequence || copied.bytes !== source.bytes) {
-        fail("Export verification did not match the locked source audit history");
+      const copied = await withDurableAuditSnapshot(
+        { directory: destination },
+        snapshot => snapshot
+      );
+      if (copied.sequence !== source.sequence || copied.bytes !== source.bytes ||
+          copied.mac !== source.mac) {
+        fail("Export verification did not match the exact locked source audit history");
       }
       complete = true;
       process.stdout.write(JSON.stringify({
