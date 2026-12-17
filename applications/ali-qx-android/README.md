@@ -21,8 +21,9 @@ render the interface and does not wrap or reuse the postponed Web edition.
 ## Connected in source
 
 - Native Android launcher and workbench screens.
-- Private app-sandbox project creation/listing.
-- Native main.qx editor with local save and timestamped prior source snapshots.
+- Private app-sandbox project creation/listing and safe project renaming.
+- Native multi-file QX workspace: list/create/open/save root-level `.qx` files, with unsaved-change confirmation before switching.
+- Timestamped read-only revision previews for `main.qx` and per-file snapshots for additional QX files.
 - QX Core modules are synchronized from engine/qx-core/src by a Gradle task;
   the APK build itself does not require Node.js.
 - Real QX Lexer, Parser, Semantic Analyzer, QIR lowering/validation and VM
@@ -36,7 +37,7 @@ render the interface and does not wrap or reuse the postponed Web edition.
 
 ## Not yet connected
 
-- Multi-file workspace, file tree, tabs and full revision browser.
+- Nested folders, file rename/move/delete, tabs and full revision restore.
 - Syntax highlighting and smart completion.
 - Project Model/Workspace APIs that require Node filesystem and crypto APIs.
 - Project test runner, diagnostics engine, constrained repair and delivery.
