@@ -95,7 +95,7 @@ function descriptorPath(handle, name = "") {
 }
 
 async function openSecureDirectory(directoryPath, { create = false } = {}) {
-  if (process.platform !== "linux" ||
+  if (!(process.platform === "linux" || process.platform === "android") ||
       typeof fsConstants.O_NOFOLLOW !== "number" ||
       typeof fsConstants.O_DIRECTORY !== "number") {
     fail("QX_AUDIT_PLATFORM_UNSUPPORTED",
