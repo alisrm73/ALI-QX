@@ -133,6 +133,14 @@ export function completeQXSource(source, cursor = source?.length) {
     );
   }
 
+  if (last && ["IF", "ELSE", "WHILE", "FUNCTION", "RETURN", "TRUE", "FALSE", "NULL", "AND", "OR", "NOT"].includes(last.type)) {
+    const prefix = last.raw;
+    const keywords = QX_KEYWORDS
+      .filter(keyword => normalize(keyword.alias).startsWith(normalize(prefix)))
+      .map(keyword => keywordSuggestion(keyword, last.offset, last.endOffset));
+    return finish(keywords, "keyword");
+  }
+
   if (last?.type === "IDENTIFIER") {
     const prefix = last.raw;
     const domains = COMMAND_DOMAINS
@@ -142,7 +150,7 @@ export function completeQXSource(source, cursor = source?.length) {
       .filter(command => command.id.startsWith(normalize(prefix)))
       .map(command => commandSuggestion(command, last.offset, last.endOffset));
     const keywords = QX_KEYWORDS
-      .filter(keyword => keyword.alias.startsWith(prefix))
+      .filter(keyword => normalize(keyword.alias).startsWith(normalize(prefix)))
       .map(keyword => keywordSuggestion(keyword, last.offset, last.endOffset));
     return finish([...domains, ...commands, ...keywords], "identifier");
   }
