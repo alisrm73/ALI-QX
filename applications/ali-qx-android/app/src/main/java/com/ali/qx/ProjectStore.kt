@@ -1,0 +1,139 @@
+package com.ali.qx
+
+import android.content.Context
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.util.UUID
+
+data class LocalProject(val id: String, val title: String, val createdAt: Long, val updatedAt: Long)
+
+/** Private app-sandbox storage. No network or shared-storage access is used. */
+class ProjectStore(context: Context) {
+    private val root = File(context.filesDir, "projects").apply {
+        if (!exists() && !mkdirs()) error("تعذر إنشاء مساحة المشاريع المحلية")
+        if (!isDirectory) error("مسار المشاريع المحلي غير صالح")
+    }
+
+    fun listProjects(): List<LocalProject> =
+        (root.listFiles() ?: emptyArray())
+            .asSequence()
+            .filter { it.isDirectory && !it.isSymbolicLinkCompat() }
+            .mapNotNull { runCatching { readManifest(it) }.getOrNull() }
+            .sortedByDescending { it.updatedAt }
+            .toList()
+
+    fun createProject(title: String): LocalProject {
+        val cleanTitle = title.trim()
+        require(cleanTitle.isNotEmpty() && cleanTitle.length <= 80) {
+            "اسم المشروع يجب أن يكون بين حرف واحد و80 حرفاً"
+        }
+        val id = UUID.randomUUID().toString()
+        val directory = projectDirectory(id)
+        check(directory.mkdir()) { "تعذر إنشاء مجلد المشروع" }
+        val now = System.currentTimeMillis()
+        File(directory, "main.qx").writeText(
+            "# مشروع ALI-QX جديد\n# اكتب مواصفاتك أو شيفرة QX هنا.\n",
+            Charsets.UTF_8
+        )
+        val project = LocalProject(id, cleanTitle, now, now)
+        writeManifest(directory, project)
+        return project
+    }
+
+    fun readSource(projectId: String): String {
+        val source = File(projectDirectory(projectId), "main.qx")
+        require(source.isFile && !source.isSymbolicLinkCompat()) { "ملف المصدر غير موجود أو غير صالح" }
+        return source.readText(Charsets.UTF_8)
+    }
+
+    fun saveSource(projectId: String, content: String): LocalProject {
+        require(content.length <= 2_000_000) { "حجم الملف يتجاوز الحد المحلي المسموح" }
+        val directory = projectDirectory(projectId)
+        val source = File(directory, "main.qx")
+        require(source.isFile && !source.isSymbolicLinkCompat()) { "ملف المصدر غير موجود أو غير صالح" }
+
+        val revisions = File(directory, "revisions")
+        if (!revisions.exists() && !revisions.mkdirs()) error("تعذر إنشاء سجل الإصدارات")
+        val revision = File(
+            revisions,
+            System.currentTimeMillis().toString() + "-" + UUID.randomUUID().toString() + ".qx"
+        )
+        source.copyTo(revision, overwrite = false)
+
+        val temporary = File(directory, "main.qx.tmp-" + UUID.randomUUID().toString())
+        try {
+            FileOutputStream(temporary).use { output ->
+                output.write(content.toByteArray(Charsets.UTF_8))
+                output.fd.sync()
+            }
+            try {
+                Files.move(temporary.toPath(), source.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(temporary.toPath(), source.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+        } finally {
+            if (temporary.exists()) temporary.delete()
+        }
+
+        val updated = readManifest(directory).copy(updatedAt = System.currentTimeMillis())
+        writeManifest(directory, updated)
+        return updated
+    }
+
+    private fun projectDirectory(projectId: String): File {
+        val validId = runCatching { UUID.fromString(projectId).toString() }.getOrNull()
+        require(validId == projectId) { "معرّف المشروع غير صالح" }
+        val base = root.canonicalFile
+        val candidate = File(root, validId).canonicalFile
+        require(candidate.parentFile == base) { "مسار المشروع خارج مساحة التطبيق" }
+        if (candidate.exists()) {
+            require(candidate.isDirectory && !candidate.isSymbolicLinkCompat()) { "مجلد المشروع غير صالح" }
+        }
+        return candidate
+    }
+
+    private fun readManifest(directory: File): LocalProject {
+        val file = File(directory, "project.json")
+        require(file.isFile && !file.isSymbolicLinkCompat()) { "بيانات المشروع غير صالحة" }
+        val json = JSONObject(file.readText(Charsets.UTF_8))
+        val id = json.getString("id")
+        require(directory.canonicalFile == projectDirectory(id).canonicalFile) {
+            "معرّف المشروع لا يطابق مجلده"
+        }
+        return LocalProject(id, json.getString("title"),
+            json.getLong("createdAt"), json.getLong("updatedAt"))
+    }
+
+    private fun writeManifest(directory: File, project: LocalProject) {
+        val json = JSONObject()
+            .put("schemaVersion", 1)
+            .put("id", project.id)
+            .put("title", project.title)
+            .put("createdAt", project.createdAt)
+            .put("updatedAt", project.updatedAt)
+        val target = File(directory, "project.json")
+        val temporary = File(directory, "project.json.tmp-" + UUID.randomUUID().toString())
+        try {
+            FileOutputStream(temporary).use { output ->
+                output.write(json.toString().toByteArray(Charsets.UTF_8))
+                output.fd.sync()
+            }
+            try {
+                Files.move(temporary.toPath(), target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+        } finally {
+            if (temporary.exists()) temporary.delete()
+        }
+    }
+
+    private fun File.isSymbolicLinkCompat(): Boolean =
+        runCatching { Files.isSymbolicLink(toPath()) }.getOrDefault(true)
+}
