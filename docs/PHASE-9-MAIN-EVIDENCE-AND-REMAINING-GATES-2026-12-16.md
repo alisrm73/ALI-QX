@@ -310,3 +310,16 @@ PR #260 was merged to `main` as `abef03131d147c8ffb4a229d8af22143e39a9cde`; the 
 - These tests establish process-crash recovery on CI, not power-loss/storage-controller cache-loss durability or physical Android/Termux behavior. No physical device crash test was run.
 - Independent anti-rollback remains unimplemented. No TPM, external witness, paid service, or W3 transition was performed or authorized by this merge.
 
+
+
+## 11. Final W2 closure — owner decision (2026-12-17)
+
+**W2 status: CLOSED FINALLY BY OWNER DIRECTION — repository implementation scope accepted; no further W2 work is scheduled.**
+
+The delivered W2 implementation on `main` is accepted as the completed scope: durable local HMAC audit, required-audit fail-closed transport integration, authenticated checkpoint, descriptor-anchored storage hardening, verified non-destructive snapshot export, and crash-consistency tests. PR #260 is merged as recorded above; its MCP package suite passed 153/153, and the listed QIR, VM, browser, and Web Persistence checks succeeded.
+
+Closure does not assert that every conceivable security guarantee has been achieved. The following boundaries remain visible as known limitations, not open W2 tasks:
+- Independent anti-rollback is not implemented: restoring an older valid key/log/checkpoint set remains outside the local HMAC protection.
+- Physical Android/Termux field validation and sudden-power-loss/storage-cache-loss testing were not performed. CI SIGKILL/restart coverage is process-crash evidence only.
+
+No external witness, TPM/counter, paid service, new account, APK installation, or physical-device test was provisioned or performed for this closure. W2 is closed; no W3 transition or other workstream execution is authorized by this record. Any future expansion requires a separate explicit owner decision.
