@@ -133,15 +133,16 @@ https://github.com/alisrm73/ALI-QX/pull/260
 
 **Evidence boundary:** SIGKILL/restart tests verify process-crash consistency on CI; they do not simulate sudden power loss, storage-controller cache loss, or actual Android/Termux field behavior. No physical device crash test was run. Independent anti-rollback remains unimplemented; no TPM or external witness is configured.
 
+## 12. Owner correction — W2 remains in progress (2026-12-17)
 
-## 12. Final W2 closure — owner decision (2026-12-17)
+A prior administrative-closure note was added after misunderstanding the owner's instruction. The owner has clarified that W2 must continue until its required security and device-validation work is complete. That closure note is superseded and must not be treated as authorization to stop W2.
 
-**Administrative workstream status: CLOSED — no further W2 implementation is scheduled or implied.**
+**Current status: IN PROGRESS — implementation and CI evidence are merged; full W2 acceptance is not yet achieved.**
 
-The owner directed that W2 be finished and closed finally. The delivered W2 scope on `main` is accepted as the completed repository implementation for this workstream: durable local HMAC audit, fail-closed required-audit transport integration, authenticated head checkpoint, descriptor-anchored storage hardening, verified non-destructive snapshot export, and crash-consistency recovery tests. PR #260 is merged as recorded in Section 11, with the cited CI evidence.
+Remaining completion gates:
+1. Independent anti-rollback anchor: select a technically supported, zero-cost trust source for the actual supported deployment. The TPM 2.0 NV-counter design in `docs/TPM-ANTI-ROLLBACK-ANCHOR-SPECIFICATION.md` is a design only; no TPM provider, enrollment manifest, or hardware counter is implemented/provisioned. Android StrongBox key protection alone is not evidence of a monotonic counter.
+2. Actual Android/Termux validation: verify the installed runtime and storage behavior on the target device, including restart and crash recovery. CI SIGKILL tests are not a physical-device or sudden-power-loss test.
+3. Integrate the selected anchor with the audit commit protocol, fail-closed behavior, recovery semantics, and fault-injection tests; measure actual hardware performance/endurance before making an anti-rollback claim.
+4. Re-run the complete MCP regression and independent client/audit verification after implementation; merge only reviewed, passing changes.
 
-This closure is a scope/administrative decision, not a claim of complete rollback-proof or device-validated security. The following limitations remain explicitly documented and are accepted as outside the closed W2 implementation scope:
-- No independent anti-rollback counter or external append-only witness is configured. Restoring an older valid key/log/checkpoint set is not detected by the local HMAC design.
-- No physical Android/Termux field validation or sudden-power-loss/storage-cache-loss test is claimed. CI SIGKILL/restart tests establish process-crash recovery only.
-
-No additional service, account, paid component, TPM, external witness, APK installation, or device test was provisioned or performed as part of this closure. Do not reopen W2 or begin W3 by implication; any future work requires a separate explicit owner decision.
+No TPM provisioning, destructive hardware operation, external witness, paid service, or device-side change is authorized by this correction. Any hardware provisioning or irreversible trust-state change requires a separately presented exact plan and explicit approval. W2 remains the only active workstream; do not begin W3.
