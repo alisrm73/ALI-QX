@@ -1,47 +1,67 @@
 # ALI-QX Android
 
-The Android-first personal phone application. This is a native Android Activity
-and private app-sandbox workspace; it is not the retired Flutter QX Studio app
-and it does not embed or reuse the postponed Web UI.
+The Android-first personal phone application. The visible workbench is built
+with native Android Views in Kotlin. A hidden, 1×1 WebView is used only as a
+local JavaScript runtime host for the existing QX Core ES modules; it does not
+render the interface and does not wrap or reuse the postponed Web edition.
 
-## Design
+## Design and boundaries
 
-- Arabic-first RTL application shell with a light engineering-workbench layout.
+- Arabic-first RTL native interface with a light engineering-workbench layout.
 - Approved palette: background #F8F6F2, white surfaces, ink #0B1329,
   green #25B99A, blue #3D9BE9, amber #E39A4D, soft red #E28A8A.
 - Phone-first navigation for projects, editor, language, QIR/runtime, build,
   quality, diagnostics, repair, delivery, MCP, security, and settings.
-- No login, accounts, public listener, analytics, internet permission, or paid
+- No login, accounts, public listener, analytics, INTERNET permission, or paid
   service in this personal build.
+- WebView runtime loads only bundled local assets from the fixed appassets
+  origin. File/content access, DOM storage, popups, external navigation and
+  network access are disabled.
 
-## Implemented in the first native app slice
+## Connected in source
 
-- Native Android launcher application and light RTL shell.
-- Local project creation and listing in the private app sandbox.
-- A main.qx editor with local save and timestamped prior source snapshots.
-- Truthful capability status pages. Existing repository modules are not shown
-  as connected until a real Android adapter is implemented.
+- Native Android launcher and workbench screens.
+- Private app-sandbox project creation/listing.
+- Native main.qx editor with local save and timestamped prior source snapshots.
+- QX Core modules are synchronized from engine/qx-core/src by a Gradle task;
+  the APK build itself does not require Node.js.
+- Real QX Lexer, Parser, Semantic Analyzer, QIR lowering/validation and VM
+  invocation are exposed to the native UI through a narrow local runtime API.
+- A bundled SHA-256 adapter supports the UI component registry without
+  changing canonical QX Core source.
+- The focused CI smoke test checks the adapter, QX arithmetic execution and
+  UI registry initialization. The current native Android compile/runtime
+  workflow must pass on the exact current main SHA before these integrations
+  are called verified.
 
 ## Not yet connected
 
-- QX lexer/parser/semantic analysis and QIR/VM invocation from Android.
+- Multi-file workspace, file tree, tabs and full revision browser.
 - Syntax highlighting and smart completion.
-- Android Build Host / MCP local-process lifecycle from inside this app.
-- Project test runner, diagnostics engine, constrained repair, and delivery
-  adapters.
-- Import/export and full multi-file workspace.
+- Project Model/Workspace APIs that require Node filesystem and crypto APIs.
+- Project test runner, diagnostics engine, constrained repair and delivery.
+- Android Build Host / Termux local-process lifecycle.
+- MCP local discovery, handshake and provider operations.
+- Full import/export and verified delivery packages.
 
-The sections are present as navigation destinations, but the unconnected
-capabilities remain explicitly marked as pending. Do not treat their presence
-as end-to-end implementation.
+The app shows these capabilities as pending until their real provider and
+permission boundaries are connected and tested. The HTML/CSS workbench preview
+files are retained in the repository for design reference but excluded from
+the packaged APK; the visible UI is native Android.
 
-## Build
+## Build and validation
 
-The GitHub Actions workflow .github/workflows/ali-qx-android-phone-app.yml
-uses Java 21, Gradle 9.9.4, Android SDK Platform 37.1, and Build Tools 36.0.0.
-It builds a Debug APK, verifies its signature and zip alignment, and uploads
-the APK plus SHA-256 record. It does not run the deferred W1-W6 validation
-suite, sign a production release, install the APK, or publish it.
+- The former incomplete shell APK workflow is paused and must not be used to
+  produce a deliverable.
+- The active workflow .github/workflows/ali-qx-android-workbench-checks.yml
+  synchronizes the engine assets, runs the focused QX runtime smoke test,
+  checks UI JavaScript syntax, and compiles the Android host. It does not
+  package an APK.
+- APK packaging remains blocked until the agreed workbench capabilities are
+  integrated and the focused validation gates pass on the exact source SHA.
+- W1–W6 remain deferred until the owner downloads the accepted new APK.
+- Production signing, installation, field testing and publication are separate
+  owner-approved gates.
 
 ## Local project storage
 
@@ -49,4 +69,4 @@ Projects are stored only below the application's private files/projects
 directory. The app requests no broad storage or network permission. Each
 project receives a generated UUID directory, a manifest, main.qx, and
 timestamped source snapshots on save. No project deletion operation is exposed
-in this initial slice.
+in this implementation slice.
