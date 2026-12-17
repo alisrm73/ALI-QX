@@ -46,6 +46,53 @@ function addRevision(project) {
   }
 }
 
+function validPortablePath(value) {
+  if (typeof value !== "string" || value.length < 1 || value.length > 1024 ||
+      value.startsWith("/") || value.includes("\\") || value.includes("\0")) return false;
+  return value.split("/").every((part) => part && part !== "." && part !== "..");
+}
+
+function validatePortableExport(value) {
+  const exact = (item, keys) => item && typeof item === "object" && !Array.isArray(item) &&
+    Object.keys(item).length === keys.length && Object.keys(item).every((key) => keys.includes(key));
+  if (!exact(value, ["format", "project", "files", "revisions"]) ||
+      value.format !== "ALI_QX_PROJECT_EXPORT_V1" ||
+      !exact(value.project, ["id", "name", "description", "language", "status", "revision", "createdAt", "updatedAt"]) ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value.project.id) ||
+      typeof value.project.name !== "string" || !value.project.name.trim() ||
+      value.project.name !== value.project.name.trim() || value.project.name.length > 120 ||
+      typeof value.project.description !== "string" || value.project.description.length > 2000 ||
+      typeof value.project.language !== "string" || value.project.language.length > 32 ||
+      !["active", "archived"].includes(value.project.status) ||
+      !Number.isSafeInteger(value.project.revision) || value.project.revision < 1 ||
+      ![value.project.createdAt, value.project.updatedAt].every((date) =>
+        typeof date === "string" && Number.isFinite(Date.parse(date))) ||
+      !Array.isArray(value.files) || value.files.length > 100 ||
+      !Array.isArray(value.revisions) || value.revisions.length > 500) {
+    throw failure("INVALID_PROJECT_EXPORT", "Project export format or metadata is invalid.");
+  }
+  const paths = new Set();
+  for (const file of value.files) {
+    if (!exact(file, ["path", "content"]) || !validPortablePath(file.path) ||
+        typeof file.content !== "string" || Buffer.byteLength(file.content, "utf8") > 1024 * 1024 ||
+        paths.has(file.path)) {
+      throw failure("INVALID_PROJECT_EXPORT", "Project export contains an invalid or duplicate file.");
+    }
+    paths.add(file.path);
+  }
+  const revisions = new Set();
+  for (const item of value.revisions) {
+    if (!exact(item, ["revision", "createdAt"]) || !Number.isSafeInteger(item.revision) ||
+        item.revision < 1 || item.revision > value.project.revision ||
+        typeof item.createdAt !== "string" || !Number.isFinite(Date.parse(item.createdAt)) ||
+        revisions.has(item.revision)) {
+      throw failure("INVALID_PROJECT_EXPORT", "Project export contains invalid revision metadata.");
+    }
+    revisions.add(item.revision);
+  }
+  return value;
+}
+
 function assertStore(value) {
   if (!value || value.schemaVersion !== SCHEMA_VERSION || !Array.isArray(value.projects)) {
     throw failure("LOCAL_STORE_CORRUPT", "Local project store has an unsupported or invalid format.");
@@ -189,6 +236,42 @@ export function createLocalPersistenceProvider({ dataDirectory } = {}) {
         store.projects.push(project);
         await writeStore(store);
         return summary(project);
+      });
+    },
+
+    async importProject(_workspaceId, portableExport) {
+      return exclusive(async () => {
+        const data = validatePortableExport(portableExport);
+        const store = await readStore();
+        const normalizedName = data.project.name.toLocaleLowerCase();
+        if (store.projects.some((item) => item.name.toLocaleLowerCase() === normalizedName)) {
+          throw failure("PROJECT_NAME_CONFLICT", "A project with this name already exists.");
+        }
+        const now = new Date().toISOString();
+        const project = {
+          id: randomUUID(),
+          name: data.project.name,
+          description: data.project.description,
+          language: data.project.language,
+          status: data.project.status,
+          revision: 1,
+          createdAt: now,
+          updatedAt: now,
+          files: clone(data.files),
+          revisions: []
+        };
+        addRevision(project);
+        store.projects.push(project);
+        await writeStore(store);
+        return {
+          project: summary(project),
+          imported: {
+            sourceProjectId: data.project.id,
+            sourceRevision: data.project.revision,
+            fileCount: project.files.length,
+            historyImported: false
+          }
+        };
       });
     },
 
