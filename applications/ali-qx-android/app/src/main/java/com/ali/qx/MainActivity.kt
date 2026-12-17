@@ -8,9 +8,13 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
+import android.text.Spannable
+import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
@@ -60,6 +64,8 @@ class MainActivity : Activity() {
     private var outputView: TextView? = null
     private var analysisState: TextView? = null
     private var editorStatus: TextView? = null
+    private val highlightHandler = Handler(Looper.getMainLooper())
+    private var highlightTask: Runnable? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -124,6 +130,7 @@ class MainActivity : Activity() {
                 view.evaluateJavascript("window.QXEngineReady === true") { result ->
                     engineReady = result == "true"
                     if (!engineReady) toast("تعذر تهيئة محرك QX المضمّن")
+                    else sourceEditor?.let { scheduleSyntaxHighlighting(it, it.text.toString()) }
                 }
             }
         }
@@ -404,6 +411,7 @@ class MainActivity : Activity() {
                     analysisState?.text = "المصدر تغيّر — أعد التحليل"
                     analysisState?.setTextColor(amber)
                 }
+                scheduleSyntaxHighlighting(editor, s?.toString().orEmpty())
             }
         })
         gap(body, 9)
@@ -547,6 +555,45 @@ class MainActivity : Activity() {
             "   ·   $lineCount أسطر" +
             "   ·   ${text.length} حرف"
         editorStatus?.setTextColor(if (changed) amber else muted)
+    }
+
+    private fun scheduleSyntaxHighlighting(editor: EditText, source: String) {
+        val task = Runnable {
+            if (!engineReady || sourceEditor !== editor || editor.text.toString() != source) return@Runnable
+            val script = "window.QXEngine.tokenize(" + JSONObject.quote(source) + ")"
+            engineView.evaluateJavascript(script) { raw ->
+                val result = parseRuntimeResult(raw) ?: return@evaluateJavascript
+                if (result.optString("status") != "ok" ||
+                    sourceEditor !== editor || editor.text.toString() != source) return@evaluateJavascript
+                val tokens = result.optJSONArray("tokens") ?: return@evaluateJavascript
+                val editable = editor.text
+                editable.getSpans(0, editable.length, ForegroundColorSpan::class.java)
+                    .forEach { editable.removeSpan(it) }
+                for (index in 0 until tokens.length()) {
+                    val token = tokens.optJSONObject(index) ?: continue
+                    val start = token.optInt("offset", -1)
+                    val end = token.optInt("endOffset", -1)
+                    if (start < 0 || end <= start || end > editable.length) continue
+                    val color = when (token.optString("type")) {
+                        "GEOMETRIC_SYMBOL", "IF", "ELSE", "END", "WHILE", "FUNCTION",
+                        "RETURN", "TRUE", "FALSE", "NULL", "AND", "OR", "NOT" -> violet
+                        "NUMBER" -> amber
+                        "STRING" -> green
+                        "IDENTIFIER" -> blue
+                        else -> null
+                    } ?: continue
+                    editable.setSpan(
+                        ForegroundColorSpan(color),
+                        start,
+                        end,
+                        Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+                    )
+                }
+            }
+        }
+        highlightTask?.let(highlightHandler::removeCallbacks)
+        highlightTask = task
+        highlightHandler.postDelayed(task, 140L)
     }
 
     private fun saveSource() {
@@ -1004,6 +1051,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        highlightTask?.let(highlightHandler::removeCallbacks)
+        highlightTask = null
         if (::engineView.isInitialized) {
             engineView.stopLoading()
             engineView.destroy()
