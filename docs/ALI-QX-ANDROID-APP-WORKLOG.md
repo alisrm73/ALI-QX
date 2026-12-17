@@ -434,3 +434,16 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 **Decision / next step:**
 - W2 diagnostic implementation and current-main CI/APK packaging gates are verified.
 - Keep the physical-device install/launch confirmation separate from CI success. Do not proceed to TPM implementation or another phase without separate owner authorization.
+
+## Owner-confirmed APK installation and launch — 2026-12-17
+
+**Owner confirmation:** the owner explicitly confirmed in conversation that the application has been installed on the phone and is working ("ثبتنا التطبيق وشغال").
+
+**Evidence classification and limits:**
+- This is an owner-reported installation/working-state confirmation, not an independently collected ADB/device log.
+- It confirms installation and that the app launches/works at the level reported by the owner; it does not claim a full functional acceptance test of every screen or capability.
+- The CI build, debug-signature, ZIP-alignment, and artifact-upload results remain the separate automated evidence recorded in the W2 section above.
+- The StrongBox/TEE screen observation remains separately classified as owner-provided device output. No new StrongBox test or anti-rollback test is implied by this installation confirmation.
+- TPM / monotonic anti-rollback remains design-only and not implemented.
+
+**Decision:** record the current-main debug APK as owner-confirmed installed and working. W2 implementation and CI gates remain verified; broader application completion and unimplemented capabilities are not inferred from this confirmation. No transition to W3 or TPM implementation is authorized by this entry.
