@@ -372,7 +372,9 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 **Verification history:**
 - First Android Workbench run `50076725131` failed at the browser runtime smoke step because the Gradle task's separate embedded-module allowlist still contained 17 modules and omitted `completion.js`. The failure was inspected; no successful result was claimed.
 - Corrected the actual `app/build.gradle.kts` allowlist to include `completion.js`; the script allowlist and expected manifest count are also 18.
-- Latest Workbench run `50077214571` and dedicated native APK run `50077214527` are pending at this log update. Web Persistence run `50077214568` passed. Native completion is not yet marked verified.
+- Android Workbench run `50077214571` on application commit `644731a2ca2a7876fd59161c3b47d021733744d7`: SUCCESS. QX asset synchronization (18 modules), browser runtime completion tests, embedded JavaScript syntax, Kotlin compile, Debug APK packaging, signature verification, ZIP alignment, and APK plus verification-record uploads all passed.
+- Dedicated native APK run `50077214527`: SUCCESS; APK build, signature/alignment verification, and both artifact uploads passed. Web Persistence run `50077214568`: SUCCESS.
+- Current completion APK artifact from the Workbench run: `17127188180`; verification artifact `17128227428`. Downloaded APK is 1,046,290 bytes and its SHA-256 was independently checked against the verification record: `929bcdfedac75373f2e1cfc67e51b059866878f0e573beaf2c3a866dc1ec0648`. Package `com.ali.qx.debug`, version `1.1.0-debug` (versionCode 2), Android debug certificate; ZIP alignment PASS.
 
 **Remaining limitation:** suggestions currently cover enabled executable command/domain prefixes and lexer keywords. Parameter values, variable names, and full geometric-symbol/LSP suggestions remain pending.
 
