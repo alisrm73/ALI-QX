@@ -36,7 +36,7 @@ internal object HardwareKeyDiagnostics {
             append("مفتاح Android Keystore العادي: ")
             append(standard)
             append("\n\n")
-            append("اختبار StrongBox: ")
+            append("نتيجة اختبار StrongBox: ")
             append(strongBox)
             append("\n\n")
             append("هذا فحص لمستوى حماية المفاتيح فقط؛ لا يثبت وجود عدّاد رتيب " +
@@ -76,9 +76,9 @@ internal object HardwareKeyDiagnostics {
             val info = factory.getKeySpec(key, KeyInfo::class.java) as KeyInfo
 
             return when (info.getSecurityLevel()) {
-                KeyProperties.SECURITY_LEVEL_STRONGBOX -> "StrongBox (عتاد أمني مخصص)"
-                KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT -> "TEE (بيئة تنفيذ موثوقة)"
-                KeyProperties.SECURITY_LEVEL_SOFTWARE -> "Software (برمجي، دون إثبات حماية عتادية)"
+                KeyProperties.SECURITY_LEVEL_STRONGBOX -> "نجح — المفتاح محمي داخل StrongBox (عتاد أمني مخصص)"
+                KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT -> "TEE — بيئة تنفيذ موثوقة"
+                KeyProperties.SECURITY_LEVEL_SOFTWARE -> "برمجي — دون إثبات حماية عتادية"
                 else -> "مستوى غير معروف: " + info.getSecurityLevel()
             }
         } catch (error: Exception) {
