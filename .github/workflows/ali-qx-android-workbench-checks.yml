@@ -68,6 +68,9 @@ jobs:
       - name: Compile Android host without packaging an APK
         run: gradle -p applications/ali-qx-android :app:compileDebugKotlin --no-daemon
 
+      - name: Run Android local unit tests
+        run: gradle -p applications/ali-qx-android :app:testDebugUnitTest --no-daemon
+
       - name: Build first installable native Debug APK
         run: gradle -p applications/ali-qx-android :app:assembleDebug --no-daemon
 
