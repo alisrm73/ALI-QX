@@ -48,6 +48,18 @@ assert.equal(window.QXEngineReady, true, "native runtime bridge must finish init
 assert.equal(typeof window.QXEngine?.analyze, "function", "native bridge must expose analyze()");
 assert.equal(typeof window.QXEngine?.run, "function", "native bridge must expose run()");
 
+const bridgeTokens = window.QXEngine.tokenize(source);
+assert.equal(bridgeTokens.status, "ok", "native tokenize() must expose real QX lexer tokens");
+const numberToken = bridgeTokens.tokens.find(token => token.type === "NUMBER");
+assert.ok(numberToken, "native tokenize() must preserve numeric token types");
+assert.equal(source.slice(numberToken.offset, numberToken.endOffset), numberToken.raw,
+  "native lexer offsets must map exactly to source text");
+
+assert.equal(window.QXEngine.tokenize(null).error.code, "QX_SOURCE_LIMIT",
+  "native tokenize() must reject non-text input");
+assert.equal(window.QXEngine.tokenize("x".repeat(100001)).error.code, "QX_SOURCE_LIMIT",
+  "native tokenize() must enforce the source-size guard");
+
 const bridgeAnalysis = window.QXEngine.analyze(source);
 assert.equal(bridgeAnalysis.status, "ok", "native analyze() must return a valid QX compilation");
 assert.equal(bridgeAnalysis.summary.globals, 1);
