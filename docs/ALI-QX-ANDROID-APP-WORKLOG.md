@@ -116,3 +116,27 @@ Result: **all workflow steps passed**. Kotlin compilation emitted deprecation wa
 No APK was packaged by this workflow; artifact list is empty. The dedicated Android Build Host APK workflow and generated-project backend compile workflow have definitions in the repository, but no runs for them were present in the recent Actions history inspected. No device install or field test occurred.
 
 The run tested source commit `71004e5...`; the subsequent work-log-only commit does not change app source. Do not infer APK readiness from this compile-only success.
+
+## Native runtime bridge API coverage — 2026-12-17
+
+Added focused assertions to `applications/ali-qx-android/scripts/test-browser-runtime.mjs` for the exact JavaScript bridge consumed by the native Android Activity:
+- Runtime bridge initialization and `QXEngineReady`.
+- Presence of `analyze()` and `run()`.
+- Valid analysis status and expected global count.
+- End-to-end execution through the bridge with expected result `9`.
+- Rejection of non-text input and source exceeding 100,000 characters.
+
+**Commit:** `54757aab2936c50b56e481b4a7871e1cedb0604d`.
+
+**Verification:** Android Workbench Checks run **50063368920** completed successfully on this commit. Logs explicitly show:
+- `syncQxCoreAssets` succeeded.
+- Browser-compatible runtime test passed, including the new native bridge assertions.
+- Embedded UI JavaScript syntax check passed.
+- `:app:compileDebugKotlin` completed with `BUILD SUCCESSFUL`.
+
+The same push also triggered Web Persistence Tests run **50063368681**, which completed successfully.
+
+**Warnings unchanged:** deprecated Android status/navigation bar color setters and WebView `databaseEnabled`; Gradle reports deprecated features that may be incompatible with Gradle 10.
+
+**Boundary:** this remains runtime + Kotlin compile validation only. No APK packaging, signing, zipalign, download, install, or device/field test was performed. The W1–W6 device-validation gate remains closed until the accepted APK is downloaded by the owner.
+
