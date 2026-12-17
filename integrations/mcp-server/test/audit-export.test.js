@@ -148,3 +148,25 @@ test("audit snapshot holds the append lock until the complete snapshot callback 
     await rm(home, { recursive: true, force: true });
   }
 });
+
+test("audit export refuses symlinked source files without following them", async () => {
+  const home = await makeHome();
+  const destination = join(home, "snapshot");
+  try {
+    const sink = await createDurableAuditSink({ homeDirectory: home });
+    await sink({ requestId: 7, method: "tools/call", toolName: "test", outcome: "success" });
+    await sink.close();
+
+    const sourceLog = join(sink.directory, "mcp-audit.jsonl");
+    const externalLog = join(home, "external-audit.jsonl");
+    await writeFile(externalLog, await readFile(sourceLog));
+    await rm(sourceLog);
+    await symlink(externalLog, sourceLog);
+
+    const result = runExport(home, destination);
+    assert.notEqual(result.status, 0);
+    await assert.rejects(() => lstat(destination), error => error.code === "ENOENT");
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
