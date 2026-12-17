@@ -105,7 +105,17 @@ async function main() {
       ]));
 
       await mkdir(anchoredDestination, { mode: 0o700 });
-      destinationHandle = await open(anchoredDestination, fsConstants.O_RDONLY | fsConstants.O_DIRECTORY | fsConstants.O_NOFOLLOW);
+      try {
+        // Persist the new directory entry in its parent before writing snapshot data.
+        await parentHandle.sync();
+        destinationHandle = await open(anchoredDestination, fsConstants.O_RDONLY | fsConstants.O_DIRECTORY | fsConstants.O_NOFOLLOW);
+      } catch (error) {
+        await rmdir(anchoredDestination).catch(cleanupError => {
+          if (cleanupError?.code !== "ENOENT") throw cleanupError;
+        });
+        await parentHandle.sync().catch(() => {});
+        throw error;
+      }
       const anchoredDestinationDirectory = destination;
       let complete = false;
       const createdNames = [];
@@ -121,12 +131,16 @@ async function main() {
           createdNames.push(name);
           try {
             await handle.writeFile(content);
-            await handle.sync();
             await handle.chmod(0o600);
+            // Flush both file data and the final restrictive mode before closing.
+            await handle.sync();
           } finally {
             await handle.close();
           }
         }
+
+        // Persist the three directory entries before treating the snapshot as durable.
+        await destinationHandle.sync();
 
         const copied = await withDurableAuditSnapshot(
           { directory: anchoredDestinationDirectory },
@@ -154,6 +168,8 @@ async function main() {
           await rmdir(anchoredDestination).catch(error => {
             if (error?.code !== "ENOENT" && error?.code !== "ENOTEMPTY") throw error;
           });
+          // Make the cleanup (or a remaining non-empty directory) durable as well.
+          await parentHandle.sync();
         }
       }
     });
