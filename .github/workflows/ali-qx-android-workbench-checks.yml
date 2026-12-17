@@ -1,0 +1,57 @@
+name: ALI-QX Android Workbench Checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "applications/ali-qx-android/**"
+      - "engine/qx-core/src/**"
+      - ".github/workflows/ali-qx-android-workbench-checks.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "applications/ali-qx-android/**"
+      - "engine/qx-core/src/**"
+      - ".github/workflows/ali-qx-android-workbench-checks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-phone-workbench:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.16.0"
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.9.4"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Synchronize exact QX Core source modules
+        run: node applications/ali-qx-android/scripts/sync-qx-core-assets.mjs "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/applications/ali-qx-android/app/src/main/assets/qx-core"
+
+      - name: Verify browser-compatible QX runtime
+        run: node applications/ali-qx-android/scripts/test-browser-runtime.mjs applications/ali-qx-android/app/src/main/assets/qx-core
+
+      - name: Check embedded UI JavaScript syntax
+        run: node --check applications/ali-qx-android/app/src/main/assets/app.js
+
+      - name: Compile Android host without packaging an APK
+        run: gradle -p applications/ali-qx-android :app:compileDebugKotlin --no-daemon

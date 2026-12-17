@@ -3,113 +3,72 @@
 **Date:** 2026-12-17  
 **Repository:** alisrm73/ALI-QX  
 **Branch:** main  
-**Starting HEAD inspected:** dabb55f1edcfd123ab34486341542e1bb6fc1e0b
+**Baseline before this slice:** cebd3b1444f9922722414079d693057029de54b0
 
-## Owner direction
+## Owner direction and gates
 
-- Android phone application is the active product target.
-- The Web edition is postponed and is not part of this implementation slice.
-- The retired Flutter QX Studio application and the closed Ali-App route must
-  not be revived.
-- Preserve existing QX Core, QIR, Android backend, MCP, and Web source.
-- Do not repeat W1-W6 validation now. Resume those checks only after the new
-  Android application has built successfully and the owner has downloaded it.
-- No login/accounts, public release, paid services, or public listener.
-- Build a Debug APK for owner review; production signing and publication are
-  separate decisions.
+- Android phone application is the active product target; Web edition remains postponed.
+- Retired Flutter QX Studio and closed Ali-App route remain retired.
+- Preserve QX Core, Android backend, MCP, Web source, historical evidence and existing app foundation.
+- No W1–W6 reruns until the accepted new app has built and the owner has downloaded it.
+- No login/accounts, public release, paid service, public listener, install, or field test.
+- Do not package or deliver the incomplete app shell as the product.
 
-## Slice A — Native Android foundation
+## Prior shell review
 
-**Status at start:** no native phone application module existed on current
-main. The repository contained Android project-generation/build-host
-capabilities, which are not the same as the personal Android application host.
+The earlier native Kotlin Activity was only a local project shell with a single-file editor and status cards. It did not connect the real language runtime. Its APK workflow was paused; the old shell files were preserved.
 
-**Files introduced in this slice:**
-- applications/ali-qx-android/settings.gradle.kts
-- applications/ali-qx-android/build.gradle.kts
-- applications/ali-qx-android/app/build.gradle.kts
-- applications/ali-qx-android/app/src/main/AndroidManifest.xml
-- applications/ali-qx-android/app/src/main/res/values/styles.xml
+## Slice B — Embedded QX language runtime and local workbench UI
+
+**Commits:**
+- c196a95a15aa79df8140f9e84c1da08d21d56d02 — add browser-compatible runtime asset synchronization and smoke test.
+- 5e98b58474026c80b9a3b4c155c54041bc8458ca — add local engineering workbench UI.
+
+**Implemented in source:**
+- Added a deterministic allowlist-based synchronizer that packages the exact QX Core modules required by Lexer, Parser, Semantic Analyzer, QIR, and VM from engine/qx-core/src into Android app assets at build time.
+- The synchronizer records the exact source commit in engine-manifest.json and fails closed if an unexpected Node-only import appears in the embedded module set.
+- Added a browser-compatible synchronous SHA-256 adapter for the UI component registry's existing node:crypto dependency. The canonical QX Core source is not forked or edited.
+- Added a runtime smoke test that compares the adapter's SHA-256 output to Node crypto and executes a QX arithmetic fixture through Lexer → Parser → Semantic Analyzer → QIR Validator → VM.
+- Added an Arabic RTL light engineering workbench UI with the approved ALI-QX palette and phone-first navigation.
+- Added actual UI actions for creating/listing/opening/saving a local project and analyzing/running its main.qx source through the real embedded QX Core modules.
+- Added explicit host-only/unconnected states for Android Build Host, project smart tests, diagnostics/repair host workflows, delivery, MCP and Termux. No fake buttons or success states are shown for these.
+
+**Files added:**
+- applications/ali-qx-android/engine-compat/browser-crypto.js
+- applications/ali-qx-android/scripts/sync-qx-core-assets.mjs
+- applications/ali-qx-android/scripts/test-browser-runtime.mjs
+- applications/ali-qx-android/app/src/main/assets/index.html
+- applications/ali-qx-android/app/src/main/assets/styles.css
+- applications/ali-qx-android/app/src/main/assets/app.js
+- .github/workflows/ali-qx-android-workbench-checks.yml
+
+**Files changed:**
 - applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt
-- applications/ali-qx-android/app/src/main/java/com/ali/qx/ProjectStore.kt
-- applications/ali-qx-android/README.md
-- .github/workflows/ali-qx-android-phone-app.yml
+- applications/ali-qx-android/app/build.gradle.kts
+- this work log
 
-**Implemented:** native Android launcher shell; Arabic RTL light design;
-approved palette; phone navigation; project creation/listing; private local
-project storage; QX source editing and saving with prior snapshots; truthful
-status screens for capabilities not yet connected.
+**Security/compatibility design:**
+- Android WebView loads only bundled assets from the fixed https://appassets.androidplatform.net/assets/ origin through an allowlisting WebViewClient.
+- External navigation and non-local requests are blocked; WebView file/content access, DOM storage, mixed content, popups and multiple windows are disabled.
+- The Android app manifest still has no INTERNET permission.
+- A narrow JavaScript bridge exposes only project list/create/read/save methods backed by the existing private app-sandbox ProjectStore.
+- QX VM runs without host filesystem or network adapters.
+- The Android app UI is a bundled local native-app surface; it does not modify or resume the separate Web edition.
 
-**Explicitly not implemented in this slice:** QX Core invocation from Android,
-QIR/VM invocation, syntax highlighting/autocomplete, local MCP/Termux process
-embedding, build-job UI integration, project test runner, diagnostics/repair
-execution, import/export, production signing, or publication.
+**Not yet implemented/connected:**
+- Multi-file project tree, tabs, rename/archive/delete, backup import/export and full revision browser.
+- QX syntax highlighting/autocomplete.
+- Project model/workspace and smart test runner integration (Node host-only APIs).
+- Diagnostics, repair proposal/approval/execution lifecycle.
+- Build planning/orchestration and Android Build Host / Termux provider lifecycle.
+- MCP local discovery/handshake and provider operations.
+- Artifact delivery and full end-to-end test evidence.
+- APK packaging, signature/zipalign verification, download, install or device testing.
 
-## Tests and build status
+**Tests at time of writing:**
+- Runtime smoke test is authored but not yet executed.
+- Android Kotlin compilation is configured in the new checks workflow but has not yet run.
+- No APK has been produced.
+- W1–W6 remain unrun by design.
 
-- W1-W6 validation suites: **not run**, per owner direction.
-- Android Gradle build: **failed** in GitHub Actions run 50053887428 on
-  source SHA 026e540051ac428a8c0d1e0af08cb4869cb9faa9. The Kotlin DSL failed
-  because `kotlinOptions` and `jvmTarget` were unresolved in the AGP 9
-  built-in Kotlin configuration.
-- APK signature/zipalign verification: **not reached**.
-- APK artifact: **none uploaded**; artifact list for run 50053887428 was empty.
-- APK download/install/device launch: **not performed**.
-- No dependencies beyond Android Gradle/Kotlin plugins; no paid service.
-- No existing source, Web files, or engine modules were deleted.
-
-## 2026-12-17 — Owner mismatch review and build pause
-
-**Inspected current main:** source HEAD 026e540051ac428a8c0d1e0af08cb4869cb9faa9.
-
-**Owner requirement reconfirmed:** the APK must contain the agreed complete
-engineering workbench and connect successful, supported repository
-capabilities through real adapters. A navigation card or engine source file
-alone does not establish an active feature.
-
-**Finding:** the initial `applications/ali-qx-android` Kotlin Activity is only
-a basic native shell. It has a home screen, project list, single-file editor,
-local project storage and capability status cards. It does not connect QX
-Core, QIR/VM, the build host, project tests, diagnostics/repair, delivery,
-MCP or the local host lifecycle. Its layout is also not the agreed complete
-multi-panel engineering workbench.
-
-**Architecture reconciliation:** read
-`docs/ALI-QX-UNIFIED-ENGINEERING-WORKBENCH-ARCHITECTURE-2026-12-16.md`,
-`docs/ALI-QX-WEB-ENGINEERING-BLUEPRINT.md`,
-`QX/spec/ALI-QX-MASTER-INTEGRATED-PLAN.md`, and the Flutter retirement
-record. The agreed product architecture separates the personal Android
-application host from the Android backend used to build generated projects.
-The master plan's Android V1 generated-project target is Android Native Host
-+ WebView + typed QX Runtime Bridge + Gradle. The personal app packaging
-slice additionally requires a sandboxed local-first workbench host, with no
-Termux/Node requirement on the installed user's device. The retired Flutter
-runtime document is historical and must not be reused.
-
-**Build pause:** workflow run 50053887428 had already completed with failure;
-no active job remained and no APK artifact existed. The workflow file was
-then updated on main to remove automatic push triggers and skip its build job
-unconditionally. This prevents the incomplete shell from producing a future
-APK while the replacement host is designed and integrated.
-
-**Files changed in this review:**
-- `.github/workflows/ali-qx-android-phone-app.yml` — paused the incomplete
-  scaffold build workflow.
-- this work log — recorded the mismatch, exact run result and next gate.
-
-**Tests:** no W1-W6 suites rerun. No APK produced, downloaded, installed or
-field-tested. The workflow pause itself has not yet been independently
-verified by a subsequent Actions run.
-
-**Decision:** preserve the scaffold files for audit; do not delete them or
-treat them as the product. Do not build or distribute this shell. Do not
-revive Flutter or its retired mobile runtime.
-
-**Next step:** design and implement the correct standalone personal Android
-host around the approved light RTL engineering-workbench UI, with a typed,
-allowlisted bridge to the existing QX Core and local application services.
-Connect each feature only where its provider contract and platform support
-are real; mark unavailable capabilities accurately. Verify the Android
-sandbox, local service lifecycle, offline behavior, permissions and artifact
-integrity before offering a Debug APK. W1-W6 remain deferred until the owner
-downloads the accepted new build.
+**Next step:** run the new focused workflow. Fix only concrete runtime/compile failures, then extend the local workspace to multiple files and implement the remaining capability adapters in vertical slices. Do not re-enable the APK packaging workflow until the approved feature set and UI integration are complete.
