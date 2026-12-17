@@ -414,6 +414,8 @@ class MainActivity : Activity() {
                 scheduleSyntaxHighlighting(editor, s?.toString().orEmpty())
             }
         })
+        // Highlight the initial file contents when the editor opens after the runtime is ready.
+        scheduleSyntaxHighlighting(editor, source)
         gap(body, 9)
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
