@@ -510,3 +510,28 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 - Added a regression test that creates a UUID-named symbolic alias to a real project and verifies that reading, renaming, and directory creation through the alias are rejected; the real project content remains unchanged and the alias is not listed as a project.
 - Test suite now contains 14 tests. Fresh CI verification is pending; no acceptance or merge is claimed until the new run passes and its JUnit report is inspected.
 - Changes remain limited to PR #263's review branch. `main` is unchanged. No APK build/install and no Phase 2 work.
+
+
+## Phase 2 — Nested project file tree UI — 2026-12-18
+
+**Owner authorization:** approved implementation of Phase 2 on a separate branch. Work is isolated on `feat/android-project-file-tree-phase-2`, created from the current `main`. No changes were made to `main`.
+
+**Implemented on the review branch:**
+- Added a safe project-entry listing API that includes nested directories (including empty directories) and QX files while excluding the private revisions directory, symbolic links, invalid names, and paths deeper than the existing limit.
+- Added a deterministic tree model that groups validated project-relative entries into directory and file nodes.
+- Replaced the editor's horizontal file tabs with an expandable RTL tree. The active file is highlighted; opening a nested file expands its parent folders and selects its containing directory.
+- Added folder-aware file creation and nested directory creation. Both actions use the existing storage validation and never overwrite an existing file or follow symbolic links.
+- Kept the existing unsaved-change confirmation before opening another file or creating a file/folder. Save failure prevents the requested navigation or creation from continuing.
+- Added a JVM test covering empty folders, nested files, and tree hierarchy.
+
+**Changed files:**
+- `applications/ali-qx-android/app/src/main/java/com/ali/qx/ProjectStore.kt`
+- `applications/ali-qx-android/app/src/main/java/com/ali/qx/ProjectTree.kt` (new)
+- `applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt`
+- `applications/ali-qx-android/app/src/test/java/com/ali/qx/ProjectStoreTest.java`
+
+**Verification status:** implementation and test source are committed to the review branch. The expanded JVM suite is expected to contain 15 tests, but no fresh compile or test result has yet been received. CI verification is pending; no passing result is claimed.
+
+**APK/device/install state:** no APK build, signing, artifact upload, installation, or device test was initiated for Phase 2.
+
+**Scope boundaries:** file deletion, move, rename, paid dependencies, external services, W3, and APK installation remain out of scope. `main` remains unchanged. Do not merge until the owner reviews the complete diff and CI results.
