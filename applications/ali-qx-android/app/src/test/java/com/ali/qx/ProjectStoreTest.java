@@ -364,4 +364,59 @@ public final class ProjectStoreTest {
                 store.readSource(project.getId()));
     }
 
+
+    @Test
+    public void trashAndRestoreDirectoryPreservesNestedRevisionTrees() {
+        LocalProject project = store.createProject("trash directory");
+        store.createProjectDirectory(project.getId(), "src/modules");
+        store.createProjectFile(project.getId(), "src/modules/app.qx");
+        store.saveProjectFile(project.getId(), "src/modules/app.qx", "module saved");
+        LocalRevision revision = store.listRevisions(project.getId(), "src/modules/app.qx").get(0);
+
+        LocalTrashEntry trashed = store.moveProjectEntryToTrash(project.getId(), "src", true);
+        assertTrue(store.listProjectFiles(project.getId()).stream()
+                .noneMatch(file -> file.getName().startsWith("src/")));
+        store.restoreProjectTrash(project.getId(), trashed.getId());
+
+        assertEquals("module saved", store.readProjectFile(project.getId(), "src/modules/app.qx"));
+        assertEquals("", store.readRevision(project.getId(), "src/modules/app.qx", revision.getFileName()));
+    }
+
+    @Test
+    public void directoryOperationsRejectSymbolicLinkDescendants() throws IOException {
+        LocalProject project = store.createProject("linked descendant");
+        store.createProjectDirectory(project.getId(), "src");
+        File projectDirectory = new File(new File(filesDirectory, "projects"), project.getId());
+        File outside = Files.createTempDirectory(filesDirectory.toPath(), "outside-tree").toFile();
+        File secret = new File(outside, "secret.qx");
+        Files.writeString(secret.toPath(), "external secret");
+        Files.createSymbolicLink(new File(projectDirectory, "src/linked.qx").toPath(), secret.toPath());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> store.moveProjectEntry(project.getId(), "src", "renamed", true));
+        assertThrows(IllegalArgumentException.class,
+                () -> store.moveProjectEntryToTrash(project.getId(), "src", true));
+        assertEquals("external secret", Files.readString(secret.toPath()));
+        assertTrue(new File(projectDirectory, "src").isDirectory());
+    }
+
+    @Test
+    public void revisionStorageSymlinkCannotRedirectMoveOutsideProject() throws IOException {
+        LocalProject project = store.createProject("revision symlink");
+        store.createProjectDirectory(project.getId(), "src");
+        store.createProjectDirectory(project.getId(), "dest");
+        store.createProjectFile(project.getId(), "src/app.qx");
+        File projectDirectory = new File(new File(filesDirectory, "projects"), project.getId());
+        File revisions = new File(projectDirectory, "revisions");
+        assertTrue(revisions.mkdir());
+        File outside = Files.createTempDirectory(filesDirectory.toPath(), "outside-revisions").toFile();
+        Files.createSymbolicLink(new File(revisions, "paths").toPath(), outside.toPath());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> store.moveProjectEntry(project.getId(), "src/app.qx", "dest/app.qx", false));
+        assertTrue(new File(projectDirectory, "src/app.qx").isFile());
+        assertFalse(new File(projectDirectory, "dest/app.qx").exists());
+        assertEquals(0, outside.listFiles().length);
+    }
+
 }
