@@ -220,6 +220,10 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         require(required.all(model::containsKey)) {
             "نموذج المشروع يفتقد حقول المحتوى المطلوبة"
         }
+        val revision = model["revision"] as? Long
+        require(revision != null && revision in 1L..9_007_199_254_740_991L) {
+            "رقم مراجعة المشروع خارج نطاق الأعداد الصحيحة الآمنة في QX Core"
+        }
         require(!model.containsKey("target") ||
             model["target"] == null || model["target"] == "web" || model["target"] == "android") {
             "وجهة نموذج المشروع غير صالحة"
