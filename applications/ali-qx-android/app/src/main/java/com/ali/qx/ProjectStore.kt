@@ -305,6 +305,9 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         require(segments.none { it.isEmpty() || it == "." || it == ".." }) {
             "مسار الملف غير صالح"
         }
+        require(segments.dropLast(1).size <= MAX_DIRECTORY_DEPTH) {
+            "عمق مجلدات الملف يتجاوز الحد المسموح"
+        }
         require(segments.dropLast(1).all { DIRECTORY_PATTERN.matches(it) && it != "revisions" } &&
             PROJECT_FILE_PATTERN.matches(segments.last())) {
             "اسم الملف أو المجلد غير صالح؛ استخدم امتداد .qx واسم مجلد بسيطاً"
@@ -384,13 +387,15 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
     private fun readManifest(directory: File): LocalProject {
         val file = File(directory, "project.json")
         require(file.isFile && !file.isSymbolicLinkCompat()) { "بيانات المشروع غير صالحة" }
-        val json = file.readText(Charsets.UTF_8)
-        val id = readJsonString(json, "id")
+        val fields = ManifestJsonParser(file.readText(Charsets.UTF_8)).readObject()
+        val id = fields["id"] as? String ?: error("معرّف المشروع مفقود أو غير صالح")
+        val title = fields["title"] as? String ?: error("اسم المشروع مفقود أو غير صالح")
+        val createdAt = fields["createdAt"] as? Long ?: error("تاريخ إنشاء المشروع غير صالح")
+        val updatedAt = fields["updatedAt"] as? Long ?: error("تاريخ تحديث المشروع غير صالح")
         require(directory.canonicalFile == projectDirectory(id).canonicalFile) {
             "معرّف المشروع لا يطابق مجلده"
         }
-        return LocalProject(id, readJsonString(json, "title"),
-            readJsonLong(json, "createdAt"), readJsonLong(json, "updatedAt"))
+        return LocalProject(id, title, createdAt, updatedAt)
     }
 
     private fun writeManifest(directory: File, project: LocalProject) {
@@ -419,46 +424,6 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         }
     }
 
-    private fun readJsonString(json: String, key: String): String {
-        val pattern = Regex("\"" + Regex.escape(key) + "\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"")
-        val encoded = pattern.find(json)?.groupValues?.get(1)
-            ?: error("حقل JSON النصي مفقود أو غير صالح: " + key)
-        val result = StringBuilder()
-        var index = 0
-        while (index < encoded.length) {
-            val current = encoded[index++]
-            if (current != '\\') {
-                require(current >= ' ') { "محرف تحكم غير صالح في JSON" }
-                result.append(current)
-                continue
-            }
-            require(index < encoded.length) { "تسلسل هروب JSON غير مكتمل" }
-            when (val escaped = encoded[index++]) {
-                '"', '\\', '/' -> result.append(escaped)
-                'b' -> result.append('\b')
-                'f' -> result.append('\u000c')
-                'n' -> result.append('\n')
-                'r' -> result.append('\r')
-                't' -> result.append('\t')
-                'u' -> {
-                    require(index + 4 <= encoded.length) { "تسلسل Unicode غير مكتمل في JSON" }
-                    val code = encoded.substring(index, index + 4).toIntOrNull(16)
-                        ?: error("تسلسل Unicode غير صالح في JSON")
-                    result.append(code.toChar())
-                    index += 4
-                }
-                else -> error("تسلسل هروب JSON غير معروف")
-            }
-        }
-        return result.toString()
-    }
-
-    private fun readJsonLong(json: String, key: String): Long {
-        val pattern = Regex("\"" + Regex.escape(key) + "\"\\s*:\\s*(-?[0-9]+)(?=\\s*[,}])")
-        return pattern.find(json)?.groupValues?.get(1)?.toLongOrNull()
-            ?: error("حقل JSON الرقمي مفقود أو غير صالح: " + key)
-    }
-
     private fun encodeJsonString(value: String): String = buildString {
         append('"')
         value.forEach { character ->
@@ -476,6 +441,135 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
             }
         }
         append('"')
+    }
+
+    /**
+     * Strict, dependency-free JSON object reader for the stable project manifest.
+     * It reads only top-level fields and validates the complete JSON document.
+     */
+    private class ManifestJsonParser(private val source: String) {
+        private var index = 0
+
+        fun readObject(): Map<String, Any> {
+            skipWhitespace()
+            expect('{')
+            val values = linkedMapOf<String, Any>()
+            skipWhitespace()
+            if (peek('}')) {
+                index++
+                finish()
+                return values
+            }
+            while (true) {
+                skipWhitespace()
+                val key = readString()
+                skipWhitespace()
+                expect(':')
+                skipWhitespace()
+                val value = readValue()
+                require(!values.containsKey(key)) { "مفتاح JSON مكرر: " + key }
+                if (value != null) values[key] = value
+                skipWhitespace()
+                if (peek('}')) {
+                    index++
+                    finish()
+                    return values
+                }
+                expect(',')
+            }
+        }
+
+        private fun readValue(): Any? = when {
+            peek('"') -> readString()
+            peek('{') -> { skipComposite('{', '}'); Unit }
+            peek('[') -> { skipComposite('[', ']'); Unit }
+            match("true") -> true
+            match("false") -> false
+            match("null") -> null
+            else -> readLong()
+        }
+
+        private fun readLong(): Long {
+            val start = index
+            if (peek('-')) index++
+            require(index < source.length && source[index] in '0'..'9') { "قيمة JSON غير صالحة" }
+            if (source[index] == '0') index++ else while (index < source.length && source[index].isDigit()) index++
+            require(index == source.length || source[index] !in ".eE+") { "نوع رقمي غير مدعوم في بيانات المشروع" }
+            return source.substring(start, index).toLongOrNull() ?: error("رقم JSON خارج النطاق")
+        }
+
+        private fun readString(): String {
+            expect('"')
+            val result = StringBuilder()
+            while (index < source.length) {
+                val ch = source[index++]
+                when {
+                    ch == '"' -> return result.toString()
+                    ch == '\\' -> {
+                        require(index < source.length) { "تسلسل JSON غير مكتمل" }
+                        when (val escaped = source[index++]) {
+                            '"', '\\', '/' -> result.append(escaped)
+                            'b' -> result.append('\\b')
+                            'f' -> result.append('\\u000c')
+                            'n' -> result.append('\\n')
+                            'r' -> result.append('\\r')
+                            't' -> result.append('\\t')
+                            'u' -> {
+                                require(index + 4 <= source.length) { "تسلسل Unicode غير مكتمل" }
+                                val code = source.substring(index, index + 4).toIntOrNull(16)
+                                    ?: error("تسلسل Unicode غير صالح")
+                                result.append(code.toChar())
+                                index += 4
+                            }
+                            else -> error("تسلسل هروب JSON غير معروف")
+                        }
+                    }
+                    ch < ' ' -> error("محرف تحكم غير صالح في JSON")
+                    else -> result.append(ch)
+                }
+            }
+            error("سلسلة JSON غير مغلقة")
+        }
+
+        private fun skipComposite(open: Char, close: Char) {
+            expect(open)
+            var depth = 1
+            var inString = false
+            var escaped = false
+            while (index < source.length && depth > 0) {
+                val ch = source[index++]
+                if (inString) {
+                    if (escaped) escaped = false
+                    else if (ch == '\\') escaped = true
+                    else if (ch == '"') inString = false
+                } else when (ch) {
+                    '"' -> inString = true
+                    open -> depth++
+                    close -> depth--
+                }
+            }
+            require(depth == 0 && !inString) { "بنية JSON غير مكتملة" }
+        }
+
+        private fun match(token: String): Boolean {
+            if (!source.startsWith(token, index)) return false
+            index += token.length
+            return true
+        }
+
+        private fun skipWhitespace() {
+            while (index < source.length && source[index] in charArrayOf(' ', '\\n', '\\r', '\\t')) index++
+        }
+
+        private fun peek(ch: Char) = index < source.length && source[index] == ch
+        private fun expect(ch: Char) {
+            require(peek(ch)) { "بنية JSON غير صالحة؛ المتوقع " + ch }
+            index++
+        }
+        private fun finish() {
+            skipWhitespace()
+            require(index == source.length) { "بيانات زائدة بعد كائن JSON" }
+        }
     }
 
     companion object {
