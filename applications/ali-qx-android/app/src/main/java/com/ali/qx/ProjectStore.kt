@@ -7,7 +7,6 @@ import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.UUID
-import org.json.JSONObject
 
 data class LocalProject(val id: String, val title: String, val createdAt: Long, val updatedAt: Long)
 data class LocalRevision(val fileName: String, val updatedAt: Long, val sizeBytes: Long)
@@ -222,10 +221,10 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
             "بيانات نموذج المشروع غير صالحة أو تتجاوز الحد المحلي"
         }
         val raw = file.readText(Charsets.UTF_8)
-        val model = JSONObject(raw)
-        require(model.optString("schemaVersion") == "1.0.0" &&
-            model.optString("projectId") == projectId &&
-            MODEL_DIGEST_PATTERN.matches(model.optString("digest"))) {
+        val model = ManifestJsonParser(raw).readObject()
+        require(model["schemaVersion"] == "1.0.0" &&
+            model["projectId"] == projectId &&
+            (model["digest"] as? String)?.let(MODEL_DIGEST_PATTERN::matches) == true) {
             "نموذج المشروع لا يطابق هوية المشروع أو بصمته"
         }
         return raw
@@ -240,26 +239,27 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         require(modelJson.toByteArray(Charsets.UTF_8).size <= MAX_PROJECT_MODEL_BYTES) {
             "حجم نموذج المشروع يتجاوز الحد المحلي"
         }
-        val model = JSONObject(modelJson)
-        val digest = model.optString("digest")
-        require(model.optString("schemaVersion") == "1.0.0" &&
-            model.optString("projectId") == projectId &&
+        val model = ManifestJsonParser(modelJson).readObject()
+        val digest = model["digest"] as? String ?: ""
+        val status = model["status"] as? String ?: ""
+        require(model["schemaVersion"] == "1.0.0" &&
+            model["projectId"] == projectId &&
             MODEL_DIGEST_PATTERN.matches(digest) &&
-            model.optInt("revision", 0) >= 1 &&
-            model.optString("status") in setOf("draft", "needs_clarification", "ready_for_review", "approved", "rejected")) {
+            (model["revision"] as? Long ?: 0L) >= 1L &&
+            status in setOf("draft", "needs_clarification", "ready_for_review", "approved", "rejected")) {
             "نموذج المشروع أو هويته أو حالته غير صالحة"
         }
-        if (model.optString("status") == "approved") {
-            val approval = model.optJSONObject("approval")
-            require(approval != null && approval.optString("digest") == digest) {
+        if (status == "approved") {
+            val approval = model["approval"] as? Map<*, *>
+            require(approval?.get("digest") == digest) {
                 "اعتماد المشروع لا يطابق بصمة النسخة الحالية"
             }
         }
         val target = File(directory, "project-model.json")
         if (target.exists()) {
             require(!target.isSymbolicLinkCompat() && target.isFile) { "ملف نموذج المشروع غير صالح" }
-            val current = JSONObject(readProjectModel(projectId) ?: error("نموذج المشروع غير موجود"))
-            require(expectedDigest != null && current.optString("digest") == expectedDigest) {
+            val current = ManifestJsonParser(readProjectModel(projectId) ?: error("نموذج المشروع غير موجود")).readObject()
+            require(expectedDigest != null && current["digest"] == expectedDigest) {
                 "تغير نموذج المشروع منذ آخر قراءة؛ أعد تحميله قبل الحفظ"
             }
         } else {
