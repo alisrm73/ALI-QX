@@ -4,6 +4,7 @@ import { parse } from "./qx-core/parser.js";
 import { analyze } from "./qx-core/semantic-analyzer.js";
 import { lowerToQIR, validateQIR } from "./qx-core/qir.js";
 import { runQIR } from "./qx-core/vm.js";
+import { createProjectDraft, submitProjectForReview, approveProjectDraft, rejectProjectDraft, reviseProjectDraft, assertProjectApproved } from "./qx-core/project-model.js";
 
 function errorResult(error) {
   return {
@@ -91,5 +92,13 @@ window.QXEngine = Object.freeze({
       return errorResult(error);
     }
   }
+});
+window.QXProjectModel = Object.freeze({
+  createDraft(input) { return createProjectDraft(input); },
+  submitForReview(project) { return submitProjectForReview(project); },
+  approve(project, reviewedDigest) { return approveProjectDraft(project, { approvedDigest: reviewedDigest }); },
+  reject(project, reviewedDigest, reason) { return rejectProjectDraft(project, { reviewedDigest, reason }); },
+  revise(project, changes) { return reviseProjectDraft(project, changes); },
+  assertApproved(project, expectedDigest) { return assertProjectApproved(project, { expectedDigest }); }
 });
 window.QXEngineReady = true;

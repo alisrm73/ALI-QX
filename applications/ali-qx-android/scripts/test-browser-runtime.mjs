@@ -38,7 +38,7 @@ const uiLock = uiRuntime.createDefaultUILock();
 assert.ok(uiLock && typeof uiLock === "object", "UI registry lock must load through the browser crypto adapter");
 
 const manifest = JSON.parse(await (await import("node:fs/promises")).readFile(resolve(engineDir, "engine-manifest.json"), "utf8"));
-assert.equal(manifest.modules.length, 18);
+assert.equal(manifest.modules.length, 19);
 assert.equal(manifest.runtime, "Android WebView local assets");
 console.log("PASS: browser SHA-256 adapter, lexer, parser, completion, semantic analysis, QIR validation, VM execution and UI registry bootstrap");
 
@@ -49,6 +49,27 @@ assert.equal(window.QXEngineReady, true, "native runtime bridge must finish init
 assert.equal(typeof window.QXEngine?.analyze, "function", "native bridge must expose analyze()");
 assert.equal(typeof window.QXEngine?.run, "function", "native bridge must expose run()");
 assert.equal(typeof window.QXEngine?.complete, "function", "native bridge must expose complete()");
+assert.equal(typeof window.QXProjectModel?.createDraft, "function",
+  "Android runtime must expose the canonical QX Project Model");
+assert.equal(typeof window.QXProjectModel?.submitForReview, "function");
+assert.equal(typeof window.QXProjectModel?.approve, "function");
+const modelDraft = window.QXProjectModel.createDraft({
+  projectId: "android-runtime-project",
+  target: "android",
+  title: "Android runtime project",
+  description: "Project Model SHA-256 compatibility fixture",
+  requirements: ["Keep project data isolated"],
+  pages: [{ id: "home", title: "Home" }]
+});
+assert.match(modelDraft.digest, /^sha256:[0-9a-f]{64}$/);
+const modelReview = window.QXProjectModel.submitForReview(modelDraft);
+assert.equal(modelReview.project.status, "ready_for_review");
+assert.deepEqual(modelReview.diagnostics, []);
+const modelApproved = window.QXProjectModel.approve(modelReview.project, modelReview.project.digest);
+assert.equal(modelApproved.status, "approved");
+assert.equal(modelApproved.approval.digest, modelApproved.digest);
+assert.equal(window.QXProjectModel.assertApproved(modelApproved, modelApproved.digest), modelApproved);
+
 
 const domainCompletions = completeQXSource("DATA.", 5);
 assert.equal(domainCompletions.status, "ok");

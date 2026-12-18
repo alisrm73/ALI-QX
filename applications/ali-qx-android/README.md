@@ -27,6 +27,10 @@ render the interface and does not wrap or reuse the postponed Web edition.
 - File-management actions require successful saving of the active editor content or cancel; there is no discard option in these operations.
 - Native multi-file QX workspace: list/create/open/save root-level `.qx` files in a horizontal tab strip, with unsaved-change confirmation before switching.
 - Timestamped read-only revision previews for `main.qx` and per-file snapshots for additional QX files.
+- QX Project Model manifests are stored per project in `project-model.json`, separate from the legacy storage manifest; each record is scoped to its UUID and updated with an optimistic previous-digest check.
+- New projects receive a real QX Core draft. The native project specification editor supports requirement/page entry, review submission, diagnostic feedback, and a separate explicit approval action bound to the exact reviewed digest.
+- Approved project file reads and editor saves pass through `AndroidProjectWorkspaceAdapter`; it rechecks the approved model envelope, confines paths through `ProjectStore`, compares the current file digest before writes, requires explicit owner confirmation, and preserves the prior revision.
+- The Android sync task now includes the canonical QX `project-model.js` module and rewrites only its Node SHA-256 import to the existing bundled synchronous browser adapter. The Node filesystem-backed `project-workspace.js` remains excluded from the WebView runtime; Android uses the native adapter rather than pretending Node filesystem APIs exist on-device.
 - Native comparison of two snapshots from the same file history, with added/removed line counts and bounded line-level output; comparison is read-only and does not change the editor or stored revisions.
 - Owner-confirmed revision restore for the active QX file; the current content is first saved as a new revision, and earlier revisions are preserved.
 - Native editor live status: saved/unsaved indicator, current line/column at the latest edit, and live line/character counts.
@@ -49,7 +53,7 @@ render the interface and does not wrap or reuse the postponed Web edition.
 
 - Permanent deletion, bulk trash cleanup and permanent revision deletion remain intentionally unavailable; per-file preview, comparison and safe restore are connected.
 - Parameter/value, variable-name and full geometric-symbol completion remain pending; current local completion covers enabled command/domain prefixes and lexer keywords.
-- Project Model/Workspace APIs that require Node filesystem and crypto APIs.
+- The Node filesystem-backed Project Workspace API remains host-only; the Android-native adapter covers the approved local file read/write boundary without importing Node filesystem modules.
 - Project test runner, diagnostics engine, constrained repair and delivery.
 - Android Build Host / Termux local-process lifecycle.
 - MCP local discovery, handshake and provider operations.
@@ -59,6 +63,10 @@ The app shows these capabilities as pending until their real provider and
 permission boundaries are connected and tested. The HTML/CSS workbench preview
 files are retained in the repository for design reference but excluded from
 the packaged APK; the visible UI is native Android.
+
+### Phase 5 review status
+
+The Project Model and native approved-workspace adapter are under review in draft PR #268. The canonical QX Core source retains its Node crypto import; Android's Gradle sync substitutes the bundled browser SHA-256 adapter only in the copied WebView asset. The Node filesystem-backed Workspace module is not bundled. Treat this integration as unverified until the Android Workbench workflow passes on the exact PR head; routine validation compiles/tests only and does not package an APK.
 
 ## Native phone APK
 

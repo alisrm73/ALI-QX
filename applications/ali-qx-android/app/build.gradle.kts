@@ -17,6 +17,7 @@ val qxCoreModules = listOf(
     "integration-definitions.js",
     "lexer.js",
     "parser.js",
+    "project-model.js",
     "project-lifecycle-language.js",
     "qir.js",
     "security-definitions.js",
@@ -43,9 +44,9 @@ val syncQxCoreAssets = tasks.register("syncQxCoreAssets") {
             val sourceFile = sourceDirectory.resolve(moduleName)
             check(sourceFile.isFile) { "Required QX Core module is missing: " + moduleName }
             var content = sourceFile.readText(Charsets.UTF_8)
-            if (moduleName == "ui-component-registry.js") {
+            if (moduleName == "ui-component-registry.js" || moduleName == "project-model.js") {
                 val nodeImport = "from \"node:crypto\""
-                check(content.contains(nodeImport)) { "QX UI registry crypto contract changed; review browser adapter" }
+                check(content.contains(nodeImport)) { "QX Core crypto contract changed; review browser adapter: " + moduleName }
                 content = content.replace(nodeImport, "from \"./browser-crypto.js\"")
             }
             check(!Regex("from\\s+[\"']node:").containsMatchIn(content)) {
@@ -76,7 +77,7 @@ val syncQxCoreAssets = tasks.register("syncQxCoreAssets") {
             "engineVersion" to "0.1.0",
             "sourceCommit" to sourceCommit,
             "runtime" to "Android WebView local assets",
-            "compatibility" to "Node crypto SHA-256 import adapted to a bundled synchronous SHA-256 implementation",
+            "compatibility" to "QX Core project-model and UI registry SHA-256 imports use the bundled synchronous browser adapter",
             "modules" to copiedModules
         )
         val manifestJson = groovy.json.JsonOutput.toJson(manifest)

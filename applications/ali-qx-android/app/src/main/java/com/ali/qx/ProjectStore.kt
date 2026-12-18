@@ -6,6 +6,7 @@ import java.io.FileOutputStream
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
 import java.util.UUID
 
 data class LocalProject(val id: String, val title: String, val createdAt: Long, val updatedAt: Long)
@@ -205,6 +206,187 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         val updated = readManifest(directory).copy(updatedAt = System.currentTimeMillis())
         writeManifest(directory, updated)
         return updated
+    }
+
+    /**
+     * Recomputes the exact QX Core projectContent digest. QX Core canonicalJSON
+     * sorts object keys by JavaScript UTF-16 order, preserves array order and
+     * nulls, and uses JSON.stringify-compatible string/number representations.
+     */
+    private fun validateProjectModelDigest(model: Map<String, Any?>): String {
+        val required = listOf(
+            "schemaVersion", "projectId", "revision", "title", "description",
+            "requirements", "pages", "dataRequirements", "integrationRequirements", "openQuestions"
+        )
+        require(required.all(model::containsKey)) {
+            "نموذج المشروع يفتقد حقول المحتوى المطلوبة"
+        }
+        val revision = model["revision"] as? Long
+        require(revision != null && revision in 1L..9_007_199_254_740_991L) {
+            "رقم مراجعة المشروع خارج نطاق الأعداد الصحيحة الآمنة في QX Core"
+        }
+        require(!model.containsKey("target") ||
+            model["target"] == null || model["target"] == "web" || model["target"] == "android") {
+            "وجهة نموذج المشروع غير صالحة"
+        }
+        val content = linkedMapOf<String, Any?>()
+        required.forEach { key -> content[key] = model[key] }
+        if (model.containsKey("target")) content["target"] = model["target"]
+        val calculated = "sha256:" + MessageDigest.getInstance("SHA-256")
+            .digest(canonicalJson(content).toByteArray(Charsets.UTF_8))
+            .joinToString("") { byte -> (byte.toInt() and 0xff).toString(16).padStart(2, '0') }
+        val declared = model["digest"] as? String
+        require(declared == calculated) {
+            "بصمة محتوى نموذج المشروع لا تطابق المحتوى الفعلي"
+        }
+        return calculated
+    }
+
+    private fun canonicalJson(value: Any?): String = when (value) {
+        null -> "null"
+        is String -> canonicalJsonString(value)
+        is Boolean -> value.toString()
+        is Long -> value.toString()
+        is Map<*, *> -> {
+            val entries = value.entries.map { entry ->
+                val key = entry.key as? String ?: error("مفتاح مشروع غير نصي")
+                key to entry.value
+            }.sortedBy { it.first }
+            entries.joinToString(",", "{", "}") { (key, item) ->
+                canonicalJsonString(key) + ":" + canonicalJson(item)
+            }
+        }
+        is List<*> -> value.joinToString(",", "[", "]") { canonicalJson(it) }
+        else -> error("نوع غير مدعوم في المحتوى القانوني لمشروع QX")
+    }
+
+    /** Matches modern JSON.stringify escaping, including lone UTF-16 surrogates. */
+    private fun canonicalJsonString(value: String): String = buildString {
+        append('"')
+        var index = 0
+        while (index < value.length) {
+            val character = value[index]
+            when {
+                character == '"' -> { append("\\\""); index++ }
+                character == '\\' -> { append("\\\\"); index++ }
+                character == '\b' -> { append("\\b"); index++ }
+                character == '\u000c' -> { append("\\f"); index++ }
+                character == '\n' -> { append("\\n"); index++ }
+                character == '\r' -> { append("\\r"); index++ }
+                character == '\t' -> { append("\\t"); index++ }
+                character < ' ' -> {
+                    append("\\u").append(character.code.toString(16).padStart(4, '0'))
+                    index++
+                }
+                Character.isHighSurrogate(character) -> {
+                    if (index + 1 < value.length && Character.isLowSurrogate(value[index + 1])) {
+                        append(character).append(value[index + 1])
+                        index += 2
+                    } else {
+                        append("\\u").append(character.code.toString(16).padStart(4, '0'))
+                        index++
+                    }
+                }
+                Character.isLowSurrogate(character) -> {
+                    append("\\u").append(character.code.toString(16).padStart(4, '0'))
+                    index++
+                }
+                else -> { append(character); index++ }
+            }
+        }
+        append('"')
+    }
+
+    /**
+     * Reads the QX Core project manifest stored beside the legacy local manifest.
+     * The core validates the canonical digest after parsing; this layer validates
+     * project ownership and the bounded storage envelope before returning bytes.
+     */
+    fun readProjectModel(projectId: String): String? {
+        val directory = projectDirectory(projectId)
+        val file = File(directory, "project-model.json")
+        if (!file.exists()) return null
+        require(!file.isSymbolicLinkCompat() && file.isFile &&
+            file.length() <= MAX_PROJECT_MODEL_BYTES) {
+            "بيانات نموذج المشروع غير صالحة أو تتجاوز الحد المحلي"
+        }
+        val raw = file.readText(Charsets.UTF_8)
+        val model = ManifestJsonParser(raw).readObject()
+        require(model["schemaVersion"] == "1.0.0" &&
+            model["projectId"] == projectId &&
+            (model["digest"] as? String)?.let(MODEL_DIGEST_PATTERN::matches) == true) {
+            "نموذج المشروع لا يطابق هوية المشروع أو بصمته"
+        }
+        validateProjectModelDigest(model)
+        return raw
+    }
+
+    /** Native workspace gate. QX Core validates the canonical digest before callers enter this adapter. */
+    internal fun assertProjectModelApproved(projectId: String, expectedDigest: String) {
+        require(MODEL_DIGEST_PATTERN.matches(expectedDigest)) { "بصمة نموذج المشروع غير صالحة" }
+        val raw = readProjectModel(projectId) ?: error("نموذج المشروع غير موجود")
+        val model = ManifestJsonParser(raw).readObject()
+        val digest = model["digest"] as? String
+        val approval = model["approval"] as? Map<*, *>
+        require(model["status"] == "approved" && digest == expectedDigest &&
+            approval?.get("digest") == digest) {
+            "مساحة العمل محجوبة حتى اعتماد نسخة المواصفات الحالية"
+        }
+    }
+
+    /**
+     * Stores a QX Core manifest with an optimistic digest precondition.
+     * Passing null is create-only; an existing manifest is never silently replaced.
+     */
+    fun saveProjectModel(projectId: String, modelJson: String, expectedDigest: String?): String {
+        val directory = projectDirectory(projectId)
+        require(modelJson.toByteArray(Charsets.UTF_8).size <= MAX_PROJECT_MODEL_BYTES) {
+            "حجم نموذج المشروع يتجاوز الحد المحلي"
+        }
+        val model = ManifestJsonParser(modelJson).readObject()
+        val digest = model["digest"] as? String ?: ""
+        val status = model["status"] as? String ?: ""
+        require(model["schemaVersion"] == "1.0.0" &&
+            model["projectId"] == projectId &&
+            MODEL_DIGEST_PATTERN.matches(digest) &&
+            (model["revision"] as? Long ?: 0L) >= 1L &&
+            status in setOf("draft", "needs_clarification", "ready_for_review", "approved", "rejected")) {
+            "نموذج المشروع أو هويته أو حالته غير صالحة"
+        }
+        validateProjectModelDigest(model)
+        if (status == "approved") {
+            val approval = model["approval"] as? Map<*, *>
+            require(approval?.get("digest") == digest) {
+                "اعتماد المشروع لا يطابق بصمة النسخة الحالية"
+            }
+        }
+        val target = File(directory, "project-model.json")
+        if (target.exists()) {
+            require(!target.isSymbolicLinkCompat() && target.isFile) { "ملف نموذج المشروع غير صالح" }
+            val current = ManifestJsonParser(readProjectModel(projectId) ?: error("نموذج المشروع غير موجود")).readObject()
+            require(expectedDigest != null && current["digest"] == expectedDigest) {
+                "تغير نموذج المشروع منذ آخر قراءة؛ أعد تحميله قبل الحفظ"
+            }
+        } else {
+            require(expectedDigest == null) { "لا يمكن تحديث نموذج مشروع غير موجود" }
+        }
+        val temporary = File(directory, "project-model.json.tmp-" + UUID.randomUUID().toString())
+        try {
+            FileOutputStream(temporary).use { output ->
+                output.write(modelJson.toByteArray(Charsets.UTF_8))
+                output.fd.sync()
+            }
+            try {
+                Files.move(temporary.toPath(), target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+        } finally {
+            if (temporary.exists()) temporary.delete()
+        }
+        writeManifest(directory, readManifest(directory).copy(updatedAt = System.currentTimeMillis()))
+        return digest
     }
 
     fun listRevisions(projectId: String, relativePath: String): List<LocalRevision> {
@@ -760,10 +942,10 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
     private class ManifestJsonParser(private val source: String) {
         private var index = 0
 
-        fun readObject(): Map<String, Any> {
+        fun readObject(): Map<String, Any?> {
             skipWhitespace()
             expect('{')
-            val values = linkedMapOf<String, Any>()
+            val values = linkedMapOf<String, Any?>()
             skipWhitespace()
             if (peek('}')) {
                 index++
@@ -778,7 +960,7 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
                 skipWhitespace()
                 val value = readValue()
                 require(!values.containsKey(key)) { "مفتاح JSON مكرر: " + key }
-                if (value != null) values[key] = value
+                values[key] = value
                 skipWhitespace()
                 if (peek('}')) {
                     index++
@@ -897,9 +1079,11 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
 
     companion object {
         private const val MAX_PROJECT_FILES = 100
+        private const val MAX_PROJECT_MODEL_BYTES = 256_000
         private const val MAX_PROJECT_FILE_BYTES = 2_000_000L
         private const val MAX_RELATIVE_PATH_LENGTH = 255
         private const val MAX_DIRECTORY_DEPTH = 16
+        private val MODEL_DIGEST_PATTERN = Regex("sha256:[0-9a-f]{64}")
         private val PROJECT_FILE_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,62}\\.qx")
         private val DIRECTORY_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,62}")
         private val REVISION_FILE_PATTERN = Regex("[0-9]{13}-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\\.qx")
