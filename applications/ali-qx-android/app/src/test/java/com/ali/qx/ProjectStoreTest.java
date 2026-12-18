@@ -252,4 +252,27 @@ public final class ProjectStoreTest {
         assertEquals(original, store.readRevision(project.getId(), revision.getFileName()));
         assertEquals("updated main source", store.readSource(project.getId()));
     }
+
+    @Test
+    public void projectEntriesAndTreePreserveNestedAndEmptyDirectories() {
+        LocalProject project = store.createProject("tree");
+        store.createProjectDirectory(project.getId(), "src/empty");
+        store.createProjectDirectory(project.getId(), "src/modules");
+        store.createProjectFile(project.getId(), "src/modules/app.qx");
+
+        java.util.List<LocalProjectEntry> entries = store.listProjectEntries(project.getId());
+        assertTrue(entries.stream().anyMatch(entry -> entry.getName().equals("src") && entry.isDirectory()));
+        assertTrue(entries.stream().anyMatch(entry -> entry.getName().equals("src/empty") && entry.isDirectory()));
+        assertTrue(entries.stream().anyMatch(entry -> entry.getName().equals("src/modules/app.qx") && !entry.isDirectory()));
+
+        java.util.List<ProjectTreeNode> tree = ProjectTreeBuilder.build(entries);
+        assertTrue(tree.stream().anyMatch(node -> node.getName().equals("main.qx") && !node.isDirectory()));
+        ProjectTreeNode src = tree.stream().filter(node -> node.getName().equals("src")).findFirst().orElseThrow();
+        assertTrue(src.isDirectory());
+        assertTrue(src.getChildren().stream().anyMatch(node -> node.getName().equals("empty") && node.isDirectory()));
+        ProjectTreeNode modules = src.getChildren().stream()
+                .filter(node -> node.getName().equals("modules")).findFirst().orElseThrow();
+        assertEquals("src/modules/app.qx", modules.getChildren().get(0).getPath());
+        assertFalse(modules.getChildren().get(0).isDirectory());
+    }
 }
