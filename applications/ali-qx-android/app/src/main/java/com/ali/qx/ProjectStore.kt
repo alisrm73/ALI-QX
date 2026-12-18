@@ -12,6 +12,7 @@ data class LocalProject(val id: String, val title: String, val createdAt: Long, 
 data class LocalRevision(val fileName: String, val updatedAt: Long, val sizeBytes: Long)
 data class LocalProjectFile(val name: String, val sizeBytes: Long, val updatedAt: Long)
 data class LocalProjectEntry(val name: String, val isDirectory: Boolean, val sizeBytes: Long)
+data class LocalTrashEntry(val id: String, val originalPath: String, val isDirectory: Boolean, val deletedAt: Long)
 
 /** Private app-sandbox storage. No network or shared-storage access is used. */
 class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_PARAMETER") marker: Unit) {
@@ -289,6 +290,185 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         val updated = readManifest(directory).copy(updatedAt = System.currentTimeMillis())
         writeManifest(directory, updated)
         return updated
+    }
+
+
+    /** Renames or moves a file/directory inside the same project, preserving its revision tree. */
+    fun moveProjectEntry(projectId: String, sourcePath: String, targetPath: String, isDirectory: Boolean) {
+        if (isDirectory) {
+            validateRelativeDirectoryPath(sourcePath)
+            validateRelativeDirectoryPath(targetPath)
+        } else {
+            validateRelativeFilePath(sourcePath)
+            validateRelativeFilePath(targetPath)
+            require(sourcePath != "main.qx" && targetPath != "main.qx") {
+                "لا يمكن نقل أو إعادة تسمية ملف التشغيل main.qx"
+            }
+        }
+        require(sourcePath != targetPath) { "المسار الجديد مطابق للمسار الحالي" }
+        require(!isDirectory || !targetPath.startsWith(sourcePath + "/")) {
+            "لا يمكن نقل مجلد إلى داخل نفسه أو أحد مجلداته"
+        }
+        val project = projectDirectory(projectId)
+        val source = resolveProjectEntry(projectId, sourcePath, isDirectory)
+        require(source.exists() && !source.isSymbolicLinkCompat()) { "العنصر المراد نقله غير موجود أو غير صالح" }
+        require(if (isDirectory) source.isDirectory else source.isFile) { "نوع العنصر لا يطابق المسار" }
+        val target = resolveProjectEntry(projectId, targetPath, isDirectory)
+        require(!target.exists() && !target.isSymbolicLinkCompat()) { "يوجد عنصر بالمسار الجديد مسبقاً" }
+        require(target.parentFile.isDirectory && target.parentFile.canonicalFile.parentFile != null) {
+            "المجلد الوجهة غير موجود"
+        }
+        val sourceHistory = revisionStorage(project, sourcePath, isDirectory)
+        val targetHistory = revisionStorage(project, targetPath, isDirectory)
+        require(!targetHistory.exists()) { "يوجد سجل نسخ بالمسار الجديد" }
+        moveWithoutReplace(source, target)
+        try {
+            if (sourceHistory.exists()) {
+                require(!sourceHistory.isSymbolicLinkCompat() && sourceHistory.isDirectory) {
+                    "سجل النسخ المصدر غير صالح"
+                }
+                targetHistory.parentFile.mkdirs()
+                moveWithoutReplace(sourceHistory, targetHistory)
+            }
+        } catch (error: Exception) {
+            runCatching { moveWithoutReplace(target, source) }
+            throw error
+        }
+        val manifest = readManifest(project).copy(updatedAt = System.currentTimeMillis())
+        writeManifest(project, manifest)
+    }
+
+    /** Moves an item and its revision history into private recoverable trash; no permanent delete. */
+    fun moveProjectEntryToTrash(projectId: String, relativePath: String, isDirectory: Boolean): LocalTrashEntry {
+        if (isDirectory) validateRelativeDirectoryPath(relativePath) else validateRelativeFilePath(relativePath)
+        require(isDirectory || relativePath != "main.qx") { "لا يمكن حذف ملف التشغيل main.qx" }
+        val project = projectDirectory(projectId)
+        val source = resolveProjectEntry(projectId, relativePath, isDirectory)
+        require(source.exists() && !source.isSymbolicLinkCompat()) { "العنصر المراد حذفه غير موجود أو غير صالح" }
+        require(if (isDirectory) source.isDirectory else source.isFile) { "نوع العنصر لا يطابق المسار" }
+        val trashRoot = File(project, ".trash")
+        if (!trashRoot.exists()) check(trashRoot.mkdir()) { "تعذر إنشاء سلة المحذوفات" }
+        require(trashRoot.isDirectory && !trashRoot.isSymbolicLinkCompat()) { "سلة المحذوفات غير صالحة" }
+        val id = UUID.randomUUID().toString()
+        val entryDirectory = File(trashRoot, id)
+        check(entryDirectory.mkdir()) { "تعذر تجهيز عنصر سلة المحذوفات" }
+        val payload = File(entryDirectory, "payload")
+        val history = revisionStorage(project, relativePath, isDirectory)
+        val historyPayload = File(entryDirectory, "history")
+        val deletedAt = System.currentTimeMillis()
+        try {
+            moveWithoutReplace(source, payload)
+            if (history.exists()) moveWithoutReplace(history, historyPayload)
+            val metadata = listOf(relativePath, isDirectory.toString(), deletedAt.toString()).joinToString("\n")
+            File(entryDirectory, "metadata").writeText(metadata, Charsets.UTF_8)
+        } catch (error: Exception) {
+            if (historyPayload.exists()) runCatching {
+                history.parentFile.mkdirs()
+                moveWithoutReplace(historyPayload, history)
+            }
+            if (payload.exists()) runCatching { moveWithoutReplace(payload, source) }
+            runCatching { entryDirectory.deleteRecursively() }
+            throw error
+        }
+        writeManifest(project, readManifest(project).copy(updatedAt = deletedAt))
+        return LocalTrashEntry(id, relativePath, isDirectory, deletedAt)
+    }
+
+    fun listProjectTrash(projectId: String): List<LocalTrashEntry> {
+        val project = projectDirectory(projectId)
+        val trashRoot = File(project, ".trash")
+        if (!trashRoot.exists()) return emptyList()
+        require(trashRoot.isDirectory && !trashRoot.isSymbolicLinkCompat()) { "سلة المحذوفات غير صالحة" }
+        return (trashRoot.listFiles() ?: emptyArray()).mapNotNull { entry ->
+            if (!entry.isDirectory || entry.isSymbolicLinkCompat()) return@mapNotNull null
+            val metadata = File(entry, "metadata")
+            if (!metadata.isFile || metadata.isSymbolicLinkCompat()) return@mapNotNull null
+            runCatching {
+                val fields = metadata.readLines(Charsets.UTF_8)
+                require(fields.size == 3)
+                val directory = fields[1].toBooleanStrict()
+                if (directory) validateRelativeDirectoryPath(fields[0]) else validateRelativeFilePath(fields[0])
+                val deletedAt = fields[2].toLong()
+                require(File(entry, "payload").exists() && !File(entry, "payload").isSymbolicLinkCompat())
+                LocalTrashEntry(entry.name, fields[0], directory, deletedAt)
+            }.getOrNull()
+        }.sortedByDescending { it.deletedAt }
+    }
+
+    /** Restores a trashed item to its original path without replacing existing content. */
+    fun restoreProjectTrash(projectId: String, trashId: String): LocalTrashEntry {
+        require(runCatching { UUID.fromString(trashId).toString() }.getOrNull() == trashId) {
+            "معرّف عنصر سلة المحذوفات غير صالح"
+        }
+        val project = projectDirectory(projectId)
+        val entry = File(File(project, ".trash"), trashId)
+        require(!entry.isSymbolicLinkCompat() && entry.isDirectory) { "عنصر سلة المحذوفات غير موجود" }
+        val metadata = File(entry, "metadata")
+        require(metadata.isFile && !metadata.isSymbolicLinkCompat()) { "بيانات الاستعادة غير صالحة" }
+        val fields = metadata.readLines(Charsets.UTF_8)
+        require(fields.size == 3)
+        val relativePath = fields[0]
+        val isDirectory = fields[1].toBooleanStrict()
+        val deletedAt = fields[2].toLong()
+        if (isDirectory) validateRelativeDirectoryPath(relativePath) else validateRelativeFilePath(relativePath)
+        require(isDirectory || relativePath != "main.qx") { "لا يمكن استعادة عنصر إلى ملف التشغيل المحمي" }
+        val target = resolveProjectEntry(projectId, relativePath, isDirectory)
+        require(!target.exists() && !target.isSymbolicLinkCompat() && target.parentFile.isDirectory) {
+            "تعذرت الاستعادة: المسار الأصلي مشغول أو مجلده غير موجود"
+        }
+        val payload = File(entry, "payload")
+        require(payload.exists() && !payload.isSymbolicLinkCompat()) { "محتوى العنصر المحذوف غير موجود" }
+        val historyPayload = File(entry, "history")
+        val targetHistory = revisionStorage(project, relativePath, isDirectory)
+        require(!targetHistory.exists()) { "تعذرت الاستعادة: سجل النسخ الأصلي مشغول" }
+        moveWithoutReplace(payload, target)
+        try {
+            if (historyPayload.exists()) {
+                targetHistory.parentFile.mkdirs()
+                moveWithoutReplace(historyPayload, targetHistory)
+            }
+            check(entry.deleteRecursively()) { "تعذرت إزالة بيانات الاستعادة المؤقتة" }
+        } catch (error: Exception) {
+            if (targetHistory.exists() && !historyPayload.exists()) runCatching { moveWithoutReplace(targetHistory, historyPayload) }
+            if (target.exists()) runCatching { moveWithoutReplace(target, payload) }
+            throw error
+        }
+        writeManifest(project, readManifest(project).copy(updatedAt = System.currentTimeMillis()))
+        return LocalTrashEntry(trashId, relativePath, isDirectory, deletedAt)
+    }
+
+    private fun resolveProjectEntry(projectId: String, relativePath: String, isDirectory: Boolean): File {
+        val project = projectDirectory(projectId).canonicalFile
+        val segments = relativePath.split('/')
+        var parent = project
+        segments.dropLast(1).forEach { segment ->
+            val next = File(parent, segment)
+            require(!next.isSymbolicLinkCompat() && next.isDirectory &&
+                next.canonicalFile.parentFile == parent) { "مسار المجلد غير موجود أو غير صالح" }
+            parent = next.canonicalFile
+        }
+        val target = File(parent, segments.last())
+        require(!target.isSymbolicLinkCompat()) { "الروابط الرمزية غير مسموحة" }
+        require(target.canonicalFile.parentFile == parent) { "مسار العنصر خارج مجلد المشروع" }
+        return target
+    }
+
+    private fun revisionStorage(project: File, relativePath: String, isDirectory: Boolean): File {
+        val segments = relativePath.split('/')
+        val mapped = if (segments.size == 1 && !isDirectory) listOf("revisions", segments.single())
+            else listOf("revisions", "paths") + segments
+        return mapped.fold(project) { current, segment -> File(current, segment) }
+    }
+
+    private fun moveWithoutReplace(source: File, target: File) {
+        require(!target.exists() && !target.isSymbolicLinkCompat()) { "المسار الوجهة مستخدم مسبقاً" }
+        require(source.exists() && !source.isSymbolicLinkCompat()) { "المصدر غير موجود أو غير صالح" }
+        target.parentFile?.let { require(it.isDirectory && !it.isSymbolicLinkCompat()) { "المجلد الوجهة غير صالح" } }
+        try {
+            Files.move(source.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(source.toPath(), target.toPath())
+        }
     }
 
     fun renameProject(projectId: String, title: String): LocalProject {
