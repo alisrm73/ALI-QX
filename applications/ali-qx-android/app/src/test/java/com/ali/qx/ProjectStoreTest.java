@@ -419,4 +419,22 @@ public final class ProjectStoreTest {
         assertEquals(0, outside.listFiles().length);
     }
 
+
+    @Test
+    public void trashRootSymlinkCannotExposeOrRestoreExternalContent() throws IOException {
+        LocalProject project = store.createProject("trash root symlink");
+        File projectDirectory = new File(new File(filesDirectory, "projects"), project.getId());
+        File outside = Files.createTempDirectory(filesDirectory.toPath(), "outside-trash").toFile();
+        String id = "123e4567-e89b-12d3-a456-426614174088";
+        File fakeEntry = new File(outside, id);
+        assertTrue(fakeEntry.mkdir());
+        Files.writeString(new File(fakeEntry, "metadata").toPath(), "draft.qx\nfalse\n1700000000000");
+        Files.writeString(new File(fakeEntry, "payload").toPath(), "external payload");
+        Files.createSymbolicLink(new File(projectDirectory, ".trash").toPath(), outside.toPath());
+
+        assertThrows(IllegalArgumentException.class, () -> store.listProjectTrash(project.getId()));
+        assertThrows(IllegalArgumentException.class, () -> store.restoreProjectTrash(project.getId(), id));
+        assertEquals("external payload", Files.readString(new File(fakeEntry, "payload").toPath()));
+    }
+
 }
