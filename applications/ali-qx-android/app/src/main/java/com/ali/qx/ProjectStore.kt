@@ -313,6 +313,7 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         val source = resolveProjectEntry(projectId, sourcePath, isDirectory)
         require(source.exists() && !source.isSymbolicLinkCompat()) { "العنصر المراد نقله غير موجود أو غير صالح" }
         require(if (isDirectory) source.isDirectory else source.isFile) { "نوع العنصر لا يطابق المسار" }
+        if (isDirectory) validateManagedDirectoryTree(source, sourcePath, targetPath)
         val target = resolveProjectEntry(projectId, targetPath, isDirectory)
         require(!target.exists() && !target.isSymbolicLinkCompat()) { "يوجد عنصر بالمسار الجديد مسبقاً" }
         require(target.parentFile.isDirectory && target.parentFile.canonicalFile.parentFile != null) {
@@ -345,6 +346,7 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         val source = resolveProjectEntry(projectId, relativePath, isDirectory)
         require(source.exists() && !source.isSymbolicLinkCompat()) { "العنصر المراد حذفه غير موجود أو غير صالح" }
         require(if (isDirectory) source.isDirectory else source.isFile) { "نوع العنصر لا يطابق المسار" }
+        if (isDirectory) validateManagedDirectoryTree(source, relativePath, relativePath)
         val trashRoot = File(project, ".trash")
         if (!trashRoot.exists()) check(trashRoot.mkdir()) { "تعذر إنشاء سلة المحذوفات" }
         require(trashRoot.isDirectory && !trashRoot.isSymbolicLinkCompat()) { "سلة المحذوفات غير صالحة" }
@@ -433,6 +435,33 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         }
         writeManifest(project, readManifest(project).copy(updatedAt = System.currentTimeMillis()))
         return LocalTrashEntry(trashId, relativePath, isDirectory, deletedAt)
+    }
+
+
+    /** Refuse to move opaque, linked, or out-of-policy descendants as part of a directory operation. */
+    private fun validateManagedDirectoryTree(directory: File, sourcePath: String, targetPath: String) {
+        require(directory.isDirectory && !directory.isSymbolicLinkCompat()) { "المجلد المصدر غير صالح" }
+        (directory.listFiles() ?: error("تعذرت قراءة محتويات المجلد")).forEach { child ->
+            require(!child.isSymbolicLinkCompat() && child.canonicalFile.parentFile == directory.canonicalFile) {
+                "لا يمكن نقل مجلد يحتوي على رابط رمزي أو مسار غير آمن"
+            }
+            val sourceChild = "$sourcePath/${child.name}"
+            val targetChild = "$targetPath/${child.name}"
+            if (child.isDirectory) {
+                require(DIRECTORY_PATTERN.matches(child.name) && child.name != "revisions" && child.name != ".trash") {
+                    "المجلد يحتوي على عنصر داخلي غير مدعوم؛ لم يتم نقله"
+                }
+                validateRelativeDirectoryPath(sourceChild)
+                validateRelativeDirectoryPath(targetChild)
+                validateManagedDirectoryTree(child, sourceChild, targetChild)
+            } else {
+                require(child.isFile && PROJECT_FILE_PATTERN.matches(child.name)) {
+                    "المجلد يحتوي على ملف غير مدعوم؛ لم يتم نقله"
+                }
+                validateRelativeFilePath(sourceChild)
+                validateRelativeFilePath(targetChild)
+            }
+        }
     }
 
     private fun resolveProjectEntry(projectId: String, relativePath: String, isDirectory: Boolean): File {
