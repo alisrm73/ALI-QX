@@ -203,6 +203,21 @@ public final class ProjectStoreTest {
     }
 
     @Test
+    public void oversizedExistingFileIsNotArchivedOrOverwritten() throws IOException {
+        LocalProject project = store.createProject("oversized existing");
+        store.createProjectFile(project.getId(), "large.qx");
+        File file = new File(new File(new File(filesDirectory, "projects"), project.getId()), "large.qx");
+        byte[] original = new byte[2_000_001];
+        java.util.Arrays.fill(original, (byte) 'x');
+        Files.write(file.toPath(), original);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> store.saveProjectFile(project.getId(), "large.qx", "replacement"));
+        assertEquals(original.length, Files.size(file.toPath()));
+        assertEquals(0, store.listRevisions(project.getId(), "large.qx").size());
+    }
+
+    @Test
     public void mainSourceRevisionHistoryRemainsCompatible() {
         LocalProject project = store.createProject("main revisions");
         String original = store.readSource(project.getId());
