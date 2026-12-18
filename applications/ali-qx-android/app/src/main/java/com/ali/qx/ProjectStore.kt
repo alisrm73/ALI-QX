@@ -6,6 +6,7 @@ import java.io.FileOutputStream
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
 import java.util.UUID
 
 data class LocalProject(val id: String, val title: String, val createdAt: Long, val updatedAt: Long)
