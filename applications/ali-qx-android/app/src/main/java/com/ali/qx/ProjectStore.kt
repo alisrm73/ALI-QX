@@ -71,7 +71,9 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
             (folder.listFiles() ?: emptyArray()).forEach { file ->
                 if (file.isSymbolicLinkCompat()) return@forEach
                 if (file.isDirectory) {
-                    if (file.name != "revisions" && file.canonicalFile.parentFile == folder.canonicalFile) {
+                    val depth = if (prefix.isEmpty()) 1 else prefix.count { it == '/' } + 2
+                    if (depth <= MAX_DIRECTORY_DEPTH && file.name != "revisions" &&
+                        file.canonicalFile.parentFile == folder.canonicalFile) {
                         visit(file, if (prefix.isEmpty()) file.name else "$prefix/${file.name}")
                     }
                 } else if (file.isFile && PROJECT_FILE_PATTERN.matches(file.name) &&
