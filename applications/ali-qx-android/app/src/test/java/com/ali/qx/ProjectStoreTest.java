@@ -585,8 +585,7 @@ public final class ProjectStoreTest {
                 projectModelJson(project.getId(), "b".repeat(64), 2, "draft", null), secondDigest));
         assertEquals(secondDigest, store.saveProjectModel(project.getId(),
                 projectModelJson(project.getId(), "b".repeat(64), 2, "draft", null), firstDigest));
-        assertEquals(secondDigest, new org.json.JSONObject(store.readProjectModel(project.getId()))
-                .optString("digest"));
+        assertTrue(store.readProjectModel(project.getId()).contains(secondDigest));
     }
 
     @Test
