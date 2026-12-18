@@ -549,7 +549,7 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 - Added recursive preflight checks for directory moves/trash so symbolic links, unexpected file types, invalid descendants and paths that would exceed the allowed depth/length cause the operation to fail before the directory is moved.
 - Added native tree-row actions for rename, move and recoverable trash, plus a trash restore dialog.
 - Added a file-operation-specific unsaved-change gate: save successfully or cancel. These actions do not offer a discard path.
-- Added eight JVM tests for file move/history preservation, directory move/nested history preservation, file and directory trash/restore, collision and main-file protection, traversal/descendant guards, symbolic-link descendants, and revision-storage symlink redirection.
+- Added nine JVM tests for file move/history preservation, directory move/nested history preservation, file and directory trash/restore, collision and main-file protection, traversal/descendant guards, symbolic-link descendants, revision-storage symlink redirection, and trash-root symlink rejection.
 
 **Changed files:**
 - `applications/ali-qx-android/app/src/main/java/com/ali/qx/ProjectStore.kt`
