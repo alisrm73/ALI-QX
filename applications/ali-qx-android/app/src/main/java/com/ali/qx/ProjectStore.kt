@@ -1,7 +1,6 @@
 package com.ali.qx
 
 import android.content.Context
-import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.AtomicMoveNotSupportedException
@@ -385,27 +384,28 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
     private fun readManifest(directory: File): LocalProject {
         val file = File(directory, "project.json")
         require(file.isFile && !file.isSymbolicLinkCompat()) { "بيانات المشروع غير صالحة" }
-        val json = JSONObject(file.readText(Charsets.UTF_8))
-        val id = json.getString("id")
+        val json = file.readText(Charsets.UTF_8)
+        val id = readJsonString(json, "id")
         require(directory.canonicalFile == projectDirectory(id).canonicalFile) {
             "معرّف المشروع لا يطابق مجلده"
         }
-        return LocalProject(id, json.getString("title"),
-            json.getLong("createdAt"), json.getLong("updatedAt"))
+        return LocalProject(id, readJsonString(json, "title"),
+            readJsonLong(json, "createdAt"), readJsonLong(json, "updatedAt"))
     }
 
     private fun writeManifest(directory: File, project: LocalProject) {
-        val json = JSONObject()
-            .put("schemaVersion", 1)
-            .put("id", project.id)
-            .put("title", project.title)
-            .put("createdAt", project.createdAt)
-            .put("updatedAt", project.updatedAt)
+        val json = buildString {
+            append("{\\"schemaVersion\\":1,")
+            append("\\"id\\":").append(encodeJsonString(project.id)).append(',')
+            append("\\"title\\":").append(encodeJsonString(project.title)).append(',')
+            append("\\"createdAt\\":").append(project.createdAt).append(',')
+            append("\\"updatedAt\\":").append(project.updatedAt).append('}')
+        }
         val target = File(directory, "project.json")
         val temporary = File(directory, "project.json.tmp-" + UUID.randomUUID().toString())
         try {
             FileOutputStream(temporary).use { output ->
-                output.write(json.toString().toByteArray(Charsets.UTF_8))
+                output.write(json.toByteArray(Charsets.UTF_8))
                 output.fd.sync()
             }
             try {
@@ -417,6 +417,65 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         } finally {
             if (temporary.exists()) temporary.delete()
         }
+    }
+
+    private fun readJsonString(json: String, key: String): String {
+        val pattern = Regex("\\"\\$\\{Regex.escape(key)}\\"\\s*:\\s*\\"((?:\\\\.|[^\\"\\\\])*)\\"")
+        val encoded = pattern.find(json)?.groupValues?.get(1)
+            ?: error("حقل JSON النصي مفقود أو غير صالح: " + key)
+        val result = StringBuilder()
+        var index = 0
+        while (index < encoded.length) {
+            val current = encoded[index++]
+            if (current != '\\\\') {
+                require(current >= ' ') { "محرف تحكم غير صالح في JSON" }
+                result.append(current)
+                continue
+            }
+            require(index < encoded.length) { "تسلسل هروب JSON غير مكتمل" }
+            when (val escaped = encoded[index++]) {
+                '"', '\\\\', '/' -> result.append(escaped)
+                'b' -> result.append('\\b')
+                'f' -> result.append('\\u000c')
+                'n' -> result.append('\\n')
+                'r' -> result.append('\\r')
+                't' -> result.append('\\t')
+                'u' -> {
+                    require(index + 4 <= encoded.length) { "تسلسل Unicode غير مكتمل في JSON" }
+                    val code = encoded.substring(index, index + 4).toIntOrNull(16)
+                        ?: error("تسلسل Unicode غير صالح في JSON")
+                    result.append(code.toChar())
+                    index += 4
+                }
+                else -> error("تسلسل هروب JSON غير معروف")
+            }
+        }
+        return result.toString()
+    }
+
+    private fun readJsonLong(json: String, key: String): Long {
+        val pattern = Regex("\\"\\$\\{Regex.escape(key)}\\"\\s*:\\s*(-?[0-9]+)(?=\\s*[,}])")
+        return pattern.find(json)?.groupValues?.get(1)?.toLongOrNull()
+            ?: error("حقل JSON الرقمي مفقود أو غير صالح: " + key)
+    }
+
+    private fun encodeJsonString(value: String): String = buildString {
+        append('"')
+        value.forEach { character ->
+            when (character) {
+                '"' -> append("\\\\\"")
+                '\\\\' -> append("\\\\\\\\")
+                '\\b' -> append("\\\\b")
+                '\\u000c' -> append("\\\\f")
+                '\\n' -> append("\\\\n")
+                '\\r' -> append("\\\\r")
+                '\\t' -> append("\\\\t")
+                else -> if (character < ' ') {
+                    append("\\\\u").append(character.code.toString(16).padStart(4, '0'))
+                } else append(character)
+            }
+        }
+        append('"')
     }
 
     companion object {
