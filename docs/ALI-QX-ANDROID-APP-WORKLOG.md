@@ -564,6 +564,9 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 - `af36461902a5ed67d6bc7f4f712e0dfd094354fc` — native tree management actions.
 - `496854a26ab7dacd0df0c07d7ddc314dd241cc8c` and `218dd974bf25d98368bc594a30d31f8d301a5d3a` — revision-path symlink hardening and missing-path resolution correction.
 - `6b6cc25292ae1945a9ad6ec42194dc23f9ad2863` — recursive descendant preflight for directory operations.
+- `cb7bee8a398beeb2f6423e74e2c0768e40b64a35` — trash-root symlink validation.
+- `26b169c74833392f747aa2d6bf43d9c6dec70910` — trash-root symlink regression test.
+- `4b1f92fd026e3d4daedf1816497930feb7cc7cc3` — missing native UI handlers after the first compile failure.
 - README and work-log documentation commits are separate.
 
 **Verification status:** the new five tests are authored, bringing the expected suite count from 15 to 20. No fresh compile or JUnit run has yet been inspected. CI must verify Kotlin compilation and all 20 tests before this phase can be accepted. A review PR is to be used for CI; its PR workflow skips APK packaging and artifact delivery.
