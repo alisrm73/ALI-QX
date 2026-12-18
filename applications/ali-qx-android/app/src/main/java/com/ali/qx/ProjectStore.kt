@@ -263,27 +263,27 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
             val character = value[index]
             when {
                 character == '"' -> { append("\\\""); index++ }
-                character == '\\\\' -> { append("\\\\\\\\"); index++ }
-                character == '\\b' -> { append("\\\\b"); index++ }
-                character == '\\u000c' -> { append("\\\\f"); index++ }
-                character == '\\n' -> { append("\\\\n"); index++ }
-                character == '\\r' -> { append("\\\\r"); index++ }
-                character == '\\t' -> { append("\\\\t"); index++ }
+                character == '\\' -> { append("\\\\"); index++ }
+                character == '\b' -> { append("\\b"); index++ }
+                character == '\u000c' -> { append("\\f"); index++ }
+                character == '\n' -> { append("\\n"); index++ }
+                character == '\r' -> { append("\\r"); index++ }
+                character == '\t' -> { append("\\t"); index++ }
                 character < ' ' -> {
-                    append("\\\\u").append(character.code.toString(16).padStart(4, '0'))
+                    append("\\u").append(character.code.toString(16).padStart(4, '0'))
                     index++
                 }
                 character.isHighSurrogate() -> {
                     if (index + 1 < value.length && value[index + 1].isLowSurrogate()) {
                         append(character).append(value[index + 1])
+                        index += 2
                     } else {
-                        append("\\\\u").append(character.code.toString(16).padStart(4, '0'))
+                        append("\\u").append(character.code.toString(16).padStart(4, '0'))
+                        index++
                     }
-                    index += if (index + 1 < value.length && value[index].isHighSurrogate() &&
-                        value[index + 1].isLowSurrogate()) 2 else 1
                 }
                 character.isLowSurrogate() -> {
-                    append("\\\\u").append(character.code.toString(16).padStart(4, '0'))
+                    append("\\u").append(character.code.toString(16).padStart(4, '0'))
                     index++
                 }
                 else -> { append(character); index++ }
