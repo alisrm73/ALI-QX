@@ -68,10 +68,60 @@ jobs:
       - name: Compile Android host without packaging an APK
         run: gradle -p applications/ali-qx-android :app:compileDebugKotlin --no-daemon
 
+      - name: Run Android local unit tests
+        run: gradle -p applications/ali-qx-android :app:testDebugUnitTest --no-daemon
+
+      - name: Publish detailed Android unit-test report
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob
+          import xml.etree.ElementTree as ET
+          files = glob.glob("applications/ali-qx-android/app/build/test-results/testDebugUnitTest/*.xml")
+          total = failures = errors = skipped = 0
+          cases = []
+          for path in files:
+              root = ET.parse(path).getroot()
+              total += int(root.attrib.get("tests", 0))
+              failures += int(root.attrib.get("failures", 0))
+              errors += int(root.attrib.get("errors", 0))
+              skipped += int(root.attrib.get("skipped", 0))
+              for case in root.iter("testcase"):
+                  status = "SKIP" if case.find("skipped") is not None else "FAIL" if case.find("failure") is not None or case.find("error") is not None else "PASS"
+                  cases.append((status, case.attrib.get("classname", ""), case.attrib.get("name", "")))
+          summary = [
+              "## Android local unit-test report",
+              f"- XML reports: {len(files)}",
+              f"- Tests: {total}; failures: {failures}; errors: {errors}; skipped: {skipped}",
+              "",
+              "| Result | Test |",
+              "|---|---|",
+          ]
+          summary.extend(f"| {status} | {name}.{method} |" for status, name, method in cases)
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as output:
+              output.write("\n".join(summary) + "\n")
+          print("\n".join(summary))
+          if not files:
+              raise SystemExit("No JUnit XML report was produced")
+          PY
+
+      - name: Upload Android unit-test XML reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ALI-QX-Android-Unit-Test-Reports
+          path: applications/ali-qx-android/app/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Build first installable native Debug APK
+        if: github.event_name != 'pull_request'
         run: gradle -p applications/ali-qx-android :app:assembleDebug --no-daemon
 
       - name: Verify and stage native Debug APK
+        if: github.event_name != 'pull_request'
         shell: bash
         run: |
           set -euo pipefail
@@ -97,6 +147,7 @@ jobs:
           } | tee "$RUNNER_TEMP/ali-qx-native-apk/SHA256.txt"
 
       - name: Upload native Debug APK
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ALI-QX-Native-Phone-Debug-APK
@@ -105,6 +156,7 @@ jobs:
           retention-days: 7
 
       - name: Upload APK verification record
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ALI-QX-Native-Phone-APK-Verification

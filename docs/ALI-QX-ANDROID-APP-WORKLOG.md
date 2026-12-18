@@ -447,3 +447,66 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 - TPM / monotonic anti-rollback remains design-only and not implemented.
 
 **Decision:** record the current-main debug APK as owner-confirmed installed and working. W2 implementation and CI gates remain verified; broader application completion and unimplemented capabilities are not inferred from this confirmation. No transition to W3 or TPM implementation is authorized by this entry.
+
+
+## Phase 1 — Safe nested project storage foundation — 2026-12-17
+
+**Owner authorization:** approved the first storage phase and JUnit 4.13.2 as the only new test dependency. Work is isolated on `feat/android-project-nested-storage-tests`, based on `main` commit `7a2ba605ad6ce14a285c5cea6f65db5696842681`. The `main` branch has not been changed.
+
+**Implemented on the review branch:**
+- Extended `ProjectStore` to accept safe relative `.qx` paths inside projects and recursively list project files.
+- Added safe nested directory creation, rejecting absolute paths, traversal segments, backslashes, invalid names, and symbolic links in traversed path components.
+- Preserved the existing project directory format, `main.qx`, and legacy revision layout for root-level files.
+- Stored nested-file revisions under a path-specific revision namespace so files with the same basename in different folders cannot share history.
+- Kept the existing 100-project-file and 2,000,000-byte limits; byte limits are checked using UTF-8 encoded size.
+- Added JUnit 4.13.2 as the sole new dependency and authored eight local unit tests covering legacy project continuity, nested read/write/list, revision separation, path traversal, overwrite prevention, symbolic links, file/byte limits, and main-source revisions.
+- Added the JUnit task to Android Workbench checks. APK packaging/signing/artifact steps are explicitly skipped for pull-request events; the existing main-branch APK workflow remains unchanged.
+
+**Files changed:**
+- `applications/ali-qx-android/app/src/main/java/com/ali/qx/ProjectStore.kt`
+- `applications/ali-qx-android/app/build.gradle.kts`
+- `applications/ali-qx-android/app/src/test/java/com/ali/qx/ProjectStoreTest.java` (new)
+- `.github/workflows/ali-qx-android-workbench-checks.yml`
+
+**Verification:** tests have been authored but have **not yet run**. No compile, unit-test, runtime, or CI success is claimed at this point. A pull request will run the compile and unit-test gates without packaging an APK.
+
+**APK/device/install state:** no APK build, signing, artifact upload, installation, or device test was initiated by this phase. Existing installed application state was not changed.
+
+**Decision / next step:** open a review-only PR from this branch, inspect Android Workbench compile and JUnit results, fix only evidenced failures, then present the full diff and test report for owner review. Do not merge or proceed to the next phase without explicit approval.
+
+
+### Phase 1 verification follow-up — 2026-12-18
+
+- Android Workbench run **50151865718** completed with failure. QX Core synchronization, browser-runtime verification, JavaScript syntax check, and Kotlin compilation passed. The JUnit task ran and reported **8 tests completed, 8 failed** with `RuntimeException`; APK packaging and artifact upload were skipped as intended for a pull request.
+- The available Actions log exposed only the exception type and test source lines, not the nested exception message. The failure is therefore recorded without asserting a more specific root cause.
+- Follow-up changes on the same review branch add a file-root constructor for isolated storage tests and remove the Android framework `JSONObject` dependency from project-manifest read/write, retaining the existing JSON field names and layout. JSON string escaping/unescaping is handled locally so plain JVM tests do not need an additional library.
+- These follow-up changes have **not yet been verified by a subsequent CI run**. The branch remains unmerged; no APK was built or installed. Do not treat the initial failed run as a passing storage test result.
+
+
+## Phase 1 hardening follow-up — 2026-12-18
+
+**Owner authorization:** approved remediation of the review findings on PR #263 only. No merge, APK build/install, or Phase 2 work is authorized.
+
+**Implemented on the review branch:**
+- Replaced regex-based manifest field extraction with a strict dependency-free recursive JSON reader. It validates nested objects/arrays, handles escaped strings and unknown metadata, rejects duplicate keys, malformed structures/strings/escapes, invalid numbers, and trailing content. Existing manifest field names and schemaVersion remain unchanged.
+- Prevented saving over a pre-existing oversized file from creating an oversized revision that could not later be restored; current content is checked before archival for both nested files and `main.qx`.
+- Applied the 16-directory depth limit to file-path validation and recursive file listing, not only directory creation.
+- Expanded JVM storage tests from 8 to 13: added a legacy-format manifest fixture with escaped text and a nested decoy key, malformed-manifest fail-closed behavior, depth-limit enforcement across file operations, nested revision restore preserving the pre-restore current content, and safe rejection of oversized pre-existing files.
+- Added a CI summary and 7-day artifact upload for the JUnit XML reports so the exact test count, names, and pass/fail totals are visible for review runs.
+
+**Changed files:** ProjectStore.kt; ProjectStoreTest.java; ali-qx-android-workbench-checks.yml; this work log.
+
+**Verification status:** remediation commits are on the review branch. The updated Kotlin source, test suite, workflow syntax, and JUnit results still require a fresh CI run. No successful result is claimed until the new run completes and its detailed XML report is inspected.
+
+**Repository/install state:** main remains unchanged; PR #263 remains review-only. No APK was built or installed by this follow-up.
+
+**Next step:** inspect the exact branch diff, trigger/inspect Android Workbench CI, verify Kotlin compilation and all 13 JUnit cases plus the XML summary, then perform a final storage-safety review. Phase 2 remains blocked pending owner review and separate approval.
+
+
+### Final acceptance review remediation — 2026-12-18
+
+- Independent acceptance review found that `projectDirectory` canonicalized a project-ID path before checking whether the original path was a symbolic link. Because canonicalization follows links, a UUID-named alias could resolve to another project directory and bypass project isolation.
+- Fixed the order of validation: reject a symbolic link on the unresolved project path first, then canonicalize and verify that the resolved directory is an immediate child of the projects root.
+- Added a regression test that creates a UUID-named symbolic alias to a real project and verifies that reading, renaming, and directory creation through the alias are rejected; the real project content remains unchanged and the alias is not listed as a project.
+- Test suite now contains 14 tests. Fresh CI verification is pending; no acceptance or merge is claimed until the new run passes and its JUnit report is inspected.
+- Changes remain limited to PR #263's review branch. `main` is unchanged. No APK build/install and no Phase 2 work.

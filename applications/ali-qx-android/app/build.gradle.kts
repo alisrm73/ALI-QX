@@ -2,6 +2,10 @@ plugins {
     id("com.android.application")
 }
 
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+}
+
 val repositoryRoot = rootProject.projectDir.resolve("../..").canonicalFile
 val qxCoreModules = listOf(
     "action-registry.js",

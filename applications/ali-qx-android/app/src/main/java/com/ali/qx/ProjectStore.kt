@@ -1,7 +1,6 @@
 package com.ali.qx
 
 import android.content.Context
-import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.AtomicMoveNotSupportedException
@@ -14,10 +13,13 @@ data class LocalRevision(val fileName: String, val updatedAt: Long, val sizeByte
 data class LocalProjectFile(val name: String, val sizeBytes: Long, val updatedAt: Long)
 
 /** Private app-sandbox storage. No network or shared-storage access is used. */
-class ProjectStore(context: Context) {
-    private val root = File(context.filesDir, "projects").apply {
+class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_PARAMETER") marker: Unit) {
+    constructor(context: Context) : this(context.filesDir, Unit)
+    internal constructor(filesDirectory: File) : this(filesDirectory, Unit)
+
+    private val root = File(filesDirectory, "projects").apply {
         if (!exists() && !mkdirs()) error("تعذر إنشاء مساحة المشاريع المحلية")
-        if (!isDirectory) error("مسار المشاريع المحلي غير صالح")
+        if (!isDirectory || isSymbolicLinkCompat()) error("مسار المشاريع المحلي غير صالح")
     }
 
     fun listProjects(): List<LocalProject> =
@@ -46,27 +48,55 @@ class ProjectStore(context: Context) {
         return project
     }
 
-    fun listProjectFiles(projectId: String): List<LocalProjectFile> {
-        val directory = projectDirectory(projectId)
-        return (directory.listFiles() ?: emptyArray())
-            .asSequence()
-            .filter { file ->
-                file.isFile && !file.isSymbolicLinkCompat() &&
-                    PROJECT_FILE_PATTERN.matches(file.name) &&
-                    file.canonicalFile.parentFile == directory.canonicalFile
+    /** Creates a relative directory path without following or replacing symbolic links. */
+    fun createProjectDirectory(projectId: String, relativePath: String) {
+        val segments = validateRelativeDirectoryPath(relativePath)
+        val project = projectDirectory(projectId).canonicalFile
+        var current = project
+        segments.forEach { segment ->
+            val next = File(current, segment)
+            require(!next.isSymbolicLinkCompat()) { "المجلد يحتوي على رابط رمزي غير مسموح" }
+            if (!next.exists()) check(next.mkdir()) { "تعذر إنشاء مجلد المشروع" }
+            require(next.isDirectory && next.canonicalFile.parentFile == current.canonicalFile) {
+                "مسار المجلد غير صالح"
             }
-            .map { LocalProjectFile(it.name, it.length(), it.lastModified()) }
-            .sortedWith(compareBy<LocalProjectFile> { if (it.name == "main.qx") 0 else 1 }.thenBy { it.name })
-            .toList()
+            current = next.canonicalFile
+        }
     }
 
-    fun createProjectFile(projectId: String, fileName: String): LocalProjectFile {
-        validateProjectFileName(fileName)
+    fun listProjectFiles(projectId: String): List<LocalProjectFile> {
+        val directory = projectDirectory(projectId)
+        val result = mutableListOf<LocalProjectFile>()
+        fun visit(folder: File, prefix: String) {
+            (folder.listFiles() ?: emptyArray()).forEach { file ->
+                if (file.isSymbolicLinkCompat()) return@forEach
+                if (file.isDirectory) {
+                    val depth = if (prefix.isEmpty()) 1 else prefix.count { it == '/' } + 2
+                    if (depth <= MAX_DIRECTORY_DEPTH && file.name != "revisions" &&
+                        file.canonicalFile.parentFile == folder.canonicalFile) {
+                        visit(file, if (prefix.isEmpty()) file.name else "$prefix/${file.name}")
+                    }
+                } else if (file.isFile && PROJECT_FILE_PATTERN.matches(file.name) &&
+                    file.canonicalFile.parentFile == folder.canonicalFile) {
+                    val relative = if (prefix.isEmpty()) file.name else "$prefix/${file.name}"
+                    result.add(LocalProjectFile(relative, file.length(), file.lastModified()))
+                }
+            }
+        }
+        visit(directory, "")
+        return result.sortedWith(
+            compareBy<LocalProjectFile> { if (it.name == "main.qx") 0 else 1 }.thenBy { it.name }
+        )
+    }
+
+    fun createProjectFile(projectId: String, relativePath: String): LocalProjectFile {
+        validateRelativeFilePath(relativePath)
         val directory = projectDirectory(projectId)
         require(listProjectFiles(projectId).size < MAX_PROJECT_FILES) {
             "وصل المشروع إلى الحد الأقصى لعدد الملفات"
         }
-        val target = File(directory, fileName)
+        val target = resolveProjectFile(projectId, relativePath)
+        require(target.parentFile.isDirectory) { "مجلد الملف غير موجود" }
         require(!target.exists() && !target.isSymbolicLinkCompat()) {
             "يوجد ملف بهذا الاسم مسبقاً"
         }
@@ -75,19 +105,17 @@ class ProjectStore(context: Context) {
             FileOutputStream(target).use { it.fd.sync() }
             val now = System.currentTimeMillis()
             writeManifest(directory, readManifest(directory).copy(updatedAt = now))
-            return LocalProjectFile(fileName, 0L, now)
+            return LocalProjectFile(relativePath, 0L, now)
         } catch (error: Exception) {
             target.delete()
             throw error
         }
     }
 
-    fun readProjectFile(projectId: String, fileName: String): String {
-        validateProjectFileName(fileName)
-        val directory = projectDirectory(projectId)
-        val target = File(directory, fileName)
-        require(!target.isSymbolicLinkCompat() && target.isFile &&
-            target.canonicalFile.parentFile == directory.canonicalFile) {
+    fun readProjectFile(projectId: String, relativePath: String): String {
+        validateRelativeFilePath(relativePath)
+        val target = resolveProjectFile(projectId, relativePath)
+        require(!target.isSymbolicLinkCompat() && target.isFile) {
             "ملف المشروع غير موجود أو غير صالح"
         }
         require(target.length() <= MAX_PROJECT_FILE_BYTES) {
@@ -96,43 +124,33 @@ class ProjectStore(context: Context) {
         return target.readText(Charsets.UTF_8)
     }
 
-    fun saveProjectFile(projectId: String, fileName: String, content: String): LocalProject {
-        validateProjectFileName(fileName)
-        if (fileName == "main.qx") return saveSource(projectId, content)
-        require(content.toByteArray(Charsets.UTF_8).size <= MAX_PROJECT_FILE_BYTES) {
+    fun saveProjectFile(projectId: String, relativePath: String, content: String): LocalProject {
+        validateRelativeFilePath(relativePath)
+        if (relativePath == "main.qx") return saveSource(projectId, content)
+        val bytes = content.toByteArray(Charsets.UTF_8)
+        require(bytes.size <= MAX_PROJECT_FILE_BYTES) {
             "حجم الملف يتجاوز الحد المحلي المسموح"
         }
         val directory = projectDirectory(projectId)
-        val target = File(directory, fileName)
-        require(target.isFile && !target.isSymbolicLinkCompat() &&
-            target.canonicalFile.parentFile == directory.canonicalFile) {
+        val target = resolveProjectFile(projectId, relativePath)
+        require(target.isFile && !target.isSymbolicLinkCompat()) {
             "ملف المشروع غير موجود أو غير صالح"
         }
+        require(target.length() <= MAX_PROJECT_FILE_BYTES) {
+            "الملف الحالي يتجاوز الحد المحلي؛ لن يتم إنشاء نسخة غير قابلة للاستعادة"
+        }
 
-        val revisionsRoot = File(directory, "revisions")
-        if (!revisionsRoot.exists() && !revisionsRoot.mkdirs()) {
-            error("تعذر إنشاء سجل نسخ الملفات")
-        }
-        require(revisionsRoot.isDirectory && !revisionsRoot.isSymbolicLinkCompat()) {
-            "سجل النسخ غير صالح"
-        }
-        val fileRevisions = File(revisionsRoot, fileName)
-        if (!fileRevisions.exists() && !fileRevisions.mkdir()) {
-            error("تعذر إنشاء سجل نسخ الملف")
-        }
-        require(fileRevisions.isDirectory && !fileRevisions.isSymbolicLinkCompat()) {
-            "مجلد نسخ الملف غير صالح"
-        }
+        val fileRevisions = revisionDirectory(projectId, relativePath, create = true)
         val revision = File(
             fileRevisions,
             System.currentTimeMillis().toString() + "-" + UUID.randomUUID().toString() + ".qx"
         )
         target.copyTo(revision, overwrite = false)
 
-        val temporary = File(directory, fileName + ".tmp-" + UUID.randomUUID().toString())
+        val temporary = File(target.parentFile, target.name + ".tmp-" + UUID.randomUUID().toString())
         try {
             FileOutputStream(temporary).use { output ->
-                output.write(content.toByteArray(Charsets.UTF_8))
+                output.write(bytes)
                 output.fd.sync()
             }
             try {
@@ -150,10 +168,10 @@ class ProjectStore(context: Context) {
         return updated
     }
 
-    fun listRevisions(projectId: String, fileName: String): List<LocalRevision> {
-        validateProjectFileName(fileName)
-        if (fileName == "main.qx") return listRevisions(projectId)
-        val revisions = File(projectDirectory(projectId), "revisions/$fileName")
+    fun listRevisions(projectId: String, relativePath: String): List<LocalRevision> {
+        validateRelativeFilePath(relativePath)
+        if (relativePath == "main.qx") return listRevisions(projectId)
+        val revisions = revisionDirectory(projectId, relativePath, create = false)
         if (!revisions.exists()) return emptyList()
         require(revisions.isDirectory && !revisions.isSymbolicLinkCompat()) {
             "سجل نسخ الملف غير صالح"
@@ -170,20 +188,17 @@ class ProjectStore(context: Context) {
             .toList()
     }
 
-    /**
-     * Restores a saved revision while preserving the current file as a new revision.
-     * The current content is never discarded by a restore operation.
-     */
-    fun restoreProjectFile(projectId: String, fileName: String, revisionName: String): LocalProject {
-        val restoredContent = readRevision(projectId, fileName, revisionName)
-        return saveProjectFile(projectId, fileName, restoredContent)
+    /** Restores a revision while preserving the current content as another revision. */
+    fun restoreProjectFile(projectId: String, relativePath: String, revisionName: String): LocalProject {
+        val restoredContent = readRevision(projectId, relativePath, revisionName)
+        return saveProjectFile(projectId, relativePath, restoredContent)
     }
 
-    fun readRevision(projectId: String, fileName: String, revisionName: String): String {
-        validateProjectFileName(fileName)
-        if (fileName == "main.qx") return readRevision(projectId, revisionName)
+    fun readRevision(projectId: String, relativePath: String, revisionName: String): String {
+        validateRelativeFilePath(relativePath)
+        if (relativePath == "main.qx") return readRevision(projectId, revisionName)
         require(REVISION_FILE_PATTERN.matches(revisionName)) { "اسم نسخة الملف غير صالح" }
-        val revisions = File(projectDirectory(projectId), "revisions/$fileName")
+        val revisions = revisionDirectory(projectId, relativePath, create = false)
         require(revisions.isDirectory && !revisions.isSymbolicLinkCompat()) {
             "سجل نسخ الملف غير موجود أو غير صالح"
         }
@@ -198,16 +213,50 @@ class ProjectStore(context: Context) {
         return candidate.readText(Charsets.UTF_8)
     }
 
-    private fun validateProjectFileName(fileName: String) {
-        require(PROJECT_FILE_PATTERN.matches(fileName) && fileName != "." && fileName != "..") {
-            "اسم الملف غير صالح؛ استخدم اسماً بسيطاً بامتداد .qx"
-        }
-    }
-
     fun readSource(projectId: String): String {
         val source = File(projectDirectory(projectId), "main.qx")
         require(source.isFile && !source.isSymbolicLinkCompat()) { "ملف المصدر غير موجود أو غير صالح" }
         return source.readText(Charsets.UTF_8)
+    }
+
+    fun saveSource(projectId: String, content: String): LocalProject {
+        val bytes = content.toByteArray(Charsets.UTF_8)
+        require(bytes.size <= MAX_PROJECT_FILE_BYTES) { "حجم الملف يتجاوز الحد المحلي المسموح" }
+        val directory = projectDirectory(projectId)
+        val source = File(directory, "main.qx")
+        require(source.isFile && !source.isSymbolicLinkCompat()) { "ملف المصدر غير موجود أو غير صالح" }
+        require(source.length() <= MAX_PROJECT_FILE_BYTES) {
+            "ملف المصدر الحالي يتجاوز الحد المحلي؛ لن يتم إنشاء نسخة غير قابلة للاستعادة"
+        }
+
+        val revisions = File(directory, "revisions")
+        if (!revisions.exists() && !revisions.mkdirs()) error("تعذر إنشاء سجل الإصدارات")
+        require(revisions.isDirectory && !revisions.isSymbolicLinkCompat()) { "سجل النسخ غير صالح" }
+        val revision = File(
+            revisions,
+            System.currentTimeMillis().toString() + "-" + UUID.randomUUID().toString() + ".qx"
+        )
+        source.copyTo(revision, overwrite = false)
+
+        val temporary = File(directory, "main.qx.tmp-" + UUID.randomUUID().toString())
+        try {
+            FileOutputStream(temporary).use { output ->
+                output.write(bytes)
+                output.fd.sync()
+            }
+            try {
+                Files.move(temporary.toPath(), source.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(temporary.toPath(), source.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+        } finally {
+            if (temporary.exists()) temporary.delete()
+        }
+
+        val updated = readManifest(directory).copy(updatedAt = System.currentTimeMillis())
+        writeManifest(directory, updated)
+        return updated
     }
 
     fun renameProject(projectId: String, title: String): LocalProject {
@@ -240,66 +289,108 @@ class ProjectStore(context: Context) {
             .toList()
     }
 
-    fun readRevision(projectId: String, fileName: String): String {
-        require(REVISION_FILE_PATTERN.matches(fileName)) { "اسم نسخة المشروع غير صالح" }
+    fun readRevision(projectId: String, revisionName: String): String {
+        require(REVISION_FILE_PATTERN.matches(revisionName)) { "اسم نسخة المشروع غير صالح" }
         val revisionsDirectory = File(projectDirectory(projectId), "revisions")
         require(revisionsDirectory.isDirectory && !revisionsDirectory.isSymbolicLinkCompat()) {
             "سجل النسخ غير موجود أو غير صالح"
         }
         val directory = revisionsDirectory.canonicalFile
-        val candidate = File(revisionsDirectory, fileName)
+        val candidate = File(revisionsDirectory, revisionName)
         require(!candidate.isSymbolicLinkCompat()) { "نسخة المشروع غير صالحة" }
         val revision = candidate.canonicalFile
         require(revision.parentFile == directory && revision.isFile) {
             "نسخة المشروع غير موجودة أو غير صالحة"
         }
-        require(revision.length() <= 2_000_000L) { "حجم النسخة يتجاوز الحد المحلي المسموح" }
+        require(revision.length() <= MAX_PROJECT_FILE_BYTES) { "حجم النسخة يتجاوز الحد المحلي المسموح" }
         return revision.readText(Charsets.UTF_8)
     }
 
-    fun saveSource(projectId: String, content: String): LocalProject {
-        require(content.length <= 2_000_000) { "حجم الملف يتجاوز الحد المحلي المسموح" }
-        val directory = projectDirectory(projectId)
-        val source = File(directory, "main.qx")
-        require(source.isFile && !source.isSymbolicLinkCompat()) { "ملف المصدر غير موجود أو غير صالح" }
-
-        val revisions = File(directory, "revisions")
-        if (!revisions.exists() && !revisions.mkdirs()) error("تعذر إنشاء سجل الإصدارات")
-        val revision = File(
-            revisions,
-            System.currentTimeMillis().toString() + "-" + UUID.randomUUID().toString() + ".qx"
-        )
-        source.copyTo(revision, overwrite = false)
-
-        val temporary = File(directory, "main.qx.tmp-" + UUID.randomUUID().toString())
-        try {
-            FileOutputStream(temporary).use { output ->
-                output.write(content.toByteArray(Charsets.UTF_8))
-                output.fd.sync()
-            }
-            try {
-                Files.move(temporary.toPath(), source.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-            } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(temporary.toPath(), source.toPath(), StandardCopyOption.REPLACE_EXISTING)
-            }
-        } finally {
-            if (temporary.exists()) temporary.delete()
+    private fun validateRelativeFilePath(path: String) {
+        require(path.isNotBlank() && !path.startsWith("/") && !path.contains('\\') &&
+            !path.contains(':')) { "مسار الملف غير صالح" }
+        val segments = path.split('/')
+        require(segments.none { it.isEmpty() || it == "." || it == ".." }) {
+            "مسار الملف غير صالح"
         }
+        require(segments.dropLast(1).size <= MAX_DIRECTORY_DEPTH) {
+            "عمق مجلدات الملف يتجاوز الحد المسموح"
+        }
+        require(segments.dropLast(1).all { DIRECTORY_PATTERN.matches(it) && it != "revisions" } &&
+            PROJECT_FILE_PATTERN.matches(segments.last())) {
+            "اسم الملف أو المجلد غير صالح؛ استخدم امتداد .qx واسم مجلد بسيطاً"
+        }
+        require(path.length <= MAX_RELATIVE_PATH_LENGTH) { "مسار الملف طويل جداً" }
+    }
 
-        val updated = readManifest(directory).copy(updatedAt = System.currentTimeMillis())
-        writeManifest(directory, updated)
-        return updated
+    private fun validateRelativeDirectoryPath(path: String): List<String> {
+        require(path.isNotBlank() && !path.startsWith("/") && !path.contains('\\') &&
+            !path.contains(':')) { "مسار المجلد غير صالح" }
+        val segments = path.split('/')
+        require(segments.size <= MAX_DIRECTORY_DEPTH && segments.all {
+            DIRECTORY_PATTERN.matches(it) && it != "revisions"
+        } && path.length <= MAX_RELATIVE_PATH_LENGTH) {
+            "اسم المجلد أو مساره غير صالح"
+        }
+        return segments
+    }
+
+    private fun resolveProjectFile(projectId: String, relativePath: String): File {
+        val project = projectDirectory(projectId).canonicalFile
+        val segments = relativePath.split('/')
+        var parent = project
+        segments.dropLast(1).forEach { segment ->
+            val next = File(parent, segment)
+            require(!next.isSymbolicLinkCompat() && next.isDirectory) {
+                "مجلد الملف غير موجود أو غير صالح"
+            }
+            require(next.canonicalFile.parentFile == parent) { "مسار الملف خارج مجلد المشروع" }
+            parent = next.canonicalFile
+        }
+        val target = File(parent, segments.last())
+        require(!target.isSymbolicLinkCompat()) { "الروابط الرمزية غير مسموحة" }
+        val canonical = target.canonicalFile
+        require(canonical.path.startsWith(project.path + File.separator)) {
+            "مسار الملف خارج مجلد المشروع"
+        }
+        return target
+    }
+
+    private fun revisionDirectory(projectId: String, relativePath: String, create: Boolean): File {
+        val project = projectDirectory(projectId)
+        val segments = relativePath.split('/')
+        val revisionsRoot = File(project, "revisions")
+        if (create && !revisionsRoot.exists()) check(revisionsRoot.mkdir()) { "تعذر إنشاء سجل النسخ" }
+        require(!revisionsRoot.isSymbolicLinkCompat() &&
+            (!revisionsRoot.exists() || revisionsRoot.isDirectory)) { "سجل النسخ غير صالح" }
+        val mapped = if (segments.size == 1) listOf("revisions", segments.single())
+            else listOf("revisions", "paths") + segments
+        var current = project
+        mapped.forEach { segment ->
+            val next = File(current, segment)
+            require(!next.isSymbolicLinkCompat()) { "سجل النسخ يحتوي على رابط رمزي" }
+            if (create && !next.exists()) check(next.mkdir()) { "تعذر إنشاء سجل نسخ الملف" }
+            if (next.exists()) {
+                require(next.isDirectory && next.canonicalFile.parentFile == current.canonicalFile) {
+                    "مسار سجل النسخ غير صالح"
+                }
+            }
+            current = next
+        }
+        return current
     }
 
     private fun projectDirectory(projectId: String): File {
         val validId = runCatching { UUID.fromString(projectId).toString() }.getOrNull()
         require(validId == projectId) { "معرّف المشروع غير صالح" }
         val base = root.canonicalFile
-        val candidate = File(root, validId).canonicalFile
+        // Check the original path before canonicalization: canonicalFile follows symlinks.
+        val unresolved = File(root, validId)
+        require(!unresolved.isSymbolicLinkCompat()) { "روابط مجلدات المشاريع غير مسموحة" }
+        val candidate = unresolved.canonicalFile
         require(candidate.parentFile == base) { "مسار المشروع خارج مساحة التطبيق" }
         if (candidate.exists()) {
-            require(candidate.isDirectory && !candidate.isSymbolicLinkCompat()) { "مجلد المشروع غير صالح" }
+            require(candidate.isDirectory) { "مجلد المشروع غير صالح" }
         }
         return candidate
     }
@@ -307,27 +398,30 @@ class ProjectStore(context: Context) {
     private fun readManifest(directory: File): LocalProject {
         val file = File(directory, "project.json")
         require(file.isFile && !file.isSymbolicLinkCompat()) { "بيانات المشروع غير صالحة" }
-        val json = JSONObject(file.readText(Charsets.UTF_8))
-        val id = json.getString("id")
+        val fields = ManifestJsonParser(file.readText(Charsets.UTF_8)).readObject()
+        val id = fields["id"] as? String ?: error("معرّف المشروع مفقود أو غير صالح")
+        val title = fields["title"] as? String ?: error("اسم المشروع مفقود أو غير صالح")
+        val createdAt = fields["createdAt"] as? Long ?: error("تاريخ إنشاء المشروع غير صالح")
+        val updatedAt = fields["updatedAt"] as? Long ?: error("تاريخ تحديث المشروع غير صالح")
         require(directory.canonicalFile == projectDirectory(id).canonicalFile) {
             "معرّف المشروع لا يطابق مجلده"
         }
-        return LocalProject(id, json.getString("title"),
-            json.getLong("createdAt"), json.getLong("updatedAt"))
+        return LocalProject(id, title, createdAt, updatedAt)
     }
 
     private fun writeManifest(directory: File, project: LocalProject) {
-        val json = JSONObject()
-            .put("schemaVersion", 1)
-            .put("id", project.id)
-            .put("title", project.title)
-            .put("createdAt", project.createdAt)
-            .put("updatedAt", project.updatedAt)
+        val json = buildString {
+            append("{\"schemaVersion\":1,")
+            append("\"id\":").append(encodeJsonString(project.id)).append(',')
+            append("\"title\":").append(encodeJsonString(project.title)).append(',')
+            append("\"createdAt\":").append(project.createdAt).append(',')
+            append("\"updatedAt\":").append(project.updatedAt).append('}')
+        }
         val target = File(directory, "project.json")
         val temporary = File(directory, "project.json.tmp-" + UUID.randomUUID().toString())
         try {
             FileOutputStream(temporary).use { output ->
-                output.write(json.toString().toByteArray(Charsets.UTF_8))
+                output.write(json.toByteArray(Charsets.UTF_8))
                 output.fd.sync()
             }
             try {
@@ -341,11 +435,174 @@ class ProjectStore(context: Context) {
         }
     }
 
+    private fun encodeJsonString(value: String): String = buildString {
+        append('"')
+        value.forEach { character ->
+            when (character) {
+                '"' -> append("\\\"")
+                '\\' -> append("\\\\")
+                '\b' -> append("\\b")
+                '\u000c' -> append("\\f")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
+                else -> if (character < ' ') {
+                    append("\\u").append(character.code.toString(16).padStart(4, '0'))
+                } else append(character)
+            }
+        }
+        append('"')
+    }
+
+    /**
+     * Strict, dependency-free JSON object reader for the stable project manifest.
+     * It reads only top-level fields and validates the complete JSON document.
+     */
+    private class ManifestJsonParser(private val source: String) {
+        private var index = 0
+
+        fun readObject(): Map<String, Any> {
+            skipWhitespace()
+            expect('{')
+            val values = linkedMapOf<String, Any>()
+            skipWhitespace()
+            if (peek('}')) {
+                index++
+                finish()
+                return values
+            }
+            while (true) {
+                skipWhitespace()
+                val key = readString()
+                skipWhitespace()
+                expect(':')
+                skipWhitespace()
+                val value = readValue()
+                require(!values.containsKey(key)) { "مفتاح JSON مكرر: " + key }
+                if (value != null) values[key] = value
+                skipWhitespace()
+                if (peek('}')) {
+                    index++
+                    finish()
+                    return values
+                }
+                expect(',')
+            }
+        }
+
+        private fun readValue(): Any? = when {
+            peek('"') -> readString()
+            peek('{') -> readObjectValue()
+            peek('[') -> readArrayValue()
+            match("true") -> true
+            match("false") -> false
+            match("null") -> null
+            else -> readLong()
+        }
+
+        private fun readObjectValue(): Map<String, Any?> {
+            expect('{')
+            val values = linkedMapOf<String, Any?>()
+            skipWhitespace()
+            if (peek('}')) { index++; return values }
+            while (true) {
+                skipWhitespace()
+                val key = readString()
+                skipWhitespace()
+                expect(':')
+                skipWhitespace()
+                require(!values.containsKey(key)) { "مفتاح JSON متكرر: " + key }
+                values[key] = readValue()
+                skipWhitespace()
+                if (peek('}')) { index++; return values }
+                expect(',')
+            }
+        }
+
+        private fun readArrayValue(): List<Any?> {
+            expect('[')
+            val values = mutableListOf<Any?>()
+            skipWhitespace()
+            if (peek(']')) { index++; return values }
+            while (true) {
+                skipWhitespace()
+                values.add(readValue())
+                skipWhitespace()
+                if (peek(']')) { index++; return values }
+                expect(',')
+            }
+        }
+
+        private fun readLong(): Long {
+            val start = index
+            if (peek('-')) index++
+            require(index < source.length && source[index] in '0'..'9') { "قيمة JSON غير صالحة" }
+            if (source[index] == '0') index++ else while (index < source.length && source[index].isDigit()) index++
+            require(index == source.length || source[index] !in ".eE+") { "نوع رقمي غير مدعوم في بيانات المشروع" }
+            return source.substring(start, index).toLongOrNull() ?: error("رقم JSON خارج النطاق")
+        }
+
+        private fun readString(): String {
+            expect('"')
+            val result = StringBuilder()
+            while (index < source.length) {
+                val ch = source[index++]
+                when {
+                    ch == '"' -> return result.toString()
+                    ch == '\\' -> {
+                        require(index < source.length) { "تسلسل JSON غير مكتمل" }
+                        when (val escaped = source[index++]) {
+                            '"', '\\', '/' -> result.append(escaped)
+                            'b' -> result.append('\b')
+                            'f' -> result.append('\u000c')
+                            'n' -> result.append('\n')
+                            'r' -> result.append('\r')
+                            't' -> result.append('\t')
+                            'u' -> {
+                                require(index + 4 <= source.length) { "تسلسل Unicode غير مكتمل" }
+                                val code = source.substring(index, index + 4).toIntOrNull(16)
+                                    ?: error("تسلسل Unicode غير صالح")
+                                result.append(code.toChar())
+                                index += 4
+                            }
+                            else -> error("تسلسل هروب JSON غير معروف")
+                        }
+                    }
+                    ch < ' ' -> error("محرف تحكم غير صالح في JSON")
+                    else -> result.append(ch)
+                }
+            }
+            error("سلسلة JSON غير مغلقة")
+        }
+
+        private fun match(token: String): Boolean {
+            if (!source.startsWith(token, index)) return false
+            index += token.length
+            return true
+        }
+
+        private fun skipWhitespace() {
+            while (index < source.length && source[index] in charArrayOf(' ', '\n', '\r', '\t')) index++
+        }
+
+        private fun peek(ch: Char) = index < source.length && source[index] == ch
+        private fun expect(ch: Char) {
+            require(peek(ch)) { "بنية JSON غير صالحة؛ المتوقع " + ch }
+            index++
+        }
+        private fun finish() {
+            skipWhitespace()
+            require(index == source.length) { "بيانات زائدة بعد كائن JSON" }
+        }
+    }
+
     companion object {
         private const val MAX_PROJECT_FILES = 100
         private const val MAX_PROJECT_FILE_BYTES = 2_000_000L
+        private const val MAX_RELATIVE_PATH_LENGTH = 255
+        private const val MAX_DIRECTORY_DEPTH = 16
         private val PROJECT_FILE_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,62}\\.qx")
-
+        private val DIRECTORY_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,62}")
         private val REVISION_FILE_PATTERN = Regex("[0-9]{13}-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\\.qx")
     }
 
