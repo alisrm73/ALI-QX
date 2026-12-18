@@ -1,4 +1,4 @@
-import { createHash } from "./browser-crypto.js";
+import { createHash } from "node:crypto";
 
 const PROJECT_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const PAGE_ID_PATTERN = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
@@ -157,11 +157,6 @@ function assertProject(project) {
       typeof project.digest !== "string" || project.digest !== digest(projectContent(project))) {
     fail("QX_PROJECT_INVALID", "Project manifest is malformed or its content digest does not match");
   }
-}
-
-export function assertProjectManifest(project) {
-  assertProject(project);
-  return project;
 }
 
 export function createProjectDraft(input) {
