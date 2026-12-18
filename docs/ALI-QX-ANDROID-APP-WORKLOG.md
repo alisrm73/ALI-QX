@@ -608,3 +608,6 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 **Cost/dependency/security:** no new dependency, paid service, permission, external service, or network access was added. No permanent deletion or bulk cleanup was introduced.
 
 **Decision / next step:** implementation and verification are ready for owner review in draft PR #266. Keep `main` unchanged; no merge until the owner reviews the final diff and gives separate approval.
+
+
+**Additional acceptance hardening — 2026-12-18:** before presenting Phase 4 for owner acceptance, two explicit regression cases were added: Arabic/Unicode text with interior blank lines, and read-only comparison of nested same-basename files proving the selected file's revision list and current content remain unchanged. The corresponding CI rerun is tracked separately below; do not treat these additions as verified until that run completes.

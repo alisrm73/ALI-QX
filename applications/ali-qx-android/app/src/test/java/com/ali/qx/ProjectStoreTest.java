@@ -519,4 +519,46 @@ public final class ProjectStoreTest {
         assertTrue(result.getDiffText().contains("+ L1: new line"));
     }
 
+    @Test
+    public void revisionDiffPreservesArabicUnicodeAndInteriorBlankLines() {
+        RevisionDiff.Result result = RevisionDiff.compare(
+                "عنوان\n\nمرحبا 🌍\nالنهاية\n",
+                "عنوان\n\nأهلاً بالعالم 🌍\nالنهاية\n");
+
+        assertEquals(1, result.getAddedLines());
+        assertEquals(1, result.getRemovedLines());
+        assertTrue(result.getDiffText().contains("- L3: مرحبا 🌍"));
+        assertTrue(result.getDiffText().contains("+ L3: أهلاً بالعالم 🌍"));
+        assertFalse(result.getDiffText().contains("L2:"));
+    }
+
+    @Test
+    public void compareRevisionsIsReadOnlyAndKeepsSameNamedNestedHistoriesSeparate() {
+        LocalProject project = store.createProject("read only nested comparison");
+        store.createProjectDirectory(project.getId(), "left");
+        store.createProjectDirectory(project.getId(), "right");
+        store.createProjectFile(project.getId(), "left/app.qx");
+        store.createProjectFile(project.getId(), "right/app.qx");
+        store.saveProjectFile(project.getId(), "left/app.qx", "left version one");
+        String leftFirst = store.listRevisions(project.getId(), "left/app.qx").get(0).getFileName();
+        store.saveProjectFile(project.getId(), "left/app.qx", "left version two");
+        String leftSecond = store.listRevisions(project.getId(), "left/app.qx").get(0).getFileName();
+        store.saveProjectFile(project.getId(), "right/app.qx", "right version one");
+        String rightRevision = store.listRevisions(project.getId(), "right/app.qx").get(0).getFileName();
+
+        java.util.List<String> before = store.listRevisions(project.getId(), "left/app.qx").stream()
+                .map(LocalRevision::getFileName).collect(java.util.stream.Collectors.toList());
+        String currentBefore = store.readProjectFile(project.getId(), "left/app.qx");
+
+        LocalRevisionComparison comparison = store.compareRevisions(
+                project.getId(), "left/app.qx", leftFirst, leftSecond);
+
+        assertEquals("left version one", comparison.getSecondContent());
+        assertEquals(before, store.listRevisions(project.getId(), "left/app.qx").stream()
+                .map(LocalRevision::getFileName).collect(java.util.stream.Collectors.toList()));
+        assertEquals(currentBefore, store.readProjectFile(project.getId(), "left/app.qx"));
+        assertThrows(IllegalArgumentException.class, () ->
+                store.compareRevisions(project.getId(), "left/app.qx", leftFirst, rightRevision));
+    }
+
 }
