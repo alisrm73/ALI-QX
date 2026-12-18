@@ -461,7 +461,7 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         val mapped = if (segments.size == 1 && !isDirectory) listOf("revisions", segments.single())
             else listOf("revisions", "paths") + segments
         var current = project.canonicalFile
-        mapped.dropLast(1).forEach { segment ->
+        mapped.dropLast(1).forEachIndexed { index, segment ->
             val next = File(current, segment)
             require(!next.isSymbolicLinkCompat()) { "مسار سجل النسخ يحتوي على رابط رمزي" }
             if (!next.exists() && createParent) check(next.mkdir()) { "تعذر تجهيز مجلد سجل النسخ" }
@@ -471,7 +471,7 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
                 }
                 current = next.canonicalFile
             } else {
-                val remaining = mapped.dropWhile { it != segment }.drop(1) + mapped.last()
+                val remaining = mapped.drop(index + 1)
                 return remaining.fold(next) { parent, child -> File(parent, child) }
             }
         }
