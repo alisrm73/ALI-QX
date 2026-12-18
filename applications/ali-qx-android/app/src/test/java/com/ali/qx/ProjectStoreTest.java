@@ -57,7 +57,7 @@ public final class ProjectStoreTest {
         String legacyRevisionName = "1700000000000-123e4567-e89b-12d3-a456-426614174000.qx";
         Files.writeString(new File(legacyRevisions, legacyRevisionName).toPath(), "legacy revision");
         String legacyJson = "{\"schemaVersion\":1,\"metadata\":{\"id\":\"nested-decoy\"}," +
-                "\"title\":\"Legacy \\"quoted\\" المشروع\"," +
+                "\"title\":\"Legacy \\\"quoted\\\" المشروع\"," +
                 "\"id\":\"" + id + "\",\"createdAt\":1700000000000,\"updatedAt\":1700000000001}";
         Files.writeString(new File(directory, "project.json").toPath(), legacyJson);
 
