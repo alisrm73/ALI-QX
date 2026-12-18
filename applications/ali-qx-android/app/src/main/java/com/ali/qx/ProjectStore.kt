@@ -319,7 +319,7 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
             "المجلد الوجهة غير موجود"
         }
         val sourceHistory = revisionStorage(project, sourcePath, isDirectory)
-        val targetHistory = revisionStorage(project, targetPath, isDirectory)
+        val targetHistory = revisionStorage(project, targetPath, isDirectory, createParent = true)
         require(!targetHistory.exists()) { "يوجد سجل نسخ بالمسار الجديد" }
         moveWithoutReplace(source, target)
         try {
@@ -327,7 +327,6 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
                 require(!sourceHistory.isSymbolicLinkCompat() && sourceHistory.isDirectory) {
                     "سجل النسخ المصدر غير صالح"
                 }
-                targetHistory.parentFile.mkdirs()
                 moveWithoutReplace(sourceHistory, targetHistory)
             }
         } catch (error: Exception) {
@@ -419,12 +418,11 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         val payload = File(entry, "payload")
         require(payload.exists() && !payload.isSymbolicLinkCompat()) { "محتوى العنصر المحذوف غير موجود" }
         val historyPayload = File(entry, "history")
-        val targetHistory = revisionStorage(project, relativePath, isDirectory)
+        val targetHistory = revisionStorage(project, relativePath, isDirectory, createParent = true)
         require(!targetHistory.exists()) { "تعذرت الاستعادة: سجل النسخ الأصلي مشغول" }
         moveWithoutReplace(payload, target)
         try {
             if (historyPayload.exists()) {
-                targetHistory.parentFile.mkdirs()
                 moveWithoutReplace(historyPayload, targetHistory)
             }
             check(entry.deleteRecursively()) { "تعذرت إزالة بيانات الاستعادة المؤقتة" }
@@ -453,11 +451,36 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         return target
     }
 
-    private fun revisionStorage(project: File, relativePath: String, isDirectory: Boolean): File {
+    private fun revisionStorage(
+        project: File,
+        relativePath: String,
+        isDirectory: Boolean,
+        createParent: Boolean = false
+    ): File {
         val segments = relativePath.split('/')
         val mapped = if (segments.size == 1 && !isDirectory) listOf("revisions", segments.single())
             else listOf("revisions", "paths") + segments
-        return mapped.fold(project) { current, segment -> File(current, segment) }
+        var current = project.canonicalFile
+        mapped.dropLast(1).forEach { segment ->
+            val next = File(current, segment)
+            require(!next.isSymbolicLinkCompat()) { "مسار سجل النسخ يحتوي على رابط رمزي" }
+            if (!next.exists() && createParent) check(next.mkdir()) { "تعذر تجهيز مجلد سجل النسخ" }
+            if (next.exists()) {
+                require(next.isDirectory && next.canonicalFile.parentFile == current) {
+                    "مسار سجل النسخ خارج مساحة المشروع أو غير صالح"
+                }
+                current = next.canonicalFile
+            } else {
+                val remaining = mapped.dropWhile { it != segment }.drop(1) + mapped.last()
+                return remaining.fold(next) { parent, child -> File(parent, child) }
+            }
+        }
+        val result = File(current, mapped.last())
+        require(!result.isSymbolicLinkCompat()) { "سجل النسخ يحتوي على رابط رمزي" }
+        if (result.exists()) require(result.canonicalFile.parentFile == current) {
+            "مسار سجل النسخ خارج مساحة المشروع"
+        }
+        return result
     }
 
     private fun moveWithoutReplace(source: File, target: File) {
