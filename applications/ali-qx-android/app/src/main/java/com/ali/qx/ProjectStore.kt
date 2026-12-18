@@ -483,12 +483,45 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
 
         private fun readValue(): Any? = when {
             peek('"') -> readString()
-            peek('{') -> { skipComposite('{', '}'); Unit }
-            peek('[') -> { skipComposite('[', ']'); Unit }
+            peek('{') -> readObjectValue()
+            peek('[') -> readArrayValue()
             match("true") -> true
             match("false") -> false
             match("null") -> null
             else -> readLong()
+        }
+
+        private fun readObjectValue(): Map<String, Any?> {
+            expect('{')
+            val values = linkedMapOf<String, Any?>()
+            skipWhitespace()
+            if (peek('}')) { index++; return values }
+            while (true) {
+                skipWhitespace()
+                val key = readString()
+                skipWhitespace()
+                expect(':')
+                skipWhitespace()
+                require(!values.containsKey(key)) { "مفتاح JSON متكرر: " + key }
+                values[key] = readValue()
+                skipWhitespace()
+                if (peek('}')) { index++; return values }
+                expect(',')
+            }
+        }
+
+        private fun readArrayValue(): List<Any?> {
+            expect('[')
+            val values = mutableListOf<Any?>()
+            skipWhitespace()
+            if (peek(']')) { index++; return values }
+            while (true) {
+                skipWhitespace()
+                values.add(readValue())
+                skipWhitespace()
+                if (peek(']')) { index++; return values }
+                expect(',')
+            }
         }
 
         private fun readLong(): Long {
@@ -531,26 +564,6 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
                 }
             }
             error("سلسلة JSON غير مغلقة")
-        }
-
-        private fun skipComposite(open: Char, close: Char) {
-            expect(open)
-            var depth = 1
-            var inString = false
-            var escaped = false
-            while (index < source.length && depth > 0) {
-                val ch = source[index++]
-                if (inString) {
-                    if (escaped) escaped = false
-                    else if (ch == '\\') escaped = true
-                    else if (ch == '"') inString = false
-                } else when (ch) {
-                    '"' -> inString = true
-                    open -> depth++
-                    close -> depth--
-                }
-            }
-            require(depth == 0 && !inString) { "بنية JSON غير مكتملة" }
         }
 
         private fun match(token: String): Boolean {
