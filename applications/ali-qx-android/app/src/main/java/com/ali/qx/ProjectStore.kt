@@ -544,8 +544,8 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
                         require(index < source.length) { "تسلسل JSON غير مكتمل" }
                         when (val escaped = source[index++]) {
                             '"', '\\', '/' -> result.append(escaped)
-                            'b' -> result.append('\\b')
-                            'f' -> result.append('\\u000c')
+                            'b' -> result.append('\b')
+                            'f' -> result.append('\u000c')
                             'n' -> result.append('\n')
                             'r' -> result.append('\r')
                             't' -> result.append('\t')
