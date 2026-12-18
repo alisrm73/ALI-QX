@@ -546,9 +546,9 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
                             '"', '\\', '/' -> result.append(escaped)
                             'b' -> result.append('\\b')
                             'f' -> result.append('\\u000c')
-                            'n' -> result.append('\\n')
-                            'r' -> result.append('\\r')
-                            't' -> result.append('\\t')
+                            'n' -> result.append('\n')
+                            'r' -> result.append('\r')
+                            't' -> result.append('\t')
                             'u' -> {
                                 require(index + 4 <= source.length) { "تسلسل Unicode غير مكتمل" }
                                 val code = source.substring(index, index + 4).toIntOrNull(16)
@@ -573,7 +573,7 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         }
 
         private fun skipWhitespace() {
-            while (index < source.length && source[index] in charArrayOf(' ', '\\n', '\\r', '\\t')) index++
+            while (index < source.length && source[index] in charArrayOf(' ', '\n', '\r', '\t')) index++
         }
 
         private fun peek(ch: Char) = index < source.length && source[index] == ch
