@@ -481,3 +481,22 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 - The available Actions log exposed only the exception type and test source lines, not the nested exception message. The failure is therefore recorded without asserting a more specific root cause.
 - Follow-up changes on the same review branch add a file-root constructor for isolated storage tests and remove the Android framework `JSONObject` dependency from project-manifest read/write, retaining the existing JSON field names and layout. JSON string escaping/unescaping is handled locally so plain JVM tests do not need an additional library.
 - These follow-up changes have **not yet been verified by a subsequent CI run**. The branch remains unmerged; no APK was built or installed. Do not treat the initial failed run as a passing storage test result.
+
+
+## Phase 1 hardening follow-up — 2026-12-18
+
+**Owner authorization:** approved remediation of the review findings on PR #263 only. No merge, APK build/install, or Phase 2 work is authorized.
+
+**Implemented on the review branch:**
+- Replaced regex-based manifest field extraction with a strict dependency-free JSON object reader. It reads top-level fields, handles escaped strings and nested unknown metadata, rejects duplicate top-level keys, malformed strings/escapes, invalid numbers, and trailing content. Existing manifest field names and schemaVersion remain unchanged.
+- Applied the 16-directory depth limit to file-path validation and recursive file listing, not only directory creation.
+- Expanded JVM storage tests from 8 to 12: added a legacy-format manifest fixture with escaped text and a nested decoy key, malformed-manifest fail-closed behavior, depth-limit enforcement across file operations, and nested revision restore preserving the pre-restore current content.
+- Added a CI summary and 7-day artifact upload for the JUnit XML reports so the exact test count, names, and pass/fail totals are visible for review runs.
+
+**Changed files:** ProjectStore.kt; ProjectStoreTest.java; ali-qx-android-workbench-checks.yml; this work log.
+
+**Verification status:** remediation commits are on the review branch. The updated Kotlin source, test suite, workflow syntax, and JUnit results still require a fresh CI run. No successful result is claimed until the new run completes and its detailed XML report is inspected.
+
+**Repository/install state:** main remains unchanged; PR #263 remains review-only. No APK was built or installed by this follow-up.
+
+**Next step:** inspect the exact branch diff, trigger/inspect Android Workbench CI, verify Kotlin compilation and all 12 JUnit cases plus the XML summary, then perform a final storage-safety review. Phase 2 remains blocked pending owner review and separate approval.
