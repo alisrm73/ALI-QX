@@ -64,6 +64,10 @@ permission boundaries are connected and tested. The HTML/CSS workbench preview
 files are retained in the repository for design reference but excluded from
 the packaged APK; the visible UI is native Android.
 
+### Phase 5 review status
+
+The Project Model and native approved-workspace adapter are under review in draft PR #268. The canonical QX Core source retains its Node crypto import; Android's Gradle sync substitutes the bundled browser SHA-256 adapter only in the copied WebView asset. The Node filesystem-backed Workspace module is not bundled. Treat this integration as unverified until the Android Workbench workflow passes on the exact PR head; routine validation compiles/tests only and does not package an APK.
+
 ## Native phone APK
 
 - APK packaging is a separate, owner-approved action. It is not part of routine
