@@ -14,8 +14,11 @@ data class LocalRevision(val fileName: String, val updatedAt: Long, val sizeByte
 data class LocalProjectFile(val name: String, val sizeBytes: Long, val updatedAt: Long)
 
 /** Private app-sandbox storage. No network or shared-storage access is used. */
-class ProjectStore(context: Context) {
-    private val root = File(context.filesDir, "projects").apply {
+class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_PARAMETER") marker: Unit) {
+    constructor(context: Context) : this(context.filesDir, Unit)
+    internal constructor(filesDirectory: File) : this(filesDirectory, Unit)
+
+    private val root = File(filesDirectory, "projects").apply {
         if (!exists() && !mkdirs()) error("تعذر إنشاء مساحة المشاريع المحلية")
         if (!isDirectory || isSymbolicLinkCompat()) error("مسار المشاريع المحلي غير صالح")
     }
