@@ -395,11 +395,11 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
 
     private fun writeManifest(directory: File, project: LocalProject) {
         val json = buildString {
-            append("{\\"schemaVersion\\":1,")
-            append("\\"id\\":").append(encodeJsonString(project.id)).append(',')
-            append("\\"title\\":").append(encodeJsonString(project.title)).append(',')
-            append("\\"createdAt\\":").append(project.createdAt).append(',')
-            append("\\"updatedAt\\":").append(project.updatedAt).append('}')
+            append("{\"schemaVersion\":1,")
+            append("\"id\":").append(encodeJsonString(project.id)).append(',')
+            append("\"title\":").append(encodeJsonString(project.title)).append(',')
+            append("\"createdAt\":").append(project.createdAt).append(',')
+            append("\"updatedAt\":").append(project.updatedAt).append('}')
         }
         val target = File(directory, "project.json")
         val temporary = File(directory, "project.json.tmp-" + UUID.randomUUID().toString())
