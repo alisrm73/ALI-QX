@@ -473,3 +473,11 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 **APK/device/install state:** no APK build, signing, artifact upload, installation, or device test was initiated by this phase. Existing installed application state was not changed.
 
 **Decision / next step:** open a review-only PR from this branch, inspect Android Workbench compile and JUnit results, fix only evidenced failures, then present the full diff and test report for owner review. Do not merge or proceed to the next phase without explicit approval.
+
+
+### Phase 1 verification follow-up — 2026-12-18
+
+- Android Workbench run **50151865718** completed with failure. QX Core synchronization, browser-runtime verification, JavaScript syntax check, and Kotlin compilation passed. The JUnit task ran and reported **8 tests completed, 8 failed** with `RuntimeException`; APK packaging and artifact upload were skipped as intended for a pull request.
+- The available Actions log exposed only the exception type and test source lines, not the nested exception message. The failure is therefore recorded without asserting a more specific root cause.
+- Follow-up changes on the same review branch add a file-root constructor for isolated storage tests and remove the Android framework `JSONObject` dependency from project-manifest read/write, retaining the existing JSON field names and layout. JSON string escaping/unescaping is handled locally so plain JVM tests do not need an additional library.
+- These follow-up changes have **not yet been verified by a subsequent CI run**. The branch remains unmerged; no APK was built or installed. Do not treat the initial failed run as a passing storage test result.
