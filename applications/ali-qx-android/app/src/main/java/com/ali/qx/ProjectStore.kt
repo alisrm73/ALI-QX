@@ -7,6 +7,7 @@ import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.UUID
+import org.json.JSONObject
 
 data class LocalProject(val id: String, val title: String, val createdAt: Long, val updatedAt: Long)
 data class LocalRevision(val fileName: String, val updatedAt: Long, val sizeBytes: Long)
@@ -205,6 +206,82 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         val updated = readManifest(directory).copy(updatedAt = System.currentTimeMillis())
         writeManifest(directory, updated)
         return updated
+    }
+
+    /**
+     * Reads the QX Core project manifest stored beside the legacy local manifest.
+     * The core validates the canonical digest after parsing; this layer validates
+     * project ownership and the bounded storage envelope before returning bytes.
+     */
+    fun readProjectModel(projectId: String): String? {
+        val directory = projectDirectory(projectId)
+        val file = File(directory, "project-model.json")
+        if (!file.exists()) return null
+        require(!file.isSymbolicLinkCompat() && file.isFile &&
+            file.length() <= MAX_PROJECT_MODEL_BYTES) {
+            "بيانات نموذج المشروع غير صالحة أو تتجاوز الحد المحلي"
+        }
+        val raw = file.readText(Charsets.UTF_8)
+        val model = JSONObject(raw)
+        require(model.optString("schemaVersion") == "1.0.0" &&
+            model.optString("projectId") == projectId &&
+            MODEL_DIGEST_PATTERN.matches(model.optString("digest"))) {
+            "نموذج المشروع لا يطابق هوية المشروع أو بصمته"
+        }
+        return raw
+    }
+
+    /**
+     * Stores a QX Core manifest with an optimistic digest precondition.
+     * Passing null is create-only; an existing manifest is never silently replaced.
+     */
+    fun saveProjectModel(projectId: String, modelJson: String, expectedDigest: String?): String {
+        val directory = projectDirectory(projectId)
+        require(modelJson.toByteArray(Charsets.UTF_8).size <= MAX_PROJECT_MODEL_BYTES) {
+            "حجم نموذج المشروع يتجاوز الحد المحلي"
+        }
+        val model = JSONObject(modelJson)
+        val digest = model.optString("digest")
+        require(model.optString("schemaVersion") == "1.0.0" &&
+            model.optString("projectId") == projectId &&
+            MODEL_DIGEST_PATTERN.matches(digest) &&
+            model.optInt("revision", 0) >= 1 &&
+            model.optString("status") in setOf("draft", "needs_clarification", "ready_for_review", "approved", "rejected")) {
+            "نموذج المشروع أو هويته أو حالته غير صالحة"
+        }
+        if (model.optString("status") == "approved") {
+            val approval = model.optJSONObject("approval")
+            require(approval != null && approval.optString("digest") == digest) {
+                "اعتماد المشروع لا يطابق بصمة النسخة الحالية"
+            }
+        }
+        val target = File(directory, "project-model.json")
+        if (target.exists()) {
+            require(!target.isSymbolicLinkCompat() && target.isFile) { "ملف نموذج المشروع غير صالح" }
+            val current = JSONObject(readProjectModel(projectId) ?: error("نموذج المشروع غير موجود"))
+            require(expectedDigest != null && current.optString("digest") == expectedDigest) {
+                "تغير نموذج المشروع منذ آخر قراءة؛ أعد تحميله قبل الحفظ"
+            }
+        } else {
+            require(expectedDigest == null) { "لا يمكن تحديث نموذج مشروع غير موجود" }
+        }
+        val temporary = File(directory, "project-model.json.tmp-" + UUID.randomUUID().toString())
+        try {
+            FileOutputStream(temporary).use { output ->
+                output.write(modelJson.toByteArray(Charsets.UTF_8))
+                output.fd.sync()
+            }
+            try {
+                Files.move(temporary.toPath(), target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+        } finally {
+            if (temporary.exists()) temporary.delete()
+        }
+        writeManifest(directory, readManifest(directory).copy(updatedAt = System.currentTimeMillis()))
+        return digest
     }
 
     fun listRevisions(projectId: String, relativePath: String): List<LocalRevision> {
@@ -897,9 +974,11 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
 
     companion object {
         private const val MAX_PROJECT_FILES = 100
+        private const val MAX_PROJECT_MODEL_BYTES = 256_000
         private const val MAX_PROJECT_FILE_BYTES = 2_000_000L
         private const val MAX_RELATIVE_PATH_LENGTH = 255
         private const val MAX_DIRECTORY_DEPTH = 16
+        private val MODEL_DIGEST_PATTERN = Regex("sha256:[0-9a-f]{64}")
         private val PROJECT_FILE_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,62}\\.qx")
         private val DIRECTORY_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,62}")
         private val REVISION_FILE_PATTERN = Regex("[0-9]{13}-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\\.qx")
