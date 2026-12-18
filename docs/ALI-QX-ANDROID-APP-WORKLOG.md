@@ -500,4 +500,13 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 
 **Repository/install state:** main remains unchanged; PR #263 remains review-only. No APK was built or installed by this follow-up.
 
-**Next step:** inspect the exact branch diff, trigger/inspect Android Workbench CI, verify Kotlin compilation and all 12 JUnit cases plus the XML summary, then perform a final storage-safety review. Phase 2 remains blocked pending owner review and separate approval.
+**Next step:** inspect the exact branch diff, trigger/inspect Android Workbench CI, verify Kotlin compilation and all 13 JUnit cases plus the XML summary, then perform a final storage-safety review. Phase 2 remains blocked pending owner review and separate approval.
+
+
+### Final acceptance review remediation — 2026-12-18
+
+- Independent acceptance review found that `projectDirectory` canonicalized a project-ID path before checking whether the original path was a symbolic link. Because canonicalization follows links, a UUID-named alias could resolve to another project directory and bypass project isolation.
+- Fixed the order of validation: reject a symbolic link on the unresolved project path first, then canonicalize and verify that the resolved directory is an immediate child of the projects root.
+- Added a regression test that creates a UUID-named symbolic alias to a real project and verifies that reading, renaming, and directory creation through the alias are rejected; the real project content remains unchanged and the alias is not listed as a project.
+- Test suite now contains 14 tests. Fresh CI verification is pending; no acceptance or merge is claimed until the new run passes and its JUnit report is inspected.
+- Changes remain limited to PR #263's review branch. `main` is unchanged. No APK build/install and no Phase 2 work.
