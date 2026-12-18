@@ -173,6 +173,25 @@ public final class ProjectStoreTest {
     }
 
     @Test
+    public void projectDirectorySymlinksAreRejectedBeforeCanonicalization() throws IOException {
+        LocalProject project = store.createProject("real project");
+        File projectsRoot = new File(filesDirectory, "projects");
+        File realDirectory = new File(projectsRoot, project.getId());
+        String aliasId = "123e4567-e89b-12d3-a456-426614174099";
+        File aliasDirectory = new File(projectsRoot, aliasId);
+        Files.createSymbolicLink(aliasDirectory.toPath(), realDirectory.toPath());
+
+        assertThrows(IllegalArgumentException.class, () -> store.readSource(aliasId));
+        assertThrows(IllegalArgumentException.class, () -> store.renameProject(aliasId, "must not rename"));
+        assertThrows(IllegalArgumentException.class,
+                () -> store.createProjectDirectory(aliasId, "injected"));
+        assertEquals(1, store.listProjects().size());
+        assertEquals("# مشروع ALI-QX جديد\\n# اكتب مواصفاتك أو شيفرة QX هنا.\\n",
+                store.readSource(project.getId()));
+        assertFalse(new File(realDirectory, "injected").exists());
+    }
+
+    @Test
     public void symbolicLinksAreRejectedForFilesAndDirectories() throws IOException {
         LocalProject project = store.createProject("symlinks");
         store.createProjectDirectory(project.getId(), "safe");
