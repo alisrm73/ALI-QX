@@ -782,7 +782,7 @@ class MainActivity : Activity() {
             .setMessage("هل تريد حفظ التعديلات قبل الانتقال؟")
             .setPositiveButton("حفظ والمتابعة") { _, _ ->
                 val project = activeProject ?: return@setPositiveButton
-                runCatching { store.saveProjectFile(project.id, activeFileName, current) }
+                runCatching { saveEditorProjectFile(project, activeFileName, current) }
                     .onSuccess { updated ->
                         activeProject = updated
                         loadedEditorContent = current
