@@ -513,10 +513,10 @@ public final class ProjectStoreTest {
 
     @Test
     public void revisionDiffTreatsEmptyAndNewlineTerminatedFilesAsExpected() {
-        RevisionDiff.Result result = RevisionDiff.compare("", "new line\\n");
+        RevisionDiff.Result result = RevisionDiff.compare("", "new line\n");
         assertEquals(1, result.getAddedLines());
         assertEquals(0, result.getRemovedLines());
-        assertTrue(result.getDiffText().contains("+ L1: new line"));
+        assertEquals("+ L1: new line\n", result.getDiffText());
     }
 
     @Test
