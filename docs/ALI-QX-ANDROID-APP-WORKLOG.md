@@ -611,3 +611,28 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 
 
 **Additional acceptance hardening — 2026-12-18:** before presenting Phase 4 for owner acceptance, two explicit regression cases were added: Arabic/Unicode text with interior blank lines, and read-only comparison of nested same-basename files proving the selected file's revision list and current content remain unchanged. The corresponding CI rerun is tracked separately below; do not treat these additions as verified until that run completes.
+
+
+## Phase 4 post-merge acceptance remediation — 2026-12-18
+
+**Owner authorization:** the owner approved a separate-branch repair of the Phase 4 acceptance findings only. This work is isolated on `fix/android-phase4-acceptance-and-apk-gates`, based on merged `main` commit `e72c9dd97e000fb0abd390a33382d15cdfdb0167`. No changes are made to `main`; no merge, APK download, or installation is authorized.
+
+**Findings confirmed on main:**
+- The empty/newline-terminated diff test passed a literal backslash-plus-`n` sequence instead of an actual newline, so its original name and assertion did not cover the claimed line-termination case.
+- Both the Android Workbench workflow and the dedicated native APK workflow were configured to build and upload APKs automatically on pushes to `main`. The post-merge run confirmed that both workflows produced APK artifacts. This was contrary to the separate owner-approval gate.
+- The Phase 4 section above still described PR #266 as draft/unmerged and did not record the successful merge commit.
+
+**Remediation authored on the review branch:**
+- Corrected the test input to a real newline-terminated string and strengthened the assertion to require the exact single added-line output, excluding a phantom trailing line.
+- Removed APK assembly, signature/ZIP-alignment verification, and APK artifact upload from the routine Android Workbench verification workflow. It remains a compile/runtime/unit-test workflow.
+- Changed the dedicated native APK workflow to manual `workflow_dispatch` only; ordinary pushes and pull requests cannot start APK packaging.
+- Corrected the README to distinguish routine verification from the separately owner-approved manual APK workflow.
+- Appended this work-log correction without rewriting the historical record above. Phase 4 was merged by PR #266 at `e72c9dd97e000fb0abd390a33382d15cdfdb0167`; its implementation/test head was `24130e5966ee647e53d50729660b694357dc340a`, with 31/31 Android JVM tests passing on the PR head.
+
+**Post-merge Actions evidence:** push-triggered Workbench run `50378898461` and dedicated APK run `50378898520` both completed successfully and both executed APK packaging/verification/upload steps. This confirms artifacts were generated; it does not establish that they were downloaded or installed. No device action was performed in this remediation.
+
+**Verification status:** the corrected test and workflow changes are authored on this branch. Fresh pull-request CI must confirm Kotlin compilation, all Android unit tests, workflow behavior, and the absence of APK packaging/artifact steps. No passing result is claimed until that run completes and is inspected.
+
+**Files changed:** `ProjectStoreTest.java`, `ali-qx-android-workbench-checks.yml`, `ali-qx-native-phone-apk.yml`, `applications/ali-qx-android/README.md`, this work log.
+
+**Decision / next step:** inspect the review diff and CI results. Keep `main` unchanged and do not merge or manually dispatch APK packaging without separate owner approval.
