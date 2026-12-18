@@ -377,6 +377,9 @@ class MainActivity : Activity() {
             activeDirectoryPath = ""
             render("editor")
         })
+        folderRow.addView(button("سلة المحذوفات", false) {
+            confirmEditorChangeForFileOperation { showProjectTrashDialog(project) }
+        }, LinearLayout.LayoutParams(-2, dp(40)).apply { marginStart = dp(6) })
         fileBar.addView(folderRow)
         gap(fileBar, 8)
 
@@ -526,7 +529,9 @@ class MainActivity : Activity() {
                 }
                 render("editor")
             }
-            row.addView(folderButton, LinearLayout.LayoutParams(-1, dp(38)))
+            row.addView(folderButton, LinearLayout.LayoutParams(0, dp(38), 1f))
+            row.addView(button("⋯", false) { showProjectEntryActions(project, node) },
+                LinearLayout.LayoutParams(dp(42), dp(38)).apply { marginStart = dp(5) })
         } else {
             val selected = node.path == activeFileName
             val fileButton = button(
@@ -535,7 +540,9 @@ class MainActivity : Activity() {
             ) {
                 requestOpenProjectFile(project, node.path)
             }
-            row.addView(fileButton, LinearLayout.LayoutParams(-1, dp(38)))
+            row.addView(fileButton, LinearLayout.LayoutParams(0, dp(38), 1f))
+            row.addView(button("⋯", false) { showProjectEntryActions(project, node) },
+                LinearLayout.LayoutParams(dp(42), dp(38)).apply { marginStart = dp(5) })
         }
         parent.addView(row)
         if (node.isDirectory && node.path in expandedProjectDirectories) {
