@@ -54,6 +54,8 @@ class MainActivity : Activity() {
     private lateinit var body: LinearLayout
     private var activeProject: LocalProject? = null
     private var activeFileName = "main.qx"
+    private var activeDirectoryPath = ""
+    private val expandedProjectDirectories = mutableSetOf<String>()
     private var loadedEditorContent = ""
     private var activePage = "home"
     private var engineReady = false
@@ -318,6 +320,8 @@ class MainActivity : Activity() {
         actions.addView(button("فتح المشروع", false) {
             activeProject = project
             activeFileName = "main.qx"
+            activeDirectoryPath = ""
+            expandedProjectDirectories.clear()
             render("editor")
         })
         actions.addView(button("إعادة تسمية", false) {
@@ -338,6 +342,8 @@ class MainActivity : Activity() {
         activeProject = project
         val files = runCatching { store.listProjectFiles(project.id) }
             .getOrElse { toast(it.message ?: "تعذر قراءة ملفات المشروع"); emptyList() }
+        val entries = runCatching { store.listProjectEntries(project.id) }
+            .getOrElse { toast(it.message ?: "تعذر قراءة شجرة المشروع"); emptyList() }
         if (files.none { it.name == activeFileName }) activeFileName = "main.qx"
         val source = runCatching { store.readProjectFile(project.id, activeFileName) }
             .getOrElse {
@@ -353,31 +359,44 @@ class MainActivity : Activity() {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
         fileHeader.addView(label("ملفات المشروع", 12f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
-        fileHeader.addView(button("＋ ملف QX", false) { createProjectFileDialog(project) })
+        fileHeader.addView(button("＋ ملف", false) { createProjectFileDialog(project) })
+        fileHeader.addView(button("＋ مجلد", false) { createProjectDirectoryDialog(project) },
+            LinearLayout.LayoutParams(-2, dp(40)).apply { marginStart = dp(6) })
         fileBar.addView(fileHeader)
         gap(fileBar, 8)
-        val tabsScroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            isFillViewport = false
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-        }
-        val tabs = LinearLayout(this).apply {
+
+        val folderRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
-        files.forEach { file ->
-            val selected = file.name == activeFileName
-            val fileButton = button(
-                (if (selected) "●  " else "◈  ") + file.name,
-                selected
-            ) { requestOpenProjectFile(project, file.name) }
-            tabs.addView(fileButton, LinearLayout.LayoutParams(-2, dp(38)).apply {
-                marginStart = dp(5)
-            })
+        val folderLabel = if (activeDirectoryPath.isBlank()) "المجلد الحالي: الجذر"
+            else "المجلد الحالي: " + activeDirectoryPath
+        folderRow.addView(label(folderLabel, 10f, muted), LinearLayout.LayoutParams(0, -2, 1f))
+        folderRow.addView(button("الجذر", false) {
+            activeDirectoryPath = ""
+            render("editor")
+        })
+        fileBar.addView(folderRow)
+        gap(fileBar, 8)
+
+        val treePanel = card()
+        treePanel.addView(label("شجرة الملفات والمجلدات", 12f, ink, true))
+        gap(treePanel, 7)
+        val treeContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
-        tabsScroll.addView(tabs)
-        fileBar.addView(tabsScroll, LinearLayout.LayoutParams(-1, dp(42)))
+        val treeNodes = ProjectTreeBuilder.build(entries)
+        if (treeNodes.isEmpty()) {
+            treeContent.addView(label("المشروع فارغ — أنشئ ملفاً أو مجلداً للبدء.", 10f, muted))
+        } else {
+            treeNodes.forEach { node -> addProjectTreeNode(treeContent, node, project, 0) }
+        }
+        treePanel.addView(treeContent)
+        fileBar.addView(treePanel)
+        gap(fileBar, 8)
+
         val fileActions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -482,10 +501,60 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun addProjectTreeNode(
+        parent: LinearLayout,
+        node: ProjectTreeNode,
+        project: LocalProject,
+        depth: Int
+    ) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(depth * 13), dp(2), 0, dp(2))
+        }
+        if (node.isDirectory) {
+            val expanded = node.path in expandedProjectDirectories
+            val selected = node.path == activeDirectoryPath
+            val folderButton = button(
+                (if (expanded) "▾  " else "▸  ") + "📁 " + node.name,
+                selected
+            ) {
+                activeDirectoryPath = node.path
+                if (!expandedProjectDirectories.add(node.path)) {
+                    expandedProjectDirectories.remove(node.path)
+                }
+                render("editor")
+            }
+            row.addView(folderButton, LinearLayout.LayoutParams(-1, dp(38)))
+        } else {
+            val selected = node.path == activeFileName
+            val fileButton = button(
+                (if (selected) "●  " else "◇  ") + node.name,
+                selected
+            ) {
+                requestOpenProjectFile(project, node.path)
+            }
+            row.addView(fileButton, LinearLayout.LayoutParams(-1, dp(38)))
+        }
+        parent.addView(row)
+        if (node.isDirectory && node.path in expandedProjectDirectories) {
+            node.children.forEach { child -> addProjectTreeNode(parent, child, project, depth + 1) }
+        }
+    }
+
     private fun requestOpenProjectFile(project: LocalProject, fileName: String) {
         if (fileName == activeFileName) return
         confirmEditorChange {
             activeFileName = fileName
+            activeDirectoryPath = fileName.substringBeforeLast('/', "")
+            if (activeDirectoryPath.isNotBlank()) {
+                var parentPath = ""
+                activeDirectoryPath.split('/').forEach { segment ->
+                    parentPath = if (parentPath.isEmpty()) segment else parentPath + "/" + segment
+                    expandedProjectDirectories.add(parentPath)
+                }
+            }
             lastAnalyzedSource = null
             render("editor")
         }
@@ -524,23 +593,62 @@ class MainActivity : Activity() {
             textDirection = View.TEXT_DIRECTION_LTR
             setPadding(dp(12), dp(9), dp(12), dp(9))
         }
+        val targetFolder = activeDirectoryPath
+        val folderDescription = if (targetFolder.isBlank()) "الجذر" else targetFolder
         AlertDialog.Builder(this)
             .setTitle("إضافة ملف QX")
-            .setMessage("سيُنشأ ملف جديد داخل المشروع دون استبدال أي ملف موجود.")
+            .setMessage("سيُنشأ الملف داخل: " + folderDescription + "\nلن يتم استبدال أي ملف موجود.")
             .setView(input)
             .setNegativeButton("إلغاء", null)
             .setPositiveButton("إنشاء") { _, _ ->
                 confirmEditorChange {
                     val typed = input.text.toString().trim()
                     val fileName = if (typed.endsWith(".qx")) typed else "$typed.qx"
-                    runCatching { store.createProjectFile(project.id, fileName) }
+                    val relativePath = if (targetFolder.isBlank()) fileName else targetFolder + "/" + fileName
+                    runCatching { store.createProjectFile(project.id, relativePath) }
                         .onSuccess {
-                            activeFileName = fileName
+                            activeFileName = relativePath
                             lastAnalyzedSource = null
                             render("editor")
-                            toast("تم إنشاء الملف داخل المشروع")
+                            toast("تم إنشاء الملف داخل المجلد المحدد")
                         }
                         .onFailure { toast(it.message ?: "تعذر إنشاء الملف") }
+                }
+            }
+            .show()
+    }
+
+    private fun createProjectDirectoryDialog(project: LocalProject) {
+        val input = EditText(this).apply {
+            hint = "اسم المجلد"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            setSingleLine(true)
+            textDirection = View.TEXT_DIRECTION_LTR
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+        }
+        val parentFolder = activeDirectoryPath
+        val parentDescription = if (parentFolder.isBlank()) "الجذر" else parentFolder
+        AlertDialog.Builder(this)
+            .setTitle("إنشاء مجلد")
+            .setMessage("سيُنشأ المجلد داخل: " + parentDescription + "\nلن يتم استبدال أي مجلد موجود.")
+            .setView(input)
+            .setNegativeButton("إلغاء", null)
+            .setPositiveButton("إنشاء") { _, _ ->
+                confirmEditorChange {
+                    val name = input.text.toString().trim()
+                    val relativePath = if (parentFolder.isBlank()) name else parentFolder + "/" + name
+                    runCatching { store.createProjectDirectory(project.id, relativePath) }
+                        .onSuccess {
+                            activeDirectoryPath = relativePath
+                            var expandedPath = ""
+                            relativePath.split('/').forEach { segment ->
+                                expandedPath = if (expandedPath.isEmpty()) segment else expandedPath + "/" + segment
+                                expandedProjectDirectories.add(expandedPath)
+                            }
+                            render("editor")
+                            toast("تم إنشاء المجلد")
+                        }
+                        .onFailure { toast(it.message ?: "تعذر إنشاء المجلد") }
                 }
             }
             .show()
