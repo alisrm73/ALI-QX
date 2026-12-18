@@ -338,6 +338,9 @@ class MainActivity : Activity() {
             expandedProjectDirectories.clear()
             render("editor")
         })
+        actions.addView(button("مواصفات المشروع", false) {
+            showProjectModelDialog(project)
+        }, LinearLayout.LayoutParams(-2, dp(40)).apply { marginStart = dp(7) })
         actions.addView(button("إعادة تسمية", false) {
             renameProjectDialog(project)
         }, LinearLayout.LayoutParams(-2, dp(40)).apply { marginStart = dp(7) })
@@ -1479,6 +1482,168 @@ class MainActivity : Activity() {
 
     private fun dp(value: Int): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics).toInt()
+
+    private fun showProjectModelDialog(project: LocalProject) {
+        val raw = runCatching { store.readProjectModel(project.id) }.getOrNull()
+        if (raw == null) {
+            toast("نموذج QX غير موجود لهذا المشروع")
+            return
+        }
+        val model = runCatching { JSONObject(raw) }.getOrElse {
+            toast("بيانات نموذج المشروع غير صالحة")
+            return
+        }
+        val fields = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(12), dp(8), dp(12), dp(4))
+        }
+        val description = EditText(this).apply {
+            hint = "وصف المشروع"
+            setText(model.optString("description"))
+            minLines = 2
+            maxLines = 4
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        }
+        val requirements = EditText(this).apply {
+            hint = "المتطلبات — كل متطلب في سطر مستقل"
+            setText(jsonArrayLines(model.optJSONArray("requirements"), ""))
+            minLines = 3
+            maxLines = 6
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        }
+        val pages = EditText(this).apply {
+            hint = "الصفحات المطلوبة — عنوان كل صفحة في سطر مستقل"
+            setText(jsonPageTitles(model.optJSONArray("pages")))
+            minLines = 2
+            maxLines = 5
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        }
+        fields.addView(label("وصف المشروع", 11f, ink, true))
+        fields.addView(description)
+        gap(fields, 7)
+        fields.addView(label("المتطلبات", 11f, ink, true))
+        fields.addView(requirements)
+        gap(fields, 7)
+        fields.addView(label("الصفحات", 11f, ink, true))
+        fields.addView(pages)
+        val scroll = ScrollView(this).apply { addView(fields) }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("مواصفات مشروع QX")
+            .setMessage("الهدف: Android · تُحفظ المواصفات كبصمة مستقلة مرتبطة بهذا المشروع.")
+            .setView(scroll)
+            .setNegativeButton("إغلاق", null)
+            .setNeutralButton("حفظ المسودة", null)
+            .setPositiveButton("إرسال للمراجعة", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                persistProjectModelChanges(project, raw, description.text.toString(),
+                    requirements.text.toString(), pages.text.toString(), false)
+                dialog.dismiss()
+            }
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                persistProjectModelChanges(project, raw, description.text.toString(),
+                    requirements.text.toString(), pages.text.toString(), true)
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
+    }
+
+    private fun jsonArrayLines(values: JSONArray?, fallback: String): String {
+        if (values == null) return fallback
+        return (0 until values.length()).mapNotNull { index ->
+            values.optString(index).takeIf { it.isNotBlank() }
+        }.joinToString("\n")
+    }
+
+    private fun jsonPageTitles(values: JSONArray?): String {
+        if (values == null) return ""
+        return (0 until values.length()).mapNotNull { index ->
+            values.optJSONObject(index)?.optString("title")?.takeIf { it.isNotBlank() }
+        }.joinToString("\n")
+    }
+
+    private fun persistProjectModelChanges(
+        project: LocalProject,
+        previousModelJson: String,
+        description: String,
+        requirementsText: String,
+        pagesText: String,
+        submitForReview: Boolean
+    ) {
+        val requirements = JSONArray()
+        requirementsText.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.forEach(requirements::put)
+        val pages = JSONArray()
+        pagesText.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.forEachIndexed { index, title ->
+            pages.put(JSONObject().put("id", "page_" + (index + 1)).put("title", title))
+        }
+        val changes = JSONObject()
+            .put("target", "android")
+            .put("description", description.trim())
+            .put("requirements", requirements)
+            .put("pages", pages)
+            .toString()
+        val previousDigest = JSONObject(previousModelJson).optString("digest")
+        val script = "(function(){const current=JSON.parse(" + JSONObject.quote(previousModelJson) +
+            ");const changes=JSON.parse(" + JSONObject.quote(changes) +
+            ");const revised=window.QXProjectModel.revise(current,changes);" +
+            "const result=" + (if (submitForReview) "window.QXProjectModel.submitForReview(revised)" else
+                "({project:revised,diagnostics:[]})") +
+            ";return JSON.stringify({project:result.project,diagnostics:result.diagnostics||[]});})()"
+        engineView.evaluateJavascript(script) { encoded ->
+            runOnUiThread {
+                runCatching {
+                    val resultJson = JSONArray("[" + encoded + "]").getString(0)
+                    val result = JSONObject(resultJson)
+                    val nextModel = result.getJSONObject("project").toString()
+                    val digest = store.saveProjectModel(project.id, nextModel, previousDigest)
+                    val diagnostics = result.optJSONArray("diagnostics") ?: JSONArray()
+                    if (submitForReview && diagnostics.length() == 0) {
+                        confirmProjectModelApproval(project, nextModel, digest)
+                    } else {
+                        val state = JSONObject(nextModel).optString("status")
+                        val message = if (state == "needs_clarification") {
+                            "حُفظت المسودة، لكنها تحتاج إلى استكمال المتطلبات والصفحات."
+                        } else "حُفظت مواصفات المشروع. البصمة: " + digest.take(19)
+                        AlertDialog.Builder(this)
+                            .setTitle("نموذج المشروع")
+                            .setMessage(message)
+                            .setPositiveButton("حسناً", null)
+                            .show()
+                        render("projects")
+                    }
+                }.onFailure { error ->
+                    toast("تعذر تحديث نموذج المشروع: " + (error.message ?: "خطأ غير معروف"))
+                }
+            }
+        }
+    }
+
+    private fun confirmProjectModelApproval(project: LocalProject, readyModelJson: String, digest: String) {
+        AlertDialog.Builder(this)
+            .setTitle("مراجعة واعتماد المشروع")
+            .setMessage("اكتملت المراجعة دون ملاحظات. هل توافق على اعتماد هذه النسخة تحديداً؟\n\nالبصمة: " + digest)
+            .setNegativeButton("ليس الآن", null)
+            .setPositiveButton("اعتماد النسخة") { _, _ ->
+                val script = "JSON.stringify(window.QXProjectModel.approve(JSON.parse(" +
+                    JSONObject.quote(readyModelJson) + ")," + JSONObject.quote(digest) + "))"
+                engineView.evaluateJavascript(script) { encoded ->
+                    runOnUiThread {
+                        runCatching {
+                            val approvedJson = JSONArray("[" + encoded + "]").getString(0)
+                            store.saveProjectModel(project.id, approvedJson, digest)
+                            toast("تم اعتماد نسخة المواصفات ذات البصمة المحددة")
+                            render("projects")
+                        }.onFailure { error ->
+                            toast("تعذر اعتماد المشروع: " + (error.message ?: "خطأ غير معروف"))
+                        }
+                    }
+                }
+            }
+            .show()
+    }
 
     private fun renameProjectDialog(project: LocalProject) {
         val input = EditText(this).apply {
