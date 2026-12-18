@@ -384,10 +384,13 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         val validId = runCatching { UUID.fromString(projectId).toString() }.getOrNull()
         require(validId == projectId) { "معرّف المشروع غير صالح" }
         val base = root.canonicalFile
-        val candidate = File(root, validId).canonicalFile
+        // Check the original path before canonicalization: canonicalFile follows symlinks.
+        val unresolved = File(root, validId)
+        require(!unresolved.isSymbolicLinkCompat()) { "روابط مجلدات المشاريع غير مسموحة" }
+        val candidate = unresolved.canonicalFile
         require(candidate.parentFile == base) { "مسار المشروع خارج مساحة التطبيق" }
         if (candidate.exists()) {
-            require(candidate.isDirectory && !candidate.isSymbolicLinkCompat()) { "مجلد المشروع غير صالح" }
+            require(candidate.isDirectory) { "مجلد المشروع غير صالح" }
         }
         return candidate
     }
