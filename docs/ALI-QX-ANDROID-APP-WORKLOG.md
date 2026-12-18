@@ -535,3 +535,39 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 **APK/device/install state:** no APK build, signing, artifact upload, installation, or device test was initiated for Phase 2.
 
 **Scope boundaries:** file deletion, move, rename, paid dependencies, external services, W3, and APK installation remain out of scope. `main` remains unchanged. Do not merge until the owner reviews the complete diff and CI results.
+
+
+## Phase 3 — Safe project file and folder management — 2026-12-18
+
+**Owner authorization:** the owner approved the defined Phase 3 scope after Phase 2 was merged. Implementation is isolated on `feat/android-project-file-management-phase-3`, based on merged `main` commit `4d4718756e08f39a01058b5870acc567de6f4d3f`. No changes were made to `main`.
+
+**Implemented on the review branch (CI verification pending):**
+- Added storage operations to rename/move project files and directories within the private project root. Destination collisions are rejected; parent directories must already exist; absolute paths, traversal, symbolic links, invalid names and excessive path depth are rejected.
+- Preserved per-file revision history when a file is renamed/moved, and moved a directory's entire nested revision subtree with it.
+- Added recoverable trash for project files/directories. The item and its matching revision data are moved into the app-private project trash; restore returns them to the original path only if that path is free. No permanent-delete or bulk-cleanup action exists.
+- Protected the canonical root `main.qx` from rename, move and trash operations.
+- Added recursive preflight checks for directory moves/trash so symbolic links, unexpected file types, invalid descendants and paths that would exceed the allowed depth/length cause the operation to fail before the directory is moved.
+- Added native tree-row actions for rename, move and recoverable trash, plus a trash restore dialog.
+- Added a file-operation-specific unsaved-change gate: save successfully or cancel. These actions do not offer a discard path.
+- Added five JVM tests for file move/history preservation, directory move/nested history preservation, trash/restore/history preservation, collision and main-file protection, and traversal/descendant guards.
+
+**Changed files:**
+- `applications/ali-qx-android/app/src/main/java/com/ali/qx/ProjectStore.kt`
+- `applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt`
+- `applications/ali-qx-android/app/src/test/java/com/ali/qx/ProjectStoreTest.java`
+- `applications/ali-qx-android/README.md`
+- this work log
+
+**Implementation commits on the review branch:**
+- `de41e768f2a99f6742e1a06e81e2cc751de351ed` — safe file operations and recoverable trash.
+- `625f921a309c6ba013de619fbc2f229199853088` — five storage regression tests.
+- `af36461902a5ed67d6bc7f4f712e0dfd094354fc` — native tree management actions.
+- `496854a26ab7dacd0df0c07d7ddc314dd241cc8c` and `218dd974bf25d98368bc594a30d31f8d301a5d3a` — revision-path symlink hardening and missing-path resolution correction.
+- `6b6cc25292ae1945a9ad6ec42194dc23f9ad2863` — recursive descendant preflight for directory operations.
+- README and work-log documentation commits are separate.
+
+**Verification status:** the new five tests are authored, bringing the expected suite count from 15 to 20. No fresh compile or JUnit run has yet been inspected. CI must verify Kotlin compilation and all 20 tests before this phase can be accepted. A review PR is to be used for CI; its PR workflow skips APK packaging and artifact delivery.
+
+**APK/device/install state:** no APK build, signing, upload, download, installation, or device test was initiated by Phase 3. No new dependency, permission, paid service, or external provider was added.
+
+**Decision / next step:** review the complete branch diff and CI results, correct only evidenced failures, then present the acceptance report. No merge to `main` without separate owner approval.
