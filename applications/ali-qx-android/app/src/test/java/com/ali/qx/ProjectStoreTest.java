@@ -721,7 +721,7 @@ public final class ProjectStoreTest {
         }
     }
 
-    private static String projectModelDigest(String projectId, int revision, String title, String target) {
+    private static String projectModelDigest(String projectId, long revision, String title, String target) {
         String targetJson = target == null ? "null" : "\"" + target + "\"";
         String canonical = "{\"dataRequirements\":[],\"description\":\"Stored project model\"," +
                 "\"integrationRequirements\":[],\"openQuestions\":[],\"pages\":[],\"projectId\":\"" +
