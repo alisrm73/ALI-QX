@@ -103,13 +103,17 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
                         DIRECTORY_PATTERN.matches(file.name) &&
                         file.canonicalFile.parentFile == folder.canonicalFile) {
                         val relative = if (prefix.isEmpty()) file.name else "$prefix/${file.name}"
-                        result.add(LocalProjectEntry(relative, true, 0L))
-                        visit(file, relative)
+                        if (relative.length <= MAX_RELATIVE_PATH_LENGTH) {
+                            result.add(LocalProjectEntry(relative, true, 0L))
+                            visit(file, relative)
+                        }
                     }
                 } else if (file.isFile && PROJECT_FILE_PATTERN.matches(file.name) &&
                     file.canonicalFile.parentFile == folder.canonicalFile) {
                     val relative = if (prefix.isEmpty()) file.name else "$prefix/${file.name}"
-                    result.add(LocalProjectEntry(relative, false, file.length()))
+                    if (relative.length <= MAX_RELATIVE_PATH_LENGTH) {
+                        result.add(LocalProjectEntry(relative, false, file.length()))
+                    }
                 }
             }
         }
