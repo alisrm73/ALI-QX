@@ -488,9 +488,10 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 **Owner authorization:** approved remediation of the review findings on PR #263 only. No merge, APK build/install, or Phase 2 work is authorized.
 
 **Implemented on the review branch:**
-- Replaced regex-based manifest field extraction with a strict dependency-free JSON object reader. It reads top-level fields, handles escaped strings and nested unknown metadata, rejects duplicate top-level keys, malformed strings/escapes, invalid numbers, and trailing content. Existing manifest field names and schemaVersion remain unchanged.
+- Replaced regex-based manifest field extraction with a strict dependency-free recursive JSON reader. It validates nested objects/arrays, handles escaped strings and unknown metadata, rejects duplicate keys, malformed structures/strings/escapes, invalid numbers, and trailing content. Existing manifest field names and schemaVersion remain unchanged.
+- Prevented saving over a pre-existing oversized file from creating an oversized revision that could not later be restored; current content is checked before archival for both nested files and `main.qx`.
 - Applied the 16-directory depth limit to file-path validation and recursive file listing, not only directory creation.
-- Expanded JVM storage tests from 8 to 12: added a legacy-format manifest fixture with escaped text and a nested decoy key, malformed-manifest fail-closed behavior, depth-limit enforcement across file operations, and nested revision restore preserving the pre-restore current content.
+- Expanded JVM storage tests from 8 to 13: added a legacy-format manifest fixture with escaped text and a nested decoy key, malformed-manifest fail-closed behavior, depth-limit enforcement across file operations, nested revision restore preserving the pre-restore current content, and safe rejection of oversized pre-existing files.
 - Added a CI summary and 7-day artifact upload for the JUnit XML reports so the exact test count, names, and pass/fail totals are visible for review runs.
 
 **Changed files:** ProjectStore.kt; ProjectStoreTest.java; ali-qx-android-workbench-checks.yml; this work log.
