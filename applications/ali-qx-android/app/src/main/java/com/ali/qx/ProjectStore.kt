@@ -11,6 +11,7 @@ import java.util.UUID
 data class LocalProject(val id: String, val title: String, val createdAt: Long, val updatedAt: Long)
 data class LocalRevision(val fileName: String, val updatedAt: Long, val sizeBytes: Long)
 data class LocalProjectFile(val name: String, val sizeBytes: Long, val updatedAt: Long)
+data class LocalProjectEntry(val name: String, val isDirectory: Boolean, val sizeBytes: Long)
 
 /** Private app-sandbox storage. No network or shared-storage access is used. */
 class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_PARAMETER") marker: Unit) {
@@ -87,6 +88,33 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         return result.sortedWith(
             compareBy<LocalProjectFile> { if (it.name == "main.qx") 0 else 1 }.thenBy { it.name }
         )
+    }
+
+    /** Lists safe project directories (including empty ones) and QX files for the editor tree. */
+    fun listProjectEntries(projectId: String): List<LocalProjectEntry> {
+        val directory = projectDirectory(projectId)
+        val result = mutableListOf<LocalProjectEntry>()
+        fun visit(folder: File, prefix: String) {
+            (folder.listFiles() ?: emptyArray()).forEach { file ->
+                if (file.isSymbolicLinkCompat()) return@forEach
+                if (file.isDirectory) {
+                    val depth = if (prefix.isEmpty()) 1 else prefix.count { it == '/' } + 2
+                    if (depth <= MAX_DIRECTORY_DEPTH && file.name != "revisions" &&
+                        DIRECTORY_PATTERN.matches(file.name) &&
+                        file.canonicalFile.parentFile == folder.canonicalFile) {
+                        val relative = if (prefix.isEmpty()) file.name else "$prefix/${file.name}"
+                        result.add(LocalProjectEntry(relative, true, 0L))
+                        visit(file, relative)
+                    }
+                } else if (file.isFile && PROJECT_FILE_PATTERN.matches(file.name) &&
+                    file.canonicalFile.parentFile == folder.canonicalFile) {
+                    val relative = if (prefix.isEmpty()) file.name else "$prefix/${file.name}"
+                    result.add(LocalProjectEntry(relative, false, file.length()))
+                }
+            }
+        }
+        visit(directory, "")
+        return result.sortedWith(compareBy<LocalProjectEntry> { it.name }.thenBy { if (it.isDirectory) 0 else 1 })
     }
 
     fun createProjectFile(projectId: String, relativePath: String): LocalProjectFile {
