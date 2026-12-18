@@ -737,12 +737,12 @@ public final class ProjectStoreTest {
                 .replace("\r", "\\r").replace("\t", "\\t") + "\"";
     }
 
-    private static String projectModelJson(String projectId, String digest, int revision,
+    private static String projectModelJson(String projectId, String digest, long revision,
                                            String status, String approvalDigest) {
         return projectModelJson(projectId, digest, revision, status, approvalDigest, "Model test", "android");
     }
 
-    private static String projectModelJson(String projectId, String digest, int revision,
+    private static String projectModelJson(String projectId, String digest, long revision,
                                            String status, String approvalDigest, String title, String target) {
         String approval = approvalDigest == null ? "null" :
                 "{\"digest\":\"sha256:" + approvalDigest + "\"}";
