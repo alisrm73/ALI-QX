@@ -310,7 +310,21 @@ class MainActivity : Activity() {
         val panel = card()
         panel.addView(label(project.title, 15f, ink, true))
         gap(panel, 4)
+        val modelStatus = runCatching {
+            store.readProjectModel(project.id)?.let { JSONObject(it).optString("status") }
+        }.getOrNull()
+        val statusLabel = when (modelStatus) {
+            "draft" -> "مسودة"
+            "needs_clarification" -> "تحتاج استكمالاً"
+            "ready_for_review" -> "جاهز للمراجعة"
+            "approved" -> "معتمد"
+            "rejected" -> "مرفوض"
+            else -> "نموذج QX غير متاح"
+        }
         panel.addView(label("main.qx  ·  آخر تحديث: " + formatDate(project.updatedAt), 10f, muted))
+        gap(panel, 3)
+        panel.addView(label("نموذج المشروع: " + statusLabel, 10f,
+            if (modelStatus == "approved") green else amber))
         gap(panel, 10)
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1505,13 +1519,40 @@ class MainActivity : Activity() {
             .setView(input)
             .setNegativeButton("إلغاء", null)
             .setPositiveButton("إنشاء") { _, _ ->
-                runCatching { store.createProject(input.text.toString()) }
-                    .onSuccess {
-                        activeProject = it
-                        render("editor")
-                        toast("تم إنشاء المشروع محلياً")
-                    }
-                    .onFailure { toast(it.message ?: "تعذر إنشاء المشروع") }
+                if (!engineReady) {
+                    toast("انتظر حتى يكتمل تحميل محرك QX قبل إنشاء المشروع")
+                } else {
+                    runCatching { store.createProject(input.text.toString()) }
+                        .onSuccess { project ->
+                            val draftInput = JSONObject()
+                                .put("projectId", project.id)
+                                .put("target", "android")
+                                .put("title", project.title)
+                                .put("description", "مسودة مشروع Android محلي بانتظار استكمال المتطلبات.")
+                                .put("requirements", JSONArray())
+                                .put("pages", JSONArray())
+                                .toString()
+                            val script = "JSON.stringify(window.QXProjectModel.createDraft(JSON.parse(" +
+                                JSONObject.quote(draftInput) + ")))"
+                            engineView.evaluateJavascript(script) { encoded ->
+                                runOnUiThread {
+                                    runCatching {
+                                        val modelJson = JSONArray("[" + encoded + "]").getString(0)
+                                        store.saveProjectModel(project.id, modelJson, null)
+                                        activeProject = project
+                                        render("editor")
+                                        toast("أُنشئ المشروع ومسودة نموذج QX وحُفظا محلياً")
+                                    }.onFailure { error ->
+                                        toast("أُنشئ المشروع، لكن تعذر حفظ نموذج QX: " +
+                                            (error.message ?: "خطأ غير معروف"))
+                                        activeProject = project
+                                        render("projects")
+                                    }
+                                }
+                            }
+                        }
+                        .onFailure { toast(it.message ?: "تعذر إنشاء المشروع") }
+                }
             }
             .show()
     }
