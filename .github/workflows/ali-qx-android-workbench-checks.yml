@@ -1,4 +1,4 @@
-name: ALI-QX Android Workbench Checks and Native APK
+name: ALI-QX Android Workbench Verification
 
 on:
   push:
@@ -116,50 +116,3 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      - name: Build first installable native Debug APK
-        if: github.event_name != 'pull_request'
-        run: gradle -p applications/ali-qx-android :app:assembleDebug --no-daemon
-
-      - name: Verify and stage native Debug APK
-        if: github.event_name != 'pull_request'
-        shell: bash
-        run: |
-          set -euo pipefail
-          APK="applications/ali-qx-android/app/build/outputs/apk/debug/app-debug.apk"
-          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
-          ZIPALIGN="$ANDROID_HOME/build-tools/36.0.0/zipalign"
-          test -s "$APK"
-          "$APKSIGNER" verify --verbose --print-certs "$APK"
-          "$ZIPALIGN" -c -v 4 "$APK"
-          mkdir -p "$RUNNER_TEMP/ali-qx-native-apk"
-          cp "$APK" "$RUNNER_TEMP/ali-qx-native-apk/ALI-QX-native-debug.apk"
-          SIZE="$(stat -c '%s' "$APK")"
-          HASH="$(sha256sum "$APK" | awk '{print $1}')"
-          {
-            echo "Artifact: ALI-QX native Android Debug APK"
-            echo "Source SHA: $GITHUB_SHA"
-            echo "APK size: $SIZE bytes"
-            echo "SHA-256: $HASH"
-            echo "Application ID: com.ali.qx.debug"
-            echo "Version: 1.1.0-debug (versionCode 2)"
-            echo "Signature verification: PASS (Android debug certificate)"
-            echo "Zipalign verification: PASS"
-          } | tee "$RUNNER_TEMP/ali-qx-native-apk/SHA256.txt"
-
-      - name: Upload native Debug APK
-        if: github.event_name != 'pull_request'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ALI-QX-Native-Phone-Debug-APK
-          path: ${{ runner.temp }}/ali-qx-native-apk/ALI-QX-native-debug.apk
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Upload APK verification record
-        if: github.event_name != 'pull_request'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ALI-QX-Native-Phone-APK-Verification
-          path: ${{ runner.temp }}/ali-qx-native-apk/SHA256.txt
-          if-no-files-found: error
-          retention-days: 7

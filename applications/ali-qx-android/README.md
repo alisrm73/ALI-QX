@@ -61,31 +61,28 @@ files are retained in the repository for design reference but excluded from
 the packaged APK; the visible UI is native Android.
 
 ## Native phone APK
-- The active Android Workbench workflow performs the actual first Debug APK packaging after compile/runtime checks.
 
-- The native phone app has a dedicated GitHub Actions workflow:
-  `.github/workflows/ali-qx-native-phone-apk.yml`.
-- It builds the current `main` source as a Debug APK, verifies the Android
-  debug signature and ZIP alignment, and publishes the APK plus SHA-256 record
-  as short-lived workflow artifacts for owner download.
-- This is a test/install build signed with the Android debug certificate, not
-  a production release signature. Debug package ID: `com.ali.qx.debug`, version
-  `1.1.0-debug` (versionCode `2`). It does not publish to an app store or
-  install on a device automatically.
+- APK packaging is a separate, owner-approved action. It is not part of routine
+  push or pull-request validation.
+- The dedicated workflow is
+  `.github/workflows/ali-qx-native-phone-apk.yml` and is available only through
+  an explicit manual `workflow_dispatch` run after owner approval.
+- It builds a Debug APK, verifies the Android debug signature and ZIP alignment,
+  and publishes the APK plus SHA-256 record as short-lived workflow artifacts.
+- This is a test build signed with the Android debug certificate, not a
+  production release signature. Debug package ID: `com.ali.qx.debug`, version
+  `1.1.0-debug` (versionCode `2`). It does not install on a device.
 
 ## Build and validation
 
-- The former incomplete shell APK workflow is paused and must not be used to
-  produce a deliverable.
-- The active workflow .github/workflows/ali-qx-android-workbench-checks.yml
-  synchronizes QX Core, runs the runtime and JavaScript checks, compiles the
-  Android host, then builds and verifies the native Debug APK and uploads it
-  with a SHA-256 record.
-- This first APK is the owner-directed phone baseline; remaining app features
-  continue to be connected and activated in subsequent updates.
-- W1–W6 remain deferred until the owner downloads the accepted new APK.
-- Production signing, installation, field testing and publication are separate
-  owner-approved gates.
+- `.github/workflows/ali-qx-android-workbench-checks.yml` performs QX Core
+  synchronization, runtime and JavaScript checks, Android Kotlin compilation,
+  and JVM unit tests only. It never assembles or uploads an APK.
+- The dedicated native APK workflow is manual-only; do not dispatch it without
+  separate explicit owner approval.
+- W1–W6 and device validation remain governed by their separate owner-approved
+  gates. Production signing, installation, field testing and publication are
+  not implied by CI verification.
 
 ## Local project storage
 
