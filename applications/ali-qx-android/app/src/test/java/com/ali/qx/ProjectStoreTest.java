@@ -275,4 +275,93 @@ public final class ProjectStoreTest {
         assertEquals("src/modules/app.qx", modules.getChildren().get(0).getPath());
         assertFalse(modules.getChildren().get(0).isDirectory());
     }
+
+    @Test
+    public void movingFilePreservesItsRevisionHistoryAndRejectsOverwrite() {
+        LocalProject project = store.createProject("move file");
+        store.createProjectDirectory(project.getId(), "src");
+        store.createProjectDirectory(project.getId(), "dest");
+        store.createProjectFile(project.getId(), "src/app.qx");
+        store.saveProjectFile(project.getId(), "src/app.qx", "current app");
+        LocalRevision revision = store.listRevisions(project.getId(), "src/app.qx").get(0);
+
+        store.moveProjectEntry(project.getId(), "src/app.qx", "dest/renamed.qx", false);
+
+        assertEquals("current app", store.readProjectFile(project.getId(), "dest/renamed.qx"));
+        assertEquals("", store.readRevision(project.getId(), "dest/renamed.qx", revision.getFileName()));
+        assertEquals(0, store.listRevisions(project.getId(), "src/app.qx").size());
+        store.createProjectFile(project.getId(), "src/app.qx");
+        assertThrows(IllegalArgumentException.class,
+                () -> store.moveProjectEntry(project.getId(), "dest/renamed.qx", "src/app.qx", false));
+        assertEquals("current app", store.readProjectFile(project.getId(), "dest/renamed.qx"));
+    }
+
+    @Test
+    public void movingDirectoryPreservesNestedFilesAndRevisionTrees() {
+        LocalProject project = store.createProject("move directory");
+        store.createProjectDirectory(project.getId(), "src/modules");
+        store.createProjectDirectory(project.getId(), "archive");
+        store.createProjectFile(project.getId(), "src/modules/app.qx");
+        store.saveProjectFile(project.getId(), "src/modules/app.qx", "module current");
+        LocalRevision revision = store.listRevisions(project.getId(), "src/modules/app.qx").get(0);
+
+        store.moveProjectEntry(project.getId(), "src", "archive/source", true);
+
+        assertEquals("module current", store.readProjectFile(project.getId(), "archive/source/modules/app.qx"));
+        assertEquals("", store.readRevision(project.getId(), "archive/source/modules/app.qx", revision.getFileName()));
+        assertTrue(store.listProjectEntries(project.getId()).stream()
+                .anyMatch(entry -> entry.isDirectory() && entry.getName().equals("archive/source")));
+    }
+
+    @Test
+    public void trashAndRestorePreserveFileContentAndRevisionHistory() {
+        LocalProject project = store.createProject("recoverable trash");
+        store.createProjectDirectory(project.getId(), "src");
+        store.createProjectFile(project.getId(), "src/app.qx");
+        store.saveProjectFile(project.getId(), "src/app.qx", "keep current");
+        LocalRevision revision = store.listRevisions(project.getId(), "src/app.qx").get(0);
+
+        LocalTrashEntry trashed = store.moveProjectEntryToTrash(project.getId(), "src/app.qx", false);
+        assertTrue(store.listProjectFiles(project.getId()).stream()
+                .noneMatch(file -> file.getName().equals("src/app.qx")));
+        assertEquals(1, store.listProjectTrash(project.getId()).size());
+
+        store.restoreProjectTrash(project.getId(), trashed.getId());
+
+        assertEquals("keep current", store.readProjectFile(project.getId(), "src/app.qx"));
+        assertEquals("", store.readRevision(project.getId(), "src/app.qx", revision.getFileName()));
+        assertTrue(store.listProjectTrash(project.getId()).isEmpty());
+    }
+
+    @Test
+    public void trashRestoreRejectsOccupiedPathsAndMainFileDeletion() {
+        LocalProject project = store.createProject("trash collision");
+        store.createProjectFile(project.getId(), "draft.qx");
+        LocalTrashEntry trashed = store.moveProjectEntryToTrash(project.getId(), "draft.qx", false);
+        store.createProjectFile(project.getId(), "draft.qx");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> store.restoreProjectTrash(project.getId(), trashed.getId()));
+        assertThrows(IllegalArgumentException.class,
+                () -> store.moveProjectEntryToTrash(project.getId(), "main.qx", false));
+        assertEquals("", store.readProjectFile(project.getId(), "draft.qx"));
+        assertEquals(1, store.listProjectTrash(project.getId()).size());
+    }
+
+    @Test
+    public void fileOperationsRejectTraversalAndProtectedEntrypoint() {
+        LocalProject project = store.createProject("operation guards");
+        store.createProjectDirectory(project.getId(), "safe");
+        store.createProjectFile(project.getId(), "safe/app.qx");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> store.moveProjectEntry(project.getId(), "safe/app.qx", "../escape.qx", false));
+        assertThrows(IllegalArgumentException.class,
+                () -> store.moveProjectEntry(project.getId(), "main.qx", "safe/main.qx", false));
+        assertThrows(IllegalArgumentException.class,
+                () -> store.moveProjectEntry(project.getId(), "safe", "safe/child", true));
+        assertEquals("# مشروع ALI-QX جديد\n# اكتب مواصفاتك أو شيفرة QX هنا.\n",
+                store.readSource(project.getId()));
+    }
+
 }
