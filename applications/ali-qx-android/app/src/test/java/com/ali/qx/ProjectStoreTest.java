@@ -52,24 +52,24 @@ public final class ProjectStoreTest {
         File directory = new File(new File(filesDirectory, "projects"), id);
         assertTrue(directory.mkdirs());
         Files.writeString(new File(directory, "main.qx").toPath(), "legacy source");
-        String legacyJson = "{\\\"schemaVersion\\\":1,\\\"metadata\\\":{\\\"id\\\":\\\"nested-decoy\\\"}," +
-                "\\\"title\\\":\\\"Legacy \\\\"quoted\\\" \\\\u0627\\\u0644\\\u0645\\\u0634\\\u0631\\\u0648\\\u0639\\\"," +
-                "\\\"id\\\":\\\"" + id + "\\\",\\\"createdAt\\\":1700000000000,\\\"updatedAt\\\":1700000000001}";
+        String legacyJson = "{\"schemaVersion\":1,\"metadata\":{\"id\":\"nested-decoy\"}," +
+                "\"title\":\"Legacy \\\"quoted\\\" المشروع\"," +
+                "\"id\":\"" + id + "\",\"createdAt\":1700000000000,\"updatedAt\":1700000000001}";
         Files.writeString(new File(directory, "project.json").toPath(), legacyJson);
 
         LocalProject loaded = store.listProjects().stream()
                 .filter(project -> project.getId().equals(id)).findFirst().orElseThrow();
-        assertEquals("Legacy \\"quoted\\" المشروع", loaded.getTitle());
+        assertEquals("Legacy \"quoted\" المشروع", loaded.getTitle());
         assertEquals("legacy source", store.readSource(id));
         store.renameProject(id, "renamed");
-        assertTrue(Files.readString(new File(directory, "project.json").toPath()).contains("\\\"schemaVersion\\\":1"));
+        assertTrue(Files.readString(new File(directory, "project.json").toPath()).contains("\"schemaVersion\":1"));
     }
 
     @Test
     public void malformedManifestFailsClosedWithoutOverwritingIt() throws IOException {
         LocalProject project = store.createProject("valid");
         File manifest = new File(new File(new File(filesDirectory, "projects"), project.getId()), "project.json");
-        String malformed = "{\\\"id\\\":\\\"broken\\\",";
+        String malformed = "{\"id\":\"broken\",";
         Files.writeString(manifest.toPath(), malformed);
         assertTrue(store.listProjects().stream().noneMatch(item -> item.getId().equals(project.getId())));
         assertEquals(malformed, Files.readString(manifest.toPath()));
