@@ -575,3 +575,31 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 **APK/device/install state:** no APK build, signing, upload, download, installation, or device test was initiated by Phase 3. No new dependency, permission, paid service, or external provider was added.
 
 **Decision / next step:** review the complete branch diff and CI results, correct only evidenced failures, then present the acceptance report. No merge to `main` without separate owner approval.
+
+
+## Phase 4 — Safe per-file revision comparison — 2026-12-18
+
+**Owner authorization:** the owner approved the Phase 4 scope and explicitly authorized implementation on a separate branch, based on main commit `46f132b9942f84cf664c02d6c3073cc8e115c5af`. Main remains unchanged.
+
+**Implemented on the review branch:**
+- Added a storage-level comparison read that validates both snapshot identifiers against the selected file's own revision history before returning either content. It rejects identical snapshots, foreign-file snapshots, invalid paths and unavailable revisions.
+- Added a dependency-free line diff that reports additions and removals, normalizes CRLF/LF line endings, and enforces explicit input, line-count, matrix-size and rendered-output bounds. Oversized comparisons fail closed rather than allocating unbounded memory.
+- Added native RTL history-dialog entry point to select two distinct snapshots and show their timestamps, byte sizes, added/removed counts and line-level changes. Comparison is read-only; existing preview and restore flows remain unchanged.
+- Kept the existing unsaved-editor gate before opening comparison. No revision is modified or deleted by comparison.
+- Added storage-isolation and diff regression tests, including foreign snapshot rejection, path traversal rejection, line changes, line-ending normalization and safe-bound rejection.
+
+**Changed files:**
+- `applications/ali-qx-android/app/src/main/java/com/ali/qx/ProjectStore.kt`
+- `applications/ali-qx-android/app/src/main/java/com/ali/qx/RevisionDiff.java` (new)
+- `applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt`
+- `applications/ali-qx-android/app/src/test/java/com/ali/qx/ProjectStoreTest.java`
+- `applications/ali-qx-android/README.md`
+- this work log
+
+**Verification status:** implementation and regression tests are committed to the review branch. Fresh Kotlin/Java compilation, Android JVM tests, and all repository CI checks are pending. No passing result is claimed until the exact PR head SHA's jobs and JUnit XML are inspected.
+
+**APK/device/install state:** no APK build was requested separately, no APK was downloaded, and no installation or device test was performed for Phase 4.
+
+**Cost/dependency/security:** no new dependency, paid service, permission, external service, or network access was added. No permanent deletion or bulk cleanup was introduced.
+
+**Decision / next step:** inspect the complete branch diff, run CI on the exact branch head, review all job logs and JUnit XML, correct only evidenced defects, then present the acceptance report. Do not merge to `main` without separate owner approval.

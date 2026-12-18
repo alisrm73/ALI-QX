@@ -437,4 +437,70 @@ public final class ProjectStoreTest {
         assertEquals("external payload", Files.readString(new File(fakeEntry, "payload").toPath()));
     }
 
+    @Test
+    public void compareRevisionsReturnsOnlyTheSelectedFilesSnapshots() {
+        LocalProject project = store.createProject("revision comparison");
+        store.createProjectFile(project.getId(), "src.qx");
+        store.saveProjectFile(project.getId(), "src.qx", "first version");
+        LocalRevision first = store.listRevisions(project.getId(), "src.qx").get(0);
+        store.saveProjectFile(project.getId(), "src.qx", "second version");
+        LocalRevision second = store.listRevisions(project.getId(), "src.qx").get(0);
+
+        LocalRevisionComparison comparison = store.compareRevisions(
+                project.getId(), "src.qx", first.getFileName(), second.getFileName());
+
+        assertEquals(first.getFileName(), comparison.getFirstRevision().getFileName());
+        assertEquals(second.getFileName(), comparison.getSecondRevision().getFileName());
+        assertEquals("", comparison.getFirstContent());
+        assertEquals("first version", comparison.getSecondContent());
+    }
+
+    @Test
+    public void compareRevisionsRejectsSameOrForeignSnapshots() {
+        LocalProject project = store.createProject("revision comparison isolation");
+        store.createProjectFile(project.getId(), "left.qx");
+        store.createProjectFile(project.getId(), "right.qx");
+        store.saveProjectFile(project.getId(), "left.qx", "left revision");
+        store.saveProjectFile(project.getId(), "right.qx", "right revision");
+        String leftRevision = store.listRevisions(project.getId(), "left.qx").get(0).getFileName();
+        String rightRevision = store.listRevisions(project.getId(), "right.qx").get(0).getFileName();
+
+        assertThrows(IllegalArgumentException.class, () ->
+                store.compareRevisions(project.getId(), "left.qx", leftRevision, leftRevision));
+        assertThrows(IllegalArgumentException.class, () ->
+                store.compareRevisions(project.getId(), "left.qx", leftRevision, rightRevision));
+        assertThrows(IllegalArgumentException.class, () ->
+                store.compareRevisions(project.getId(), "../outside.qx", leftRevision, rightRevision));
+    }
+
+    @Test
+    public void revisionDiffReportsAddedAndRemovedLines() {
+        RevisionDiff.Result result = RevisionDiff.compare(
+                "alpha\\nold\\nomega\\n",
+                "alpha\\nnew\\nextra\\nomega\\n");
+
+        assertEquals(2, result.getAddedLines());
+        assertEquals(1, result.getRemovedLines());
+        assertTrue(result.getDiffText().contains("- L2: old"));
+        assertTrue(result.getDiffText().contains("+ L2: new"));
+        assertTrue(result.getDiffText().contains("+ L3: extra"));
+        assertFalse(result.getTruncated());
+    }
+
+    @Test
+    public void revisionDiffTreatsCrLfAndLfAsEquivalent() {
+        RevisionDiff.Result result = RevisionDiff.compare("one\\r\\ntwo\\r\\n", "one\\ntwo\\n");
+        assertEquals(0, result.getAddedLines());
+        assertEquals(0, result.getRemovedLines());
+        assertEquals("", result.getDiffText());
+    }
+
+    @Test
+    public void revisionDiffRejectsInputsBeyondSafeBounds() {
+        String tooManyLines = String.join("\\n", java.util.Collections.nCopies(602, "line"));
+        assertThrows(IllegalArgumentException.class, () -> RevisionDiff.compare(tooManyLines, "line"));
+        assertThrows(IllegalArgumentException.class,
+                () -> RevisionDiff.compare("x".repeat(200_001), "small"));
+    }
+
 }

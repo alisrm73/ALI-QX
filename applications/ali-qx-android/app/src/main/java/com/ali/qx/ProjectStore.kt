@@ -10,6 +10,12 @@ import java.util.UUID
 
 data class LocalProject(val id: String, val title: String, val createdAt: Long, val updatedAt: Long)
 data class LocalRevision(val fileName: String, val updatedAt: Long, val sizeBytes: Long)
+data class LocalRevisionComparison(
+    val firstRevision: LocalRevision,
+    val secondRevision: LocalRevision,
+    val firstContent: String,
+    val secondContent: String
+)
 data class LocalProjectFile(val name: String, val sizeBytes: Long, val updatedAt: Long)
 data class LocalProjectEntry(val name: String, val isDirectory: Boolean, val sizeBytes: Long)
 data class LocalTrashEntry(val id: String, val originalPath: String, val isDirectory: Boolean, val deletedAt: Long)
@@ -219,6 +225,28 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
             .map { LocalRevision(it.name, it.lastModified(), it.length()) }
             .sortedByDescending { it.updatedAt }
             .toList()
+    }
+
+    /** Reads two snapshots only when both belong to the same validated file history. */
+    fun compareRevisions(
+        projectId: String,
+        relativePath: String,
+        firstRevisionName: String,
+        secondRevisionName: String
+    ): LocalRevisionComparison {
+        validateRelativeFilePath(relativePath)
+        require(firstRevisionName != secondRevisionName) { "اختر نسختين مختلفتين للمقارنة" }
+        val revisions = listRevisions(projectId, relativePath)
+        val first = revisions.firstOrNull { it.fileName == firstRevisionName }
+            ?: throw IllegalArgumentException("النسخة الأولى لا تنتمي إلى سجل هذا الملف")
+        val second = revisions.firstOrNull { it.fileName == secondRevisionName }
+            ?: throw IllegalArgumentException("النسخة الثانية لا تنتمي إلى سجل هذا الملف")
+        return LocalRevisionComparison(
+            first,
+            second,
+            readRevision(projectId, relativePath, first.fileName),
+            readRevision(projectId, relativePath, second.fileName)
+        )
     }
 
     /** Restores a revision while preserving the current content as another revision. */

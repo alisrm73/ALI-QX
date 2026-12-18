@@ -27,6 +27,7 @@ render the interface and does not wrap or reuse the postponed Web edition.
 - File-management actions require successful saving of the active editor content or cancel; there is no discard option in these operations.
 - Native multi-file QX workspace: list/create/open/save root-level `.qx` files in a horizontal tab strip, with unsaved-change confirmation before switching.
 - Timestamped read-only revision previews for `main.qx` and per-file snapshots for additional QX files.
+- Native comparison of two snapshots from the same file history, with added/removed line counts and bounded line-level output; comparison is read-only and does not change the editor or stored revisions.
 - Owner-confirmed revision restore for the active QX file; the current content is first saved as a new revision, and earlier revisions are preserved.
 - Native editor live status: saved/unsaved indicator, current line/column at the latest edit, and live line/character counts.
 - Live syntax highlighting is driven by actual QX Core lexer tokens and source offsets; it does not use a separate or approximate keyword parser.
@@ -46,7 +47,7 @@ render the interface and does not wrap or reuse the postponed Web edition.
 
 ## Not yet connected
 
-- Permanent deletion and bulk trash cleanup are intentionally not exposed. Full revision-history management beyond per-file preview and safe restore remains pending.
+- Permanent deletion and bulk trash cleanup are intentionally not exposed. Bulk revision cleanup and permanent revision deletion remain intentionally unavailable; per-file preview, comparison and safe restore are connected.
 - Parameter/value, variable-name and full geometric-symbol completion remain pending; current local completion covers enabled command/domain prefixes and lexer keywords.
 - Project Model/Workspace APIs that require Node filesystem and crypto APIs.
 - Project test runner, diagnostics engine, constrained repair and delivery.
