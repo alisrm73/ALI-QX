@@ -35,8 +35,8 @@ public final class RevisionDiff {
         if (firstContent.length() > MAX_CONTENT_CHARS || secondContent.length() > MAX_CONTENT_CHARS) {
             throw new IllegalArgumentException("حجم النسخة أكبر من حد المقارنة الآمن");
         }
-        String[] first = firstContent.replace("\r\n", "\n").split("\n", -1);
-        String[] second = secondContent.replace("\r\n", "\n").split("\n", -1);
+        String[] first = toLines(firstContent);
+        String[] second = toLines(secondContent);
         if (first.length > MAX_LINES || second.length > MAX_LINES ||
                 (long) first.length * (long) second.length > MAX_MATRIX_CELLS) {
             throw new IllegalArgumentException("عدد أسطر النسخ أكبر من حد المقارنة الآمن");
@@ -73,6 +73,15 @@ public final class RevisionDiff {
             }
         }
         return new Result(added, removed, output.toString(), truncated);
+    }
+
+    private static String[] toLines(String content) {
+        String normalized = content.replace("\r\n", "\n");
+        if (normalized.isEmpty()) return new String[0];
+        String[] lines = normalized.split("\n", -1);
+        int count = lines.length;
+        if (normalized.endsWith("\n")) count--;
+        return java.util.Arrays.copyOf(lines, count);
     }
 
     private static boolean appendLine(StringBuilder output, String line) {
