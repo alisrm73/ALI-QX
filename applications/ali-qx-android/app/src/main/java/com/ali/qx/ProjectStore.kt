@@ -208,6 +208,91 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
     }
 
     /**
+     * Recomputes the exact QX Core projectContent digest. QX Core canonicalJSON
+     * sorts object keys by JavaScript UTF-16 order, preserves array order and
+     * nulls, and uses JSON.stringify-compatible string/number representations.
+     */
+    private fun validateProjectModelDigest(model: Map<String, Any?>): String {
+        val required = listOf(
+            "schemaVersion", "projectId", "revision", "title", "description",
+            "requirements", "pages", "dataRequirements", "integrationRequirements", "openQuestions"
+        )
+        require(required.all(model::containsKey)) {
+            "نموذج المشروع يفتقد حقول المحتوى المطلوبة"
+        }
+        require(!model.containsKey("target") ||
+            model["target"] == null || model["target"] == "web" || model["target"] == "android") {
+            "وجهة نموذج المشروع غير صالحة"
+        }
+        val content = linkedMapOf<String, Any?>()
+        required.forEach { key -> content[key] = model[key] }
+        if (model.containsKey("target")) content["target"] = model["target"]
+        val calculated = "sha256:" + MessageDigest.getInstance("SHA-256")
+            .digest(canonicalJson(content).toByteArray(Charsets.UTF_8))
+            .joinToString("") { byte -> (byte.toInt() and 0xff).toString(16).padStart(2, '0') }
+        val declared = model["digest"] as? String
+        require(declared == calculated) {
+            "بصمة محتوى نموذج المشروع لا تطابق المحتوى الفعلي"
+        }
+        return calculated
+    }
+
+    private fun canonicalJson(value: Any?): String = when (value) {
+        null -> "null"
+        is String -> canonicalJsonString(value)
+        is Boolean -> value.toString()
+        is Long -> value.toString()
+        is Map<*, *> -> {
+            val entries = value.entries.map { entry ->
+                val key = entry.key as? String ?: error("مفتاح مشروع غير نصي")
+                key to entry.value
+            }.sortedBy { it.first }
+            entries.joinToString(",", "{", "}") { (key, item) ->
+                canonicalJsonString(key) + ":" + canonicalJson(item)
+            }
+        }
+        is List<*> -> value.joinToString(",", "[", "]") { canonicalJson(it) }
+        else -> error("نوع غير مدعوم في المحتوى القانوني لمشروع QX")
+    }
+
+    /** Matches modern JSON.stringify escaping, including lone UTF-16 surrogates. */
+    private fun canonicalJsonString(value: String): String = buildString {
+        append('"')
+        var index = 0
+        while (index < value.length) {
+            val character = value[index]
+            when {
+                character == '"' -> { append("\\\""); index++ }
+                character == '\\\\' -> { append("\\\\\\\\"); index++ }
+                character == '\\b' -> { append("\\\\b"); index++ }
+                character == '\\u000c' -> { append("\\\\f"); index++ }
+                character == '\\n' -> { append("\\\\n"); index++ }
+                character == '\\r' -> { append("\\\\r"); index++ }
+                character == '\\t' -> { append("\\\\t"); index++ }
+                character < ' ' -> {
+                    append("\\\\u").append(character.code.toString(16).padStart(4, '0'))
+                    index++
+                }
+                character.isHighSurrogate() -> {
+                    if (index + 1 < value.length && value[index + 1].isLowSurrogate()) {
+                        append(character).append(value[index + 1])
+                    } else {
+                        append("\\\\u").append(character.code.toString(16).padStart(4, '0'))
+                    }
+                    index += if (index + 1 < value.length && value[index].isHighSurrogate() &&
+                        value[index + 1].isLowSurrogate()) 2 else 1
+                }
+                character.isLowSurrogate() -> {
+                    append("\\\\u").append(character.code.toString(16).padStart(4, '0'))
+                    index++
+                }
+                else -> { append(character); index++ }
+            }
+        }
+        append('"')
+    }
+
+    /**
      * Reads the QX Core project manifest stored beside the legacy local manifest.
      * The core validates the canonical digest after parsing; this layer validates
      * project ownership and the bounded storage envelope before returning bytes.
@@ -227,6 +312,7 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
             (model["digest"] as? String)?.let(MODEL_DIGEST_PATTERN::matches) == true) {
             "نموذج المشروع لا يطابق هوية المشروع أو بصمته"
         }
+        validateProjectModelDigest(model)
         return raw
     }
 
@@ -262,6 +348,7 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
             status in setOf("draft", "needs_clarification", "ready_for_review", "approved", "rejected")) {
             "نموذج المشروع أو هويته أو حالته غير صالحة"
         }
+        validateProjectModelDigest(model)
         if (status == "approved") {
             val approval = model["approval"] as? Map<*, *>
             require(approval?.get("digest") == digest) {
@@ -850,10 +937,10 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
     private class ManifestJsonParser(private val source: String) {
         private var index = 0
 
-        fun readObject(): Map<String, Any> {
+        fun readObject(): Map<String, Any?> {
             skipWhitespace()
             expect('{')
-            val values = linkedMapOf<String, Any>()
+            val values = linkedMapOf<String, Any?>()
             skipWhitespace()
             if (peek('}')) {
                 index++
@@ -868,7 +955,7 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
                 skipWhitespace()
                 val value = readValue()
                 require(!values.containsKey(key)) { "مفتاح JSON مكرر: " + key }
-                if (value != null) values[key] = value
+                values[key] = value
                 skipWhitespace()
                 if (peek('}')) {
                     index++
