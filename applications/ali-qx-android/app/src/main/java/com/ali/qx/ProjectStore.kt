@@ -420,26 +420,26 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
     }
 
     private fun readJsonString(json: String, key: String): String {
-        val pattern = Regex("\\"\\$\\{Regex.escape(key)}\\"\\s*:\\s*\\"((?:\\\\.|[^\\"\\\\])*)\\"")
+        val pattern = Regex("\"" + Regex.escape(key) + "\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"")
         val encoded = pattern.find(json)?.groupValues?.get(1)
             ?: error("حقل JSON النصي مفقود أو غير صالح: " + key)
         val result = StringBuilder()
         var index = 0
         while (index < encoded.length) {
             val current = encoded[index++]
-            if (current != '\\\\') {
+            if (current != '\\') {
                 require(current >= ' ') { "محرف تحكم غير صالح في JSON" }
                 result.append(current)
                 continue
             }
             require(index < encoded.length) { "تسلسل هروب JSON غير مكتمل" }
             when (val escaped = encoded[index++]) {
-                '"', '\\\\', '/' -> result.append(escaped)
-                'b' -> result.append('\\b')
-                'f' -> result.append('\\u000c')
-                'n' -> result.append('\\n')
-                'r' -> result.append('\\r')
-                't' -> result.append('\\t')
+                '"', '\\', '/' -> result.append(escaped)
+                'b' -> result.append('\b')
+                'f' -> result.append('\u000c')
+                'n' -> result.append('\n')
+                'r' -> result.append('\r')
+                't' -> result.append('\t')
                 'u' -> {
                     require(index + 4 <= encoded.length) { "تسلسل Unicode غير مكتمل في JSON" }
                     val code = encoded.substring(index, index + 4).toIntOrNull(16)
@@ -454,7 +454,7 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
     }
 
     private fun readJsonLong(json: String, key: String): Long {
-        val pattern = Regex("\\"\\$\\{Regex.escape(key)}\\"\\s*:\\s*(-?[0-9]+)(?=\\s*[,}])")
+        val pattern = Regex("\"" + Regex.escape(key) + "\"\\s*:\\s*(-?[0-9]+)(?=\\s*[,}])")
         return pattern.find(json)?.groupValues?.get(1)?.toLongOrNull()
             ?: error("حقل JSON الرقمي مفقود أو غير صالح: " + key)
     }
@@ -463,15 +463,15 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         append('"')
         value.forEach { character ->
             when (character) {
-                '"' -> append("\\\\\"")
-                '\\\\' -> append("\\\\\\\\")
-                '\\b' -> append("\\\\b")
-                '\\u000c' -> append("\\\\f")
-                '\\n' -> append("\\\\n")
-                '\\r' -> append("\\\\r")
-                '\\t' -> append("\\\\t")
+                '"' -> append("\\\"")
+                '\\' -> append("\\\\")
+                '\b' -> append("\\b")
+                '\u000c' -> append("\\f")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
                 else -> if (character < ' ') {
-                    append("\\\\u").append(character.code.toString(16).padStart(4, '0'))
+                    append("\\u").append(character.code.toString(16).padStart(4, '0'))
                 } else append(character)
             }
         }
