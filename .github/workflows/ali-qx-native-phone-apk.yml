@@ -1,12 +1,6 @@
 name: ALI-QX Native Phone APK
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "applications/ali-qx-android/**"
-      - "engine/qx-core/src/**"
-      - ".github/workflows/ali-qx-native-phone-apk.yml"
   workflow_dispatch:
 
 permissions:
