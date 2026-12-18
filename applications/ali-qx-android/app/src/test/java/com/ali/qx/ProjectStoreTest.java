@@ -5,7 +5,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
-import android.content.ContextWrapper;
 
 import org.junit.After;
 import org.junit.Before;
@@ -23,12 +22,7 @@ public final class ProjectStoreTest {
     @Before
     public void setUp() throws IOException {
         filesDirectory = Files.createTempDirectory("ali-qx-project-store-test").toFile();
-        store = new ProjectStore(new ContextWrapper(null) {
-            @Override
-            public File getFilesDir() {
-                return filesDirectory;
-            }
-        });
+        store = new ProjectStore(filesDirectory);
     }
 
     @After
@@ -46,9 +40,7 @@ public final class ProjectStoreTest {
     public void existingProjectAndMainSourceRemainReadable() {
         LocalProject project = store.createProject("legacy");
         String original = store.readSource(project.getId());
-        ProjectStore reopened = new ProjectStore(new ContextWrapper(null) {
-            @Override public File getFilesDir() { return filesDirectory; }
-        });
+        ProjectStore reopened = new ProjectStore(filesDirectory);
 
         assertEquals(original, reopened.readSource(project.getId()));
         assertEquals("main.qx", reopened.listProjectFiles(project.getId()).get(0).getName());
