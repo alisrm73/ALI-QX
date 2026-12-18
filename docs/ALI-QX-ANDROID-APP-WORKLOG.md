@@ -569,7 +569,7 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 - `4b1f92fd026e3d4daedf1816497930feb7cc7cc3` — missing native UI handlers after the first compile failure.
 - README and work-log documentation commits are separate.
 
-**Verification status:** the new five tests are authored, bringing the expected suite count from 15 to 20. No fresh compile or JUnit run has yet been inspected. CI must verify Kotlin compilation and all 20 tests before this phase can be accepted. A review PR is to be used for CI; its PR workflow skips APK packaging and artifact delivery.
+**Verification status:** the new nine tests are authored, bringing the expected suite count from 15 to 24. First PR workflow run **50371082300** completed with failure at Kotlin compilation because the native UI action handlers had not been inserted; the exact unresolved references were `confirmEditorChangeForFileOperation`, `showProjectTrashDialog`, and `showProjectEntryActions`. QX Core synchronization and browser runtime/JavaScript checks passed. JUnit did not run because compilation failed; the report step consequently had no XML. The missing handlers were then added in commit `4b1f92fd026e3d4daedf1816497930feb7cc7cc3`. This is a confirmed code defect and correction, not a passing verification. A fresh PR run must verify Kotlin compilation and all 24 tests before this phase can be accepted. The PR workflow skips APK packaging and artifact delivery.
 
 **APK/device/install state:** no APK build, signing, upload, download, installation, or device test was initiated by Phase 3. No new dependency, permission, paid service, or external provider was added.
 
