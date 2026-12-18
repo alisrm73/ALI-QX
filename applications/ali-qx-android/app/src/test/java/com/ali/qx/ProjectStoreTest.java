@@ -93,8 +93,8 @@ public final class ProjectStoreTest {
         store.createProjectDirectory(project.getId(), "src");
         store.createProjectFile(project.getId(), "src/app.qx");
         store.saveProjectFile(project.getId(), "src/app.qx", "version one");
-        LocalRevision first = store.listRevisions(project.getId(), "src/app.qx").get(0);
         store.saveProjectFile(project.getId(), "src/app.qx", "version two");
+        LocalRevision first = store.listRevisions(project.getId(), "src/app.qx").get(0);
 
         store.restoreProjectFile(project.getId(), "src/app.qx", first.getFileName());
 
