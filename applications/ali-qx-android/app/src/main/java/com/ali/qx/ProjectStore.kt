@@ -273,7 +273,7 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
                     append("\\u").append(character.code.toString(16).padStart(4, '0'))
                     index++
                 }
-                character.isHighSurrogate() -> {
+                Character.isHighSurrogate(character) -> {
                     if (index + 1 < value.length && value[index + 1].isLowSurrogate()) {
                         append(character).append(value[index + 1])
                         index += 2
@@ -282,7 +282,7 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
                         index++
                     }
                 }
-                character.isLowSurrogate() -> {
+                Character.isLowSurrogate(character) -> {
                     append("\\u").append(character.code.toString(16).padStart(4, '0'))
                     index++
                 }
