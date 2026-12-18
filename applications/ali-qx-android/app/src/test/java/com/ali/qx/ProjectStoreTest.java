@@ -561,4 +561,69 @@ public final class ProjectStoreTest {
                 store.compareRevisions(project.getId(), "left/app.qx", leftFirst, rightRevision));
     }
 
+
+    @Test
+    public void projectModelManifestIsStoredPerProjectAndSurvivesReopen() {
+        LocalProject project = store.createProject("model persistence");
+        String model = projectModelJson(project.getId(), "a".repeat(64), 1, "draft", null);
+        assertEquals("sha256:" + "a".repeat(64),
+                store.saveProjectModel(project.getId(), model, null));
+        ProjectStore reopened = new ProjectStore(filesDirectory);
+        assertEquals(model, reopened.readProjectModel(project.getId()));
+    }
+
+    @Test
+    public void projectModelUpdatesRequireTheExactPreviouslyReadDigest() {
+        LocalProject project = store.createProject("model optimistic lock");
+        String firstDigest = "sha256:" + "a".repeat(64);
+        String secondDigest = "sha256:" + "b".repeat(64);
+        store.saveProjectModel(project.getId(),
+                projectModelJson(project.getId(), "a".repeat(64), 1, "draft", null), null);
+        assertThrows(IllegalArgumentException.class, () -> store.saveProjectModel(project.getId(),
+                projectModelJson(project.getId(), "b".repeat(64), 2, "draft", null), null));
+        assertThrows(IllegalArgumentException.class, () -> store.saveProjectModel(project.getId(),
+                projectModelJson(project.getId(), "b".repeat(64), 2, "draft", null), secondDigest));
+        assertEquals(secondDigest, store.saveProjectModel(project.getId(),
+                projectModelJson(project.getId(), "b".repeat(64), 2, "draft", null), firstDigest));
+        assertEquals(secondDigest, new org.json.JSONObject(store.readProjectModel(project.getId()))
+                .optString("digest"));
+    }
+
+    @Test
+    public void projectModelCannotBeWrittenIntoAnotherProjectOrWithInvalidApproval() {
+        LocalProject first = store.createProject("first model");
+        LocalProject second = store.createProject("second model");
+        String foreign = projectModelJson(first.getId(), "c".repeat(64), 1, "draft", null);
+        assertThrows(IllegalArgumentException.class,
+                () -> store.saveProjectModel(second.getId(), foreign, null));
+        String invalidApproval = projectModelJson(first.getId(), "d".repeat(64), 1, "approved", "e".repeat(64));
+        assertThrows(IllegalArgumentException.class,
+                () -> store.saveProjectModel(first.getId(), invalidApproval, null));
+        assertEquals(null, store.readProjectModel(first.getId()));
+        assertEquals(null, store.readProjectModel(second.getId()));
+    }
+
+    @Test
+    public void malformedOrOversizedProjectModelIsRejectedWithoutReplacingStoredValue() {
+        LocalProject project = store.createProject("model bounds");
+        String valid = projectModelJson(project.getId(), "f".repeat(64), 1, "draft", null);
+        store.saveProjectModel(project.getId(), valid, null);
+        assertThrows(RuntimeException.class, () -> store.saveProjectModel(project.getId(), "{bad", "sha256:" + "f".repeat(64)));
+        assertThrows(IllegalArgumentException.class, () -> store.saveProjectModel(project.getId(),
+                "x".repeat(256_001), "sha256:" + "f".repeat(64)));
+        assertEquals(valid, store.readProjectModel(project.getId()));
+    }
+
+    private static String projectModelJson(String projectId, String digest, int revision,
+                                           String status, String approvalDigest) {
+        String approval = approvalDigest == null ? "null" :
+                "{\\"digest\\":\\"sha256:" + approvalDigest + "\\"}";
+        return "{\\"schemaVersion\\":\\"1.0.0\\",\\"projectId\\":\\"" + projectId +
+                "\\",\\"revision\\":" + revision + ",\\"title\\":\\"Model test\\"," +
+                "\\"description\\":\\"Stored project model\\",\\"requirements\\":[],\\"pages\\":[], " +
+                "\\"dataRequirements\\":[],\\"integrationRequirements\\":[],\\"openQuestions\\":[], " +
+                "\\"target\\":\\"android\\",\\"status\\":\\"" + status +
+                "\\",\\"digest\\":\\"sha256:" + digest + "\\",\\"approval\\":" + approval + "}";
+    }
+
 }
