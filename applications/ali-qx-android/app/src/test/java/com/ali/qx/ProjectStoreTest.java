@@ -565,9 +565,9 @@ public final class ProjectStoreTest {
     @Test
     public void projectModelManifestIsStoredPerProjectAndSurvivesReopen() {
         LocalProject project = store.createProject("model persistence");
-        String model = projectModelJson(project.getId(), "a".repeat(64), 1, "draft", null);
-        assertEquals("sha256:" + "a".repeat(64),
-                store.saveProjectModel(project.getId(), model, null));
+        String digest = projectModelDigest(project.getId(), 1, "Model test", "android");
+        String model = projectModelJson(project.getId(), digest.substring(7), 1, "draft", null);
+        assertEquals(digest, store.saveProjectModel(project.getId(), model, null));
         ProjectStore reopened = new ProjectStore(filesDirectory);
         assertEquals(model, reopened.readProjectModel(project.getId()));
     }
@@ -575,27 +575,61 @@ public final class ProjectStoreTest {
     @Test
     public void projectModelUpdatesRequireTheExactPreviouslyReadDigest() {
         LocalProject project = store.createProject("model optimistic lock");
-        String firstDigest = "sha256:" + "a".repeat(64);
-        String secondDigest = "sha256:" + "b".repeat(64);
+        String firstDigest = projectModelDigest(project.getId(), 1, "Model test", "android");
+        String secondDigest = projectModelDigest(project.getId(), 2, "Model test", "android");
         store.saveProjectModel(project.getId(),
-                projectModelJson(project.getId(), "a".repeat(64), 1, "draft", null), null);
+                projectModelJson(project.getId(), firstDigest.substring(7), 1, "draft", null), null);
         assertThrows(IllegalArgumentException.class, () -> store.saveProjectModel(project.getId(),
-                projectModelJson(project.getId(), "b".repeat(64), 2, "draft", null), null));
+                projectModelJson(project.getId(), secondDigest.substring(7), 2, "draft", null), null));
         assertThrows(IllegalArgumentException.class, () -> store.saveProjectModel(project.getId(),
-                projectModelJson(project.getId(), "b".repeat(64), 2, "draft", null), secondDigest));
+                projectModelJson(project.getId(), secondDigest.substring(7), 2, "draft", null), secondDigest));
         assertEquals(secondDigest, store.saveProjectModel(project.getId(),
-                projectModelJson(project.getId(), "b".repeat(64), 2, "draft", null), firstDigest));
+                projectModelJson(project.getId(), secondDigest.substring(7), 2, "draft", null), firstDigest));
         assertTrue(store.readProjectModel(project.getId()).contains(secondDigest));
+    }
+
+    @Test
+    public void projectModelRejectsContentTamperingWithTheOriginalDigestOnSaveAndRead() throws Exception {
+        LocalProject project = store.createProject("model digest integrity");
+        String digest = projectModelDigest(project.getId(), 1, "Model test", "android");
+        String valid = projectModelJson(project.getId(), digest.substring(7), 1, "approved",
+                digest.substring(7));
+        store.saveProjectModel(project.getId(), valid, null);
+
+        String tampered = valid.replace("\"title\":\"Model test\"", "\"title\":\"Tampered model\"");
+        assertThrows(IllegalArgumentException.class,
+                () -> store.saveProjectModel(project.getId(), tampered, digest));
+
+        java.io.File stored = new java.io.File(
+                new java.io.File(new java.io.File(filesDirectory, "projects"), project.getId()),
+                "project-model.json");
+        java.nio.file.Files.write(stored.toPath(), tampered.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertThrows(IllegalArgumentException.class, () -> store.readProjectModel(project.getId()));
+        AndroidProjectWorkspaceAdapter adapter = new AndroidProjectWorkspaceAdapter(store);
+        assertThrows(IllegalArgumentException.class, () ->
+                adapter.readFile(project.getId(), digest, "main.qx"));
+    }
+
+    @Test
+    public void projectModelCanonicalDigestMatchesNullTargetArabicUnicodeAndRevisionNumber() {
+        LocalProject project = store.createProject("model canonical JSON");
+        String title = "مواصفات QX 🌍";
+        String digest = projectModelDigest(project.getId(), 7, title, null);
+        String model = projectModelJson(project.getId(), digest.substring(7), 7, "draft", null, title, null);
+        assertEquals(digest, store.saveProjectModel(project.getId(), model, null));
+        assertEquals(model, store.readProjectModel(project.getId()));
     }
 
     @Test
     public void projectModelCannotBeWrittenIntoAnotherProjectOrWithInvalidApproval() {
         LocalProject first = store.createProject("first model");
         LocalProject second = store.createProject("second model");
-        String foreign = projectModelJson(first.getId(), "c".repeat(64), 1, "draft", null);
+        String firstDigest = projectModelDigest(first.getId(), 1, "Model test", "android");
+        String foreign = projectModelJson(first.getId(), firstDigest.substring(7), 1, "draft", null);
         assertThrows(IllegalArgumentException.class,
                 () -> store.saveProjectModel(second.getId(), foreign, null));
-        String invalidApproval = projectModelJson(first.getId(), "d".repeat(64), 1, "approved", "e".repeat(64));
+        String invalidApproval = projectModelJson(first.getId(), firstDigest.substring(7),
+                1, "approved", "e".repeat(64));
         assertThrows(IllegalArgumentException.class,
                 () -> store.saveProjectModel(first.getId(), invalidApproval, null));
         assertEquals(null, store.readProjectModel(first.getId()));
@@ -605,11 +639,12 @@ public final class ProjectStoreTest {
     @Test
     public void malformedOrOversizedProjectModelIsRejectedWithoutReplacingStoredValue() {
         LocalProject project = store.createProject("model bounds");
-        String valid = projectModelJson(project.getId(), "f".repeat(64), 1, "draft", null);
+        String digest = projectModelDigest(project.getId(), 1, "Model test", "android");
+        String valid = projectModelJson(project.getId(), digest.substring(7), 1, "draft", null);
         store.saveProjectModel(project.getId(), valid, null);
-        assertThrows(RuntimeException.class, () -> store.saveProjectModel(project.getId(), "{bad", "sha256:" + "f".repeat(64)));
+        assertThrows(RuntimeException.class, () -> store.saveProjectModel(project.getId(), "{bad", digest));
         assertThrows(IllegalArgumentException.class, () -> store.saveProjectModel(project.getId(),
-                "x".repeat(256_001), "sha256:" + "f".repeat(64)));
+                "x".repeat(256_001), digest));
         assertEquals(valid, store.readProjectModel(project.getId()));
     }
 
@@ -618,22 +653,20 @@ public final class ProjectStoreTest {
         LocalProject project = store.createProject("approved workspace");
         store.createProjectFile(project.getId(), "src.qx");
         store.saveProjectFile(project.getId(), "src.qx", "original");
-        String projectDigest = "a".repeat(64);
+        String projectDigest = projectModelDigest(project.getId(), 1, "Model test", "android");
         store.saveProjectModel(project.getId(),
-                projectModelJson(project.getId(), projectDigest, 1, "approved", projectDigest), null);
+                projectModelJson(project.getId(), projectDigest.substring(7), 1, "approved",
+                        projectDigest.substring(7)), null);
         AndroidProjectWorkspaceAdapter adapter = new AndroidProjectWorkspaceAdapter(store);
 
-        AndroidWorkspaceFile read = adapter.readFile(
-                project.getId(), "sha256:" + projectDigest, "src.qx");
+        AndroidWorkspaceFile read = adapter.readFile(project.getId(), projectDigest, "src.qx");
         assertEquals("original", read.getContent());
         assertEquals(sha256("original"), read.getContentDigest());
         assertThrows(IllegalArgumentException.class, () -> adapter.writeFile(
-                project.getId(), "sha256:" + projectDigest, "src.qx", "blocked",
-                sha256("original"), false));
+                project.getId(), projectDigest, "src.qx", "blocked", sha256("original"), false));
 
         AndroidWorkspaceWriteReceipt receipt = adapter.writeFile(
-                project.getId(), "sha256:" + projectDigest, "src.qx", "updated",
-                sha256("original"), true);
+                project.getId(), projectDigest, "src.qx", "updated", sha256("original"), true);
         assertEquals(sha256("updated"), receipt.getContentDigest());
         assertTrue(receipt.getBackupPreserved());
         assertEquals("updated", store.readProjectFile(project.getId(), "src.qx"));
@@ -646,23 +679,22 @@ public final class ProjectStoreTest {
         LocalProject other = store.createProject("foreign workspace");
         store.createProjectFile(project.getId(), "source.qx");
         store.saveProjectFile(project.getId(), "source.qx", "current");
-        String projectDigest = "b".repeat(64);
+        String projectDigest = projectModelDigest(project.getId(), 1, "Model test", "android");
         store.saveProjectModel(project.getId(),
-                projectModelJson(project.getId(), projectDigest, 1, "draft", null), null);
+                projectModelJson(project.getId(), projectDigest.substring(7), 1, "draft", null), null);
         AndroidProjectWorkspaceAdapter adapter = new AndroidProjectWorkspaceAdapter(store);
 
-        assertThrows(IllegalArgumentException.class, () -> adapter.readFile(
-                project.getId(), "sha256:" + projectDigest, "source.qx"));
+        assertThrows(IllegalArgumentException.class, () ->
+                adapter.readFile(project.getId(), projectDigest, "source.qx"));
         store.saveProjectModel(project.getId(),
-                projectModelJson(project.getId(), projectDigest, 1, "approved", projectDigest),
-                "sha256:" + projectDigest);
+                projectModelJson(project.getId(), projectDigest.substring(7), 1, "approved",
+                        projectDigest.substring(7)), projectDigest);
         assertThrows(IllegalArgumentException.class, () -> adapter.writeFile(
-                project.getId(), "sha256:" + projectDigest, "source.qx", "stale",
-                sha256("not-current"), true));
-        assertThrows(IllegalArgumentException.class, () -> adapter.readFile(
-                other.getId(), "sha256:" + projectDigest, "source.qx"));
-        assertThrows(IllegalArgumentException.class, () -> adapter.readFile(
-                project.getId(), "sha256:" + projectDigest, "../escape.qx"));
+                project.getId(), projectDigest, "source.qx", "stale", sha256("not-current"), true));
+        assertThrows(IllegalArgumentException.class, () ->
+                adapter.readFile(other.getId(), projectDigest, "source.qx"));
+        assertThrows(IllegalArgumentException.class, () ->
+                adapter.readFile(project.getId(), projectDigest, "../escape.qx"));
         assertEquals("current", store.readProjectFile(project.getId(), "source.qx"));
     }
 
@@ -678,15 +710,36 @@ public final class ProjectStoreTest {
         }
     }
 
+    private static String projectModelDigest(String projectId, int revision, String title, String target) {
+        String targetJson = target == null ? "null" : "\"" + target + "\"";
+        String canonical = "{\"dataRequirements\":[],\"description\":\"Stored project model\"," +
+                "\"integrationRequirements\":[],\"openQuestions\":[],\"pages\":[],\"projectId\":\"" +
+                projectId + "\",\"requirements\":[],\"revision\":" + revision +
+                ",\"schemaVersion\":\"1.0.0\",\"target\":" + targetJson +
+                ",\"title\":" + jsonString(title) + "}";
+        return sha256(canonical);
+    }
+
+    private static String jsonString(String value) {
+        return "\"" + value.replace("\\\\", "\\\\\\\\").replace("\"", "\\\\\"")
+                .replace("\n", "\\\\n").replace("\r", "\\\\r") + "\"";
+    }
+
     private static String projectModelJson(String projectId, String digest, int revision,
                                            String status, String approvalDigest) {
+        return projectModelJson(projectId, digest, revision, status, approvalDigest, "Model test", "android");
+    }
+
+    private static String projectModelJson(String projectId, String digest, int revision,
+                                           String status, String approvalDigest, String title, String target) {
         String approval = approvalDigest == null ? "null" :
                 "{\"digest\":\"sha256:" + approvalDigest + "\"}";
+        String targetJson = target == null ? "null" : "\"" + target + "\"";
         return "{\"schemaVersion\":\"1.0.0\",\"projectId\":\"" + projectId +
-                "\",\"revision\":" + revision + ",\"title\":\"Model test\"," +
+                "\",\"revision\":" + revision + ",\"title\":" + jsonString(title) + "," +
                 "\"description\":\"Stored project model\",\"requirements\":[],\"pages\":[], " +
                 "\"dataRequirements\":[],\"integrationRequirements\":[],\"openQuestions\":[], " +
-                "\"target\":\"android\",\"status\":\"" + status +
+                "\"target\":" + targetJson + ",\"status\":\"" + status +
                 "\",\"digest\":\"sha256:" + digest + "\",\"approval\":" + approval + "}";
     }
 
