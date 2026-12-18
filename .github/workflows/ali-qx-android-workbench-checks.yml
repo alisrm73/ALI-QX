@@ -101,8 +101,8 @@ jobs:
           ]
           summary.extend(f"| {status} | {name}.{method} |" for status, name, method in cases)
           with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as output:
-              output.write("\\n".join(summary) + "\\n")
-          print("\\n".join(summary))
+              output.write("\n".join(summary) + "\n")
+          print("\n".join(summary))
           if not files:
               raise SystemExit("No JUnit XML report was produced")
           PY
