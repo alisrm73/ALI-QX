@@ -596,10 +596,15 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 - `applications/ali-qx-android/README.md`
 - this work log
 
-**Verification status:** implementation and regression tests are committed to the review branch. Fresh Kotlin/Java compilation, Android JVM tests, and all repository CI checks are pending. No passing result is claimed until the exact PR head SHA's jobs and JUnit XML are inspected.
+**Verification status:** all checks passed on the exact implementation/test head `8252f69fe1b5da1c5bc9de22a8f2d7b5f059610d`:
+- Android Workbench run **50374388992** — QX Core synchronization, browser-compatible runtime, JavaScript syntax, Android Kotlin compilation and unit tests all succeeded.
+- Android JUnit report: **31 tests; 0 failures; 0 errors; 0 skipped; 1 XML report**. The report includes all seven new Phase 4 regression tests.
+- QX Phase 3 QIR run **50374389028**, Phase 4 VM run **50374389129**, Phase 5 browser run **50374389085**, and Web Persistence run **50374389514** — all succeeded.
+- The PR workflow explicitly skipped APK assembly, signature/alignment verification and APK artifact upload. No APK was built, downloaded or installed.
+- The successful checks apply to implementation/test head `8252f69...`; the following work-log-only commit records these results and does not change application code.
 
 **APK/device/install state:** no APK build was requested separately, no APK was downloaded, and no installation or device test was performed for Phase 4.
 
 **Cost/dependency/security:** no new dependency, paid service, permission, external service, or network access was added. No permanent deletion or bulk cleanup was introduced.
 
-**Decision / next step:** inspect the complete branch diff, run CI on the exact branch head, review all job logs and JUnit XML, correct only evidenced defects, then present the acceptance report. Do not merge to `main` without separate owner approval.
+**Decision / next step:** implementation and verification are ready for owner review in draft PR #266. Keep `main` unchanged; no merge until the owner reviews the final diff and gives separate approval.
