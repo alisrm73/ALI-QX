@@ -349,7 +349,8 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         if (isDirectory) validateManagedDirectoryTree(source, relativePath, relativePath)
         val trashRoot = File(project, ".trash")
         if (!trashRoot.exists()) check(trashRoot.mkdir()) { "تعذر إنشاء سلة المحذوفات" }
-        require(trashRoot.isDirectory && !trashRoot.isSymbolicLinkCompat()) { "سلة المحذوفات غير صالحة" }
+        require(trashRoot.isDirectory && !trashRoot.isSymbolicLinkCompat() &&
+            trashRoot.canonicalFile.parentFile == project.canonicalFile) { "سلة المحذوفات غير صالحة" }
         val id = UUID.randomUUID().toString()
         val entryDirectory = File(trashRoot, id)
         check(entryDirectory.mkdir()) { "تعذر تجهيز عنصر سلة المحذوفات" }
@@ -379,9 +380,11 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         val project = projectDirectory(projectId)
         val trashRoot = File(project, ".trash")
         if (!trashRoot.exists()) return emptyList()
-        require(trashRoot.isDirectory && !trashRoot.isSymbolicLinkCompat()) { "سلة المحذوفات غير صالحة" }
+        require(trashRoot.isDirectory && !trashRoot.isSymbolicLinkCompat() &&
+            trashRoot.canonicalFile.parentFile == project.canonicalFile) { "سلة المحذوفات غير صالحة" }
         return (trashRoot.listFiles() ?: emptyArray()).mapNotNull { entry ->
-            if (!entry.isDirectory || entry.isSymbolicLinkCompat()) return@mapNotNull null
+            if (!entry.isDirectory || entry.isSymbolicLinkCompat() ||
+                entry.canonicalFile.parentFile != trashRoot.canonicalFile) return@mapNotNull null
             val metadata = File(entry, "metadata")
             if (!metadata.isFile || metadata.isSymbolicLinkCompat()) return@mapNotNull null
             runCatching {
@@ -402,8 +405,12 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
             "معرّف عنصر سلة المحذوفات غير صالح"
         }
         val project = projectDirectory(projectId)
-        val entry = File(File(project, ".trash"), trashId)
-        require(!entry.isSymbolicLinkCompat() && entry.isDirectory) { "عنصر سلة المحذوفات غير موجود" }
+        val trashRoot = File(project, ".trash")
+        require(trashRoot.isDirectory && !trashRoot.isSymbolicLinkCompat() &&
+            trashRoot.canonicalFile.parentFile == project.canonicalFile) { "سلة المحذوفات غير صالحة" }
+        val entry = File(trashRoot, trashId)
+        require(!entry.isSymbolicLinkCompat() && entry.isDirectory &&
+            entry.canonicalFile.parentFile == trashRoot.canonicalFile) { "عنصر سلة المحذوفات غير موجود" }
         val metadata = File(entry, "metadata")
         require(metadata.isFile && !metadata.isSymbolicLinkCompat()) { "بيانات الاستعادة غير صالحة" }
         val fields = metadata.readLines(Charsets.UTF_8)
