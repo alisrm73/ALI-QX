@@ -52,6 +52,10 @@ public final class ProjectStoreTest {
         File directory = new File(new File(filesDirectory, "projects"), id);
         assertTrue(directory.mkdirs());
         Files.writeString(new File(directory, "main.qx").toPath(), "legacy source");
+        File legacyRevisions = new File(directory, "revisions");
+        assertTrue(legacyRevisions.mkdir());
+        String legacyRevisionName = "1700000000000-123e4567-e89b-12d3-a456-426614174000.qx";
+        Files.writeString(new File(legacyRevisions, legacyRevisionName).toPath(), "legacy revision");
         String legacyJson = "{\"schemaVersion\":1,\"metadata\":{\"id\":\"nested-decoy\"}," +
                 "\"title\":\"Legacy \\\"quoted\\\" المشروع\"," +
                 "\"id\":\"" + id + "\",\"createdAt\":1700000000000,\"updatedAt\":1700000000001}";
@@ -61,6 +65,8 @@ public final class ProjectStoreTest {
                 .filter(project -> project.getId().equals(id)).findFirst().orElseThrow();
         assertEquals("Legacy \"quoted\" المشروع", loaded.getTitle());
         assertEquals("legacy source", store.readSource(id));
+        assertEquals(1, store.listRevisions(id).size());
+        assertEquals("legacy revision", store.readRevision(id, legacyRevisionName));
         store.renameProject(id, "renamed");
         assertTrue(Files.readString(new File(directory, "project.json").toPath()).contains("\"schemaVersion\":1"));
     }
