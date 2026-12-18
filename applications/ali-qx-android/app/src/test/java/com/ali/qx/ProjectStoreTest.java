@@ -613,6 +613,71 @@ public final class ProjectStoreTest {
         assertEquals(valid, store.readProjectModel(project.getId()));
     }
 
+    @Test
+    public void approvedWorkspaceRequiresOwnerConfirmationAndPreservesBackup() {
+        LocalProject project = store.createProject("approved workspace");
+        store.createProjectFile(project.getId(), "src.qx");
+        store.saveProjectFile(project.getId(), "src.qx", "original");
+        String projectDigest = "a".repeat(64);
+        store.saveProjectModel(project.getId(),
+                projectModelJson(project.getId(), projectDigest, 1, "approved", projectDigest), null);
+        AndroidProjectWorkspaceAdapter adapter = new AndroidProjectWorkspaceAdapter(store);
+
+        AndroidWorkspaceFile read = adapter.readFile(
+                project.getId(), "sha256:" + projectDigest, "src.qx");
+        assertEquals("original", read.getContent());
+        assertEquals(sha256("original"), read.getContentDigest());
+        assertThrows(IllegalArgumentException.class, () -> adapter.writeFile(
+                project.getId(), "sha256:" + projectDigest, "src.qx", "blocked",
+                sha256("original"), false));
+
+        AndroidWorkspaceWriteReceipt receipt = adapter.writeFile(
+                project.getId(), "sha256:" + projectDigest, "src.qx", "updated",
+                sha256("original"), true);
+        assertEquals(sha256("updated"), receipt.getContentDigest());
+        assertTrue(receipt.getBackupPreserved());
+        assertEquals("updated", store.readProjectFile(project.getId(), "src.qx"));
+        assertEquals(1, store.listRevisions(project.getId(), "src.qx").size());
+    }
+
+    @Test
+    public void approvedWorkspaceRejectsDraftStaleContentAndForeignProject() {
+        LocalProject project = store.createProject("workspace guards");
+        LocalProject other = store.createProject("foreign workspace");
+        store.createProjectFile(project.getId(), "source.qx");
+        store.saveProjectFile(project.getId(), "source.qx", "current");
+        String projectDigest = "b".repeat(64);
+        store.saveProjectModel(project.getId(),
+                projectModelJson(project.getId(), projectDigest, 1, "draft", null), null);
+        AndroidProjectWorkspaceAdapter adapter = new AndroidProjectWorkspaceAdapter(store);
+
+        assertThrows(IllegalArgumentException.class, () -> adapter.readFile(
+                project.getId(), "sha256:" + projectDigest, "source.qx"));
+        store.saveProjectModel(project.getId(),
+                projectModelJson(project.getId(), projectDigest, 1, "approved", projectDigest),
+                "sha256:" + projectDigest);
+        assertThrows(IllegalArgumentException.class, () -> adapter.writeFile(
+                project.getId(), "sha256:" + projectDigest, "source.qx", "stale",
+                sha256("not-current"), true));
+        assertThrows(IllegalArgumentException.class, () -> adapter.readFile(
+                other.getId(), "sha256:" + projectDigest, "source.qx"));
+        assertThrows(IllegalArgumentException.class, () -> adapter.readFile(
+                project.getId(), "sha256:" + projectDigest, "../escape.qx"));
+        assertEquals("current", store.readProjectFile(project.getId(), "source.qx"));
+    }
+
+    private static String sha256(String value) {
+        try {
+            byte[] bytes = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder result = new StringBuilder("sha256:");
+            for (byte item : bytes) result.append(String.format("%02x", item & 0xff));
+            return result.toString();
+        } catch (java.security.NoSuchAlgorithmException error) {
+            throw new AssertionError(error);
+        }
+    }
+
     private static String projectModelJson(String projectId, String digest, int revision,
                                            String status, String approvalDigest) {
         String approval = approvalDigest == null ? "null" :
