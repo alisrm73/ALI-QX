@@ -613,7 +613,7 @@ public final class ProjectStoreTest {
     @Test
     public void projectModelCanonicalDigestMatchesNullTargetArabicUnicodeAndRevisionNumber() {
         LocalProject project = store.createProject("model canonical JSON");
-        String title = "مواصفات QX 🌍";
+        String title = "مواصفات \"QX\"\n🌍";
         String digest = projectModelDigest(project.getId(), 7, title, null);
         String model = projectModelJson(project.getId(), digest.substring(7), 7, "draft", null, title, null);
         assertEquals(digest, store.saveProjectModel(project.getId(), model, null));
@@ -721,8 +721,9 @@ public final class ProjectStoreTest {
     }
 
     private static String jsonString(String value) {
-        return "\"" + value.replace("\\\\", "\\\\\\\\").replace("\"", "\\\\\"")
-                .replace("\n", "\\\\n").replace("\r", "\\\\r") + "\"";
+        return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"")
+                .replace("\b", "\\b").replace("\f", "\\f").replace("\n", "\\n")
+                .replace("\r", "\\r").replace("\t", "\\t") + "\"";
     }
 
     private static String projectModelJson(String projectId, String digest, int revision,
