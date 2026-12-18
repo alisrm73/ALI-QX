@@ -362,7 +362,7 @@ class MainActivity : Activity() {
         val entries = runCatching { store.listProjectEntries(project.id) }
             .getOrElse { toast(it.message ?: "تعذر قراءة شجرة المشروع"); emptyList() }
         if (files.none { it.name == activeFileName }) activeFileName = "main.qx"
-        val source = runCatching { store.readProjectFile(project.id, activeFileName) }
+        val source = runCatching { readProjectFileForEditor(project, activeFileName) }
             .getOrElse {
                 activeFileName = "main.qx"
                 runCatching { store.readSource(project.id) }.getOrDefault("")
@@ -741,7 +741,7 @@ class MainActivity : Activity() {
             .setPositiveButton("حفظ والمتابعة") { _, _ ->
                 val project = activeProject ?: return@setPositiveButton
                 val fileName = activeFileName
-                runCatching { store.saveProjectFile(project.id, fileName, current) }
+                runCatching { saveEditorProjectFile(project, fileName, current) }
                     .onSuccess { updated ->
                         activeProject = updated
                         loadedEditorContent = current
@@ -1097,10 +1097,43 @@ class MainActivity : Activity() {
         highlightHandler.postDelayed(task, 140L)
     }
 
+    private val workspaceAdapter by lazy { AndroidProjectWorkspaceAdapter(store) }
+
+    private fun readProjectFileForEditor(project: LocalProject, relativePath: String): String {
+        val model = store.readProjectModel(project.id)?.let(::JSONObject)
+        return if (model?.optString("status") == "approved") {
+            workspaceAdapter.readFile(
+                project.id, model.optString("digest"), relativePath
+            ).content
+        } else {
+            store.readProjectFile(project.id, relativePath)
+        }
+    }
+
+    /** Manual editor save is explicit owner intent; approved projects pass through the adapter. */
+    private fun saveEditorProjectFile(
+        project: LocalProject,
+        relativePath: String,
+        content: String
+    ): LocalProject {
+        val model = store.readProjectModel(project.id)?.let(::JSONObject)
+        if (model?.optString("status") != "approved") {
+            return store.saveProjectFile(project.id, relativePath, content)
+        }
+        val projectDigest = model.optString("digest")
+        val current = workspaceAdapter.readFile(project.id, projectDigest, relativePath)
+        workspaceAdapter.writeFile(
+            project.id, projectDigest, relativePath, content,
+            current.contentDigest, ownerConfirmed = true
+        )
+        return store.listProjects().firstOrNull { it.id == project.id }
+            ?: error("تعذر تحديث بيانات المشروع بعد الحفظ")
+    }
+
     private fun saveSource() {
         val project = activeProject ?: return toast("افتح مشروعاً أولاً")
         val source = sourceEditor?.text?.toString() ?: return
-        runCatching { store.saveProjectFile(project.id, activeFileName, source) }
+        runCatching { saveEditorProjectFile(project, activeFileName, source) }
             .onSuccess {
                 activeProject = it
                 loadedEditorContent = source
