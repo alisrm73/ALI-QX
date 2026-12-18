@@ -476,8 +476,8 @@ public final class ProjectStoreTest {
     @Test
     public void revisionDiffReportsAddedAndRemovedLines() {
         RevisionDiff.Result result = RevisionDiff.compare(
-                "alpha\\nold\\nomega\\n",
-                "alpha\\nnew\\nextra\\nomega\\n");
+                "alpha\nold\nomega\n",
+                "alpha\nnew\nextra\nomega\n");
 
         assertEquals(2, result.getAddedLines());
         assertEquals(1, result.getRemovedLines());
@@ -489,7 +489,7 @@ public final class ProjectStoreTest {
 
     @Test
     public void revisionDiffTreatsCrLfAndLfAsEquivalent() {
-        RevisionDiff.Result result = RevisionDiff.compare("one\\r\\ntwo\\r\\n", "one\\ntwo\\n");
+        RevisionDiff.Result result = RevisionDiff.compare("one\r\ntwo\r\n", "one\ntwo\n");
         assertEquals(0, result.getAddedLines());
         assertEquals(0, result.getRemovedLines());
         assertEquals("", result.getDiffText());
@@ -497,7 +497,7 @@ public final class ProjectStoreTest {
 
     @Test
     public void revisionDiffRejectsInputsBeyondSafeBounds() {
-        String tooManyLines = String.join("\\n", java.util.Collections.nCopies(602, "line"));
+        String tooManyLines = String.join("\n", java.util.Collections.nCopies(602, "line"));
         assertThrows(IllegalArgumentException.class, () -> RevisionDiff.compare(tooManyLines, "line"));
         assertThrows(IllegalArgumentException.class,
                 () -> RevisionDiff.compare("x".repeat(200_001), "small"));

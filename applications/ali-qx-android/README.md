@@ -47,7 +47,7 @@ render the interface and does not wrap or reuse the postponed Web edition.
 
 ## Not yet connected
 
-- Permanent deletion and bulk trash cleanup are intentionally not exposed. Bulk revision cleanup and permanent revision deletion remain intentionally unavailable; per-file preview, comparison and safe restore are connected.
+- Permanent deletion, bulk trash cleanup and permanent revision deletion remain intentionally unavailable; per-file preview, comparison and safe restore are connected.
 - Parameter/value, variable-name and full geometric-symbol completion remain pending; current local completion covers enabled command/domain prefixes and lexer keywords.
 - Project Model/Workspace APIs that require Node filesystem and crypto APIs.
 - Project test runner, diagnostics engine, constrained repair and delivery.

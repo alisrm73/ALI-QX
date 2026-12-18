@@ -942,15 +942,15 @@ class MainActivity : Activity() {
                             return@setItems
                         }
                         val details = buildString {
-                            append("الملف: ").append(fileName).append("\\n")
+                            append("الملف: ").append(fileName).append("\n")
                             append("الأولى: ").append(formatDate(comparison.firstRevision.updatedAt))
-                                .append(" · ").append(comparison.firstRevision.sizeBytes).append(" بايت\\n")
+                                .append(" · ").append(comparison.firstRevision.sizeBytes).append(" بايت\n")
                             append("الثانية: ").append(formatDate(comparison.secondRevision.updatedAt))
-                                .append(" · ").append(comparison.secondRevision.sizeBytes).append(" بايت\\n\\n")
+                                .append(" · ").append(comparison.secondRevision.sizeBytes).append(" بايت\n\n")
                             append("الإضافات: ").append(diff.addedLines)
-                                .append(" · الحذوفات: ").append(diff.removedLines).append("\\n\\n")
+                                .append(" · الحذوفات: ").append(diff.removedLines).append("\n\n")
                             append(if (diff.diffText.isEmpty()) "لا توجد فروقات بين النسختين." else diff.diffText)
-                            if (diff.truncated) append("\\n\\nتم اختصار عرض الفروقات بسبب حد حجم نافذة المعاينة.")
+                            if (diff.truncated) append("\n\nتم اختصار عرض الفروقات بسبب حد حجم نافذة المعاينة.")
                         }
                         val content = TextView(this).apply {
                             text = details
