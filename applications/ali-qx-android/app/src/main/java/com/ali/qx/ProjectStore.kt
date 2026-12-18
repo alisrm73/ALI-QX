@@ -230,6 +230,19 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         return raw
     }
 
+    /** Native workspace gate. QX Core validates the canonical digest before callers enter this adapter. */
+    internal fun assertProjectModelApproved(projectId: String, expectedDigest: String) {
+        require(MODEL_DIGEST_PATTERN.matches(expectedDigest)) { "بصمة نموذج المشروع غير صالحة" }
+        val raw = readProjectModel(projectId) ?: error("نموذج المشروع غير موجود")
+        val model = ManifestJsonParser(raw).readObject()
+        val digest = model["digest"] as? String
+        val approval = model["approval"] as? Map<*, *>
+        require(model["status"] == "approved" && digest == expectedDigest &&
+            approval?.get("digest") == digest) {
+            "مساحة العمل محجوبة حتى اعتماد نسخة المواصفات الحالية"
+        }
+    }
+
     /**
      * Stores a QX Core manifest with an optimistic digest precondition.
      * Passing null is create-only; an existing manifest is never silently replaced.
