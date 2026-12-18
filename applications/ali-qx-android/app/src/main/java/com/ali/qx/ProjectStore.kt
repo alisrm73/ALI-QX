@@ -136,6 +136,9 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         require(target.isFile && !target.isSymbolicLinkCompat()) {
             "ملف المشروع غير موجود أو غير صالح"
         }
+        require(target.length() <= MAX_PROJECT_FILE_BYTES) {
+            "الملف الحالي يتجاوز الحد المحلي؛ لن يتم إنشاء نسخة غير قابلة للاستعادة"
+        }
 
         val fileRevisions = revisionDirectory(projectId, relativePath, create = true)
         val revision = File(
@@ -222,6 +225,9 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         val directory = projectDirectory(projectId)
         val source = File(directory, "main.qx")
         require(source.isFile && !source.isSymbolicLinkCompat()) { "ملف المصدر غير موجود أو غير صالح" }
+        require(source.length() <= MAX_PROJECT_FILE_BYTES) {
+            "ملف المصدر الحالي يتجاوز الحد المحلي؛ لن يتم إنشاء نسخة غير قابلة للاستعادة"
+        }
 
         val revisions = File(directory, "revisions")
         if (!revisions.exists() && !revisions.mkdirs()) error("تعذر إنشاء سجل الإصدارات")
