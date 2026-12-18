@@ -377,6 +377,9 @@ class MainActivity : Activity() {
             activeDirectoryPath = ""
             render("editor")
         })
+        folderRow.addView(button("سلة المحذوفات", false) {
+            confirmEditorChangeForFileOperation { showProjectTrashDialog(project) }
+        }, LinearLayout.LayoutParams(-2, dp(40)).apply { marginStart = dp(6) })
         fileBar.addView(folderRow)
         gap(fileBar, 8)
 
@@ -526,7 +529,9 @@ class MainActivity : Activity() {
                 }
                 render("editor")
             }
-            row.addView(folderButton, LinearLayout.LayoutParams(-1, dp(38)))
+            row.addView(folderButton, LinearLayout.LayoutParams(0, dp(38), 1f))
+            row.addView(button("⋯", false) { showProjectEntryActions(project, node) },
+                LinearLayout.LayoutParams(dp(42), dp(38)).apply { marginStart = dp(5) })
         } else {
             val selected = node.path == activeFileName
             val fileButton = button(
@@ -535,12 +540,201 @@ class MainActivity : Activity() {
             ) {
                 requestOpenProjectFile(project, node.path)
             }
-            row.addView(fileButton, LinearLayout.LayoutParams(-1, dp(38)))
+            row.addView(fileButton, LinearLayout.LayoutParams(0, dp(38), 1f))
+            row.addView(button("⋯", false) { showProjectEntryActions(project, node) },
+                LinearLayout.LayoutParams(dp(42), dp(38)).apply { marginStart = dp(5) })
         }
         parent.addView(row)
         if (node.isDirectory && node.path in expandedProjectDirectories) {
             node.children.forEach { child -> addProjectTreeNode(parent, child, project, depth + 1) }
         }
+    }
+
+
+    private fun showProjectEntryActions(project: LocalProject, node: ProjectTreeNode) {
+        val actions = arrayOf("إعادة تسمية", "نقل إلى مجلد آخر", "نقل إلى سلة المحذوفات")
+        AlertDialog.Builder(this)
+            .setTitle(if (node.isDirectory) "إدارة المجلد: " + node.path else "إدارة الملف: " + node.path)
+            .setItems(actions) { _, index ->
+                when (index) {
+                    0 -> renameProjectEntryDialog(project, node)
+                    1 -> moveProjectEntryDialog(project, node)
+                    2 -> confirmTrashProjectEntry(project, node)
+                }
+            }
+            .setNegativeButton("إغلاق", null)
+            .show()
+    }
+
+    private fun renameProjectEntryDialog(project: LocalProject, node: ProjectTreeNode) {
+        val input = EditText(this).apply {
+            setText(node.name)
+            setSingleLine(true)
+            textDirection = View.TEXT_DIRECTION_LTR
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("إعادة تسمية")
+            .setMessage("سيبقى العنصر وسجل نسخه داخل المشروع.")
+            .setView(input)
+            .setNegativeButton("إلغاء", null)
+            .setPositiveButton("إعادة تسمية") { _, _ ->
+                confirmEditorChangeForFileOperation {
+                    val typed = input.text.toString().trim()
+                    val newName = if (!node.isDirectory && !typed.endsWith(".qx")) "$typed.qx" else typed
+                    val parent = node.path.substringBeforeLast('/', "")
+                    val target = if (parent.isBlank()) newName else "$parent/$newName"
+                    runCatching { store.moveProjectEntry(project.id, node.path, target, node.isDirectory) }
+                        .onSuccess {
+                            updateActivePathAfterMove(node.path, target, node.isDirectory)
+                            render("editor")
+                            toast("تمت إعادة التسمية مع الحفاظ على سجل النسخ")
+                        }
+                        .onFailure { toast(it.message ?: "تعذرت إعادة التسمية") }
+                }
+            }
+            .show()
+    }
+
+    private fun moveProjectEntryDialog(project: LocalProject, node: ProjectTreeNode) {
+        val input = EditText(this).apply {
+            hint = if (node.isDirectory) "مثال: archive/modules" else "مثال: archive/module.qx"
+            setSingleLine(true)
+            textDirection = View.TEXT_DIRECTION_LTR
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("نقل داخل المشروع")
+            .setMessage("اكتب المسار النسبي الكامل. يجب أن يكون المجلد الوجهة موجوداً، ولن يتم استبدال أي عنصر.")
+            .setView(input)
+            .setNegativeButton("إلغاء", null)
+            .setPositiveButton("نقل") { _, _ ->
+                confirmEditorChangeForFileOperation {
+                    val target = input.text.toString().trim()
+                    runCatching { store.moveProjectEntry(project.id, node.path, target, node.isDirectory) }
+                        .onSuccess {
+                            updateActivePathAfterMove(node.path, target, node.isDirectory)
+                            render("editor")
+                            toast("تم نقل العنصر وسجل نسخه")
+                        }
+                        .onFailure { toast(it.message ?: "تعذر نقل العنصر") }
+                }
+            }
+            .show()
+    }
+
+    private fun confirmTrashProjectEntry(project: LocalProject, node: ProjectTreeNode) {
+        AlertDialog.Builder(this)
+            .setTitle("نقل إلى سلة المحذوفات")
+            .setMessage("سيُنقل المحتوى وسجل النسخ إلى سلة خاصة قابلة للاستعادة. لن يحدث حذف نهائي. هل تريد المتابعة؟")
+            .setNegativeButton("إلغاء", null)
+            .setPositiveButton("نقل إلى السلة") { _, _ ->
+                confirmEditorChangeForFileOperation {
+                    runCatching { store.moveProjectEntryToTrash(project.id, node.path, node.isDirectory) }
+                        .onSuccess {
+                            if (activeFileName == node.path ||
+                                (node.isDirectory && activeFileName.startsWith(node.path + "/"))) {
+                                activeFileName = "main.qx"
+                                lastAnalyzedSource = null
+                            }
+                            if (activeDirectoryPath == node.path ||
+                                (node.isDirectory && activeDirectoryPath.startsWith(node.path + "/"))) {
+                                activeDirectoryPath = ""
+                            }
+                            expandedProjectDirectories.clear()
+                            render("editor")
+                            toast("نُقل العنصر إلى سلة المحذوفات ويمكن استعادته")
+                        }
+                        .onFailure { toast(it.message ?: "تعذر نقل العنصر إلى السلة") }
+                }
+            }
+            .show()
+    }
+
+    private fun showProjectTrashDialog(project: LocalProject) {
+        val entries = runCatching { store.listProjectTrash(project.id) }
+            .getOrElse { toast(it.message ?: "تعذرت قراءة سلة المحذوفات"); return }
+        if (entries.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("سلة المحذوفات")
+                .setMessage("لا توجد عناصر محذوفة قابلة للاستعادة.")
+                .setPositiveButton("إغلاق", null)
+                .show()
+            return
+        }
+        val labels = entries.map {
+            (if (it.isDirectory) "📁 " else "◇ ") + it.originalPath + "  ·  " + formatDate(it.deletedAt)
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("سلة المحذوفات — اختر للاستعادة")
+            .setItems(labels) { _, index ->
+                val selected = entries[index]
+                AlertDialog.Builder(this)
+                    .setTitle("استعادة العنصر")
+                    .setMessage("سيعود إلى مساره الأصلي: " + selected.originalPath + ". لن يتم استبدال أي محتوى موجود.")
+                    .setNegativeButton("إلغاء", null)
+                    .setPositiveButton("استعادة") { _, _ ->
+                        runCatching { store.restoreProjectTrash(project.id, selected.id) }
+                            .onSuccess {
+                                activeFileName = if (selected.isDirectory) "main.qx" else selected.originalPath
+                                activeDirectoryPath = activeFileName.substringBeforeLast('/', "")
+                                expandedProjectDirectories.clear()
+                                lastAnalyzedSource = null
+                                render("editor")
+                                toast("تمت استعادة العنصر وسجل نسخه")
+                            }
+                            .onFailure { toast(it.message ?: "تعذرت استعادة العنصر") }
+                    }
+                    .show()
+            }
+            .setNegativeButton("إغلاق", null)
+            .show()
+    }
+
+    private fun updateActivePathAfterMove(source: String, target: String, isDirectory: Boolean) {
+        if (activeFileName == source || (isDirectory && activeFileName.startsWith(source + "/"))) {
+            activeFileName = target + activeFileName.removePrefix(source)
+        }
+        if (activeDirectoryPath == source || (isDirectory && activeDirectoryPath.startsWith(source + "/"))) {
+            activeDirectoryPath = target + activeDirectoryPath.removePrefix(source)
+        }
+        expandedProjectDirectories.clear()
+        if (activeDirectoryPath.isNotBlank()) {
+            var path = ""
+            activeDirectoryPath.split('/').forEach { segment ->
+                path = if (path.isEmpty()) segment else "$path/$segment"
+                expandedProjectDirectories.add(path)
+            }
+        }
+        lastAnalyzedSource = null
+    }
+
+    /** File operations never offer a discard path: save successfully or cancel. */
+    private fun confirmEditorChangeForFileOperation(proceed: () -> Unit) {
+        val current = sourceEditor?.text?.toString()
+        if (current == null || current == loadedEditorContent) {
+            proceed()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("تعديلات غير محفوظة")
+            .setMessage("يجب حفظ التعديلات قبل تغيير الملفات أو المجلدات. لن يتم تجاهل أي تعديل.")
+            .setPositiveButton("حفظ والمتابعة") { _, _ ->
+                val project = activeProject ?: return@setPositiveButton
+                val fileName = activeFileName
+                runCatching { store.saveProjectFile(project.id, fileName, current) }
+                    .onSuccess { updated ->
+                        activeProject = updated
+                        loadedEditorContent = current
+                        updateEditorStatus(sourceEditor)
+                        proceed()
+                    }
+                    .onFailure { toast(it.message ?: "فشل الحفظ؛ أُلغيت العملية") }
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
     }
 
     private fun requestOpenProjectFile(project: LocalProject, fileName: String) {

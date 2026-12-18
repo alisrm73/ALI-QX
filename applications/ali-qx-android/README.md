@@ -22,6 +22,9 @@ render the interface and does not wrap or reuse the postponed Web edition.
 
 - Native Android launcher and workbench screens.
 - Private app-sandbox project creation/listing and safe project renaming.
+- Native nested RTL project tree with file/folder rename and in-project move operations; revision history moves with each item.
+- Recoverable project-item trash and restore; `main.qx` is protected, collisions never overwrite, and no permanent-delete action is exposed.
+- File-management actions require successful saving of the active editor content or cancel; there is no discard option in these operations.
 - Native multi-file QX workspace: list/create/open/save root-level `.qx` files in a horizontal tab strip, with unsaved-change confirmation before switching.
 - Timestamped read-only revision previews for `main.qx` and per-file snapshots for additional QX files.
 - Owner-confirmed revision restore for the active QX file; the current content is first saved as a new revision, and earlier revisions are preserved.
@@ -43,7 +46,7 @@ render the interface and does not wrap or reuse the postponed Web edition.
 
 ## Not yet connected
 
-- Nested folders and file rename/move/delete; complete revision-history management beyond the current per-file preview and safe-restore flow.
+- Permanent deletion and bulk trash cleanup are intentionally not exposed. Full revision-history management beyond per-file preview and safe restore remains pending.
 - Parameter/value, variable-name and full geometric-symbol completion remain pending; current local completion covers enabled command/domain prefixes and lexer keywords.
 - Project Model/Workspace APIs that require Node filesystem and crypto APIs.
 - Project test runner, diagnostics engine, constrained repair and delivery.
@@ -88,5 +91,7 @@ the packaged APK; the visible UI is native Android.
 Projects are stored only below the application's private files/projects
 directory. The app requests no broad storage or network permission. Each
 project receives a generated UUID directory, a manifest, main.qx, and
-timestamped source snapshots on save. No project deletion operation is exposed
-in this implementation slice.
+timestamped source snapshots on save. File/folder moves preserve their revision
+subtrees. Removed items are moved to a private recoverable trash with their
+revision data; restoring never overwrites an occupied path. `main.qx` cannot be
+renamed, moved, or trashed. No permanent-delete operation is exposed.
