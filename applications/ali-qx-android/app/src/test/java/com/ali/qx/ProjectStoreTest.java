@@ -57,7 +57,7 @@ public final class ProjectStoreTest {
         String legacyRevisionName = "1700000000000-123e4567-e89b-12d3-a456-426614174000.qx";
         Files.writeString(new File(legacyRevisions, legacyRevisionName).toPath(), "legacy revision");
         String legacyJson = "{\"schemaVersion\":1,\"metadata\":{\"id\":\"nested-decoy\"}," +
-                "\"title\":\"Legacy \\\"quoted\\\" المشروع\"," +
+                "\"title\":\"Legacy \\"quoted\\" المشروع\"," +
                 "\"id\":\"" + id + "\",\"createdAt\":1700000000000,\"updatedAt\":1700000000001}";
         Files.writeString(new File(directory, "project.json").toPath(), legacyJson);
 
@@ -616,13 +616,13 @@ public final class ProjectStoreTest {
     private static String projectModelJson(String projectId, String digest, int revision,
                                            String status, String approvalDigest) {
         String approval = approvalDigest == null ? "null" :
-                "{\\"digest\\":\\"sha256:" + approvalDigest + "\\"}";
-        return "{\\"schemaVersion\\":\\"1.0.0\\",\\"projectId\\":\\"" + projectId +
-                "\\",\\"revision\\":" + revision + ",\\"title\\":\\"Model test\\"," +
-                "\\"description\\":\\"Stored project model\\",\\"requirements\\":[],\\"pages\\":[], " +
-                "\\"dataRequirements\\":[],\\"integrationRequirements\\":[],\\"openQuestions\\":[], " +
-                "\\"target\\":\\"android\\",\\"status\\":\\"" + status +
-                "\\",\\"digest\\":\\"sha256:" + digest + "\\",\\"approval\\":" + approval + "}";
+                "{\"digest\":\"sha256:" + approvalDigest + "\"}";
+        return "{\"schemaVersion\":\"1.0.0\",\"projectId\":\"" + projectId +
+                "\",\"revision\":" + revision + ",\"title\":\"Model test\"," +
+                "\"description\":\"Stored project model\",\"requirements\":[],\"pages\":[], " +
+                "\"dataRequirements\":[],\"integrationRequirements\":[],\"openQuestions\":[], " +
+                "\"target\":\"android\",\"status\":\"" + status +
+                "\",\"digest\":\"sha256:" + digest + "\",\"approval\":" + approval + "}";
     }
 
 }
