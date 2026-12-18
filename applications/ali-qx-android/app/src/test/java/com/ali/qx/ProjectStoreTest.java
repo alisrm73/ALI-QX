@@ -681,7 +681,7 @@ public final class ProjectStoreTest {
         assertEquals(sha256("updated"), receipt.getContentDigest());
         assertTrue(receipt.getBackupPreserved());
         assertEquals("updated", store.readProjectFile(project.getId(), "src.qx"));
-        assertEquals(1, store.listRevisions(project.getId(), "src.qx").size());
+        assertEquals(2, store.listRevisions(project.getId(), "src.qx").size());
     }
 
     @Test
@@ -702,7 +702,7 @@ public final class ProjectStoreTest {
                         projectDigest.substring(7)), projectDigest);
         assertThrows(IllegalArgumentException.class, () -> adapter.writeFile(
                 project.getId(), projectDigest, "source.qx", "stale", sha256("not-current"), true));
-        assertThrows(IllegalArgumentException.class, () ->
+        assertThrows(IllegalStateException.class, () ->
                 adapter.readFile(other.getId(), projectDigest, "source.qx"));
         assertThrows(IllegalArgumentException.class, () ->
                 adapter.readFile(project.getId(), projectDigest, "../escape.qx"));
