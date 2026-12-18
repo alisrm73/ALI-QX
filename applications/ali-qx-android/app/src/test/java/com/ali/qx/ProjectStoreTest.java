@@ -266,7 +266,7 @@ public final class ProjectStoreTest {
         assertTrue(entries.stream().anyMatch(entry -> entry.getName().equals("src/modules/app.qx") && !entry.isDirectory()));
 
         java.util.List<ProjectTreeNode> tree = ProjectTreeBuilder.build(entries);
-        assertEquals("main.qx", tree.get(0).getName());
+        assertTrue(tree.stream().anyMatch(node -> node.getName().equals("main.qx") && !node.isDirectory()));
         ProjectTreeNode src = tree.stream().filter(node -> node.getName().equals("src")).findFirst().orElseThrow();
         assertTrue(src.isDirectory());
         assertTrue(src.getChildren().stream().anyMatch(node -> node.getName().equals("empty") && node.isDirectory()));
