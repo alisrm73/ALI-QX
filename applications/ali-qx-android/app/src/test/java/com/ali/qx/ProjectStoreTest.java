@@ -503,4 +503,12 @@ public final class ProjectStoreTest {
                 () -> RevisionDiff.compare("x".repeat(200_001), "small"));
     }
 
+    @Test
+    public void revisionDiffMarksOutputTruncationWithoutLosingCounts() {
+        RevisionDiff.Result result = RevisionDiff.compare("old", "x".repeat(25_001));
+        assertEquals(1, result.getAddedLines());
+        assertEquals(1, result.getRemovedLines());
+        assertTrue(result.getTruncated());
+    }
+
 }

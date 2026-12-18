@@ -586,7 +586,7 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 - Added a dependency-free line diff that reports additions and removals, normalizes CRLF/LF line endings, and enforces explicit input, line-count, matrix-size and rendered-output bounds. Oversized comparisons fail closed rather than allocating unbounded memory.
 - Added native RTL history-dialog entry point to select two distinct snapshots and show their timestamps, byte sizes, added/removed counts and line-level changes. Comparison is read-only; existing preview and restore flows remain unchanged.
 - Kept the existing unsaved-editor gate before opening comparison. No revision is modified or deleted by comparison.
-- Added storage-isolation and diff regression tests, including foreign snapshot rejection, path traversal rejection, line changes, line-ending normalization and safe-bound rejection.
+- Added storage-isolation and diff regression tests, including foreign snapshot rejection, path traversal rejection, line changes, line-ending normalization, safe-bound rejection and output-truncation reporting.
 
 **Changed files:**
 - `applications/ali-qx-android/app/src/main/java/com/ali/qx/ProjectStore.kt`

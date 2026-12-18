@@ -915,7 +915,7 @@ class MainActivity : Activity() {
             return
         }
         val labels = revisions.map { revision ->
-            "${formatDate(revision.updatedAt)} · ${revision.sizeBytes} بايت"
+            "${formatDate(revision.updatedAt)} · ${revision.sizeBytes} بايت · ${revision.fileName}"
         }.toTypedArray()
         AlertDialog.Builder(this)
             .setTitle("اختر النسخة الأولى")
@@ -923,23 +923,23 @@ class MainActivity : Activity() {
                 val first = revisions[firstIndex]
                 val remaining = revisions.filterIndexed { index, _ -> index != firstIndex }
                 val secondLabels = remaining.map { revision ->
-                    "${formatDate(revision.updatedAt)} · ${revision.sizeBytes} بايت"
+                    "${formatDate(revision.updatedAt)} · ${revision.sizeBytes} بايت · ${revision.fileName}"
                 }.toTypedArray()
                 AlertDialog.Builder(this)
                     .setTitle("اختر النسخة الثانية")
-                    .setItems(secondLabels) { _, secondIndex ->
+                    .setItems(secondLabels) secondSelection@{ _, secondIndex ->
                         val second = remaining[secondIndex]
                         val comparison = runCatching {
                             store.compareRevisions(project.id, fileName, first.fileName, second.fileName)
                         }.getOrElse {
                             toast(it.message ?: "تعذرت مقارنة النسختين")
-                            return@setItems
+                            return@secondSelection
                         }
                         val diff = runCatching {
                             RevisionDiff.compare(comparison.firstContent, comparison.secondContent)
                         }.getOrElse {
                             toast(it.message ?: "تعذرت المقارنة ضمن الحدود الآمنة")
-                            return@setItems
+                            return@secondSelection
                         }
                         val details = buildString {
                             append("الملف: ").append(fileName).append("\n")
