@@ -862,7 +862,7 @@ class MainActivity : Activity() {
         val labels = revisions.map { revision ->
             formatDate(revision.updatedAt) + "  ·  " + revision.sizeBytes + " بايت"
         }.toTypedArray()
-        AlertDialog.Builder(this)
+        val builder = AlertDialog.Builder(this)
             .setTitle("النسخ السابقة — " + fileName)
             .setItems(labels) { _, index ->
                 val revision = revisions[index]
@@ -899,6 +899,79 @@ class MainActivity : Activity() {
                     .show()
             }
             .setNegativeButton("إغلاق", null)
+        if (revisions.size >= 2) {
+            builder.setNeutralButton("مقارنة نسختين") { _, _ ->
+                confirmEditorChange { showRevisionComparison(project, fileName) }
+            }
+        }
+        builder.show()
+    }
+
+    private fun showRevisionComparison(project: LocalProject, fileName: String) {
+        val revisions = runCatching { store.listRevisions(project.id, fileName) }
+            .getOrElse { toast(it.message ?: "تعذر قراءة سجل النسخ"); return }
+        if (revisions.size < 2) {
+            toast("تحتاج المقارنة إلى نسختين محفوظتين على الأقل")
+            return
+        }
+        val labels = revisions.map { revision ->
+            "${formatDate(revision.updatedAt)} · ${revision.sizeBytes} بايت · ${revision.fileName}"
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("اختر النسخة الأولى")
+            .setItems(labels) { _, firstIndex ->
+                val first = revisions[firstIndex]
+                val remaining = revisions.filterIndexed { index, _ -> index != firstIndex }
+                val secondLabels = remaining.map { revision ->
+                    "${formatDate(revision.updatedAt)} · ${revision.sizeBytes} بايت · ${revision.fileName}"
+                }.toTypedArray()
+                AlertDialog.Builder(this)
+                    .setTitle("اختر النسخة الثانية")
+                    .setItems(secondLabels) secondSelection@{ _, secondIndex ->
+                        val second = remaining[secondIndex]
+                        val comparison = runCatching {
+                            store.compareRevisions(project.id, fileName, first.fileName, second.fileName)
+                        }.getOrElse {
+                            toast(it.message ?: "تعذرت مقارنة النسختين")
+                            return@secondSelection
+                        }
+                        val diff = runCatching {
+                            RevisionDiff.compare(comparison.firstContent, comparison.secondContent)
+                        }.getOrElse {
+                            toast(it.message ?: "تعذرت المقارنة ضمن الحدود الآمنة")
+                            return@secondSelection
+                        }
+                        val details = buildString {
+                            append("الملف: ").append(fileName).append("\n")
+                            append("الأولى: ").append(formatDate(comparison.firstRevision.updatedAt))
+                                .append(" · ").append(comparison.firstRevision.sizeBytes).append(" بايت\n")
+                            append("الثانية: ").append(formatDate(comparison.secondRevision.updatedAt))
+                                .append(" · ").append(comparison.secondRevision.sizeBytes).append(" بايت\n\n")
+                            append("الإضافات: ").append(diff.addedLines)
+                                .append(" · الحذوفات: ").append(diff.removedLines).append("\n\n")
+                            append(if (diff.diffText.isEmpty()) "لا توجد فروقات بين النسختين." else diff.diffText)
+                            if (diff.truncated) append("\n\nتم اختصار عرض الفروقات بسبب حد حجم نافذة المعاينة.")
+                        }
+                        val content = TextView(this).apply {
+                            text = details
+                            textSize = 12f
+                            typeface = Typeface.MONOSPACE
+                            setTextColor(ink)
+                            setPadding(dp(14), dp(12), dp(14), dp(12))
+                            textDirection = View.TEXT_DIRECTION_LTR
+                            setTextIsSelectable(true)
+                        }
+                        val scroll = ScrollView(this).apply { addView(content) }
+                        AlertDialog.Builder(this)
+                            .setTitle("مقارنة النسخ — $fileName")
+                            .setView(scroll)
+                            .setPositiveButton("إغلاق", null)
+                            .show()
+                    }
+                    .setNegativeButton("إلغاء", null)
+                    .show()
+            }
+            .setNegativeButton("إلغاء", null)
             .show()
     }
 

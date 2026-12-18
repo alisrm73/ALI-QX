@@ -575,3 +575,39 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 **APK/device/install state:** no APK build, signing, upload, download, installation, or device test was initiated by Phase 3. No new dependency, permission, paid service, or external provider was added.
 
 **Decision / next step:** review the complete branch diff and CI results, correct only evidenced failures, then present the acceptance report. No merge to `main` without separate owner approval.
+
+
+## Phase 4 — Safe per-file revision comparison — 2026-12-18
+
+**Owner authorization:** the owner approved the Phase 4 scope and explicitly authorized implementation on a separate branch, based on main commit `46f132b9942f84cf664c02d6c3073cc8e115c5af`. Main remains unchanged.
+
+**Implemented on the review branch:**
+- Added a storage-level comparison read that validates both snapshot identifiers against the selected file's own revision history before returning either content. It rejects identical snapshots, foreign-file snapshots, invalid paths and unavailable revisions.
+- Added a dependency-free line diff that reports additions and removals, normalizes CRLF/LF line endings, and enforces explicit input, line-count, matrix-size and rendered-output bounds. Oversized comparisons fail closed rather than allocating unbounded memory.
+- Added native RTL history-dialog entry point to select two distinct snapshots and show their timestamps, byte sizes, added/removed counts and line-level changes. Comparison is read-only; existing preview and restore flows remain unchanged.
+- Kept the existing unsaved-editor gate before opening comparison. No revision is modified or deleted by comparison.
+- Added storage-isolation and diff regression tests, including foreign snapshot rejection, path traversal rejection, line changes, empty-file and line-ending semantics, safe-bound rejection and output-truncation reporting.
+
+**Changed files:**
+- `applications/ali-qx-android/app/src/main/java/com/ali/qx/ProjectStore.kt`
+- `applications/ali-qx-android/app/src/main/java/com/ali/qx/RevisionDiff.java` (new)
+- `applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt`
+- `applications/ali-qx-android/app/src/test/java/com/ali/qx/ProjectStoreTest.java`
+- `applications/ali-qx-android/README.md`
+- this work log
+
+**Verification status:** all checks passed on the exact implementation/test head `8252f69fe1b5da1c5bc9de22a8f2d7b5f059610d`:
+- Android Workbench run **50374388992** — QX Core synchronization, browser-compatible runtime, JavaScript syntax, Android Kotlin compilation and unit tests all succeeded.
+- Android JUnit report: **31 tests; 0 failures; 0 errors; 0 skipped; 1 XML report**. The report includes all seven new Phase 4 regression tests.
+- QX Phase 3 QIR run **50374389028**, Phase 4 VM run **50374389129**, Phase 5 browser run **50374389085**, and Web Persistence run **50374389514** — all succeeded.
+- The PR workflow explicitly skipped APK assembly, signature/alignment verification and APK artifact upload. No APK was built, downloaded or installed.
+- The successful checks apply to implementation/test head `8252f69...`; the following work-log-only commit records these results and does not change application code.
+
+**APK/device/install state:** no APK build was requested separately, no APK was downloaded, and no installation or device test was performed for Phase 4.
+
+**Cost/dependency/security:** no new dependency, paid service, permission, external service, or network access was added. No permanent deletion or bulk cleanup was introduced.
+
+**Decision / next step:** implementation and verification are ready for owner review in draft PR #266. Keep `main` unchanged; no merge until the owner reviews the final diff and gives separate approval.
+
+
+**Additional acceptance hardening — 2026-12-18:** before presenting Phase 4 for owner acceptance, two explicit regression cases were added: Arabic/Unicode text with interior blank lines, and read-only comparison of nested same-basename files proving the selected file's revision list and current content remain unchanged. The corresponding CI rerun is tracked separately below; do not treat these additions as verified until that run completes.
