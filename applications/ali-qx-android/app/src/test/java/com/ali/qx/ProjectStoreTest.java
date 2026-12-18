@@ -621,6 +621,17 @@ public final class ProjectStoreTest {
     }
 
     @Test
+    public void projectModelRejectsRevisionOutsideJavaScriptSafeIntegerRange() {
+        LocalProject project = store.createProject("unsafe model revision");
+        long unsafeRevision = 9_007_199_254_740_992L;
+        String digest = projectModelDigest(project.getId(), unsafeRevision, "Model test", "android");
+        String model = projectModelJson(project.getId(), digest.substring(7), unsafeRevision, "draft", null);
+        assertThrows(IllegalArgumentException.class,
+                () -> store.saveProjectModel(project.getId(), model, null));
+        assertEquals(null, store.readProjectModel(project.getId()));
+    }
+
+    @Test
     public void projectModelCannotBeWrittenIntoAnotherProjectOrWithInvalidApproval() {
         LocalProject first = store.createProject("first model");
         LocalProject second = store.createProject("second model");
