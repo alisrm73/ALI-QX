@@ -274,7 +274,7 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
                     index++
                 }
                 Character.isHighSurrogate(character) -> {
-                    if (index + 1 < value.length && value[index + 1].isLowSurrogate()) {
+                    if (index + 1 < value.length && Character.isLowSurrogate(value[index + 1])) {
                         append(character).append(value[index + 1])
                         index += 2
                     } else {
