@@ -186,7 +186,7 @@ public final class ProjectStoreTest {
         assertThrows(IllegalArgumentException.class,
                 () -> store.createProjectDirectory(aliasId, "injected"));
         assertEquals(1, store.listProjects().size());
-        assertEquals("# مشروع ALI-QX جديد\\n# اكتب مواصفاتك أو شيفرة QX هنا.\\n",
+        assertEquals("# مشروع ALI-QX جديد\n# اكتب مواصفاتك أو شيفرة QX هنا.\n",
                 store.readSource(project.getId()));
         assertFalse(new File(realDirectory, "injected").exists());
     }
