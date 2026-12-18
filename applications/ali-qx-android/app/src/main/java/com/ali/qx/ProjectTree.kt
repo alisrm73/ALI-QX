@@ -17,6 +17,7 @@ object ProjectTreeBuilder {
         val children = linkedMapOf<String, MutableNode>()
     }
 
+    @JvmStatic
     fun build(entries: List<LocalProjectEntry>): List<ProjectTreeNode> {
         val root = MutableNode("", "", true)
         entries.sortedBy { it.name }.forEach { entry ->
