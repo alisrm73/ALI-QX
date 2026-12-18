@@ -1100,8 +1100,8 @@ class MainActivity : Activity() {
     private val workspaceAdapter by lazy { AndroidProjectWorkspaceAdapter(store) }
 
     private fun readProjectFileForEditor(project: LocalProject, relativePath: String): String {
-        val model = store.readProjectModel(project.id)?.let(::JSONObject)
-        return if (model?.optString("status") == "approved") {
+        val model = store.readProjectModel(project.id)?.let { JSONObject(it) }
+        return if (model != null && model.optString("status") == "approved") {
             workspaceAdapter.readFile(
                 project.id, model.optString("digest"), relativePath
             ).content
@@ -1116,8 +1116,8 @@ class MainActivity : Activity() {
         relativePath: String,
         content: String
     ): LocalProject {
-        val model = store.readProjectModel(project.id)?.let(::JSONObject)
-        if (model?.optString("status") != "approved") {
+        val model = store.readProjectModel(project.id)?.let { JSONObject(it) }
+        if (model == null || model.optString("status") != "approved") {
             return store.saveProjectFile(project.id, relativePath, content)
         }
         val projectDigest = model.optString("digest")
