@@ -680,3 +680,21 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 **Safety:** no APK was built, dispatched, downloaded or installed; no merge occurred; no dependency, paid service, network permission, or repository setting was added or changed. `main` remains unchanged.
 
 **Decision / next step:** run and inspect fresh CI on the corrected branch head, then review any remaining failures. Keep PR #268 in Draft; no merge without separate owner approval.
+
+
+### Phase 5 integrity correction — 2026-12-19
+
+**Owner authorization:** the owner explicitly approved closing the canonical project-model digest gap on the existing Phase 5 branch. No merge, APK build, workflow dispatch, download, or installation was authorized.
+
+- ProjectStore now reconstructs the exact QX Core projectContent fields and recomputes SHA-256 over canonical JSON before accepting a model for storage or returning it from storage.
+- Canonicalization sorts object keys, preserves array order and explicit null values (including target: null), emits integer revisions in decimal form, and matches JSON string escaping including UTF-16 surrogate handling.
+- The JSON reader now preserves top-level null-valued fields so the Android digest input matches QX Core's Object.hasOwn behavior for the optional target field.
+- assertProjectModelApproved obtains the model through the integrity-checked read path, so the native workspace adapter rejects a tampered approved model before file access.
+- JVM tests now use real canonical content digests rather than fabricated hex strings. Added regression coverage for changed content retaining the old digest on save/read, workspace rejection after on-disk tampering, and canonical handling of null target, Arabic/emoji Unicode, quotes, newline escaping, and integer revision values.
+- No dependencies were added. The Node-side canonical project-model.js and its hashing contract were not changed.
+
+**Verification status:** source files were fetched back from the branch after each write and inspected. GitHub reported no workflow runs or status checks attached to the latest correction commit at the time of inspection; no local Android compiler/test runner was available through the connected repository tools. Therefore Kotlin compilation and JVM test execution remain **unverified**. The earlier Maven HTTP 429 failure remains a separate historical CI result and is not treated as a test result for this correction.
+
+**Safety / repository state:** changes are isolated to ProjectStore.kt, ProjectStoreTest.java, and this work-log entry on feat/android-project-model-workspace-adapter-phase-5. main remains at 4c3e40c70c21157bb38e919b3a129cd6d39d8b0c; PR #268 remains Draft and unmerged. No workflow was manually dispatched, and no APK operation was performed.
+
+**Decision / next step:** review the final diff and obtain fresh Android Workbench compile/JVM test evidence when the owner authorizes the CI run. Keep PR #268 in Draft; do not merge or build an APK without separate approval.
