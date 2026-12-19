@@ -1330,9 +1330,9 @@ class MainActivity : Activity() {
     private fun showBuildCenter() {
         heading("مركز البناء", "تجهيز المشاريع الناتجة ومتابعة عمليات البناء.")
         statusCard("Android Backend", "مصدره موجود", "يولّد مشروع Android من مواصفات QX المعتمدة.", green)
-        statusCard("Android Build Host", "غير موصول بالتطبيق", "يتطلب Java وGradle وAndroid SDK وأدوات تحقق داخل مضيف محلي موثوق.", amber)
+        statusCard("Android Build Host", "مربوط عبر Termux / MCP", "بدء مهمة Debug APK متاح بعد تأكيد صريح للمشروع وبصمته؛ لم يبدأ أي بناء من هذا التوصيل.", green)
         statusCard("Web Build Host", "غير موصول بالتطبيق", "خدمة Node المحلية مؤجلة عن نسخة الهاتف الحالية.", amber)
-        statusCard("APK artifacts", "غير متاح من داخل التطبيق حالياً", "لن تظهر ملفات أو بصمات قبل تنفيذ بناء حقيقي والتحقق منه.", red)
+        statusCard("APK artifacts", "الاستلام إلى التطبيق غير موصول بعد", "عامل البناء يعيد مسار الملف وبصمته ونتيجة التوقيع والمحاذاة؛ نقل الملف إلى مساحة التطبيق والتحقق منه ما زالا قيد الربط.", amber)
     }
 
     private fun showQuality() {
@@ -2146,7 +2146,7 @@ class MainActivity : Activity() {
         statusCard(
             "تنفيذ الأدوات",
             if (mcpToolCallInProgress) "جارٍ تنفيذ أداة QX" else if (mcpToolResult != null) "اكتمل آخر استدعاء" else "جاهز بعد نجاح الاتصال",
-            "قائمة مساعد ثابتة: أدوات المشروع والتشخيص وWorkspace، مع تنفيذ الإصلاح فقط عند توفر توقيع الجهاز وموافقة أصلية. لا shell عام ولا بناء أو حذف.",
+            "قائمة أدوات ثابتة للمشروع وWorkspace؛ الإصلاح بموافقة أصلية، وبدء البناء بتأكيد مستقل. لا shell عام ولا حذف.",
             if (mcpToolResult != null) green else amber
         )
         statusCard("الخدمات الخارجية", "غير مفعّلة",
