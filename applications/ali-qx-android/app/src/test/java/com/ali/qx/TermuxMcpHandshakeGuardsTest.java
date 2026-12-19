@@ -115,6 +115,11 @@ public final class TermuxMcpHandshakeGuardsTest {
                 TermuxMcpHandshakeGuards.WORKSPACE_WITH_BUILD_STATUS_TOOL_NAMES);
     }
 
+    @Test public void acceptsTheFifteenToolLegacyRepairAssistantProfile() {
+        TermuxMcpHandshakeGuards.requireToolCatalogue(
+                TermuxMcpHandshakeGuards.FULL_ASSISTANT_LEGACY_TOOL_NAMES);
+    }
+
     @Test public void acceptsTheSeventeenToolRepairAssistantProfile() {
         TermuxMcpHandshakeGuards.requireToolCatalogue(
                 TermuxMcpHandshakeGuards.FULL_ASSISTANT_TOOL_NAMES);
