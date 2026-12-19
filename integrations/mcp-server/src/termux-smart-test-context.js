@@ -1,5 +1,6 @@
 import {
   analyze,
+  assertProjectApproved,
   createBuildPlan,
   createDefaultUILock,
   generateQXSourceFromProject,
@@ -53,12 +54,12 @@ function outcome(check, passedSummary, failedSummary) {
  * commands, build APKs, or claim Android device/user-flow coverage.
  */
 export function createTermuxSmartTestContext(project) {
-  if (!project || typeof project !== "object" || project.status !== "approved" ||
-      typeof project.digest !== "string" || typeof project.projectId !== "string") {
+  if (!project || typeof project !== "object") {
     throw Object.assign(new Error("Smart tests require an approved QX project manifest"), {
       code: "QX_SMART_TEST_PROJECT_INVALID"
     });
   }
+  assertProjectApproved(project, { expectedDigest: project.digest });
 
   const generated = generateQXSourceFromProject(project, {
     expectedProjectDigest: project.digest
