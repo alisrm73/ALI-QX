@@ -420,6 +420,8 @@ function normalizeProvider(provider) {
           getAndroidBuildJob: provider.getAndroidBuildJob,
           getLatestAndroidBuildJob: provider.getLatestAndroidBuildJob
         } : {}),
+    ...(provider.capabilities.includes("android.build.debug.transfer")
+      ? { transferAndroidBuildArtifact: provider.transferAndroidBuildArtifact } : {}),
     ...(provider.capabilities.includes("test.run")
       ? { createSmartTestContext: provider.createSmartTestContext } : {})
   });
