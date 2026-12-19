@@ -716,3 +716,26 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 **Verification status at entry:** GitHub source inspection only. No device invocation, Termux settings change, permission grant, APK build, or installation has been performed. Android compile/JVM tests must be inspected after the source commit; a successful CI compile will still not prove the real device channel.
 
 **Next gate:** inspect the exact source diff and Android Workbench workflow. Only after source review and a separate owner decision may the device-side Termux setting/permission be enabled and the real handshake be tested. MCP tool execution, Workspace read/write, repair, and delete remain separate gates.
+
+
+## Android MCP lazy audit initialization — 2026-12-19
+
+**Owner authorization:** approved the source change to defer durable audit storage creation until the first actual MCP tool call. No merge, device permission grant, Termux configuration change, APK build, signing, download, or installation was authorized.
+
+**Implemented on review branch** `fix/mobile-mcp-lazy-audit-init`, based on `main` commit `497e8187e256afdbfbda95b2633e89d90a78df82`:
+- `mobile-stdio.js` now lazily creates the durable audit sink when the transport requests the first `tools/call` audit event.
+- `server/discover` and `tools/list` do not invoke the audit sink and therefore do not create the audit directory, key, log, or checkpoint.
+- `requireAudit=true` remains enabled. The first `phase=start` record must be durably written before the tool can execute; finalization remains required before a successful result is returned. Initialization or append failures continue to fail closed.
+- Added `mobile-stdio-audit.test.js`, an isolated child-process integration test using a temporary HOME. It checks discovery/list leave the audit directory absent, then checks the first `qx_environment_list` tool call creates a valid two-event audit chain.
+- Updated the MCP README and durable-audit design document to record the distinct Android lazy-initialization behavior. No dependency or permission was added.
+
+**Files changed:**
+- `integrations/mcp-server/src/mobile-stdio.js`
+- `integrations/mcp-server/test/mobile-stdio-audit.test.js` (new)
+- `integrations/mcp-server/README.md`
+- `docs/PHASE-9-DURABLE-MCP-AUDIT-IMPLEMENTATION.md`
+- this work log
+
+**Verification:** test authored; CI execution is pending. No local execution is claimed. The review branch is not merged. Android/Termux live connectivity remains untested; no device or APK action was performed.
+
+**Next gate:** run MCP package tests on the PR branch, inspect the exact changed-file diff and CI result, then present for owner review. Keep `main` unchanged until separate merge approval.
