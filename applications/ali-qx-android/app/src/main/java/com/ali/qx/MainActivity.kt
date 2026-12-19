@@ -1865,18 +1865,25 @@ class MainActivity : Activity() {
                 panel.addView(label("ملفات QX: " + store.listProjectFiles(project.id).size, 10f, muted))
                 gap(panel, 8)
                 panel.addView(button("تصدير حزمة ZIP", false) {
-                    pendingPackageExportProjectId = project.id
-                    val safeName = project.title.replace(Regex("[^A-Za-z0-9._-]"), "_").take(48)
-                    val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                        addCategory(Intent.CATEGORY_OPENABLE)
-                        type = "application/zip"
-                        putExtra(Intent.EXTRA_TITLE, (safeName.ifBlank { "ALI-QX-project" }) + ".qxproject.zip")
-                    }
-                    runCatching { startActivityForResult(intent, REQUEST_EXPORT_PROJECT_PACKAGE) }
-                        .onFailure {
-                            pendingPackageExportProjectId = null
-                            toast("منتقي الحفظ غير متاح على هذا الجهاز")
+                    AlertDialog.Builder(this)
+                        .setTitle("تنبيه قبل اختيار مكان الحفظ")
+                        .setMessage("قد يعرض مزوّد الملفات خيار استبدال ملف موجود. لحماية ملفاتك، اختر اسماً جديداً أو ألغِ العملية؛ لا توافق على الاستبدال إذا كنت تريد الاحتفاظ بالملف السابق.")
+                        .setNegativeButton("إلغاء", null)
+                        .setPositiveButton("متابعة") { _, _ ->
+                            pendingPackageExportProjectId = project.id
+                            val safeName = project.title.replace(Regex("[^A-Za-z0-9._-]"), "_").take(48)
+                            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                                addCategory(Intent.CATEGORY_OPENABLE)
+                                type = "application/zip"
+                                putExtra(Intent.EXTRA_TITLE, (safeName.ifBlank { "ALI-QX-project" }) + ".qxproject.zip")
+                            }
+                            runCatching { startActivityForResult(intent, REQUEST_EXPORT_PROJECT_PACKAGE) }
+                                .onFailure {
+                                    pendingPackageExportProjectId = null
+                                    toast("منتقي الحفظ غير متاح على هذا الجهاز")
+                                }
                         }
+                        .show()
                 })
                 body.addView(panel)
                 gap(body, 7)
