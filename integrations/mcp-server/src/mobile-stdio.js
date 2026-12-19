@@ -1,7 +1,6 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
-import { chmod, lstat, mkdir } from "node:fs/promises";
 import { lstatSync, unlinkSync } from "node:fs";
 
 import { createQXMCPServer } from "./index.js";
@@ -102,12 +101,8 @@ const registryRoot = join(
   "approved-projects"
 );
 
-await mkdir(registryRoot, { recursive: true, mode: 0o700 });
-const registryStat = await lstat(registryRoot);
-if (registryStat.isSymbolicLink() || !registryStat.isDirectory()) {
-  throw new Error("The ALI-QX Termux registry path must be a real directory");
-}
-await chmod(registryRoot, 0o700);
+// Constructing the provider is side-effect free. The approved-project registry
+// is created only by an explicit, trusted project-registration operation.
 
 let approvalHost = null;
 let repairWorkspaceBridge = null;
