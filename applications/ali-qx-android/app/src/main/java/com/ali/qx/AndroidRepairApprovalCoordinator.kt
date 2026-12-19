@@ -353,7 +353,7 @@ internal class AndroidRepairApprovalCoordinator(
     private fun isSafeRelativePath(value: String): Boolean {
         if (value.isBlank() || value.length > 255 || value != value.trim() ||
             value.startsWith("/") || value.startsWith("\\\\") ||
-            Regex("^[A-Za-z]:").containsMatchIn(value) || value.contains('\\\\')) return false
+            Regex("^[A-Za-z]:").containsMatchIn(value) || value.contains('\\')) return false
         val segments = value.split('/')
         if (segments.any { it.isBlank() || it == "." || it == ".." }) return false
         val lower = segments.map { it.lowercase() }
