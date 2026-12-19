@@ -1477,3 +1477,10 @@ The entries above are historical records and must not be read as the current sta
 **Scope note:** W1–W6 remain deferred by the owner's prior direction and were not reopened. No new external service, paid dependency, permission, Android/Termux setting, APK build, or installation was used for this inventory.
 
 **Next integration order:** finish exact-head CI/source review for the repair bridge only after the Phase F approval gate is resolved; separately design and test the missing Project Test Suite/user-flow coverage and the Web Build Host connection, each on a feature branch with bounded permissions and no packaging. Keep physical-device acceptance as a separate final gate before APK packaging.
+
+
+### Open-PR follow-up — duplicate test coverage and historical package evidence — 2026-12-19
+
+- Further comparison confirms all three tests proposed by PR #237 (reordered audit records, interior-record deletion, and missing-checkpoint fail-closed) are already present in the current `main` copy of `integrations/mcp-server/test/audit-store.test.js`. PR #237 is therefore redundant on current main; no cherry-pick or duplicate test addition is needed. The old PR remains open and untouched.
+- PR #218 updates two historical Package evidence documents from workflow `49105218688` to `49106057878`, source `d328f4960eccf8ef5d8f2607265379512bad4b59`, artifact SHA-256 `4b78613592aad2cc5b8eb5ddc3844408e3425556183db5f9ec498e991f2b0c7f`. This is a more recent **2026-12-13 historical package record**, not an APK built from the current 2026-12-19 mainline. Current main's Package closeout docs still show the earlier `49105218688` record. PR #218 remains open; do not describe either artifact as the current post-B19 package.
+- The Android app's current Smart Test Runner is connected through `qx_smart_test`, but its Termux context supplies four deterministic test levels only. The Core `project-test-suite.js` is used by that runner; the separate full suite and user-flow/device executors are not connected. Web Build Host is still explicitly unconnected in the Android Build Center.
