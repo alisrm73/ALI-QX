@@ -70,7 +70,9 @@ class MainActivity : Activity() {
     private var completionSuggestions: LinearLayout? = null
     private val highlightHandler = Handler(Looper.getMainLooper())
     private var highlightTask: Runnable? = null
-    private val termuxMcpClient by lazy(LazyThreadSafetyMode.NONE) { TermuxMcpClient(applicationContext) }
+    private val termuxMcpClient by lazy(LazyThreadSafetyMode.NONE) {
+        TermuxMcpClient(applicationContext, ::requestRepairApproval)
+    }
     private var mcpConnectionInProgress = false
     private var mcpConnectionStatus = "لم يتم اختبار الاتصال بعد"
     private var mcpServerLabel = "غير مكتشف"
