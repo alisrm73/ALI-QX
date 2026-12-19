@@ -1426,3 +1426,24 @@ The entries above are historical records and must not be read as the current sta
 - Corrected the remaining caller in `AndroidBuildArtifactProvider.kt`; `MainActivity.kt` already updated. Source review confirms no remaining `AndroidApkSignerTrust.Status` references in the trust adapter, provider, activity, or policy test.
 - Fix commit: `152bcf25a8ed9097332300deec419dc0028b45b0`.
 - Validation for this fix head is pending; do not treat the prior failed run as passing or claim the new tests executed.
+
+
+
+## Phase B19 — merge and post-merge verification — 2026-12-19
+
+- PR #288, "Gate APK delivery on locally approved signer certificate", was merged to `main` by squash after owner approval.
+- Merge commit: `6693678bd7a1084221b4fa2d6841b02d1af16c50`; PR head: `01a2186c5eb2dd4b2f955ad8060b753d28a627a7`.
+- Post-merge Android Workbench run `50519152874`: success. Android host compilation completed without APK packaging; local JUnit report: **112 tests, 0 failures, 0 errors, 0 skipped**. All nine `AndroidApkSignerTrustPolicyTest` cases passed.
+- Post-merge Web Persistence run `50519152822`: success. PR-head QIR `50518755119`, VM `50518755083`, and browser `50518755117`: success. The PR-head Web Persistence run `50518755056` was cancelled by concurrency; the post-merge run succeeded.
+- Runtime/device limitation remains: PackageManager certificate extraction, first-pin UI, signer-change rejection, and ContentProvider handoff have not yet been exercised on the physical Android device. The pure policy tests do not replace this field test.
+- No APK/AAB packaging workflow, build, transfer, open/share action, or installation was run. No device setting, Termux setting, permission, dependency, paid service, or external endpoint was changed.
+
+## Current open-PR reconciliation — 2026-12-19
+
+- PR #275 (`feat/android-repair-approval-bridge`, head `47f46a6266944b1bea44d3c5cc4ec28b0a311ba0`) remains a draft and is not merge-ready. Its Android Workbench run `50482848110` failed Kotlin compilation at `AndroidRepairApprovalCoordinator.kt:356:74` with `Unsupported escape sequence`; JUnit did not run because compilation stopped first. The other observed MCP/QX validation workflows passed. The source line contains an invalid escaped character literal in the safe-path check. This PR implements the separate write/repair capability (Phase F), which the MCP Android integration specification marks as requiring separate owner approval; no repair code was changed or enabled during this audit.
+- PR #237 (`fix/mcp-audit-integrity-coverage`, head `7212d9d2a6ee83ee2824f0b5a51f51bbccf81a08`) is test-only (54 added lines) and its head workflows passed, but GitHub reports it non-mergeable against current `main`; its base snapshot is stale. Reconcile/rebase and rerun exact-head CI before considering it.
+- PR #218 (`docs/package-latest-main-artifact-evidence`, head `d6d0d162bcb3f8859abd5af003832caeea6875b3`) is documentation-only and mergeable, but documents an older APK built from source `d328f4960eccf8ef5d8f2607265379512bad4b59` on 2026-12-13. It is not evidence for current `main` after B19. No new APK was built to refresh it; keep the historical artifact clearly distinguished from the next approved package.
+- Repository branch metadata reports `main` as unprotected with no required status checks. This is an observed configuration only; no branch-protection setting was changed.
+- No stale PR was merged or closed, no branch was deleted, and no source implementation outside the already-approved #288 merge was changed.
+
+**Decision / next gate:** keep #275 in draft until the owner separately approves Phase F and the compile defect is corrected and fully retested; reconcile #237 against current `main`; do not use #218 as current package evidence. Continue read-only capability/compatibility reconciliation and device validation planning. APK build and installation remain deferred until the approved integration gates are complete.
