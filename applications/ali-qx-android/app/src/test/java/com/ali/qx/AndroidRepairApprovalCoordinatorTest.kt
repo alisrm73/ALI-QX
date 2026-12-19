@@ -136,6 +136,11 @@ class AndroidRepairApprovalCoordinatorTest {
         val sensitive = repairRequest("secrets/token.qx", "secret", "create")
         val blocked = runCatching { coordinator.requestApproval(sensitive.body) }.exceptionOrNull()
         assertTrue(blocked is AndroidWorkspaceBridgeException)
+        val manifest = repairRequest(".qx-project.json", "{}", "create")
+        val manifestBlocked = runCatching {
+            coordinator.requestApproval(manifest.body)
+        }.exceptionOrNull()
+        assertTrue(manifestBlocked is AndroidWorkspaceBridgeException)
     }
 
     @Test
