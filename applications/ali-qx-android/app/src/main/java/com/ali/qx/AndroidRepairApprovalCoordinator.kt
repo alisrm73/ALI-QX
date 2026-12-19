@@ -64,7 +64,7 @@ internal class AndroidRepairApprovalCoordinator(
             proposal["application"] != "not_applied" ||
             proposal["risk"] !in setOf("low", "medium", "high") ||
             (proposal["basis"] as? String).isNullOrBlank() ||
-            (proposal["diagnosticId"] as? String).isNullOrBlank()) {
+            !DIAGNOSTIC_ID.matches(proposal["diagnosticId"] as? String ?: "")) {
             fail(400, "repair_proposal_invalid", "Repair proposal is malformed, stale, or already applied")
         }
         val proposalBase = mapOf(
@@ -442,6 +442,7 @@ internal class AndroidRepairApprovalCoordinator(
         private const val MAX_TOTAL_CHANGE_BYTES = 32 * 1024
         private val UUID_PATTERN = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
         private val PROPOSAL_ID = Regex("^qxrepair:[a-f0-9]{64}$")
+        private val DIAGNOSTIC_ID = Regex("^qxdiag:[a-f0-9]{64}$")
         private val DIGEST_PATTERN = Regex("^sha256:[a-f0-9]{64}$")
     }
 }
