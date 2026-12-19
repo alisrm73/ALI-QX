@@ -1527,7 +1527,7 @@ class MainActivity : Activity() {
         }
         val filePath = EditText(this).apply {
             hint = "مسارات ملفات QX الحالية — مسار واحد بكل سطر"
-            setText(activeFileName)
+            setText(if (activeDirectoryPath.isBlank()) activeFileName else "$activeDirectoryPath/$activeFileName")
             minLines = 2
             maxLines = 6
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
