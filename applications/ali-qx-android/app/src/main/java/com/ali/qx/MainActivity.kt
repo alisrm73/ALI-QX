@@ -1330,9 +1330,9 @@ class MainActivity : Activity() {
     private fun showBuildCenter() {
         heading("مركز البناء", "تجهيز المشاريع الناتجة ومتابعة عمليات البناء.")
         statusCard("Android Backend", "مصدره موجود", "يولّد مشروع Android من مواصفات QX المعتمدة.", green)
-        statusCard("Android Build Host", "مربوط عبر Termux / MCP", "بدء مهمة Debug APK متاح بعد تأكيد صريح للمشروع وبصمته؛ لم يبدأ أي بناء من هذا التوصيل.", green)
+        statusCard("Android Build Host", "الربط البرمجي مهيأ", "بدء مهمة Debug APK متاح بعد تأكيد صريح للمشروع وبصمته؛ اتصال الهاتف الفعلي عبر Termux لم يُختبر بعد.", amber)
         statusCard("Web Build Host", "غير موصول بالتطبيق", "خدمة Node المحلية مؤجلة عن نسخة الهاتف الحالية.", amber)
-        statusCard("APK artifacts", "الاستلام الموثّق متصل", "استلام الملف إلى مساحة التطبيق الخاصة متاح بعد نجاح المهمة ومطابقة بصمة المشروع وSHA-256 وتأكيد مستقل؛ لا يتم تثبيت APK تلقائياً.", green)
+        statusCard("APK artifacts", "الاستلام الموثّق مهيأ برمجياً", "استلام الملف إلى مساحة التطبيق الخاصة يتطلب نجاح المهمة ومطابقة بصمة المشروع وSHA-256 وتأكيداً مستقلاً؛ اختبار النقل الفعلي على الهاتف لم يُنفذ، ولا يتم تثبيت APK تلقائياً.", amber)
     }
 
     private fun showQuality() {
