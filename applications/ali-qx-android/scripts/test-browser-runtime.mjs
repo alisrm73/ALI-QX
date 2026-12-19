@@ -137,7 +137,7 @@ console.log("PASS: native Android runtime bridge initialization, analyze/run API
 const valueSuggestions = completeQXSource("UI.TEXT(", 8);
 assert.ok(valueSuggestions.suggestions.some(item => item.insertText === '""' && item.detail === "TXT"),
   "TXT parameters must offer a safe empty string literal");
-const globalTargetSuggestions = completeQXSource("DATA.CREATE(total, 4)\nDATA.SET(", 34);
+const globalTargetSuggestions = completeQXSource("DATA.CREATE(total, 4)\nDATA.SET(", "DATA.CREATE(total, 4)\nDATA.SET(".length);
 assert.ok(globalTargetSuggestions.suggestions.some(item => item.kind === "variable" && item.label === "total"),
   "identifier parameters requiring an existing binding must suggest module variables");
 const localSource = "FUNCTION calculate(amount)\nDATA.CREATE(localValue, 2)\nPROCESS.ADD(localValue, ";
@@ -147,4 +147,4 @@ assert.ok(localSuggestions.suggestions.some(item => item.kind === "variable" && 
 const geometricSuggestionsResult = completeQXSource("", 0);
 assert.ok(geometricSuggestionsResult.suggestions.some(item => item.kind === "geometric" && item.label.includes("ORIGIN")),
   "statement context must offer canonical geometric symbols");
-assert.equal(completeQXSource("DATA.CREATE(total, 4)\nUI.TEXT(", 31).status, "ok");
+assert.equal(completeQXSource("DATA.CREATE(total, 4)\nUI.TEXT(", "DATA.CREATE(total, 4)\nUI.TEXT(".length).status, "ok");
