@@ -1953,8 +1953,14 @@ class MainActivity : Activity() {
             append("بصمة المشروع: ").append(request.projectDigest).append('\n')
             append("المقترح: ").append(request.proposal["id"] ?: "—").append('\n')
             append("مستوى المخاطر: ").append(request.proposal["risk"] ?: "غير محدد").append('\n')
-            append("الأساس: ").append(request.proposal["basis"] ?: "—").append("\n\n")
-            append("التغييرات الدقيقة (").append(request.changes.size).append("):\n")
+            append("الأساس: ").append(request.proposal["basis"] ?: "—").append("\n")
+            append("الاختبارات المقترحة:\n")
+            (request.proposal["tests"] as? List<*>)?.forEach { rawTest ->
+                val test = rawTest as? Map<*, *>
+                append("• ").append(test?.get("name") ?: "اختبار").append(": ")
+                    .append(test?.get("purpose") ?: "—").append('\n')
+            }
+            append("\nالتغييرات الدقيقة (").append(request.changes.size).append("):\n")
             request.changes.forEachIndexed { index, change ->
                 append("\n--- ").append(index + 1).append(" ---\n")
                 append("الملف: ").append(change.relativePath).append('\n')
@@ -1963,7 +1969,9 @@ class MainActivity : Activity() {
                 append("النطاق: ").append(proposalChange?.get("scope") ?: "—").append('\n')
                 append("المبرر: ").append(proposalChange?.get("rationale") ?: "—").append('\n')
                 append("البصمة المتوقعة: ").append(change.expectedContentDigest ?: "ملف غير موجود").append('\n')
-                append("المحتوى الكامل بعد التغيير:\n")
+                append("المحتوى السابق الكامل:\n")
+                append(change.originalContent ?: "— (ملف جديد)").append('\n')
+                append("المحتوى الجديد الكامل:\n")
                 append(change.content).append('\n')
             }
             append("\nتوقيع هذه الموافقة يسمح بتطبيق هذه الملفات والمحتويات فقط، مرة واحدة.")
