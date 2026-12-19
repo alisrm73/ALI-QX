@@ -1281,10 +1281,21 @@ class MainActivity : Activity() {
     }
 
     private fun showQuality() {
-        heading("الاختبارات والجودة", "تمييز واضح بين تشغيل المحرك واختبار المشروع.")
+        heading("الاختبارات والجودة", "تشغيل فحوص QX المحلية المتاحة من قناة التكاملات.")
         statusCard("W1–W6", "مؤجلة حسب توجيهك", "لا نعيد هذه الفحوص قبل تنزيل النسخة المقبولة.", amber)
-        statusCard("Project Test Suite", "موجودة في المصدر — غير موصولة", "تعتمد على Project Model وخدمات Node ومشغّل موثوق.", amber)
-        statusCard("Smart Test Runner", "غير موصول بالتطبيق", "لا نعرض نجاح اختبارات غير منفذة.", red)
+        statusCard("Project Test Suite", "غير موصولة كحزمة مستقلة", "لا نخلطها مع فحوص QX الذكية الأربعة المتاحة عبر MCP.", amber)
+        statusCard(
+            "Smart Test Runner",
+            "موصول عبر Termux / MCP",
+            "أربع فحوص محلية محددة: المكوّنات، عقد المصدر والتحليل الدلالي، QIR وVM، وهوية المشروع وبصمته. فحوص تدفق المتصفح والجهاز غير متاحة بعد.",
+            green
+        )
+        body.addView(button("فتح اختبارات QX الذكية", true) { render("integrations") })
+        gap(body, 7)
+        body.addView(infoCard(
+            "طريقة التشغيل",
+            "افتح التكاملات، افحص اتصال Termux واكتشف الأدوات، ثم اختر المشروع المعتمد واضغط تشغيل اختبارات QX الذكية."
+        ))
     }
 
     private fun showDiagnostics() {
