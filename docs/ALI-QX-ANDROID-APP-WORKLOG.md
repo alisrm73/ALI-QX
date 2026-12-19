@@ -1445,7 +1445,7 @@ The entries above are historical records and must not be read as the current sta
 - Android Workbench run `50520096352` completed successfully: browser-compatible runtime verification, embedded JavaScript syntax check, Android host Kotlin compilation without APK packaging, and local unit tests all passed.
 - Android unit-test report: **112 tests, 0 failures, 0 errors, 0 skipped**. Build log reported `BUILD SUCCESSFUL`.
 - Repository validations on functional PR head `766c208c12cdf3e63d3f8b4bf06939edbeebb51c`: QIR run `50520096264`, VM run `50520096283`, browser run `50520096303`, and Web Persistence run `50520096290` all completed successfully.
-- These are CI results only. No Android APK was packaged, no APK was installed, and no physical-device MCP/Termux workflow was exercised. PR #290 remains open and unmerged pending owner review.
+- These are CI results only. No Android APK was packaged, no APK was installed, and no physical-device MCP/Termux workflow was exercised. At the time of this entry PR #290 was awaiting owner review; that state was superseded when PR #290 was merged to main on 2026-12-19 (see Phase B21 below).
 
 
 ## Phase B21 — Android build-job status UI connection — 2026-12-19
