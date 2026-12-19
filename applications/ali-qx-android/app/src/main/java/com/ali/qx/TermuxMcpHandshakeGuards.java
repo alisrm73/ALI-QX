@@ -51,6 +51,8 @@ final class TermuxMcpHandshakeGuards {
             "qx_android_build_debug_latest",
             "qx_android_build_debug_status"
     ));
+    static final String BUILD_START_TOOL_NAME = "qx_android_build_debug_start";
+    static final List<String> FULL_ASSISTANT_WITH_SMART_TEST_AND_BUILD_START_TOOL_NAMES;
     static final List<String> BASE_WITH_SMART_TEST_TOOL_NAMES;
     static final List<String> BASE_WITH_BUILD_STATUS_TOOL_NAMES;
     static final List<String> BASE_WITH_SMART_AND_BUILD_STATUS_TOOL_NAMES;
@@ -97,6 +99,10 @@ final class TermuxMcpHandshakeGuards {
         java.util.ArrayList<String> fullWithSmartAndBuild = new java.util.ArrayList<>(workspaceWithSmartAndBuild);
         fullWithSmartAndBuild.add("qx_repair_execute");
         FULL_ASSISTANT_WITH_SMART_TEST_TOOL_NAMES = Collections.unmodifiableList(fullWithSmartAndBuild);
+        java.util.ArrayList<String> fullWithSmartAndBuildStart = new java.util.ArrayList<>(fullWithSmartAndBuild);
+        fullWithSmartAndBuildStart.add(BUILD_START_TOOL_NAME);
+        FULL_ASSISTANT_WITH_SMART_TEST_AND_BUILD_START_TOOL_NAMES =
+                Collections.unmodifiableList(fullWithSmartAndBuildStart);
     }
 
     private TermuxMcpHandshakeGuards() { }
@@ -172,9 +178,16 @@ final class TermuxMcpHandshakeGuards {
                 BASE_WITH_SMART_TEST_TOOL_NAMES.contains(name) ||
                 BASE_WITH_BUILD_STATUS_TOOL_NAMES.contains(name) ||
                 WORKSPACE_WITH_BUILD_STATUS_TOOL_NAMES.contains(name) ||
-                ALL_ASSISTANT_TOOL_NAMES.contains(name))) {
+                ALL_ASSISTANT_TOOL_NAMES.contains(name) ||
+                BUILD_START_TOOL_NAME.equals(name))) {
             throw new IllegalArgumentException("MCP tool is not in the fixed native assistant allowlist");
         }
+    }
+
+    private static Set<String> withBuildStart(Set<String> profile) {
+        Set<String> result = new HashSet<>(profile);
+        result.add(BUILD_START_TOOL_NAME);
+        return result;
     }
 
     static void requireToolCatalogue(List<String> names) {
@@ -195,11 +208,22 @@ final class TermuxMcpHandshakeGuards {
         Set<String> workspaceWithSmart = new HashSet<>(WORKSPACE_WITH_SMART_TEST_TOOL_NAMES);
         Set<String> workspaceWithBuild = new HashSet<>(WORKSPACE_WITH_BUILD_STATUS_TOOL_NAMES);
         Set<String> workspaceWithSmartAndBuild = new HashSet<>(WORKSPACE_WITH_SMART_AND_BUILD_STATUS_TOOL_NAMES);
-        Set<String> fullLegacyWithSmart = new HashSet<>(FULL_ASSISTANT_LEGACY_WITH_SMART_TEST_TOOL_NAMES);
-        Set<String> fullWithSmart = new HashSet<>(FULL_ASSISTANT_WITH_SMART_TEST_TOOL_NAMES);
         Set<String> fullLegacy = new HashSet<>(FULL_ASSISTANT_LEGACY_TOOL_NAMES);
+        Set<String> fullLegacyWithSmart = new HashSet<>(FULL_ASSISTANT_LEGACY_WITH_SMART_TEST_TOOL_NAMES);
         Set<String> full = new HashSet<>(FULL_ASSISTANT_TOOL_NAMES);
-        if (!actual.equals(base) && !actual.equals(baseWithSmart) &&
+        Set<String> fullWithSmart = new HashSet<>(FULL_ASSISTANT_WITH_SMART_TEST_TOOL_NAMES);
+        Set<String> fullWithSmartAndBuildStart =
+                new HashSet<>(FULL_ASSISTANT_WITH_SMART_TEST_AND_BUILD_START_TOOL_NAMES);
+        boolean acceptedBuildStartProfile = false;
+        for (Set<String> profile : Arrays.asList(base, baseWithSmart, baseWithBuild,
+                baseWithSmartAndBuild, workspace, workspaceWithSmart, workspaceWithBuild,
+                workspaceWithSmartAndBuild, fullLegacy, fullLegacyWithSmart, full, fullWithSmart)) {
+            if (actual.equals(withBuildStart(profile))) {
+                acceptedBuildStartProfile = true;
+                break;
+            }
+        }
+        if (!acceptedBuildStartProfile && !actual.equals(base) && !actual.equals(baseWithSmart) &&
                 !actual.equals(baseWithBuild) && !actual.equals(baseWithSmartAndBuild) &&
                 !actual.equals(workspace) && !actual.equals(workspaceWithSmart) &&
                 !actual.equals(workspaceWithBuild) && !actual.equals(workspaceWithSmartAndBuild) &&

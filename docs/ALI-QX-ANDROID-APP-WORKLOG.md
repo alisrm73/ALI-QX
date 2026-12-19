@@ -1264,3 +1264,20 @@ The entries above are historical records and must not be read as the current sta
 - The earlier CI contract failure at initial head `8066aae` remains resolved by opt-in-only function-local metadata; default semantic analyzer output contract is unchanged.
 - PR #284 remains open, ready for review, and unmerged. No merge approval has been given.
 - No APK/AAB build, signing, download, installation, permission changes, paid service, production deployment, or device-side changes. Physical-device acceptance remains for the later approved APK stage.
+
+
+## Phase B16 — Android Build Host start-action connection — 2026-12-19
+
+**Status:** implementation on feature branch; exact-head CI pending; not merged. APK build execution remains gated by an explicit user action and was not started during this work.
+
+- Base: `main` at `09c75296537f98ea94677ffc56e5c465edddd23a`.
+- Branch: `feat/android-build-host-app-bridge`.
+- Existing Termux backend was inspected: `src/android-build-jobs.js` already queues approved Android Debug APK jobs, starts a detached worker, and records artifact path, size, SHA-256, signature verification, and ZIP-alignment verification. The provider already declares `android.build.debug.start`; the mobile assistant facade and native Android catalogue intentionally hid the start tool.
+- Connected the existing `qx_android_build_debug_start` tool conditionally in the assistant facade only when the provider declares the start capability. Added exact Android MCP catalogue acceptance for the new build-start profile.
+- Added an Android Integrations action. Before enabling the start request it reopens the selected project through `qx_project_select`, checks target `android` and obtains the current project digest, then displays a native confirmation with project identity and digest. Only the positive confirmation dispatches the start tool; discovery/status lookup does not start a build.
+- Updated Build Center and Android README to distinguish the connected build-job start action from the still-pending artifact transfer into app-private storage.
+- Tests updated: assistant facade conditionally advertises start only with the start capability; Android handshake catalogue accepts the exact new profile. CI has not yet run on this branch.
+- Files changed: `ai-assistant-mcp.js`, `ai-assistant-mcp.test.js`, `TermuxMcpHandshakeGuards.java`, `TermuxMcpHandshakeGuardsTest.java`, `MainActivity.kt`, Android README, this worklog.
+- No APK/AAB build was triggered, no APK was signed/downloaded/installed, no device permission or Termux setting was changed, no paid service/dependency was added, and `main` was not modified.
+- Remaining B16 follow-up: implement a bounded, authenticated native artifact handoff from Termux's private build output to app-private storage, then independently recompute SHA-256 and verify package identity/signature metadata before offering an open/share action. The current Termux MCP response is intentionally capped at 64 KiB, so returning APK bytes in JSON/stdout is not an acceptable transfer design. No artifact is currently transferred to the app.
+- **Next:** run exact-head CI, inspect Android JUnit and MCP tests, and present the PR for review. Artifact handoff remains a separate implementation slice; do not run the APK build workflow or start a build job as part of CI.

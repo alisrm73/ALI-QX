@@ -1330,9 +1330,9 @@ class MainActivity : Activity() {
     private fun showBuildCenter() {
         heading("مركز البناء", "تجهيز المشاريع الناتجة ومتابعة عمليات البناء.")
         statusCard("Android Backend", "مصدره موجود", "يولّد مشروع Android من مواصفات QX المعتمدة.", green)
-        statusCard("Android Build Host", "غير موصول بالتطبيق", "يتطلب Java وGradle وAndroid SDK وأدوات تحقق داخل مضيف محلي موثوق.", amber)
+        statusCard("Android Build Host", "مربوط عبر Termux / MCP", "بدء مهمة Debug APK متاح بعد تأكيد صريح للمشروع وبصمته؛ لم يبدأ أي بناء من هذا التوصيل.", green)
         statusCard("Web Build Host", "غير موصول بالتطبيق", "خدمة Node المحلية مؤجلة عن نسخة الهاتف الحالية.", amber)
-        statusCard("APK artifacts", "غير متاح من داخل التطبيق حالياً", "لن تظهر ملفات أو بصمات قبل تنفيذ بناء حقيقي والتحقق منه.", red)
+        statusCard("APK artifacts", "الاستلام إلى التطبيق غير موصول بعد", "عامل البناء يعيد مسار الملف وبصمته ونتيجة التوقيع والمحاذاة؛ نقل الملف إلى مساحة التطبيق والتحقق منه ما زالا قيد الربط.", amber)
     }
 
     private fun showQuality() {
@@ -1831,6 +1831,52 @@ class MainActivity : Activity() {
         }
     }
 
+    /**
+     * Starts a local Debug APK job only after an explicit owner confirmation.
+     * The approved project is re-opened through MCP immediately before the
+     * request so the build is bound to its current immutable digest.
+     */
+    private fun confirmAndStartAndroidBuild(projectId: String, projectName: String) {
+        val selectionArgs = JSONObject()
+            .put("providerId", "termux-local")
+            .put("projectId", projectId)
+        runMcpAssistantTool("qx_project_select", selectionArgs, "integrations") { selected ->
+            val project = extractMcpStructuredContent(selected)
+            val digest = project?.optString("projectDigest").orEmpty()
+            val target = project?.optString("target").orEmpty()
+            if (digest.isBlank() || target != "android") {
+                toast("تعذر تأكيد مشروع Android المعتمد وبصمته الحالية؛ لم يبدأ البناء")
+                return@runMcpAssistantTool
+            }
+            AlertDialog.Builder(this)
+                .setTitle("تأكيد بناء Android")
+                .setMessage(
+                    "المشروع: $projectName\n" +
+                        "المعرّف: $projectId\n" +
+                        "البصمة: $digest\n\n" +
+                        "سيبدأ بناء Debug APK محلياً داخل Termux. لن يتم تثبيته على الهاتف. " +
+                        "لن يُرسل المشروع إلى خدمة خارجية."
+                )
+                .setNegativeButton("إلغاء", null)
+                .setPositiveButton("بدء البناء") { _, _ ->
+                    val startArgs = JSONObject()
+                        .put("providerId", "termux-local")
+                        .put("projectId", projectId)
+                        .put("expectedProjectDigest", digest)
+                    runMcpAssistantTool("qx_android_build_debug_start", startArgs, "integrations") { receipt ->
+                        val job = extractMcpStructuredContent(receipt)
+                        if (job?.optString("status") == "queued" &&
+                            job.optString("projectDigest") == digest) {
+                            toast("تم تسجيل مهمة البناء؛ راجع حالة المهمة قبل استلام الملف")
+                        } else {
+                            toast("لم تصل إفادة بدء بناء مطابقة؛ راجع نتيجة MCP")
+                        }
+                    }
+                }
+                .show()
+        }
+    }
+
     private fun extractMcpStructuredContent(value: JSONObject): JSONObject? {
         value.optJSONObject("structuredContent")?.let { return it }
         val firstText = value.optJSONArray("content")?.optJSONObject(0)?.optString("text")
@@ -2009,6 +2055,12 @@ class MainActivity : Activity() {
                         })
                         gap(body, 4)
                     }
+                    if (mcpDiscoveredTools.any { it.name == "qx_android_build_debug_start" }) {
+                        body.addView(button("بدء بناء Android Debug APK", false) {
+                            confirmAndStartAndroidBuild(projectId, projectName)
+                        })
+                        gap(body, 4)
+                    }
                     if (mcpDiscoveredTools.any { it.name == "qx_smart_test" }) {
                         body.addView(button("تشغيل اختبارات QX الذكية", false) {
                             runMcpAssistantTool(
@@ -2094,7 +2146,7 @@ class MainActivity : Activity() {
         statusCard(
             "تنفيذ الأدوات",
             if (mcpToolCallInProgress) "جارٍ تنفيذ أداة QX" else if (mcpToolResult != null) "اكتمل آخر استدعاء" else "جاهز بعد نجاح الاتصال",
-            "قائمة مساعد ثابتة: أدوات المشروع والتشخيص وWorkspace، مع تنفيذ الإصلاح فقط عند توفر توقيع الجهاز وموافقة أصلية. لا shell عام ولا بناء أو حذف.",
+            "قائمة أدوات ثابتة للمشروع وWorkspace؛ الإصلاح بموافقة أصلية، وبدء البناء بتأكيد مستقل. لا shell عام ولا حذف.",
             if (mcpToolResult != null) green else amber
         )
         statusCard("الخدمات الخارجية", "غير مفعّلة",
