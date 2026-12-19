@@ -1239,3 +1239,28 @@ The entries above are historical records and must not be read as the current sta
 - The earlier analyzer contract failure on head `8066aae` is resolved by opt-in local-symbol metadata; all original analyzer result-shape tests pass on the corrected head.
 - Documentation-only commits after the tested code head updated Android README and this worklog; no runtime code changed after `aec53b4`. PR #284 remains open and unmerged. Latest branch head at this addendum: `6e55cfaf6444fda01a9ed1ece8e6245b0f2ae508`.
 - No APK/AAB build, signing, download, installation, permission change, paid service, production deployment, or merge. Physical-device completion UI acceptance remains deferred to the separately approved APK/device-test stage.
+
+
+### Phase B15 — final scope/mutability verification — 2026-12-19
+
+- Final implementation head: `b5bd7e3968e78f4025b59d918dc4d7076c8b04c5`.
+- Follow-up hardened identifier completion to respect QX semantic rules:
+  * `DATA.SET` and PROCESS target suggestions stay in the current module/function scope.
+  * `DATA.SET_GLOBAL` targets only module bindings, including when completion is inside a function.
+  * Immutable `VALUE` and recovery-error bindings are not offered as mutable targets.
+  * Geometric `STORE` suggests only mutable DATA/COLLECTION bindings; `FETCH` suggests declared bindings.
+  * Same-type assignment suggestions resolve the target's actual scope and inferred type.
+- Added regression cases for immutable targets, preventing module variables from being suggested as local PROCESS targets, and exposing module targets to `DATA.SET_GLOBAL` inside functions.
+- All eight exact-head PR workflows succeeded on `b5bd7e3968e78f4025b59d918dc4d7076c8b04c5`:
+  * Android Workbench `50508039211`
+  * Web Persistence `50508039259`
+  * QIR `50508039205`
+  * QX VM `50508039232`
+  * Browser `50508039214`
+  * QX Core `50508039291`
+  * Group 6 `50508039195`
+  * MCP package `50508039237`
+- Android Workbench verified the browser runtime and new completion tests, embedded JS syntax, Kotlin host compilation without APK packaging, and Android unit tests. Artifact `17317728481` inspected: **91 tests, 0 failures, 0 errors, 0 skipped** (ProjectStore 50, Workspace Bridge 5, Workspace Repair 6, MCP Handshake 23, MCP Transport 7).
+- The earlier CI contract failure at initial head `8066aae` remains resolved by opt-in-only function-local metadata; default semantic analyzer output contract is unchanged.
+- PR #284 remains open, ready for review, and unmerged. No merge approval has been given.
+- No APK/AAB build, signing, download, installation, permission changes, paid service, production deployment, or device-side changes. Physical-device acceptance remains for the later approved APK stage.
