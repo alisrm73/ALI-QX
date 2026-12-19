@@ -231,7 +231,12 @@ internal class TermuxMcpClient(
             .put("params", params)
             .toString() + "\n"
         val workspaceBridge = runCatching {
-            AndroidWorkspaceBridgeServer(ProjectStore(appContext), approvalHandler)
+            val projectStore = ProjectStore(appContext)
+            AndroidWorkspaceBridgeServer(
+                projectStore,
+                approvalHandler,
+                AndroidBuildArtifactStore(appContext, projectStore)
+            )
         }.getOrNull()
         val envelope = JSONObject().put("aiAssistant", true)
         workspaceBridge?.let { envelope.put("workspaceBridge", it.config) }
