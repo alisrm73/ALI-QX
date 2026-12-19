@@ -155,3 +155,15 @@ assert.ok(sameTypeSuggestions.suggestions.some(item => item.kind === "value" && 
 const namedGeometricSuggestions = completeQXSource("COLL", 4);
 assert.ok(namedGeometricSuggestions.suggestions.some(item => item.kind === "geometric" && item.label.includes("COLLECTION")),
   "the complete geometric vocabulary must be searchable by symbol name");
+
+const immutableTarget = completeQXSource("⊙(fixedValue, 1)\nDATA.SET(", "⊙(fixedValue, 1)\nDATA.SET(".length);
+assert.equal(immutableTarget.suggestions.some(item => item.label === "fixedValue"), false,
+  "immutable VALUE bindings must not be suggested as mutable DATA.SET targets");
+const functionGlobalTarget = "DATA.CREATE(globalTotal, 1)\nFUNCTION calculate()\nPROCESS.ADD(";
+const functionGlobalSuggestions = completeQXSource(functionGlobalTarget, functionGlobalTarget.length);
+assert.equal(functionGlobalSuggestions.suggestions.some(item => item.label === "globalTotal"), false,
+  "function-local mutation suggestions must not include module bindings");
+const globalOnlyTarget = "DATA.CREATE(globalTotal, 1)\nFUNCTION calculate()\nDATA.SET_GLOBAL(";
+const globalOnlySuggestions = completeQXSource(globalOnlyTarget, globalOnlyTarget.length);
+assert.ok(globalOnlySuggestions.suggestions.some(item => item.label === "globalTotal"),
+  "DATA.SET_GLOBAL must suggest visible module bindings inside functions");
