@@ -28,6 +28,39 @@ test("AI MCP facade exposes only the fixed read-only allowlist", () => {
   assert.equal(names.includes("qx_project_draft_create"), false);
 });
 
+
+test("AI read-only facade adds only the four optional workspace read tools", async () => {
+  const server = createAIReadOnlyMCPServer({
+    workspaceConfig: {
+      transport: "abstract-unix",
+      socketPath: "\\0ali-qx-ws-" + "c".repeat(32),
+      token: "a".repeat(43)
+    }
+  });
+  const names = server.listTools().map(tool => tool.name);
+  assert.equal(names.length, 10);
+  const blockedPath = await server.callTool("qx_workspace_read", {
+    projectId: "p1", path: "secrets/token.qx"
+  });
+  assert.equal(blockedPath.isError, true);
+  assert.match(blockedPath.content[0].text, /QX_AI_MCP_SENSITIVE_PATH_BLOCKED/);
+  for (const name of [
+    "qx_workspace_project_list",
+    "qx_workspace_entries",
+    "qx_workspace_read",
+    "qx_workspace_analyze"
+  ]) assert.ok(names.includes(name));
+  for (const name of [
+    "qx_repair_execute",
+    "qx_repair_preview",
+    "qx_repair_propose",
+    "qx_android_build_debug_start"
+  ]) {
+    const response = await server.callTool(name, {});
+    assert.equal(response.isError, true);
+  }
+});
+
 test("AI MCP facade delegates allowed environment reads to the trusted provider", async () => {
   let listCalls = 0;
   const provider = {
