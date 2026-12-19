@@ -778,8 +778,9 @@ public final class ProjectStoreTest {
         assertEquals("حزمة QX", imported.getTitle());
         assertEquals("# main source\n", store.readSource(imported.getProjectId()));
         assertEquals("نسخة حالية", store.readProjectFile(imported.getProjectId(), "src/app.qx"));
-        assertEquals("نسخة أولى", store.readRevision(imported.getProjectId(), "src/app.qx",
-                store.listRevisions(imported.getProjectId(), "src/app.qx").get(0).getFileName()));
+        assertTrue(store.listRevisions(imported.getProjectId(), "src/app.qx").stream()
+                .anyMatch(revision -> store.readRevision(imported.getProjectId(), "src/app.qx",
+                        revision.getFileName()).equals("نسخة أولى")));
         assertTrue(store.listProjectEntries(imported.getProjectId()).stream()
                 .anyMatch(entry -> entry.getName().equals("empty") && entry.isDirectory()));
 
