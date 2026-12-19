@@ -28,10 +28,16 @@ import javax.crypto.spec.GCMParameterSpec
  * at rest with a non-exportable AndroidKeyStore AES-256-GCM wrapping key.
  * The plaintext Ed25519 key exists only in process memory while signing.
  */
+internal interface RepairApprovalSigning {
+    fun publicKeyPem(): String
+    fun sign(serializedChallenge: String): String
+    fun verify(serializedChallenge: String, encodedSignature: String): Boolean
+}
+
 internal class AndroidRepairApprovalSigner(
     private val keyFile: File,
     private val wrappingKeys: RepairKeyWrappingProvider
-) {
+) : RepairApprovalSigning {
     @Volatile private var cached: KeyPair? = null
 
     constructor(context: Context) : this(
@@ -40,7 +46,7 @@ internal class AndroidRepairApprovalSigner(
     )
 
     @Synchronized
-    fun publicKeyPem(): String {
+    override fun publicKeyPem(): String {
         val publicKey = loadOrCreate().public.encoded
         return "-----BEGIN PUBLIC KEY-----\n" +
             Base64.getEncoder().encodeToString(publicKey) +
@@ -48,7 +54,7 @@ internal class AndroidRepairApprovalSigner(
     }
 
     @Synchronized
-    fun sign(serializedChallenge: String): String {
+    override fun sign(serializedChallenge: String): String {
         require(serializedChallenge.isNotBlank() && serializedChallenge.length <= MAX_CHALLENGE_CHARS) {
             "Repair approval challenge is empty or exceeds its limit"
         }
@@ -64,7 +70,7 @@ internal class AndroidRepairApprovalSigner(
     }
 
     @Synchronized
-    fun verify(serializedChallenge: String, encodedSignature: String): Boolean {
+    override fun verify(serializedChallenge: String, encodedSignature: String): Boolean {
         if (serializedChallenge.isBlank() || serializedChallenge.length > MAX_CHALLENGE_CHARS ||
             !SIGNATURE_PATTERN.matches(encodedSignature)) return false
         return runCatching {
