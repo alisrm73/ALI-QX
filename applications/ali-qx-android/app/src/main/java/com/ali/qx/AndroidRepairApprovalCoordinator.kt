@@ -56,10 +56,29 @@ internal class AndroidRepairApprovalCoordinator(
         val projectTitle = string(project, "title")
         val proposalId = string(proposal, "id")
         if (!PROPOSAL_ID.matches(proposalId) ||
+            proposal["schemaVersion"] != "1.0.0" ||
             proposal["projectDigest"] != projectDigest ||
             proposal["status"] != "proposed" ||
-            proposal["application"] != "not_applied") {
+            proposal["application"] != "not_applied" ||
+            proposal["risk"] !in setOf("low", "medium", "high") ||
+            (proposal["basis"] as? String).isNullOrBlank() ||
+            (proposal["diagnosticId"] as? String).isNullOrBlank()) {
             fail(400, "repair_proposal_invalid", "Repair proposal is malformed, stale, or already applied")
+        }
+        val proposalBase = mapOf(
+            "schemaVersion" to proposal["schemaVersion"],
+            "diagnosticId" to proposal["diagnosticId"],
+            "projectDigest" to proposal["projectDigest"],
+            "basis" to proposal["basis"],
+            "risk" to proposal["risk"],
+            "status" to proposal["status"],
+            "changes" to proposal["changes"],
+            "tests" to proposal["tests"],
+            "application" to proposal["application"]
+        )
+        val expectedProposalId = "qxrepair:" + digestRaw(canonicalJson(proposalBase)).removePrefix("sha256:")
+        if (proposalId != expectedProposalId) {
+            fail(400, "repair_proposal_digest_invalid", "Repair proposal content does not match its identifier")
         }
 
         val approved = store.readApprovedProjectModel(projectId)
@@ -422,7 +441,7 @@ internal class AndroidRepairApprovalCoordinator(
         private const val MAX_CHANGES = 10
         private const val MAX_FILE_BYTES = 16 * 1024
         private const val MAX_TOTAL_CHANGE_BYTES = 32 * 1024
-        private val UUID_PATTERN = Regex("^[0-9a-fA-F-]{36}$")
+        private val UUID_PATTERN = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
         private val PROPOSAL_ID = Regex("^qxrepair:[a-f0-9]{64}$")
         private val DIGEST_PATTERN = Regex("^sha256:[a-f0-9]{64}$")
     }
