@@ -1003,3 +1003,17 @@ The entries above are historical records and must not be read as the current sta
 **Audit files inspected:** `applications/ali-qx-android/README.md`, `MainActivity.kt`, `AndroidProjectWorkspaceAdapter.kt`, `ProjectStore.kt`, `AndroidManifest.xml`, `integrations/mcp-server/src/android-build-jobs.js`, `android-build-worker.js`, `termux-provider.js`, `index.js`, `ai-assistant-mcp.js`, and `engine/qx-core/src/project-delivery.js`.
 
 **Decision / next slice:** implement native delivery and verified export first (using the Android private workspace and SAF, with bounded package validation); then safe import/round-trip; then multi-file repair UI; then completion expansion and browser/device test coverage. Only after these are integrated and verified should the build-start gate be reconsidered. No destructive cleanup or permanent deletion is part of this plan.
+
+
+## Phase B8 — expose the existing smart-test runner from Quality — 2026-12-19
+
+**Status:** implementation committed on branch `feat/android-quality-smart-test-entry`; CI/review pending.
+
+- Reviewed the current `main` source after PR #279. The Integrations page already exposes the merged `qx_smart_test` tool for approved Termux projects and reports the four bounded local checks.
+- Found a contradictory stale state in `showQuality()`: it labelled Smart Test Runner as not connected even though the working entry point existed on Integrations.
+- Updated the Quality page to identify the existing runner as connected through Termux/MCP, state its exact four-check scope and the still-missing browser/device user-flow coverage, and add a direct navigation action to the existing Integrations page.
+- Clarified that the separate Project Test Suite is not connected as a standalone package; it is not conflated with the four smart checks.
+- Files changed: `applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt`, this worklog.
+- No MCP tool, executor, permission, dependency, build-start capability, or backend behavior was added or changed. No APK workflow was dispatched.
+- **Tests:** pending exact-branch Android Workbench compile/JUnit and repository CI.
+- **Next:** review CI results and the PR diff; merge only after checks pass. Continue the next slice strictly by exposing existing, tested capabilities in the native app—do not invent or expand functionality.
