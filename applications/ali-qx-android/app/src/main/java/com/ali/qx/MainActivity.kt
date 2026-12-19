@@ -1793,6 +1793,24 @@ class MainActivity : Activity() {
                         })
                         gap(body, 4)
                     }
+                    if (mcpDiscoveredTools.any { it.name == "qx_smart_test" }) {
+                        body.addView(button("تشغيل اختبارات QX الذكية", false) {
+                            runMcpAssistantTool(
+                                "qx_smart_test",
+                                JSONObject().put("providerId", "termux-local").put("projectId", projectId),
+                                "integrations"
+                            ) { value ->
+                                val report = extractMcpStructuredContent(value)
+                                    ?.optJSONObject("smartTestReport")
+                                val status = report?.optString("status") ?: "غير متاح"
+                                val summary = report?.optJSONObject("summary")
+                                val passed = summary?.optInt("passed", 0) ?: 0
+                                val total = summary?.optInt("total", 0) ?: 0
+                                toast("نتيجة اختبارات QX: $status · $passed من $total")
+                            }
+                        })
+                        gap(body, 4)
+                    }
                     body.addView(button("فحص نموذج QX المعتمد", false) {
                         mcpWorkspaceProjectId = projectId
                         runMcpReadOnlyTool(
