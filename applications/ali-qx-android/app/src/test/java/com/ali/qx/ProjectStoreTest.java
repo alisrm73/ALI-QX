@@ -22,6 +22,8 @@ import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.io.IOException;
+import java.io.InputStream;
+import java.util.Arrays;
 import java.nio.file.Files;
 import java.util.Comparator;
 
@@ -805,6 +807,71 @@ public final class ProjectStoreTest {
         assertThrows(IllegalArgumentException.class, () -> new ProjectPackageTransfer(store)
                 .importProject(new ByteArrayInputStream(writeZipEntries(entries))));
         assertEquals(before, store.listProjects().size());
+    }
+
+    @Test
+    public void projectPackageRejectsDeclaredOversizedFileBeforeCreatingProject() throws Exception {
+        LocalProject original = store.createProject("oversized declared file");
+        Map<String, byte[]> entries = readZipEntries(exportPackage(original.getId()));
+        String manifest = new String(entries.get("qx-package/manifest.tsv"), StandardCharsets.UTF_8);
+        String[] lines = manifest.split("\\n");
+        StringBuilder changed = new StringBuilder();
+        for (String line : lines) {
+            if (line.startsWith("ENTRY\\tF\\t")) {
+                String[] fields = line.split("\\t");
+                line = "ENTRY\\tF\\t" + fields[2] + "\\t" + fields[3] +
+                        "\\t2000001\\t" + fields[5];
+            }
+            if (!line.isEmpty()) changed.append(line).append('\\n');
+        }
+        entries.put("qx-package/manifest.tsv", changed.toString().getBytes(StandardCharsets.UTF_8));
+        int before = store.listProjects().size();
+
+        assertThrows(IllegalArgumentException.class, () -> new ProjectPackageTransfer(store)
+                .importProject(new ByteArrayInputStream(writeZipEntries(entries))));
+        assertEquals(before, store.listProjects().size());
+    }
+
+    @Test
+    public void projectPackageRejectsOversizedRawArchiveIncludingTrailingBytes() throws Exception {
+        LocalProject original = store.createProject("oversized raw archive");
+        byte[] archive = exportPackage(original.getId());
+        int before = store.listProjects().size();
+        InputStream oversized = new TrailingBytesInputStream(archive, 52L * 1024L * 1024L + 1L);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> new ProjectPackageTransfer(store).importProject(oversized));
+        assertEquals(before, store.listProjects().size());
+    }
+
+    private static final class TrailingBytesInputStream extends InputStream {
+        private final ByteArrayInputStream prefix;
+        private long remaining;
+
+        private TrailingBytesInputStream(byte[] prefix, long trailingBytes) {
+            this.prefix = new ByteArrayInputStream(prefix);
+            this.remaining = trailingBytes;
+        }
+
+        @Override
+        public int read() {
+            int value = prefix.read();
+            if (value >= 0) return value;
+            if (remaining <= 0) return -1;
+            remaining--;
+            return 0;
+        }
+
+        @Override
+        public int read(byte[] buffer, int offset, int length) {
+            int count = prefix.read(buffer, offset, length);
+            if (count > 0) return count;
+            if (remaining <= 0) return -1;
+            int fill = (int) Math.min((long) length, remaining);
+            Arrays.fill(buffer, offset, offset + fill, (byte) 0);
+            remaining -= fill;
+            return fill;
+        }
     }
 
     @Test
