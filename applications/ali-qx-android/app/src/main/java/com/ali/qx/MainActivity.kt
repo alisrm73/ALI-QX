@@ -2120,12 +2120,12 @@ class MainActivity : Activity() {
             return
         }
         when (signerTrust.status(signer.sha256)) {
-            AndroidApkSignerTrust.Status.Trusted -> onTrusted()
-            AndroidApkSignerTrust.Status.Changed -> AlertDialog.Builder(this)
+            AndroidApkSignerTrustPolicy.Status.Trusted -> onTrusted()
+            AndroidApkSignerTrustPolicy.Status.Changed -> AlertDialog.Builder(this)
                 .setTitle("شهادة توقيع مختلفة")
                 .setMessage("بصمة شهادة APK الحالية لا تطابق الشهادة المعتمدة سابقاً. أُوقف الفتح والمشاركة.\n\nالبصمة الحالية:\n${signer.sha256}")
                 .setPositiveButton("حسناً", null).show()
-            AndroidApkSignerTrust.Status.Unpinned -> AlertDialog.Builder(this)
+            AndroidApkSignerTrustPolicy.Status.Unpinned -> AlertDialog.Builder(this)
                 .setTitle("اعتماد شهادة توقيع APK")
                 .setMessage("لم تعتمد شهادة لهذا التطبيق بعد. راجع بصمة SHA-256 قبل الوثوق بها:\n\n${signer.sha256}\n\nهذه موافقة محلية على شهادة الملف، وليست إثباتاً مستقلاً لهوية الناشر.")
                 .setNegativeButton("إلغاء", null)
