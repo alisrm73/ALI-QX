@@ -668,6 +668,10 @@ public final class ProjectStoreTest {
         store.saveProjectModel(project.getId(),
                 projectModelJson(project.getId(), projectDigest.substring(7), 1, "approved",
                         projectDigest.substring(7)), null);
+        ApprovedProjectModel approvedModel = store.readApprovedProjectModel(project.getId());
+        assertEquals(project.getId(), approvedModel.getProjectId());
+        assertEquals("Model test", approvedModel.getTitle());
+        assertEquals(projectDigest, approvedModel.getDigest());
         AndroidProjectWorkspaceAdapter adapter = new AndroidProjectWorkspaceAdapter(store);
 
         AndroidWorkspaceFile read = adapter.readFile(project.getId(), projectDigest, "src.qx");
@@ -695,6 +699,7 @@ public final class ProjectStoreTest {
                 projectModelJson(project.getId(), projectDigest.substring(7), 1, "draft", null), null);
         AndroidProjectWorkspaceAdapter adapter = new AndroidProjectWorkspaceAdapter(store);
 
+        assertEquals(null, store.readApprovedProjectModel(project.getId()));
         assertThrows(IllegalArgumentException.class, () ->
                 adapter.readFile(project.getId(), projectDigest, "source.qx"));
         store.saveProjectModel(project.getId(),
@@ -721,7 +726,7 @@ public final class ProjectStoreTest {
         }
     }
 
-    private static String projectModelDigest(String projectId, long revision, String title, String target) {
+    static String projectModelDigest(String projectId, long revision, String title, String target) {
         String targetJson = target == null ? "null" : "\"" + target + "\"";
         String canonical = "{\"dataRequirements\":[],\"description\":\"Stored project model\"," +
                 "\"integrationRequirements\":[],\"openQuestions\":[],\"pages\":[],\"projectId\":\"" +
@@ -737,7 +742,7 @@ public final class ProjectStoreTest {
                 .replace("\r", "\\r").replace("\t", "\\t") + "\"";
     }
 
-    private static String projectModelJson(String projectId, String digest, long revision,
+    static String projectModelJson(String projectId, String digest, long revision,
                                            String status, String approvalDigest) {
         return projectModelJson(projectId, digest, revision, status, approvalDigest, "Model test", "android");
     }
