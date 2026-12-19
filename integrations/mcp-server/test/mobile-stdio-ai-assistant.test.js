@@ -45,3 +45,42 @@ test("mobile STDIO aiAssistant envelope selects only the assistant MCP facade", 
     await rm(home, { recursive: true, force: true });
   }
 });
+
+test("mobile STDIO advertises APK transfer only when the authenticated native bridge is configured", async () => {
+  const home = await mkdtemp(join(tmpdir(), "ali-qx-ai-artifact-"));
+  try {
+    const script = fileURLToPath(new URL("../src/mobile-stdio.js", import.meta.url));
+    const request = {
+      jsonrpc: "2.0",
+      id: "assistant-artifact-tools",
+      method: "tools/list",
+      params: {
+        _meta: {
+          "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+          "io.modelcontextprotocol/clientCapabilities": {}
+        }
+      }
+    };
+    const result = spawnSync(process.execPath, [script], {
+      input: JSON.stringify({
+        aiAssistant: true,
+        workspaceBridge: {
+          transport: "abstract-unix",
+          socketPath: "\0ali-qx-ws-" + "e".repeat(32),
+          token: "a".repeat(43)
+        }
+      }) + "\n" + JSON.stringify(request) + "\n",
+      encoding: "utf8",
+      env: { ...process.env, HOME: home },
+      timeout: 10000
+    });
+    assert.equal(result.error, undefined, result.error?.message);
+    assert.equal(result.status, 0, result.stderr);
+    const response = JSON.parse(result.stdout.trim().split("\n").at(-1));
+    const names = response.result.tools.map(tool => tool.name);
+    assert.ok(names.includes("qx_android_build_debug_artifact_transfer"));
+    assert.equal(names.includes("qx_repair_execute"), false);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
