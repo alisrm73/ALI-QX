@@ -19,7 +19,6 @@ const WORKSPACE_READ_TOOL_NAMES = Object.freeze([
   "qx_workspace_read",
   "qx_workspace_analyze"
 ]);
-const ALLOWED_TOOL_SET = new Set([...ALLOWED_TOOL_NAMES, ...WORKSPACE_READ_TOOL_NAMES]);
 
 function fail(message) {
   throw Object.assign(new Error(message), { code: "QX_AI_MCP_CONFIG_INVALID" });
