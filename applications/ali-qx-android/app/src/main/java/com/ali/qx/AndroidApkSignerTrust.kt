@@ -11,8 +11,6 @@ internal data class AndroidApkSignerInfo(val sha256: String)
 internal class AndroidApkSignerTrust(context: Context) {
     private val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
-    enum class Status { Trusted, Unpinned, Changed }
-
     fun inspect(apk: File): AndroidApkSignerInfo {
         require(apk.isFile && apk.length() > 0L) { "ملف APK غير موجود أو فارغ" }
         val packageInfo = if (Build.VERSION.SDK_INT >= 33) {
@@ -47,20 +45,14 @@ internal class AndroidApkSignerTrust(context: Context) {
         return AndroidApkSignerInfo(digest)
     }
 
-    fun status(fingerprint: String): Status {
-        require(FINGERPRINT.matches(fingerprint)) { "بصمة شهادة غير صالحة" }
+    fun status(fingerprint: String): AndroidApkSignerTrustPolicy.Status {
         val pinned = preferences.getString(KEY_FINGERPRINT, null)
-        return when {
-            pinned == null -> Status.Unpinned
-            pinned == fingerprint -> Status.Trusted
-            else -> Status.Changed
-        }
+        return AndroidApkSignerTrustPolicy.status(pinned, fingerprint)
     }
 
     fun trust(fingerprint: String) {
-        require(FINGERPRINT.matches(fingerprint)) { "بصمة شهادة غير صالحة" }
         val existing = preferences.getString(KEY_FINGERPRINT, null)
-        require(existing == null || existing == fingerprint) {
+        require(AndroidApkSignerTrustPolicy.mayTrust(existing, fingerprint)) {
             "لا يمكن استبدال شهادة معتمدة دون مسار مراجعة مستقل"
         }
         check(preferences.edit().putString(KEY_FINGERPRINT, fingerprint).commit()) {
@@ -73,7 +65,6 @@ internal class AndroidApkSignerTrust(context: Context) {
     companion object {
         private const val PREFERENCES = "qx_apk_signer_trust"
         private const val KEY_FINGERPRINT = "trusted_certificate_sha256"
-        private val FINGERPRINT = Regex("^[a-f0-9]{64}$")
     }
 
     private val appContext = context.applicationContext
