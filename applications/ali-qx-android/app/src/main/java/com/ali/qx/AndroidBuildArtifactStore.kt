@@ -144,7 +144,7 @@ internal class AndroidBuildArtifactStore(
                     "حزمة APK تحتوي عدداً غير متوقع من الإدخالات"
                 }
                 val name = entry.name
-                require(name.isNotBlank() && !name.startsWith("/") && !name.contains('\\\\') &&
+                require(name.isNotBlank() && !name.startsWith("/") && !name.contains('\\') &&
                     name.split('/').none { it == "." || it == ".." }) {
                     "حزمة APK تحتوي مسار إدخال غير آمن"
                 }
