@@ -18,7 +18,7 @@ function provider(capabilities = ["project.list", "project.open"]) {
   };
 }
 
-test("AI assistant facade exposes build-job status only when the provider supports it", () => {
+test("AI assistant facade exposes build-job status only when the provider supports it", async () => {
   const withoutBuild = createAIAssistantMCPServer({ providers: [provider()] });
   assert.equal(withoutBuild.listTools().some(tool => tool.name === "qx_android_build_debug_latest"), false);
   const withBuild = createAIAssistantMCPServer({
