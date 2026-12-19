@@ -1516,3 +1516,18 @@ The entries above are historical records and must not be read as the current sta
 - Decision: keep PR #295 draft and unmerged pending CI and review. Do not start an APK build or install anything until the owner reviews the CI result and explicitly approves that next step.
 
 **Next gate:** confirm exact-head Android compilation and unit tests, inspect all PR workflow results, then request owner review before any APK build or device retest.
+
+
+## Phase B25 — Android process-importance gate for Termux RUN_COMMAND — 2026-12-20
+
+- Owner approved a root-cause correction after the installed foreground-dispatch APK still produced Android's `app is in background uid null` rejection.
+- Reassessment: Activity `onResume()` alone does not prove that Android has already promoted the application process to a foreground/visible importance state. The previous PR #295 dispatch checked only the Activity lifecycle flag and could therefore call `startService()` during the process-state transition window.
+- Updated the existing PR #295 branch `fix/termux-run-command-foreground-dispatch` (still based on main `d6df304781bdf23276ca700a0c26772450f66fc1`) with a bounded process-state gate:
+  - Query `ActivityManager.getMyMemoryState()` and require `IMPORTANCE_FOREGROUND` or `IMPORTANCE_VISIBLE`.
+  - Wait on the existing MCP worker thread for up to 3 seconds, polling every 100 ms; do not block the UI thread during the wait.
+  - Mark the Activity lifecycle flag volatile, then re-check both lifecycle and Android process importance on the main thread immediately before the one-shot Termux service start.
+  - Fail closed with an Arabic explanation if Android does not report the app as foreground/visible within the bounded wait.
+- Files changed in this phase: `applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt` and this worklog. No manifest permissions, services, dependencies, Termux settings, shell access, MCP payload, fixed Node/script paths, allowlists, PendingIntent flow, or approval behavior were changed.
+- MainActivity source update commit: `e7f6a6a10ac27aaefc16f061f2249df967c4ec7f`. Worklog update is recorded in the subsequent commit on the same PR branch.
+- Validation state at entry: source edits only. Exact-head Android compilation/unit tests and repository CI must complete before asking for any APK build. No APK was built, no quota was consumed, no device installation or retest occurred, and no merge was performed.
+- Decision: keep PR #295 draft and unmerged pending exact-head CI and owner review. Device acceptance remains the final proof; the process-importance gate is a targeted correction to the observed lifecycle race, not yet a claim of field resolution.
