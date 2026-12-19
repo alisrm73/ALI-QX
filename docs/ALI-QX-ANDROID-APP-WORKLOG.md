@@ -1007,7 +1007,7 @@ The entries above are historical records and must not be read as the current sta
 
 ## Phase B8 — expose the existing smart-test runner from Quality — 2026-12-19
 
-**Status:** implementation committed on branch `feat/android-quality-smart-test-entry`; CI/review pending.
+**Status:** PR #280 merged into `main` at `1623b0e208b1986549c9028970424b7acd4d9e1d`; five CI checks passed and Android JUnit reported 82/82.
 
 - Reviewed the current `main` source after PR #279. The Integrations page already exposes the merged `qx_smart_test` tool for approved Termux projects and reports the four bounded local checks.
 - Found a contradictory stale state in `showQuality()`: it labelled Smart Test Runner as not connected even though the working entry point existed on Integrations.
@@ -1017,3 +1017,18 @@ The entries above are historical records and must not be read as the current sta
 - No MCP tool, executor, permission, dependency, build-start capability, or backend behavior was added or changed. No APK workflow was dispatched.
 - **Tests:** pending exact-branch Android Workbench compile/JUnit and repository CI.
 - **Next:** review CI results and the PR diff; merge only after checks pass. Continue the next slice strictly by exposing existing, tested capabilities in the native app—do not invent or expand functionality.
+
+## Phase B9 — connect multi-file repair UI to the existing approval dispatcher — 2026-12-19
+
+**Status:** implementation committed on branch `feat/android-multifile-repair-ui`; CI/review pending.
+
+- Reviewed the merged repair tool contracts and native dispatcher on `main`. MCP proposal/preview/execute and the Android approval dispatcher already support an ordered set of 1–20 `.qx` file changes under one digest-bound challenge; the native screen was only collecting and previewing the first file.
+- Connected the proposal form to accept one existing relative `.qx` path per line, validate uniqueness/count and read each file before submitting the proposal.
+- Connected the preview screen to load an editor for every proposed path, preserve exact proposal order, and submit the complete replacement set to the existing `qx_repair_preview` tool.
+- Kept the existing execution path unchanged: one native Android Keystore approval signs the exact full set; each approved file is applied through the existing dispatcher with its expected digest and revision preservation.
+- Bounded combined original plus replacement content to 60 KiB in the UI, below the dispatcher/MCP review payload ceilings. No create-file UI was added; the existing native dispatcher create route remains unavailable from the UI.
+- Added an Android unit test proving one approved change-set can safely apply two existing files, preserve both revisions, and reject replay after the set is consumed.
+- Files changed: `applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt`, `applications/ali-qx-android/app/src/test/java/com/ali/qx/AndroidWorkspaceRepairDispatcherTest.kt`, `applications/ali-qx-android/README.md`, this worklog.
+- No MCP tool catalogue, server behavior, permissions, dependencies, APK workflow, build-start route, or project storage semantics were changed.
+- **Tests:** pending exact-branch Android Workbench compile/JUnit and repository CI.
+- **Next:** inspect all exact-head CI results and PR diff; merge only after checks pass and owner approval. Continue only with existing main capabilities that can be safely connected to the Android UI.
