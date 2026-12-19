@@ -3,6 +3,7 @@ package com.ali.qx
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.ClipData
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -2067,6 +2068,36 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun shareVerifiedBuildArtifact(info: AndroidBuildArtifactInfo) {
+        val current = runCatching {
+            AndroidBuildArtifactStore(this, store).inspect(info.jobId)
+        }.getOrElse {
+            toast(it.message?.take(220) ?: "تعذر إعادة التحقق من APK")
+            return
+        }
+        if (current.sha256 != info.sha256 || current.sizeBytes != info.sizeBytes) {
+            toast("تغير ملف APK منذ عرضه؛ أُوقفت المشاركة")
+            return
+        }
+        val uri = Uri.Builder()
+            .scheme("content")
+            .authority(packageName + ".build-artifacts")
+            .appendPath("artifact")
+            .appendPath(current.jobId)
+            .build()
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = AndroidBuildArtifactProvider.APK_MIME_TYPE
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newUri(contentResolver, current.fileName, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            startActivity(Intent.createChooser(send, "مشاركة ملف APK بعد التحقق"))
+        } catch (error: Exception) {
+            toast(error.message?.take(220) ?: "تعذرت مشاركة APK")
+        }
+    }
+
     private fun showVerifiedBuildArtifacts() {
         sectionLabel("ملفات APK المستلمة")
         val artifacts = runCatching {
@@ -2091,7 +2122,13 @@ class MainActivity : Activity() {
             gap(panel, 3)
             panel.addView(label("SHA-256: " + artifact.sha256, 9f, muted))
             gap(panel, 8)
-            panel.addView(button("فتح عبر Android", false) { openVerifiedBuildArtifact(artifact) })
+            val actions = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+            }
+            actions.addView(button("فتح عبر Android", false) { openVerifiedBuildArtifact(artifact) })
+            actions.addView(button("مشاركة الملف", false) { shareVerifiedBuildArtifact(artifact) })
+            panel.addView(actions)
             body.addView(panel)
             gap(body, 7)
         }
