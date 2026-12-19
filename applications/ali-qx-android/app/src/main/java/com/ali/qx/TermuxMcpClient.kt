@@ -104,6 +104,7 @@ internal class TermuxMcpClient(
     }
 
     fun discoverAssistantTools(callback: (Result<McpConnectionSnapshot>) -> Unit) {
+        assistantAllowedTools = emptySet()
         executor.execute {
             val result = runCatching {
                 discoverToolsBlocking(assistantMode = true).also { snapshot ->
