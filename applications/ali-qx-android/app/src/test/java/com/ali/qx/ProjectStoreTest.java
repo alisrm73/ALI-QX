@@ -817,12 +817,12 @@ public final class ProjectStoreTest {
         String[] lines = manifest.split("\\n");
         StringBuilder changed = new StringBuilder();
         for (String line : lines) {
-            if (line.startsWith("ENTRY\\tF\\t")) {
-                String[] fields = line.split("\\t");
-                line = "ENTRY\\tF\\t" + fields[2] + "\\t" + fields[3] +
-                        "\\t2000001\\t" + fields[5];
+            if (line.startsWith("ENTRY\tF\t")) {
+                String[] fields = line.split("\t");
+                line = "ENTRY\tF\t" + fields[2] + "\t" + fields[3] +
+                        "\t2000001\t" + fields[5];
             }
-            if (!line.isEmpty()) changed.append(line).append('\\n');
+            if (!line.isEmpty()) changed.append(line).append('\n');
         }
         entries.put("qx-package/manifest.tsv", changed.toString().getBytes(StandardCharsets.UTF_8));
         int before = store.listProjects().size();
