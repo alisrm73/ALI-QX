@@ -1905,7 +1905,7 @@ class MainActivity : Activity() {
                 val sha256 = artifact?.optString("sha256").orEmpty()
                 val signatureVerified = artifact?.optBoolean("signatureVerified", false) == true
                 val zipalignVerified = artifact?.optBoolean("zipalignVerified", false) == true
-                if (job?.optString("status") != "succeeded" ||
+                if (job == null || job.optString("status") != "succeeded" ||
                     job.optString("projectId") != projectId ||
                     projectDigest != currentDigest ||
                     !Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$").matches(jobId) ||
@@ -1942,7 +1942,7 @@ class MainActivity : Activity() {
                             "integrations"
                         ) { transferred ->
                             val receipt = extractMcpStructuredContent(transferred)
-                            if (receipt?.optString("jobId") == jobId &&
+                            if (receipt != null && receipt.optString("jobId") == jobId &&
                                 receipt.optString("projectId") == projectId &&
                                 receipt.optString("projectDigest") == currentDigest &&
                                 receipt.optString("sha256") == sha256 &&
