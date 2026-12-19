@@ -1404,3 +1404,14 @@ The entries above are historical records and must not be read as the current sta
 - Every later Delivery listing, explicit open, share, and ContentProvider read compares the current bytes to that stored receipt before ZIP validation. A retry for an already received identical APK can reconstruct a missing receipt only after the exact size and SHA-256 match the retry metadata; a conflicting receipt is rejected.
 - Added a regression test replacing the APK with a different but valid ZIP and verifying inspection rejects it.
 - This hardening was added after the first B18 CI pass (102 tests). The latest branch head must rerun Android Workbench and repository CI; do not treat the earlier pass as evidence for this latest code.
+
+
+## Phase B19 — APK signer certificate trust gate — 2026-12-19
+
+- Added `AndroidApkSignerTrust.kt`: reads the APK signing certificate from Android PackageManager (API 26+), requires exactly one current APK content signer, and calculates the certificate SHA-256 fingerprint from the certificate bytes.
+- First use displays the full fingerprint and requires an explicit in-app owner confirmation before the app stores a local pin in app-private SharedPreferences. A later different signer is rejected; this implementation deliberately has no silent pin replacement/reset path.
+- Both Delivery-page actions (open via Android and share) now pass through the signer check after the existing artifact receipt/hash/ZIP reinspection. No installer permission, external service, dependency, APK build, or install was added.
+- Trust boundary: first-pin approval is TOFU (trust on first use). The UI explicitly warns that this confirms local acceptance of the displayed certificate, not an independently authenticated publisher identity. The initial certificate must be checked against a separately trusted fingerprint before approval.
+- Files changed: `AndroidApkSignerTrust.kt`, `MainActivity.kt`, and this worklog.
+- Automated tests/CI: pending exact-head Android Workbench and repository workflow results. No device-level APK signing-certificate extraction, opening, sharing, or Termux transfer test has been performed.
+- Decision: do not claim end-to-end APK authenticity until the first certificate fingerprint is independently verified and approved. Do not build or install an APK in this phase.
