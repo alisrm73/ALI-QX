@@ -128,28 +128,38 @@ class MainActivity : Activity() {
                     toast("لم يتم تحديد المشروع للتصدير")
                     return
                 }
-                runCatching {
-                    val output = contentResolver.openOutputStream(uri)
-                        ?: error("تعذر فتح ملف التصدير")
-                    output.use { ProjectPackageTransfer(store).exportProject(projectId, it) }
-                }.onSuccess { result ->
-                    toast("تم تصدير ${result.fileCount} ملفاً و${result.revisionCount} نسخة محفوظة")
-                    if (!isFinishing) render("delivery")
-                }.onFailure { error ->
-                    toast(error.message?.take(250) ?: "فشل تصدير المشروع")
-                }
+                Thread({
+                    val result = runCatching {
+                        val output = contentResolver.openOutputStream(uri)
+                            ?: error("تعذر فتح ملف التصدير")
+                        output.use { ProjectPackageTransfer(store).exportProject(projectId, it) }
+                    }
+                    runOnUiThread {
+                        result.onSuccess { summary ->
+                            toast("تم تصدير ${summary.fileCount} ملفاً و${summary.revisionCount} نسخة محفوظة")
+                            if (!isFinishing) render("delivery")
+                        }.onFailure { error ->
+                            toast(error.message?.take(250) ?: "فشل تصدير المشروع")
+                        }
+                    }
+                }, "qx-project-export").start()
             }
             REQUEST_IMPORT_PROJECT_PACKAGE -> {
-                runCatching {
-                    val input = contentResolver.openInputStream(uri)
-                        ?: error("تعذر فتح ملف الحزمة")
-                    input.use { ProjectPackageTransfer(store).importProject(it) }
-                }.onSuccess { result ->
-                    toast("تم استيراد ${result.title} كمشروع جديد · ${result.fileCount} ملفات")
-                    if (!isFinishing) render("delivery")
-                }.onFailure { error ->
-                    toast(error.message?.take(250) ?: "فشل استيراد الحزمة")
-                }
+                Thread({
+                    val result = runCatching {
+                        val input = contentResolver.openInputStream(uri)
+                            ?: error("تعذر فتح ملف الحزمة")
+                        input.use { ProjectPackageTransfer(store).importProject(it) }
+                    }
+                    runOnUiThread {
+                        result.onSuccess { summary ->
+                            toast("تم استيراد ${summary.title} كمشروع جديد · ${summary.fileCount} ملفات")
+                            if (!isFinishing) render("delivery")
+                        }.onFailure { error ->
+                            toast(error.message?.take(250) ?: "فشل استيراد الحزمة")
+                        }
+                    }
+                }, "qx-project-import").start()
             }
         }
     }
