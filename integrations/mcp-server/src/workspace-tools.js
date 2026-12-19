@@ -1,6 +1,6 @@
 import { createConnection } from "node:net";
 
-const MAX_ABSTRACT_RESPONSE_BYTES = 56 * 1024;
+const MAX_ABSTRACT_RESPONSE_BYTES = 56 * 1024;\nconst MAX_ABSTRACT_REQUEST_BYTES = 128 * 1024;
 
 const WORKSPACE_TOOLS = Object.freeze([
   {
@@ -51,6 +51,13 @@ function toolError(code, message) {
 }
 
 function abstractSocketRequest(socketPath, packet, { timeoutMs, signal }) {
+  const packetBytes = Buffer.from(JSON.stringify(packet) + "\n", "utf8");
+  if (packetBytes.length > MAX_ABSTRACT_REQUEST_BYTES) {
+    return Promise.reject(Object.assign(
+      new Error("Workspace bridge request exceeds its limit"),
+      { code: "QX_WORKSPACE_REQUEST_TOO_LARGE" }
+    ));
+  }
   return new Promise((resolve, reject) => {
     const socket = createConnection({ path: socketPath });
     let received = Buffer.alloc(0);
@@ -71,7 +78,7 @@ function abstractSocketRequest(socketPath, packet, { timeoutMs, signal }) {
     ), timeoutMs);
     timer.unref?.();
     socket.once("connect", () => {
-      socket.write(JSON.stringify(packet) + "\n");
+      socket.write(packetBytes);
     });
     socket.on("data", chunk => {
       received = Buffer.concat([received, chunk]);
