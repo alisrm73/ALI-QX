@@ -1,3 +1,7 @@
+import { createConnection } from "node:net";
+
+const MAX_ABSTRACT_RESPONSE_BYTES = 56 * 1024;
+
 const WORKSPACE_TOOLS = Object.freeze([
   {
     name: "qx_workspace_project_list",
@@ -16,7 +20,7 @@ const WORKSPACE_TOOLS = Object.freeze([
   },
   {
     name: "qx_workspace_read",
-    description: "Read one UTF-8 text file (up to the QX Studio 1 MiB editor limit) from a QX Studio project workspace. Read-only.",
+    description: "Read one UTF-8 text file from a QX project workspace. The native Android bridge limits each mobile read to 20 KiB. Read-only.",
     inputSchema: {
       type: "object",
       properties: {
@@ -46,20 +50,101 @@ function toolError(code, message) {
   };
 }
 
-export function createQXWorkspaceBridgeClient({ endpoint, token }) {
-  let base;
-  try { base = new URL(endpoint); } catch {
-    throw new TypeError("Workspace bridge endpoint is invalid");
-  }
-  if (base.protocol !== "http:" || base.hostname !== "127.0.0.1" ||
-      !Number.isInteger(Number(base.port)) || Number(base.port) < 1 ||
-      Number(base.port) > 65535 || base.pathname !== "/" ||
-      base.username || base.password || base.search || base.hash ||
-      typeof token !== "string" || !/^[A-Za-z0-9_-]{40,64}$/.test(token)) {
-    throw new TypeError("Workspace bridge must use an authenticated IPv4 loopback endpoint");
+function abstractSocketRequest(socketPath, packet, { timeoutMs, signal }) {
+  return new Promise((resolve, reject) => {
+    const socket = createConnection({ path: socketPath });
+    let received = Buffer.alloc(0);
+    let settled = false;
+    const finish = (error, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      socket.destroy();
+      if (error) reject(error);
+      else resolve(value);
+    };
+    const onAbort = () => finish(signal.reason ??
+      Object.assign(new Error("Workspace bridge request was cancelled"), { name: "AbortError" }));
+    const timer = setTimeout(() => finish(
+      Object.assign(new Error("Workspace bridge request timed out"), { name: "TimeoutError", code: "ETIMEDOUT" })
+    ), timeoutMs);
+    timer.unref?.();
+    socket.once("connect", () => {
+      socket.write(JSON.stringify(packet) + "\n");
+    });
+    socket.on("data", chunk => {
+      received = Buffer.concat([received, chunk]);
+      if (received.length > MAX_ABSTRACT_RESPONSE_BYTES) {
+        finish(Object.assign(new Error("Workspace bridge response exceeds its limit"), {
+          code: "QX_WORKSPACE_RESPONSE_TOO_LARGE"
+        }));
+        return;
+      }
+      const delimiter = received.indexOf(10);
+      if (delimiter < 0) return;
+      try {
+        finish(null, JSON.parse(received.subarray(0, delimiter).toString("utf8")));
+      } catch {
+        finish(Object.assign(new Error("Workspace bridge returned invalid JSON"), {
+          code: "QX_WORKSPACE_BRIDGE_RESPONSE_INVALID"
+        }));
+      }
+    });
+    socket.once("end", () => {
+      if (!settled) finish(Object.assign(new Error("Workspace bridge closed before returning a response"), {
+        code: "QX_WORKSPACE_BRIDGE_RESPONSE_INVALID"
+      }));
+    });
+    socket.once("error", error => finish(error));
+    if (signal?.aborted) onAbort();
+    else signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+export function createQXWorkspaceBridgeClient(config = {}) {
+  const { endpoint, token, transport, socketPath } = config;
+  const abstractTransport = transport === "abstract-unix";
+  let base = null;
+  if (abstractTransport) {
+    if (typeof socketPath !== "string" ||
+        !/^\\0ali-qx-ws-[a-f0-9]{32}$/.test(socketPath) ||
+        socketPath.length > 100 ||
+        typeof token !== "string" || !/^[A-Za-z0-9_-]{40,64}$/.test(token)) {
+      throw new TypeError("Workspace bridge must use a bounded authenticated abstract UNIX socket");
+    }
+  } else {
+    try { base = new URL(endpoint); } catch {
+      throw new TypeError("Workspace bridge endpoint is invalid");
+    }
+    if (base.protocol !== "http:" || base.hostname !== "127.0.0.1" ||
+        !Number.isInteger(Number(base.port)) || Number(base.port) < 1 ||
+        Number(base.port) > 65535 || base.pathname !== "/" ||
+        base.username || base.password || base.search || base.hash ||
+        typeof token !== "string" || !/^[A-Za-z0-9_-]{40,64}$/.test(token)) {
+      throw new TypeError("Workspace bridge must use an authenticated IPv4 loopback endpoint");
+    }
   }
 
   async function request(path, { method = "GET", body, timeoutMs = 10000, signal } = {}) {
+    let value;
+    if (abstractTransport) {
+      const signals = [AbortSignal.timeout(timeoutMs)];
+      if (signal) signals.push(signal);
+      const combinedSignal = AbortSignal.any(signals);
+      const response = await abstractSocketRequest(socketPath, {
+        token, method, path, body: body ?? null
+      }, { timeoutMs, signal: combinedSignal });
+      const status = Number(response?.status);
+      value = response?.body;
+      if (!Number.isInteger(status) || status < 200 || status >= 300 ||
+          !value || typeof value !== "object" || Array.isArray(value)) {
+        const code = typeof value?.error === "string" ? value.error : "workspace_bridge_failed";
+        throw Object.assign(new Error("QX Android workspace bridge request failed: " + code), { code });
+      }
+      return value;
+    }
+
     const signals = [AbortSignal.timeout(timeoutMs)];
     if (signal) signals.push(signal);
     const response = await fetch(new URL(path, base), {
@@ -73,7 +158,7 @@ export function createQXWorkspaceBridgeClient({ endpoint, token }) {
       signal: AbortSignal.any(signals),
       redirect: "error"
     });
-    const value = await response.json().catch(() => null);
+    value = await response.json().catch(() => null);
     if (!response.ok || !value || typeof value !== "object" || Array.isArray(value)) {
       const code = typeof value?.error === "string" ? value.error : "workspace_bridge_failed";
       throw Object.assign(new Error("QX Studio workspace bridge request failed: " + code), { code });
@@ -81,8 +166,12 @@ export function createQXWorkspaceBridgeClient({ endpoint, token }) {
     return value;
   }
 
+  const bridgeConfig = abstractTransport
+    ? Object.freeze({ transport, socketPath, token })
+    : Object.freeze({ endpoint: base.href, token });
+
   return Object.freeze({
-    config: Object.freeze({ endpoint: base.href, token }),
+    config: bridgeConfig,
     listProjects: ({ signal } = {}) => request("/v1/projects", { signal }),
     entries: (projectId, { signal } = {}) => request("/v1/projects/" + encodeURIComponent(projectId) + "/entries", { signal }),
     read: (projectId, filePath, { signal } = {}) => request(
@@ -153,6 +242,17 @@ export function withQXWorkspaceTools(server, config = null) {
         value = await client.analyze(args.projectId, { signal });
       } else {
         return toolError("QX_WORKSPACE_TOOL_NOT_FOUND", "Unknown workspace tool");
+      }
+      if (name === "qx_workspace_read") {
+        return {
+          content: [{ type: "text", text: value.content }],
+          structuredContent: {
+            path: value.path,
+            contentDigest: value.contentDigest,
+            sizeBytes: value.sizeBytes
+          },
+          isError: false
+        };
       }
       return {
         content: [{ type: "text", text: JSON.stringify(value) }],
