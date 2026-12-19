@@ -179,8 +179,8 @@ internal class AndroidRepairApprovalSigner(
             .generatePrivate(PKCS8EncodedKeySpec(privateBytes))
         val publicKey = KeyFactory.getInstance("Ed25519")
             .generatePublic(X509EncodedKeySpec(publicBytes))
-        require(privateKey.algorithm.equals("Ed25519", ignoreCase = true) &&
-            publicKey.algorithm.equals("Ed25519", ignoreCase = true)) {
+        require(privateKey.algorithm in setOf("Ed25519", "EdDSA") &&
+            publicKey.algorithm in setOf("Ed25519", "EdDSA")) {
             "Stored repair approval key algorithm is invalid"
         }
         return KeyPair(publicKey, privateKey)
