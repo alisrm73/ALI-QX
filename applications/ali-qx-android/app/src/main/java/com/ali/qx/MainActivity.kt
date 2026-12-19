@@ -1607,11 +1607,18 @@ class MainActivity : Activity() {
                 appendLine()
                 appendLine("تقييم المخاطر:")
                 appendLine(prompt.risk)
+                appendLine()
+                appendLine("الاختبارات المقترحة:")
+                prompt.tests.forEachIndexed { index, test ->
+                    appendLine("${index + 1}. ${test.name}")
+                    appendLine(test.purpose)
+                }
                 prompt.changes.forEachIndexed { index, change ->
                     appendLine()
                     appendLine("التغيير ${index + 1}: ${change.relativePath}")
                     appendLine("العملية: ${change.mode}")
                     appendLine("السبب: ${change.rationale}")
+                    appendLine("بصمة المحتوى المتوقع حالياً: ${change.expectedContentDigest ?: "غير موجود (إنشاء ملف)"}")
                     appendLine("بصمة المحتوى الجديد: ${change.proposedContentDigest}")
                     if (change.currentContent != null) {
                         appendLine("----- المحتوى الحالي -----")
