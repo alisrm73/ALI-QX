@@ -840,3 +840,21 @@ These results verify source compilation and isolated tests, not a live Android/T
 **Scope / device state:** source, tests, and this work-log entry only. The Android client still performs discovery and tools/list only; no `tools/call`, write, repair, or delete operation was added. No APK/AAB packaging, signing, download, installation, or live Android-to-Termux handshake test was performed. The previously enabled Termux `allow-external-apps=true` setting remains as recorded; no new device setting or Android permission was changed in this phase.
 
 **Decision:** PR #272 merged after the identity-consistency gap was closed and all required CI passed. Source/CI acceptance is established; device-level connectivity and RUN_COMMAND permission behavior remain unverified and are separate owner-approved gates.
+
+
+## Phase B3 — bounded read-only MCP tool execution from native Android — 2026-12-19
+
+**Owner authorization:** the owner approved completing the app connection scope before producing the next APK. This slice implements only the first safe execution boundary; it does not claim the whole app integration is complete.
+
+- Working branch: `feat/android-mcp-tool-execution`, based on `main` at `5d6724fd5bc76804012be4622a72f4c48181b885`.
+- Added `TermuxMcpClient.callReadOnlyTool` to invoke one MCP `tools/call` request through the existing fixed Termux RUN_COMMAND transport.
+- The Android client independently enforces the exact six-tool read-only allowlist: environment list, Android toolchain probe, project list/select, project manifest validation, and project diagnosis. Names outside that list—including repair execution and Android build start—are rejected before dispatch.
+- Added a preflight check for the Termux service and Android RUN_COMMAND permission before tool invocation. The existing request/response byte limits, one-shot PendingIntent result delivery, timeout, JSON-RPC identity/envelope validation, and durable server-side audit behavior remain in force.
+- The native Integrations screen now exposes three read-only actions: list environments, inspect Android toolchain, and list approved Termux projects. It displays the bounded structured result or an explicit error.
+- Added JUnit coverage proving the six allowed tool names are accepted and repair/build tool names and null are rejected. No dependencies or Android permissions were added or changed in this slice.
+
+**Source status:** implementation committed to the feature branch; PR/CI verification pending at the time of this entry. This does not establish that the Termux service is present, permission is granted, or a live device request succeeds.
+
+**Not included:** AI model selection/chat, Workspace bridge to the native ProjectStore, project draft/review/repair UI, build-job lifecycle UI, project test runner, delivery/import/export, APK packaging/signing/install, and device testing. These remain in the approved integration backlog and must be connected in later slices.
+
+**Next step:** review the PR diff and run Android Workbench plus the relevant MCP checks. Fix any failures before merging. Continue the remaining integration slices on source/CI evidence; defer APK packaging and phone acceptance until the approved connection scope is complete.

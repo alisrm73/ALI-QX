@@ -80,8 +80,8 @@ private object TermuxMcpPendingResults {
 /**
  * One-request-per-process MCP client over Termux RUN_COMMAND.
  *
- * This client never invokes tools/call. It performs protocol discovery and
- * tools/list only. Tool execution is intentionally a separate approval-gated step.
+ * This client performs protocol discovery, tools/list, and only the six
+ * explicitly allowlisted read-only tools. It never exposes write or repair calls.
  */
 internal class TermuxMcpClient(context: Context) {
     private val appContext = context.applicationContext
@@ -92,6 +92,27 @@ internal class TermuxMcpClient(context: Context) {
     fun discoverTools(callback: (Result<McpConnectionSnapshot>) -> Unit) {
         executor.execute {
             val result = runCatching { discoverToolsBlocking() }
+            runCatching { callback(result) }
+        }
+    }
+
+    /** Executes one exact read-only tool after validating its name against the fixed client allowlist. */
+    fun callReadOnlyTool(
+        name: String,
+        arguments: JSONObject,
+        callback: (Result<JSONObject>) -> Unit
+    ) {
+        executor.execute {
+            val result = runCatching {
+                requireTermuxReadyForInvocation()
+                TermuxMcpHandshakeGuards.requireReadOnlyToolName(name)
+                val requestId = 3
+                val params = JSONObject()
+                    .put("name", name)
+                    .put("arguments", JSONObject(arguments.toString()))
+                val response = executeMcpRequest("tools/call", requestId, params)
+                requireJsonRpcResult(response, requestId)
+            }
             runCatching { callback(result) }
         }
     }
@@ -168,17 +189,22 @@ internal class TermuxMcpClient(context: Context) {
         }
     }
 
-    private fun executeMcpRequest(method: String, requestId: Int): JSONObject {
+    private fun executeMcpRequest(
+        method: String,
+        requestId: Int,
+        additionalParams: JSONObject = JSONObject()
+    ): JSONObject {
+        val params = JSONObject(additionalParams.toString()).put(
+            "_meta",
+            JSONObject()
+                .put("io.modelcontextprotocol/protocolVersion", MCP_PROTOCOL_VERSION)
+                .put("io.modelcontextprotocol/clientCapabilities", JSONObject())
+        )
         val request = JSONObject()
             .put("jsonrpc", "2.0")
             .put("id", requestId)
             .put("method", method)
-            .put("params", JSONObject().put(
-                "_meta",
-                JSONObject()
-                    .put("io.modelcontextprotocol/protocolVersion", MCP_PROTOCOL_VERSION)
-                    .put("io.modelcontextprotocol/clientCapabilities", JSONObject())
-            ))
+            .put("params", params)
             .toString() + "\n"
         val stdin = JSONObject().put("aiReadOnly", true).toString() + "\n" + request
         TermuxMcpTransportGuards.requireRequestWithinLimit(stdin, MAX_REQUEST_BYTES)
@@ -205,10 +231,17 @@ internal class TermuxMcpClient(context: Context) {
                 "com.termux.RUN_COMMAND_STDIN",
                 stdin
             )
-            putExtra("com.termux.RUN_COMMAND_COMMAND_LABEL", "ALI-QX MCP discovery")
+            putExtra(
+                "com.termux.RUN_COMMAND_COMMAND_LABEL",
+                if (method == "tools/call") "ALI-QX read-only MCP tool" else "ALI-QX MCP discovery"
+            )
             putExtra(
                 "com.termux.RUN_COMMAND_COMMAND_DESCRIPTION",
-                "Read-only MCP protocol discovery and tool catalogue; no tool execution."
+                if (method == "tools/call") {
+                    "One explicitly allowlisted read-only MCP tool; no file writes or repair execution."
+                } else {
+                    "Read-only MCP protocol discovery and tool catalogue."
+                }
             )
             putExtra("com.termux.RUN_COMMAND_PENDING_INTENT", resultPendingIntent)
         }

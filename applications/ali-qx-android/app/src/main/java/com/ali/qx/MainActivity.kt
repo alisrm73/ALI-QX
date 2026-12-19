@@ -75,6 +75,8 @@ class MainActivity : Activity() {
     private var mcpConnectionStatus = "لم يتم اختبار الاتصال بعد"
     private var mcpServerLabel = "غير مكتشف"
     private var mcpDiscoveredTools: List<McpToolDescriptor> = emptyList()
+    private var mcpToolCallInProgress = false
+    private var mcpToolResult: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -1379,7 +1381,36 @@ class MainActivity : Activity() {
         if (mcpDiscoveredTools.isNotEmpty()) {
             val toolNames = mcpDiscoveredTools.joinToString("\n") { "• " + it.name }
             body.addView(infoCard("الأدوات التي أعلنها الخادم (" + mcpDiscoveredTools.size + ")", toolNames))
-            gap(body, 4)
+            gap(body, 8)
+            sectionLabel("عمليات القراءة والفحص")
+            if (mcpDiscoveredTools.any { it.name == "qx_environment_list" }) {
+                body.addView(button("عرض بيئات التنفيذ", false) {
+                    runMcpReadOnlyTool("qx_environment_list", JSONObject())
+                })
+                gap(body, 6)
+            }
+            if (mcpDiscoveredTools.any { it.name == "qx_android_toolchain_probe" }) {
+                body.addView(button("فحص أدوات Android في Termux", false) {
+                    runMcpReadOnlyTool(
+                        "qx_android_toolchain_probe",
+                        JSONObject().put("providerId", "termux-local").put("requireNdk", false)
+                    )
+                })
+                gap(body, 6)
+            }
+            if (mcpDiscoveredTools.any { it.name == "qx_project_list" }) {
+                body.addView(button("عرض المشاريع المعتمدة في Termux", false) {
+                    runMcpReadOnlyTool(
+                        "qx_project_list",
+                        JSONObject().put("providerId", "termux-local")
+                    )
+                })
+                gap(body, 6)
+            }
+            mcpToolResult?.let {
+                body.addView(infoCard("نتيجة آخر أداة MCP", it.take(12000)))
+                gap(body, 6)
+            }
         }
         body.addView(button(
             if (mcpConnectionInProgress) "جارٍ فحص قناة الاتصال..." else "فحص الاتصال واكتشاف الأدوات",
@@ -1388,9 +1419,12 @@ class MainActivity : Activity() {
             startMcpDiscovery()
         })
         gap(body, 8)
-        statusCard("تنفيذ الأدوات", "غير مفعّل في هذه المرحلة",
-            "هذه النسخة تنفّذ المصافحة واكتشاف الأدوات فقط؛ لا تستدعي أي أداة ولا تغيّر ملفات المشاريع.",
-            amber)
+        statusCard(
+            "تنفيذ الأدوات",
+            if (mcpToolCallInProgress) "جارٍ تنفيذ فحص قراءة فقط" else if (mcpToolResult != null) "اكتمل آخر استدعاء" else "جاهز بعد نجاح الاتصال",
+            "التطبيق يسمح حالياً بست أدوات قراءة فقط. لا توجد كتابة ملفات أو إصلاح أو بناء عبر هذه القناة.",
+            if (mcpToolResult != null) green else amber
+        )
         statusCard("الخدمات الخارجية", "غير مفعّلة",
             "لا حسابات ولا خدمات مدفوعة ولا مستمعات عامة ولا صلاحية إنترنت.",
             green)
@@ -1411,6 +1445,36 @@ class MainActivity : Activity() {
                     toast("نجح اكتشاف " + snapshot.tools.size + " أداة MCP")
                 }.onFailure { error ->
                     mcpConnectionStatus = error.message?.take(500) ?: "تعذر إتمام فحص MCP"
+                    toast(mcpConnectionStatus)
+                }
+                if (!isFinishing) render("integrations")
+            }
+        }
+    }
+
+    private fun runMcpReadOnlyTool(name: String, arguments: JSONObject) {
+        if (mcpToolCallInProgress) return
+        if (mcpDiscoveredTools.none { it.name == name }) {
+            toast("الأداة غير موجودة ضمن قائمة MCP التي تم التحقق منها")
+            return
+        }
+        mcpToolCallInProgress = true
+        mcpToolResult = null
+        mcpConnectionStatus = "جارٍ تنفيذ أداة قراءة فقط: $name"
+        render("integrations")
+        termuxMcpClient.callReadOnlyTool(name, arguments) { result ->
+            runOnUiThread {
+                mcpToolCallInProgress = false
+                result.onSuccess { value ->
+                    mcpToolResult = value.toString(2)
+                    mcpConnectionStatus = "نجح استدعاء $name عبر MCP"
+                    toast("اكتمل فحص MCP: $name")
+                }.onFailure { error ->
+                    mcpToolResult = JSONObject()
+                        .put("tool", name)
+                        .put("error", error.message ?: "تعذر تنفيذ الأداة")
+                        .toString(2)
+                    mcpConnectionStatus = error.message?.take(500) ?: "فشل استدعاء أداة MCP"
                     toast(mcpConnectionStatus)
                 }
                 if (!isFinishing) render("integrations")

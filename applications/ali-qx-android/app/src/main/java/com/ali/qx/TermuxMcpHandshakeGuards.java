@@ -76,6 +76,12 @@ final class TermuxMcpHandshakeGuards {
         }
     }
 
+    static void requireReadOnlyToolName(String name) {
+        if (name == null || !REQUIRED_TOOL_NAMES.contains(name)) {
+            throw new IllegalArgumentException("MCP tool is not in the fixed read-only allowlist");
+        }
+    }
+
     static void requireToolCatalogue(List<String> names) {
         if (names == null || names.size() != REQUIRED_TOOL_NAMES.size()) {
             throw new IllegalStateException("MCP tool catalogue does not contain exactly the approved six tools");
