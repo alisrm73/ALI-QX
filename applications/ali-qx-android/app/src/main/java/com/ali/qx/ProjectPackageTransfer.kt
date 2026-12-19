@@ -137,18 +137,25 @@ class ProjectPackageTransfer(private val store: ProjectStore) {
         var entry = zip.nextEntry
         while (entry != null) {
             val name = entry.name
-            require(!entry.isDirectory && name != MANIFEST_ENTRY) { "عنصر ZIP غير متوقع" }
+            require(name != MANIFEST_ENTRY) { "بيان الحزمة مكرر" }
             val record = expected.remove(name) ?: throw IllegalArgumentException("عنصر غير معلن في بيان الحزمة")
-            val limit = if (record.kind == "M") MAX_MODEL_BYTES else MAX_FILE_BYTES
-            val bytes = readBounded(zip, limit.toInt())
-            zip.closeEntry()
-            require(bytes.size.toLong() == record.size && sha256(bytes) == record.digest) {
-                "فشل التحقق من حجم أو بصمة العنصر: " + name
+            if (entry.isDirectory) {
+                require(record.kind == "D" && name.endsWith("/")) { "مجلد ZIP غير متوقع" }
+                val directoryBytes = readBounded(zip, 1)
+                require(directoryBytes.isEmpty()) { "مدخل مجلد ZIP يحتوي بيانات" }
+            } else {
+                require(record.kind != "D") { "مدخل المجلد يجب أن يكون مجلداً فارغاً" }
+                val limit = if (record.kind == "M") MAX_MODEL_BYTES else MAX_FILE_BYTES
+                val bytes = readBounded(zip, limit.toInt())
+                require(bytes.size.toLong() == record.size && sha256(bytes) == record.digest) {
+                    "فشل التحقق من حجم أو بصمة العنصر: " + name
+                }
+                totalBytes += bytes.size
+                require(totalBytes <= MAX_PACKAGE_BYTES) { "الحزمة تتجاوز حد 50 ميغابايت" }
+                payloads[name] = bytes
             }
-            totalBytes += bytes.size
-            require(totalBytes <= MAX_PACKAGE_BYTES) { "الحزمة تتجاوز حد 50 ميغابايت" }
-            payloads[name] = bytes
-            require(payloads.size <= MAX_ENTRIES) { "عدد عناصر ZIP يتجاوز الحد المسموح" }
+            zip.closeEntry()
+            require(expected.size + payloads.size <= MAX_ENTRIES) { "عدد عناصر ZIP يتجاوز الحد المسموح" }
             entry = zip.nextEntry
         }
         require(expected.isEmpty()) { "الحزمة ناقصة؛ بعض العناصر المعلنة غير موجودة" }
