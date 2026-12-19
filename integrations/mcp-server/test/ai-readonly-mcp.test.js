@@ -33,7 +33,7 @@ test("AI read-only facade adds only the four optional workspace read tools", asy
   const server = createAIReadOnlyMCPServer({
     workspaceConfig: {
       transport: "abstract-unix",
-      socketPath: "\\0ali-qx-ws-" + "c".repeat(32),
+      socketPath: "\0ali-qx-ws-" + "c".repeat(32),
       token: "a".repeat(43)
     }
   });
