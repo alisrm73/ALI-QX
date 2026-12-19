@@ -2,6 +2,7 @@ package com.ali.qx
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -88,6 +89,12 @@ class MainActivity : Activity() {
     private var mcpRepairChanges: JSONArray? = null
     private var mcpRepairPreview: JSONObject? = null
     private var mcpRepairProjectId: String? = null
+    private var pendingPackageExportProjectId: String? = null
+
+    companion object {
+        private const val REQUEST_EXPORT_PROJECT_PACKAGE = 7301
+        private const val REQUEST_IMPORT_PROJECT_PACKAGE = 7302
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -108,6 +115,48 @@ class MainActivity : Activity() {
         frame.addView(engineView, FrameLayout.LayoutParams(dp(1), dp(1), Gravity.BOTTOM or Gravity.END))
         setContentView(frame)
         engineView.loadUrl(RUNTIME_URL)
+    }
+
+    @Deprecated("Deprecated in Android API; retained for compatibility with the Activity SAF flow")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK || data?.data == null) {
+            if (requestCode == REQUEST_EXPORT_PROJECT_PACKAGE) pendingPackageExportProjectId = null
+            return
+        }
+        val uri = data.data ?: return
+        when (requestCode) {
+            REQUEST_EXPORT_PROJECT_PACKAGE -> {
+                val projectId = pendingPackageExportProjectId
+                pendingPackageExportProjectId = null
+                if (projectId == null) {
+                    toast("لم يتم تحديد المشروع للتصدير")
+                    return
+                }
+                runCatching {
+                    val output = contentResolver.openOutputStream(uri)
+                        ?: error("تعذر فتح ملف التصدير")
+                    output.use { ProjectPackageTransfer(store).exportProject(projectId, it) }
+                }.onSuccess { result ->
+                    toast("تم تصدير ${result.fileCount} ملفاً و${result.revisionCount} نسخة محفوظة")
+                    if (!isFinishing) render("delivery")
+                }.onFailure { error ->
+                    toast(error.message?.take(250) ?: "فشل تصدير المشروع")
+                }
+            }
+            REQUEST_IMPORT_PROJECT_PACKAGE -> {
+                runCatching {
+                    val input = contentResolver.openInputStream(uri)
+                        ?: error("تعذر فتح ملف الحزمة")
+                    input.use { ProjectPackageTransfer(store).importProject(it) }
+                }.onSuccess { result ->
+                    toast("تم استيراد ${result.title} كمشروع جديد · ${result.fileCount} ملفات")
+                    if (!isFinishing) render("delivery")
+                }.onFailure { error ->
+                    toast(error.message?.take(250) ?: "فشل استيراد الحزمة")
+                }
+            }
+        }
     }
 
     private fun createRuntimeView(): WebView = WebView(this).apply {
@@ -1784,8 +1833,54 @@ class MainActivity : Activity() {
     }
 
     private fun showDelivery() {
-        heading("التسليم والتصدير", "حزم المشروع وبيان الملفات والبصمات.")
-        body.addView(infoCard("قيد الربط", "الحفظ المحلي لملف main.qx يعمل. حزم التسليم والاستيراد والتصدير الكامل تحتاج إلى ربط Workspace وDelivery Host."))
+        heading("التسليم والاستيراد", "تصدير المشروع كحزمة ZIP موثقة البصمات أو استيراد نسخة جديدة بأمان.")
+        body.addView(infoCard(
+            "حماية الاستيراد",
+            "كل ملف يُفحص حجمه وبصمة SHA-256 قبل إنشاء المشروع. الاستيراد ينشئ UUID جديداً ولا يستبدل مشروعاً موجوداً، ويحوّل نموذج المواصفات إلى مسودة ويلغي الاعتماد السابق."
+        ))
+        gap(body, 8)
+        body.addView(button("＋  استيراد حزمة مشروع ZIP", true) {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/zip"
+            }
+            runCatching { startActivityForResult(intent, REQUEST_IMPORT_PROJECT_PACKAGE) }
+                .onFailure { toast("منتقي الملفات غير متاح على هذا الجهاز") }
+        })
+        gap(body, 10)
+        sectionLabel("مشاريعك المحلية")
+        val projects = store.listProjects()
+        if (projects.isEmpty()) {
+            body.addView(infoCard("لا توجد مشاريع", "أنشئ مشروعاً أولاً ثم يمكنك تصديره كحزمة مستقلة."))
+        } else {
+            projects.forEach { project ->
+                val panel = card()
+                panel.addView(label(project.title, 14f, ink, true))
+                gap(panel, 4)
+                panel.addView(label("ملفات QX: " + store.listProjectFiles(project.id).size, 10f, muted))
+                gap(panel, 8)
+                panel.addView(button("تصدير حزمة ZIP", false) {
+                    pendingPackageExportProjectId = project.id
+                    val safeName = project.title.replace(Regex("[^A-Za-z0-9._-]"), "_").take(48)
+                    val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "application/zip"
+                        putExtra(Intent.EXTRA_TITLE, (safeName.ifBlank { "ALI-QX-project" }) + ".qxproject.zip")
+                    }
+                    runCatching { startActivityForResult(intent, REQUEST_EXPORT_PROJECT_PACKAGE) }
+                        .onFailure {
+                            pendingPackageExportProjectId = null
+                            toast("منتقي الحفظ غير متاح على هذا الجهاز")
+                        }
+                })
+                body.addView(panel)
+                gap(body, 7)
+            }
+        }
+        body.addView(infoCard(
+            "حدود الحزمة",
+            "حتى 50 ميغابايت إجمالاً، 100 ملف QX، 2 ميغابايت لكل ملف، مع المجلدات وسجل النسخ. لا تُنقل موافقات المالك إلى المشروع المستورد."
+        ))
     }
 
     private fun showIntegrations() {
