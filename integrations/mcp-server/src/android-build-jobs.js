@@ -442,18 +442,27 @@ export function createAndroidBuildJobStore({
 
     async getArtifactPath({ jobId, projectId } = {}) {
       const status = await this.get({ jobId, projectId });
+      if (!/^sha256:[a-f0-9]{64}$/.test(status.projectDigest ?? "")) {
+        fail("QX_ANDROID_JOB_STATUS_INVALID", "Android build job project digest is invalid");
+      }
       const artifact = status.artifact;
       if (status.status !== "succeeded" || !artifact ||
           typeof artifact.path !== "string" || !path.isAbsolute(artifact.path) ||
           !Number.isSafeInteger(artifact.size) || artifact.size < 1 ||
           artifact.size > 150 * 1024 * 1024 ||
           !/^[a-f0-9]{64}$/.test(artifact.sha256 ?? "") ||
+          !/^[a-f0-9]{64}$/.test(artifact.packageDigest ?? "") ||
           artifact.signatureVerified !== true || artifact.zipalignVerified !== true) {
         fail("QX_ANDROID_ARTIFACT_NOT_VERIFIED", "Build job does not contain a verified APK artifact");
       }
 
       const root = await getExistingRoot();
       if (!root) fail("QX_ANDROID_JOB_NOT_FOUND", "Android build job storage does not exist");
+      const jobRecord = await readPrivateJson(path.join(root, jobId, "job.json"),
+        MAX_JOB_BYTES, "QX_ANDROID_JOB_NOT_FOUND");
+      if (jobRecord.projectDigest !== status.projectDigest) {
+        fail("QX_ANDROID_JOB_STATUS_INVALID", "Android build job and status project digests differ");
+      }
       const workspaceRoot = path.join(path.dirname(root), "android-builds");
       let workspaceInfo;
       try { workspaceInfo = await fs.lstat(workspaceRoot); }
