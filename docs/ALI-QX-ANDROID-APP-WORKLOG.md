@@ -935,3 +935,18 @@ These results verify source compilation and isolated tests, not a live Android/T
 - The first MCP attempt exposed a malformed newline in the workspace request-size constant; corrected. The subsequent MCP run passed.
 
 **Pending:** final Android Workbench compilation/JUnit results and final MCP/QX Core reruns for the latest branch head. No merge, APK/AAB packaging, signing, installation, or phone-side repair test has occurred.
+
+
+**Native repair UI connection added:**
+- The Integrations screen now discovers the assistant profile separately from the read-only profile and reports whether the signed repair tool is available.
+- Added a user-driven single-file repair workflow: collect diagnostic and proposed content, create a QX diagnostic, create a repair proposal, read the current file digest for replacement, and request a repair preview.
+- The preview is retained only for the selected project and is cleared when the selected project changes or assistant discovery is repeated.
+- Execution is a separate button and calls the dedicated `executeApprovedRepair` client method; the Android-native approval dialog displays the exact current/proposed contents and test plan before signing.
+- This is a manual proposal/content-entry workflow. No LLM provider or automatic code-generation service is connected, and no paid service was added. The proposed test plan is metadata only; automated test-runner wiring remains a separate unfinished integration.
+- Mobile UI enforces a 16 KiB UTF-8 content cap per file, matching the native approval coordinator.
+
+**First Android test run evidence:** 85 tests, 2 failures. The failures were:
+1. JCA exposed the Ed25519 key algorithm label as `EdDSA` during reload; the signer now accepts both standard provider labels while continuing to use the Ed25519 signature algorithm.
+2. An unknown GET route returned 405 rather than 404; the dispatcher now returns 404 for unknown read paths and reserves 405 for unsupported methods.
+
+**Current state:** latest source includes the fixes and repair UI; final Android Workbench and regression runs for the latest branch head are pending. No PR merge or APK build has occurred.
