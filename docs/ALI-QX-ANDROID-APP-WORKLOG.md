@@ -887,3 +887,11 @@ These results verify source compilation and isolated tests, not a live Android/T
 **Important limits:** the Workspace bridge intentionally does not support file writes, repair approval/signing, project registration, build execution, or arbitrary commands. It only exposes approved project manifests and read-only content. The 20 KiB mobile read limit is a deliberate fit for the current 64 KiB Termux MCP response ceiling.
 
 **Next step:** run MCP/QX Core tests and Android Workbench compilation/JUnit on this exact branch. Correct failures before merge. After acceptance, continue with the native repair-preview/approval path and local build-job lifecycle; do not build or install an APK yet.
+
+
+**B4 initial CI finding and correction — 2026-12-19:**
+- Initial MCP package run **50478997916** passed **156/156** tests, including the abstract UNIX Workspace client coverage and independent STDIO smoke.
+- QX Core run **50478997929** passed **740/740** tests, including the new abstract UNIX bridged-file read test.
+- Android Workbench run **50478997917** compiled the Android host successfully, but its first JUnit attempt reported **70 tests, 4 failures**. The four failures were in the new dispatcher tests because local JVM tests use Android's unimplemented `org.json.JSONObject` stub; they failed at test-side JSON construction, not in the production socket path.
+- Corrective change: separated the dispatcher policy into pure `AndroidWorkspaceBridgeRequest/Response` values and added `ProjectStore.readApprovedProjectModel`; the Android socket adapter alone now performs Android JSON parsing/serialization. Rewrote the four dispatcher tests to exercise the pure policy without Android JSON stubs.
+- The corrected source is on the same PR branch. Full CI rerun is pending; the initial Android run remains recorded as failed and is not counted as acceptance.
