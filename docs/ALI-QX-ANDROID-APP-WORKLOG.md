@@ -1317,3 +1317,11 @@ The entries above are historical records and must not be read as the current sta
 - Added a regression test that accepts the exact generated output path and rejects an APK path outside the build workspace.
 - The private Android receive route now requires exactly seven typed metadata fields; no extra/missing fields, numeric-string sizes, or string-coerced verification flags are accepted. The Termux client requires an exact eight-field receipt and rejects trailing response bytes.
 - Latest source changes are included in PR #286. CI must be rechecked against the latest PR head after these changes; no CI success is inferred from earlier commits.
+
+
+### Phase B17 — long-transfer deadline alignment — 2026-12-19
+
+- Source review found the mobile STDIO transport's default 120-second request-wide deadline would have aborted a large APK transfer before the Android client's five-minute timeout. Added a per-tool execution-deadline override and set only `qx_android_build_debug_artifact_transfer` to 300 seconds; all other mobile MCP tools retain the existing 120-second default.
+- Added a regression test proving the transfer tool receives the extended deadline while an ordinary tool still observes the 120-second/default test deadline.
+- The Android Workbench run for the preceding Android-source head completed successfully: Android host compile without APK packaging passed; local Android unit tests passed, 98 tests, 0 failures, 0 errors, 0 skipped. The latest source head's Android Workbench run is pending separately. MCP package tests on the prior tested head passed 169/169; the new per-tool deadline test awaits the next exact-head MCP run.
+- No APK build or transfer was started.
