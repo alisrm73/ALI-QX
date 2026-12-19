@@ -1325,3 +1325,9 @@ The entries above are historical records and must not be read as the current sta
 - Added a regression test proving the transfer tool receives the extended deadline while an ordinary tool still observes the 120-second/default test deadline.
 - The Android Workbench run for the preceding Android-source head completed successfully: Android host compile without APK packaging passed; local Android unit tests passed, 98 tests, 0 failures, 0 errors, 0 skipped. The latest source head's Android Workbench run is pending separately. MCP package tests on the prior tested head passed 169/169; the new per-tool deadline test awaits the next exact-head MCP run.
 - No APK build or transfer was started.
+
+
+### Phase B17 — idempotent receipt recovery — 2026-12-19
+
+- Hardened retry behavior for a completed transfer whose MCP response/audit receipt might be lost: if the job-named APK already exists, the native receiver recomputes its SHA-256, verifies its ZIP structure/CRC again, and returns the same receipt only when the bytes and declared size match exactly. A different file with the same job ID is rejected and never overwritten.
+- Added tests for exact-repeat idempotency and rejection/preservation of a different artifact. The five-minute per-tool MCP deadline is also covered by a dedicated transport test; all other tools keep the 120-second default.
