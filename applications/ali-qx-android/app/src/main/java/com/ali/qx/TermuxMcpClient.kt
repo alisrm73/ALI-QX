@@ -175,7 +175,10 @@ internal class TermuxMcpClient(context: Context) {
             putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf(TERMUX_MOBILE_MCP_SCRIPT))
             putExtra("com.termux.RUN_COMMAND_WORKDIR", TERMUX_MCP_WORKDIR)
             putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
-            putExtra("com.termux.RUN_COMMAND_STDIN", request)
+            putExtra(
+                "com.termux.RUN_COMMAND_STDIN",
+                JSONObject().put("aiReadOnly", true).toString() + "\n" + request
+            )
             putExtra("com.termux.RUN_COMMAND_COMMAND_LABEL", "ALI-QX MCP discovery")
             putExtra(
                 "com.termux.RUN_COMMAND_COMMAND_DESCRIPTION",
