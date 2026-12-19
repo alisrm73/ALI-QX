@@ -130,3 +130,40 @@ assert.equal(
 
 console.log("PASS: native Android runtime bridge initialization, analyze/run API, execution result and source-size guards");
 
+
+
+// Context-aware completion: typed values, declared variables, function locals,
+// and the canonical geometric vocabulary are all sourced locally.
+const valueSuggestions = completeQXSource("UI.TEXT(", 8);
+assert.ok(valueSuggestions.suggestions.some(item => item.insertText === '""' && item.detail === "TXT"),
+  "TXT parameters must offer a safe empty string literal");
+const globalTargetSuggestions = completeQXSource("DATA.CREATE(total, 4)\nDATA.SET(", "DATA.CREATE(total, 4)\nDATA.SET(".length);
+assert.ok(globalTargetSuggestions.suggestions.some(item => item.kind === "variable" && item.label === "total"),
+  "identifier parameters requiring an existing binding must suggest module variables");
+const localSource = "FUNCTION calculate(amount)\nDATA.CREATE(localValue, 2)\nPROCESS.ADD(localValue, ";
+const localSuggestions = completeQXSource(localSource, localSource.length);
+assert.ok(localSuggestions.suggestions.some(item => item.kind === "variable" && item.label === "localValue" && item.detail === "NUM"),
+  "typed expression parameters must suggest visible function-local variables");
+const geometricSuggestionsResult = completeQXSource("", 0);
+assert.ok(geometricSuggestionsResult.suggestions.some(item => item.kind === "geometric" && item.label.includes("ORIGIN")),
+  "statement context must offer canonical geometric symbols");
+assert.equal(completeQXSource("DATA.CREATE(total, 4)\nUI.TEXT(", "DATA.CREATE(total, 4)\nUI.TEXT(".length).status, "ok");
+
+const sameTypeSuggestions = completeQXSource("DATA.CREATE(total, 4)\nDATA.SET(total, ", "DATA.CREATE(total, 4)\nDATA.SET(total, ".length);
+assert.ok(sameTypeSuggestions.suggestions.some(item => item.kind === "value" && item.detail === "NUM" && item.insertText === "0"),
+  "sameTypeAsTarget parameters must offer values matching the target variable type");
+const namedGeometricSuggestions = completeQXSource("COLL", 4);
+assert.ok(namedGeometricSuggestions.suggestions.some(item => item.kind === "geometric" && item.label.includes("COLLECTION")),
+  "the complete geometric vocabulary must be searchable by symbol name");
+
+const immutableTarget = completeQXSource("⊙(fixedValue, 1)\nDATA.SET(", "⊙(fixedValue, 1)\nDATA.SET(".length);
+assert.equal(immutableTarget.suggestions.some(item => item.label === "fixedValue"), false,
+  "immutable VALUE bindings must not be suggested as mutable DATA.SET targets");
+const functionGlobalTarget = "DATA.CREATE(globalTotal, 1)\nFUNCTION calculate()\nPROCESS.ADD(";
+const functionGlobalSuggestions = completeQXSource(functionGlobalTarget, functionGlobalTarget.length);
+assert.equal(functionGlobalSuggestions.suggestions.some(item => item.label === "globalTotal"), false,
+  "function-local mutation suggestions must not include module bindings");
+const globalOnlyTarget = "DATA.CREATE(globalTotal, 1)\nFUNCTION calculate()\nDATA.SET_GLOBAL(";
+const globalOnlySuggestions = completeQXSource(globalOnlyTarget, globalOnlyTarget.length);
+assert.ok(globalOnlySuggestions.suggestions.some(item => item.label === "globalTotal"),
+  "DATA.SET_GLOBAL must suggest visible module bindings inside functions");

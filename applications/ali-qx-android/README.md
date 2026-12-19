@@ -36,7 +36,7 @@ render the interface and does not wrap or reuse the postponed Web edition.
 - Owner-confirmed revision restore for the active QX file; the current content is first saved as a new revision, and earlier revisions are preserved.
 - Native editor live status: saved/unsaved indicator, current line/column at the latest edit, and live line/character counts.
 - Live syntax highlighting is driven by actual QX Core lexer tokens and source offsets; it does not use a separate or approximate keyword parser.
-- Local QX completion suggestions are driven by the canonical enabled executable-command registry, command signatures and lexer keyword catalog; domain/prefix context is respected, disabled commands are excluded, and no AI or network service is used.
+- Local QX completion suggestions are driven by the canonical command registry, declared parameter types, semantic bindings visible before the current line, lexer keywords, and canonical geometric symbols. Typed literal/variable suggestions are filtered by parameter type; geometric names can be searched by typing their names. Completion remains deterministic and offline.
 - Native structured diagnostics for semantic and QIR validation, including error code, message, source line/column when supplied by QX Core, plus a direct editor-to-diagnostics path.
 - Language Lab and QIR screens consume the latest real engine analysis result, show token/diagnostic and QIR summary counts, and link directly to diagnostics/editor instead of presenting static connection claims.
 - QX Core modules are synchronized from engine/qx-core/src by a Gradle task;
@@ -53,7 +53,7 @@ render the interface and does not wrap or reuse the postponed Web edition.
 ## Not yet connected
 
 - Permanent deletion, bulk trash cleanup and permanent revision deletion remain intentionally unavailable; per-file preview, comparison and safe restore are connected.
-- Parameter/value, variable-name and full geometric-symbol completion remain pending; current local completion covers enabled command/domain prefixes and lexer keywords.
+- Contextual completion now includes supported command-parameter values, matching visible module/function variables, and searchable canonical geometric-symbol suggestions. It uses only declarations from completed preceding lines; symbols declared later in the current statement are not suggested. Browser-runtime and Android Workbench verification for this addition are tracked in PR #284.
 - The Node filesystem-backed Project Workspace API remains host-only; the Android-native adapter covers the approved local file read/write boundary without importing Node filesystem modules.
 - QX smart tests are connected to the Android Termux assistant through the trusted local provider context. The current executor runs four bounded local checks: component registry/lifecycle, source contract/semantic analysis, QIR plus bounded VM integration, and project identity/revision/digest consistency. Browser/device user-flow tests are not implemented.
 - The Termux provider and core MCP server contain an asynchronous Android Debug build-job worker/store, but the fixed Android assistant tool catalogue and native UI expose only read-only latest/status lookup. Build-start is deliberately not exposed through the mobile assistant, and no APK workflow is to be started before integration completion and the separate owner gate. Verified artifact retrieval into the Android app is still pending.
