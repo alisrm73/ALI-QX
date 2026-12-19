@@ -1421,8 +1421,24 @@ class MainActivity : Activity() {
                     val projectName = project.optString("name", projectId)
                     if (projectId.isBlank()) continue
                     body.addView(infoCard(projectName, "معرّف المشروع: $projectId"))
+                    body.addView(button("التحقق من المشروع عبر Termux", false) {
+                        runMcpReadOnlyTool(
+                            "qx_project_select",
+                            JSONObject().put("providerId", "termux-local").put("projectId", projectId)
+                        )
+                    })
+                    gap(body, 4)
+                    body.addView(button("فحص نموذج QX المعتمد", false) {
+                        mcpWorkspaceProjectId = projectId
+                        runMcpReadOnlyTool(
+                            "qx_workspace_read",
+                            JSONObject().put("projectId", projectId).put("path", ".qx-project.json")
+                        )
+                    })
+                    gap(body, 4)
                     body.addView(button("عرض الملفات", false) {
                         mcpWorkspaceProjectId = projectId
+                        mcpWorkspaceEntries = JSONArray()
                         runMcpReadOnlyTool(
                             "qx_workspace_entries",
                             JSONObject().put("projectId", projectId)
@@ -1438,6 +1454,12 @@ class MainActivity : Activity() {
                     })
                     gap(body, 8)
                 }
+            }
+            if (mcpDiscoveredTools.any { it.name == "qx_project_diagnose" }) {
+                body.addView(button("تشخيص رسالة خطأ", false) {
+                    showMcpDiagnosticDialog()
+                })
+                gap(body, 6)
             }
             if (mcpWorkspaceEntries.length() > 0 && !mcpWorkspaceProjectId.isNullOrBlank()) {
                 sectionLabel("ملفات المشروع المحدد")
@@ -1529,6 +1551,23 @@ class MainActivity : Activity() {
                                 ?.optJSONArray("entries") ?: JSONArray()
                         }
                     }
+                    if (name == "qx_workspace_read" &&
+                        arguments.optString("path") == ".qx-project.json") {
+                        val manifestText = value.optJSONArray("content")
+                            ?.optJSONObject(0)?.optString("text")
+                        val manifest = runCatching {
+                            if (manifestText.isNullOrBlank()) null else JSONObject(manifestText)
+                        }.getOrNull()
+                        if (manifest != null) {
+                            mcpToolResult = "تم استلام نموذج المشروع؛ جارٍ التحقق من بصمته وحالته عبر QX Core."
+                            mcpConnectionStatus = "جارٍ التحقق من نموذج المشروع"
+                            runMcpReadOnlyTool(
+                                "qx_project_manifest_validate",
+                                JSONObject().put("project", manifest)
+                            )
+                            return@onSuccess
+                        }
+                    }
                     mcpToolResult = value.toString(2)
                     mcpConnectionStatus = "نجح استدعاء $name عبر MCP"
                     toast("اكتمل فحص MCP: $name")
@@ -1543,6 +1582,35 @@ class MainActivity : Activity() {
                 if (!isFinishing) render("integrations")
             }
         }
+    }
+
+    private fun showMcpDiagnosticDialog() {
+        val input = EditText(this).apply {
+            hint = "اكتب رسالة الخطأ التي تريد تشخيصها"
+            minLines = 3
+            maxLines = 6
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        }
+        AlertDialog.Builder(this)
+            .setTitle("تشخيص رسالة خطأ عبر QX")
+            .setView(input)
+            .setPositiveButton("تشخيص") { _, _ ->
+                val message = input.text?.toString()?.trim().orEmpty()
+                if (message.isBlank()) {
+                    toast("اكتب رسالة الخطأ أولاً")
+                } else {
+                    runMcpReadOnlyTool(
+                        "qx_project_diagnose",
+                        JSONObject()
+                            .put("message", message.take(4000))
+                            .put("phase", "unknown")
+                            .put("source", "ali-qx-android")
+                            .put("certainty", "insufficient_information")
+                    )
+                }
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
     }
 
     private fun showSecurity() {
