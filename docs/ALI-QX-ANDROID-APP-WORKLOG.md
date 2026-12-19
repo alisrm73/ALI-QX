@@ -1221,3 +1221,21 @@ The entries above are historical records and must not be read as the current sta
 - At latest recorded check: MCP package, QIR, VM, Group 6, Core, Web Persistence, and Browser workflows succeeded. Android Workbench run `50507608595` remained queued; its Kotlin compile and browser-runtime completion tests are not yet verified on the corrected head.
 - No APK/AAB build, signing, download, installation, device permission change, paid service, or merge.
 - **Next:** wait for Android Workbench exact-head result; inspect its JUnit/browser-runtime evidence, fix any remaining issue, then present final PR status for owner review. APK gate remains closed.
+
+
+### Phase B15 — exact-code-head CI verification addendum — 2026-12-19
+
+- Corrected implementation head `aec53b426242edf8dd263e4bf9b730d93c6d3968`: all eight repository workflows succeeded:
+  * Android Workbench `50507608595`
+  * Web Persistence `50507608585`
+  * QIR `50507608918`
+  * QX VM `50507608653`
+  * Browser `50507608635`
+  * QX Core `50507608750`
+  * Group 6 validation `50507608752`
+  * MCP package tests `50507608661`
+- Android Workbench passed embedded QX Core synchronization, browser-compatible runtime verification (including the new contextual completion regression cases), embedded JavaScript syntax, Android host Kotlin compilation without APK packaging, and unit tests.
+- JUnit artifact `17317672819` downloaded and inspected: ProjectStore 50, Workspace Bridge 5, Workspace Repair 6, MCP Handshake 23, MCP Transport 7 = **91 tests, 0 failures, 0 errors, 0 skipped**.
+- The earlier analyzer contract failure on head `8066aae` is resolved by opt-in local-symbol metadata; all original analyzer result-shape tests pass on the corrected head.
+- Documentation-only commits after the tested code head updated Android README and this worklog; no runtime code changed after `aec53b4`. PR #284 remains open and unmerged. Latest branch head at this addendum: `6e55cfaf6444fda01a9ed1ece8e6245b0f2ae508`.
+- No APK/AAB build, signing, download, installation, permission change, paid service, production deployment, or merge. Physical-device completion UI acceptance remains deferred to the separately approved APK/device-test stage.
