@@ -24,6 +24,7 @@ const BUILD_STATUS_TOOL_NAMES = Object.freeze([
   "qx_android_build_debug_latest",
   "qx_android_build_debug_status"
 ]);
+const BUILD_START_TOOL_NAMES = Object.freeze(["qx_android_build_debug_start"]);
 const REPAIR_EXECUTE = "qx_repair_execute";
 
 function cloneAndFreeze(value) {
@@ -135,6 +136,9 @@ export function createAIAssistantMCPServer({
   const canReadBuildStatus = providers.some(provider =>
     Array.isArray(provider?.capabilities) &&
     provider.capabilities.includes("android.build.debug.status"));
+  const canStartAndroidBuild = providers.some(provider =>
+    Array.isArray(provider?.capabilities) &&
+    provider.capabilities.includes("android.build.debug.start"));
   const canExecuteRepair = Boolean(workspaceConfig) && typeof approvalHost === "function" &&
     providers.some(provider =>
       Array.isArray(provider?.capabilities) &&
@@ -143,6 +147,7 @@ export function createAIAssistantMCPServer({
     ...BASE_ALLOWED_TOOL_NAMES,
     ...(canRunSmartTests ? SMART_TEST_TOOL_NAMES : []),
     ...(canReadBuildStatus ? BUILD_STATUS_TOOL_NAMES : []),
+    ...(canStartAndroidBuild ? BUILD_START_TOOL_NAMES : []),
     ...(workspaceConfig ? WORKSPACE_READ_TOOL_NAMES : []),
     ...(canExecuteRepair ? [REPAIR_EXECUTE] : [])
   ];
@@ -182,4 +187,4 @@ export function createAIAssistantMCPServer({
   });
 }
 
-export { BASE_ALLOWED_TOOL_NAMES, BUILD_STATUS_TOOL_NAMES };
+export { BASE_ALLOWED_TOOL_NAMES, BUILD_STATUS_TOOL_NAMES, BUILD_START_TOOL_NAMES };
