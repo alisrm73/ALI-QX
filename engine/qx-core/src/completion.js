@@ -165,12 +165,15 @@ function visibleSymbols(source, cursor) {
     const locals = activeFunction
       ? result.functions.find(fn => fn.name === activeFunction)?.symbols ?? []
       : [];
-    const all = [...(result.symbols ?? []), ...locals];
+    const all = [
+      ...(result.symbols ?? []).map(symbol => ({ ...symbol, scope: "module" })),
+      ...locals.map(symbol => ({ ...symbol, scope: "function" }))
+    ];
     const unique = new Map();
     for (const symbol of all) unique.set(symbol.name, symbol);
-    return [...unique.values()];
+    return { symbols: [...unique.values()], inFunction: Boolean(activeFunction) };
   } catch {
-    return [];
+    return { symbols: [], inFunction: false };
   }
 }
 
@@ -219,7 +222,8 @@ function parameterSuggestions(frame, tokens, source, cursor) {
   const prefix = hasIdentifierPrefix ? normalize(last.raw) : "";
   const replaceStart = hasIdentifierPrefix ? last.offset : cursor;
   const replaceEnd = hasIdentifierPrefix ? last.endOffset : cursor;
-  const visible = visibleSymbols(source, cursor);
+  const visibleContext = visibleSymbols(source, cursor);
+  const visible = visibleContext.symbols;
   const suggestions = [];
 
   const identifierOnly = (parameter?.type === "Identifier" || geometricType === "Identifier");
@@ -229,6 +233,14 @@ function parameterSuggestions(frame, tokens, source, cursor) {
   if (identifierOnly && mustResolve) {
     const required = parameter?.variableType ?? null;
     for (const symbol of visible) {
+      const commandId = frame.command?.id;
+      if (commandId === "DATA.SET_GLOBAL" && symbol.scope !== "module") continue;
+      if (["DATA.SET", "PROCESS.ADD", "PROCESS.CALCULATE", "PROCESS.COMPARE"].includes(commandId) || frame.geometric === "STORE") {
+        if (symbol.scope !== (visibleContext.inFunction ? "function" : "module")) continue;
+      }
+      if (["DATA.SET", "DATA.SET_GLOBAL"].includes(commandId) && ["value", "recover_error"].includes(symbol.kind)) continue;
+      if (["PROCESS.ADD", "PROCESS.CALCULATE", "PROCESS.COMPARE"].includes(commandId) && symbol.kind === "value") continue;
+      if (frame.geometric === "STORE" && !["data", "collection"].includes(symbol.kind)) continue;
       if (required && symbol.type !== required) continue;
       if (!normalize(symbol.name).startsWith(prefix)) continue;
       suggestions.push({
@@ -251,7 +263,8 @@ function parameterSuggestions(frame, tokens, source, cursor) {
       parameter?.type && !["Identifier", "Expression"].includes(parameter.type) ? [parameter.type] : []);
   if (!allowed.length && parameter?.sameTypeAsTarget && frame.firstArgumentTokens?.length === 1 &&
       frame.firstArgumentTokens[0]?.type === "IDENTIFIER") {
-    const target = visible.find(symbol => symbol.name === frame.firstArgumentTokens[0].value);
+    const target = visible.find(symbol => symbol.name === frame.firstArgumentTokens[0].value &&
+      symbol.scope === (visibleContext.inFunction ? "function" : "module"));
     if (target && ["NUM", "TXT", "BOOL", "LIST"].includes(target.type)) allowed = [target.type];
   }
   if (!allowed.length) return [];
