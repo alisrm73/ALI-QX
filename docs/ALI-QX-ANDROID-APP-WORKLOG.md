@@ -1007,7 +1007,7 @@ The entries above are historical records and must not be read as the current sta
 
 ## Phase B8 — expose the existing smart-test runner from Quality — 2026-12-19
 
-**Status:** implementation committed on branch `feat/android-quality-smart-test-entry`; CI/review pending.
+**Status:** PR #280 merged into `main` at `1623b0e208b1986549c9028970424b7acd4d9e1d`; five CI checks passed and Android JUnit reported 82/82.
 
 - Reviewed the current `main` source after PR #279. The Integrations page already exposes the merged `qx_smart_test` tool for approved Termux projects and reports the four bounded local checks.
 - Found a contradictory stale state in `showQuality()`: it labelled Smart Test Runner as not connected even though the working entry point existed on Integrations.
@@ -1015,5 +1015,40 @@ The entries above are historical records and must not be read as the current sta
 - Clarified that the separate Project Test Suite is not connected as a standalone package; it is not conflated with the four smart checks.
 - Files changed: `applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt`, this worklog.
 - No MCP tool, executor, permission, dependency, build-start capability, or backend behavior was added or changed. No APK workflow was dispatched.
-- **Tests:** pending exact-branch Android Workbench compile/JUnit and repository CI.
+- **First validation:** QIR, VM, Browser and Web Persistence passed. Android host compilation passed, but JUnit initially reported 1 failure in the pre-existing `ProjectStoreTest.restoringNestedRevisionPreservesCurrentContentAsAnotherRevision`; the new multi-file dispatcher test passed. The failing test assumed `listRevisions().get(0)` was always the `version one` snapshot, although two rapid saves can share the same filesystem-millisecond timestamp and leave ordering tied.
+- **Correction:** changed only that test to locate the snapshot by its exact stored content before restoring it. No production `ProjectStore` behavior was changed. Exact-head CI is rerunning to confirm.
+- **Tests:** first Android report had 82 total tests with 1 failure (ProjectStore 41/42; other groups all passed). Awaiting rerun on corrected head.
 - **Next:** review CI results and the PR diff; merge only after checks pass. Continue the next slice strictly by exposing existing, tested capabilities in the native app—do not invent or expand functionality.
+
+## Phase B9 — connect multi-file repair UI to the existing approval dispatcher — 2026-12-19
+
+**Status:** implementation committed on branch `feat/android-multifile-repair-ui`; CI/review pending.
+
+- Reviewed the merged repair tool contracts and native dispatcher on `main`. MCP proposal/preview/execute and the Android approval dispatcher already support an ordered set of 1–20 `.qx` file changes under one digest-bound challenge; the native screen was only collecting and previewing the first file.
+- Connected the proposal form to accept one existing relative `.qx` path per line, validate uniqueness/count and read each file before submitting the proposal.
+- Connected the preview screen to load an editor for every proposed path, preserve exact proposal order, and submit the complete replacement set to the existing `qx_repair_preview` tool.
+- Kept the existing execution path unchanged: one native Android Keystore approval signs the exact full set; each approved file is applied through the existing dispatcher with its expected digest and revision preservation.
+- Bounded combined original plus replacement content to 60 KiB in the UI, below the dispatcher/MCP review payload ceilings. No create-file UI was added; the existing native dispatcher create route remains unavailable from the UI.
+- Added an Android unit test proving one approved change-set can safely apply two existing files, preserve both revisions, and reject replay after the set is consumed.
+- Files changed: `applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt`, `applications/ali-qx-android/app/src/test/java/com/ali/qx/AndroidWorkspaceRepairDispatcherTest.kt`, `applications/ali-qx-android/README.md`, this worklog.
+- No MCP tool catalogue, server behavior, permissions, dependencies, APK workflow, build-start route, or project storage semantics were changed.
+- **Tests:** pending exact-branch Android Workbench compile/JUnit and repository CI.
+- **Next:** inspect all exact-head CI results and PR diff; merge only after checks pass and owner approval. Continue only with existing main capabilities that can be safely connected to the Android UI.
+
+
+## Phase B9 — final automated verification — 2026-12-19
+
+**Status:** source and automated checks passed on the exact PR head; awaiting owner review/merge decision.
+
+- Final tested source head before this documentation-only update: `050fd448a53587833fff6c2e5cbbddf5304941a8` (PR #281).
+- Android Workbench workflow run **50500231911** completed successfully, including Android host compilation. Its JUnit artifact **17314991619** was downloaded and each XML report inspected:
+  - ProjectStore: **42/42**.
+  - Workspace bridge dispatcher: **5/5**.
+  - Workspace repair dispatcher: **6/6**, including the multi-file exact-change-set approval/replay test.
+  - MCP handshake guards: **23/23**.
+  - MCP transport guards: **7/7**.
+  - **Total: 83 tests, 0 failures, 0 errors, 0 skipped.**
+- Exact-head repository workflows also completed successfully: QIR **50500231943**, VM **50500231947**, Browser **50500231916**, and Web Persistence **50500231975**.
+- The earlier nondeterministic ProjectStore test-selection assumption was corrected in test code only; the final artifact confirms the corrected suite passes. No production ProjectStore behavior was changed for that correction.
+- No APK/AAB was packaged, signed, downloaded, or installed. No physical-device acceptance, live Termux permission/connection, or real-device repair interaction is claimed.
+- **Decision:** PR #281 remains open and unmerged. The source change is ready for owner review; do not merge without explicit owner approval. APK build gate remains closed.
