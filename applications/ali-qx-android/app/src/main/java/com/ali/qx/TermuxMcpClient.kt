@@ -80,8 +80,9 @@ private object TermuxMcpPendingResults {
 /**
  * One-request-per-process MCP client over Termux RUN_COMMAND.
  *
- * This client performs protocol discovery, tools/list, and only the six
- * explicitly allowlisted read-only tools. It never exposes write or repair calls.
+ * The client supports two fixed profiles: the six core plus four optional
+ * Workspace read-only tools, and a constrained assistant profile. Repair writes
+ * are reachable only through the assistant profile and an explicit native approval dialog.
  */
 internal class TermuxMcpClient(
     context: Context,
@@ -113,6 +114,11 @@ internal class TermuxMcpClient(
             }
             runCatching { callback(result) }
         }
+    }
+
+    fun close() {
+        assistantAllowedTools = emptySet()
+        executor.shutdownNow()
     }
 
     /** Executes an assistant-profile tool only if it was present in the last strict assistant catalogue. */
