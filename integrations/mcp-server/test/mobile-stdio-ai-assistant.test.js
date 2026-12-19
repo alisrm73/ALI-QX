@@ -38,7 +38,7 @@ test("mobile STDIO aiAssistant envelope selects only the assistant MCP facade", 
     assert.ok(names.includes("qx_repair_preview"));
     assert.equal(names.includes("qx_repair_execute"), false);
     assert.equal(names.includes("qx_project_approve"), false);
-    assert.equal(names.includes("qx_smart_test"), false);
+    assert.equal(names.includes("qx_smart_test"), true);
     assert.equal(names.includes("qx_language_execute"), false);
   } finally {
     await rm(home, { recursive: true, force: true });
