@@ -1359,3 +1359,48 @@ The entries above are historical records and must not be read as the current sta
 - PR #286 remains open and unmerged; `main` remains at PR #285 merge commit `0d499b5f66c3071e57af6936874ff7b61b54fdc4`. Merge requires separate owner approval.
 - **Build/device gate:** no APK/AAB workflow was run; no build job was started; no APK was built, signed, downloaded, transferred, opened, or installed. No physical-device cross-UID Termux socket test or real artifact transfer has been performed. No permission or Termux setting was changed.
 - Decision: present PR #286 for owner review and explicit merge approval. After merge, continue with the separate Delivery-page/open/install handoff and remaining browser/device user-flow integration. Keep APK build/install closed until all integration slices are reviewed and approved.
+
+
+## Phase B18 — Delivery page APK open/share handoff — 2026-12-19
+
+**Status:** implementation on feature branch; exact-head CI pending; not merged. No build, transfer, open, or install was run.
+
+- Base: `main` at `04294a73f4fe2224c2c7b1f62cb8b6492f97e360` (PR #286 merge).
+- Branch: `feat/android-delivery-apk-open`.
+- Audited the merged B17 receiver and existing Delivery page. B17 stored APKs privately but had no local listing, read-back inspection API, or safe Android content URI for opening/sharing.
+- `AndroidBuildArtifactStore.kt` now supports `inspect(jobId)` and bounded listing of the ten most recent valid job artifacts. It accepts only UUID-derived filenames under the app-private artifact directory, rejects symlinks/path escape, enforces the APK size bound, recomputes full SHA-256, and rechecks ZIP paths, entry counts, expanded size, CRC, and AndroidManifest.xml before returning metadata.
+- Added `AndroidBuildArtifactProvider.kt`: private non-exported ContentProvider, temporary URI grants only, exact content authority/path/job UUID, read-only file mode, no insert/update/delete, and full artifact reinspection before query/type/open.
+- Registered the provider in AndroidManifest.xml with `exported=false` and `grantUriPermissions=true`. No storage permission, internet permission, install permission, or dependency was added.
+- Connected Delivery page to list local APKs with size and SHA-256, explicit confirmation before Android ACTION_VIEW, and a separate Android share chooser. Both flows use the private provider URI and temporary read grant. Android's installer/system screen, if available, remains responsible for the final installation confirmation.
+- Strengthened transfer success reporting: after the exact Termux receipt arrives, Android reopens the local artifact through `inspect` and compares the recomputed SHA-256 and size with the receipt before reporting success. Transfer completion navigates to Delivery.
+- Added `AndroidBuildArtifactStoreTest.kt` coverage for inspection/listing, changed bytes after receipt, and invalid job IDs. Existing receive tests remain unchanged.
+- Files changed: `AndroidBuildArtifactStore.kt`, `AndroidBuildArtifactProvider.kt`, `AndroidBuildArtifactStoreTest.kt`, `AndroidManifest.xml`, `MainActivity.kt`, Android README, and this worklog.
+- Tests: source changes committed on feature branch; exact-head Android Workbench and repository CI not yet run. No physical-device provider URI, package installer, share chooser, or cross-UID Termux acceptance test has been performed.
+- Important limitation: this slice intentionally does not declare `REQUEST_INSTALL_PACKAGES` and does not open Android settings. Therefore Android may block the installer intent; the app reports that clearly and does not change permission state. The share chooser is available without that install permission.
+- Build/install state: no workflow dispatch, no build-job start, no APK/AAB build, no transfer, no open/share launch, and no installation. No permission, Termux setting, paid service, external endpoint, or dependency changed.
+- Decision: run exact-head Android Workbench, MCP/repository tests, inspect JUnit and source review; then present PR for owner review. Keep actual APK build and device acceptance gates closed until separately authorized.
+
+
+### Phase B18 — initial exact-head CI evidence — 2026-12-19
+
+- Source head tested: `614d77bf927f072582e24a19a4f10dfb762306d5`.
+- Android Workbench run `50515727677`: success. Embedded QX Core sync, browser runtime, JavaScript syntax, Android host compilation **without APK packaging**, local Android unit tests, report publication, and XML upload all succeeded.
+- JUnit artifact `17321032329` inspected: **102 tests, 0 failures, 0 errors, 0 skipped**:
+  * ProjectStore 50
+  * Android Workspace Bridge dispatcher 5
+  * Android Workspace Repair dispatcher 6
+  * MCP handshake guards 23
+  * MCP transport guards 7
+  * Android Build Artifact Store 11
+- QX Core validation run `50515727631`, QIR `50515727628`, Browser `50515727610`, and Web Persistence `50515727637`: all success.
+- PR #287 has seven changed files, no review submissions or unresolved review threads, and GitHub reports it mergeable. It remains open and unmerged.
+- No APK packaging, build-job start, transfer, open/share launch, or installation occurred. No physical device was used. The installer permission remains intentionally undeclared.
+- The worklog update itself is documentation-only; exact source head above is the code that passed the tests.
+
+
+### Phase B18 — persistent receipt integrity hardening — 2026-12-19
+
+- Follow-up review identified that recomputing SHA-256 without retaining the original expected digest would detect random corruption but could not distinguish a replacement with another structurally valid ZIP. The receiver now persists a create-only `.receipt` sidecar containing the original job/project binding, project digest, size, SHA-256, and host signature/zipalign flags.
+- Every later Delivery listing, explicit open, share, and ContentProvider read compares the current bytes to that stored receipt before ZIP validation. A retry for an already received identical APK can reconstruct a missing receipt only after the exact size and SHA-256 match the retry metadata; a conflicting receipt is rejected.
+- Added a regression test replacing the APK with a different but valid ZIP and verifying inspection rejects it.
+- This hardening was added after the first B18 CI pass (102 tests). The latest branch head must rerun Android Workbench and repository CI; do not treat the earlier pass as evidence for this latest code.
