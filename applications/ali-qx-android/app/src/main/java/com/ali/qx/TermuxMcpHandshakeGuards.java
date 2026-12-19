@@ -180,6 +180,12 @@ final class TermuxMcpHandshakeGuards {
         }
     }
 
+    private static Set<String> withBuildStart(Set<String> profile) {
+        Set<String> result = new HashSet<>(profile);
+        result.add(BUILD_START_TOOL_NAME);
+        return result;
+    }
+
     static void requireToolCatalogue(List<String> names) {
         if (names == null) {
             throw new IllegalStateException("MCP tool catalogue is missing");
@@ -202,6 +208,15 @@ final class TermuxMcpHandshakeGuards {
         Set<String> fullWithSmart = new HashSet<>(FULL_ASSISTANT_WITH_SMART_TEST_TOOL_NAMES);
         Set<String> fullWithSmartAndBuildStart =
                 new HashSet<>(FULL_ASSISTANT_WITH_SMART_TEST_AND_BUILD_START_TOOL_NAMES);
+        boolean acceptedBuildStartProfile = false;
+        for (Set<String> profile : Arrays.asList(base, baseWithSmart, baseWithBuild,
+                baseWithSmartAndBuild, workspace, workspaceWithSmart, workspaceWithBuild,
+                workspaceWithSmartAndBuild, fullLegacy, fullLegacyWithSmart, full, fullWithSmart)) {
+            if (actual.equals(withBuildStart(profile))) {
+                acceptedBuildStartProfile = true;
+                break;
+            }
+        }
         Set<String> fullLegacy = new HashSet<>(FULL_ASSISTANT_LEGACY_TOOL_NAMES);
         Set<String> full = new HashSet<>(FULL_ASSISTANT_TOOL_NAMES);
         if (!actual.equals(base) && !actual.equals(baseWithSmart) &&
