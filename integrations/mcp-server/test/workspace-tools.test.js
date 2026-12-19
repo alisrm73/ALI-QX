@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
+import { createServer as createNetServer } from "node:net";
 import { createQXWorkspaceBridgeClient, withQXWorkspaceTools } from "../src/workspace-tools.js";
 
 const token = "a".repeat(43);
@@ -84,7 +85,8 @@ test("workspace tools use authenticated loopback GET requests only", async () =>
     const file = await server.callTool("qx_workspace_read", {
       projectId: "p1", path: "index.html"
     });
-    assert.equal(file.structuredContent.content, "<h1>Test</h1>");
+    assert.equal(file.content[0].text, "<h1>Test</h1>");
+    assert.equal(file.structuredContent.path, "index.html");
     const analysis = await server.callTool("qx_workspace_analyze", { projectId: "p1" });
     assert.equal(analysis.structuredContent.analysis.fileCount, 1);
 
@@ -92,6 +94,57 @@ test("workspace tools use authenticated loopback GET requests only", async () =>
     assert.ok(requests.every(item => item.method === "GET"));
     assert.ok(requests.every(item => item.authorization === "Bearer " + token));
   });
+});
+
+
+test("workspace tools use a per-session authenticated abstract UNIX socket", async () => {
+  const socketPath = "\\0ali-qx-ws-" + "b".repeat(32);
+  const requests = [];
+  const socketServer = createNetServer(socket => {
+    let buffer = "";
+    socket.on("data", chunk => {
+      buffer += chunk.toString("utf8");
+      const delimiter = buffer.indexOf("\\n");
+      if (delimiter < 0) return;
+      const request = JSON.parse(buffer.slice(0, delimiter));
+      requests.push(request);
+      let body;
+      if (request.path === "/v1/projects") {
+        body = { projects: [{ id: "p1", name: "Native project" }] };
+      } else if (request.path === "/v1/projects/p1/entries") {
+        body = { project: { id: "p1", name: "Native project" }, entries: [{ path: "main.qx", directory: false }] };
+      } else if (request.path === "/v1/projects/p1/file?path=main.qx") {
+        body = { path: "main.qx", content: "print(1)\\n", contentDigest: "sha256:" + "a".repeat(64), sizeBytes: 9 };
+      } else if (request.path === "/v1/projects/p1/analysis") {
+        body = { analysis: { fileCount: 1, directoryCount: 0, totalBytes: 9 } };
+      } else {
+        socket.end(JSON.stringify({ status: 404, body: { error: "not_found" } }) + "\\n");
+        return;
+      }
+      socket.end(JSON.stringify({ status: 200, body }) + "\\n");
+    });
+  });
+  await new Promise(resolve => socketServer.listen(socketPath, resolve));
+  try {
+    const server = withQXWorkspaceTools(coreServer(), {
+      transport: "abstract-unix", socketPath, token
+    });
+    const projects = await server.callTool("qx_workspace_project_list", {});
+    assert.deepEqual(projects.structuredContent.projects, [{ id: "p1", name: "Native project" }]);
+    const entries = await server.callTool("qx_workspace_entries", { projectId: "p1" });
+    assert.equal(entries.structuredContent.entries[0].path, "main.qx");
+    const file = await server.callTool("qx_workspace_read", { projectId: "p1", path: "main.qx" });
+    assert.equal(file.content[0].text, "print(1)\\n");
+    assert.equal(file.structuredContent.contentDigest, "sha256:" + "a".repeat(64));
+    const analysis = await server.callTool("qx_workspace_analyze", { projectId: "p1" });
+    assert.equal(analysis.structuredContent.analysis.fileCount, 1);
+    assert.equal(requests.length, 4);
+    assert.ok(requests.every(item => item.token === token && item.method === "GET"));
+  } finally {
+    await new Promise((resolve, reject) =>
+      socketServer.close(error => error ? reject(error) : resolve())
+    );
+  }
 });
 
 test("workspace bridge rejects non-loopback or unauthenticated configuration", () => {
