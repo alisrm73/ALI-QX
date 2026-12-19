@@ -1141,3 +1141,11 @@ The entries above are historical records and must not be read as the current sta
 - APK state: no APK/AAB built, signed, downloaded, installed or dispatched. No production deployment or device permission changes.
 
 **Verification update:** PR #282 was opened and marked ready for review to trigger CI. The first Android Workbench run on intermediate head `f1431d0` compiled successfully but reported one round-trip test failure: the import guard compared a literal backslash-n instead of the actual initial main.qx template. Corrected the guard in commit `dc70cac`. The test must be rerun on the corrected head before this slice is considered verified. PR #282 remains open and unmerged. Physical-device import/export acceptance remains after the separately approved APK stage.
+
+
+**Security follow-up — 2026-12-19 (branch head `a2e258784bcec114cae42edfb0ca47c592eb86e7`):**
+- Added a 52 MiB cap on the raw compressed ZIP input stream. The importer also drains and counts bytes after the final ZIP entry so oversized central-directory/trailing data cannot bypass the bound.
+- This change is on the feature branch only; it does not alter `main`.
+- The prior 85-test result belongs to earlier head `db265797`; it does not verify this follow-up commit. No workflow run was returned for the new head yet, so compilation and tests for this change remain pending.
+- Remaining review items: hostile archive tests (path traversal, duplicate/missing entries, oversized payload/archive and rollback after partial project creation); export snapshot consistency under concurrent project edits; clarify SAF provider behavior because `ACTION_CREATE_DOCUMENT` cannot guarantee universal no-overwrite semantics. Do not describe export as universally create-only.
+- No APK/AAB build, signing, download or installation; no permission or dependency changes; PR #282 remains open and unmerged.
