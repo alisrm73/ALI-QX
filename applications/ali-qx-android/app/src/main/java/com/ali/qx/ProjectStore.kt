@@ -316,7 +316,7 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         }
         if (relativePath == "main.qx") {
             require(target.isFile && target.readText(Charsets.UTF_8) ==
-                "# مشروع ALI-QX جديد\\n# اكتب مواصفاتك أو شيفرة QX هنا.\\n") {
+                "# مشروع ALI-QX جديد\n# اكتب مواصفاتك أو شيفرة QX هنا.\n") {
                 "ملف التشغيل موجود مسبقاً؛ رُفض الاستبدال"
             }
             val temporary = File(target.parentFile, target.name + ".import-" + UUID.randomUUID())
