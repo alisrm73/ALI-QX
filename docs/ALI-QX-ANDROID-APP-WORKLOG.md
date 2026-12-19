@@ -895,3 +895,9 @@ These results verify source compilation and isolated tests, not a live Android/T
 - Android Workbench run **50478997917** compiled the Android host successfully, but its first JUnit attempt reported **70 tests, 4 failures**. The four failures were in the new dispatcher tests because local JVM tests use Android's unimplemented `org.json.JSONObject` stub; they failed at test-side JSON construction, not in the production socket path.
 - Corrective change: separated the dispatcher policy into pure `AndroidWorkspaceBridgeRequest/Response` values and added `ProjectStore.readApprovedProjectModel`; the Android socket adapter alone now performs Android JSON parsing/serialization. Rewrote the four dispatcher tests to exercise the pure policy without Android JSON stubs.
 - The corrected source is on the same PR branch. Full CI rerun is pending; the initial Android run remains recorded as failed and is not counted as acceptance.
+
+
+**B4 second CI correction — 2026-12-19:**
+- After the dispatcher test refactor, Android host compilation succeeded, but `compileDebugUnitTestKotlin` failed because one overloaded Java test fixture helper remained private. This was a test visibility issue; production Kotlin compilation had passed.
+- Changed both overloaded project-model fixture helpers to package-visible static methods so the Kotlin dispatcher test can build the same valid approved manifest fixture used by the existing ProjectStore tests.
+- The corrected branch head is awaiting a complete CI rerun. No merge or APK build is performed on a failing check.
