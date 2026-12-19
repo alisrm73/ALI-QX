@@ -159,8 +159,9 @@ class MainActivity : Activity() {
                 latch.countDown()
             }
         }
+        check(posted) { "تعذر جدولة تشغيل خدمة Termux على الواجهة" }
         check(latch.await(5, TimeUnit.SECONDS)) {
-            "تعذر جدولة تشغيل خدمة Termux على الواجهة"
+            "انتهت مهلة جدولة تشغيل خدمة Termux على الواجهة"
         }
         startError?.let { throw it }
     }
