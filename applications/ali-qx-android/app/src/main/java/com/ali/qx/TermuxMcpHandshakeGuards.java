@@ -135,6 +135,7 @@ final class TermuxMcpHandshakeGuards {
     static void requireAssistantToolName(String name) {
         if (name == null || !(FULL_ASSISTANT_TOOL_NAMES.contains(name) ||
                 BASE_WITH_BUILD_STATUS_TOOL_NAMES.contains(name) ||
+                WORKSPACE_WITH_BUILD_STATUS_TOOL_NAMES.contains(name) ||
                 ALL_ASSISTANT_TOOL_NAMES.contains(name))) {
             throw new IllegalArgumentException("MCP tool is not in the fixed native assistant allowlist");
         }
