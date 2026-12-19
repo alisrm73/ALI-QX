@@ -1034,3 +1034,21 @@ The entries above are historical records and must not be read as the current sta
 - No MCP tool catalogue, server behavior, permissions, dependencies, APK workflow, build-start route, or project storage semantics were changed.
 - **Tests:** pending exact-branch Android Workbench compile/JUnit and repository CI.
 - **Next:** inspect all exact-head CI results and PR diff; merge only after checks pass and owner approval. Continue only with existing main capabilities that can be safely connected to the Android UI.
+
+
+## Phase B9 — final automated verification — 2026-12-19
+
+**Status:** source and automated checks passed on the exact PR head; awaiting owner review/merge decision.
+
+- Final tested source head before this documentation-only update: `050fd448a53587833fff6c2e5cbbddf5304941a8` (PR #281).
+- Android Workbench workflow run **50500231911** completed successfully, including Android host compilation. Its JUnit artifact **17314991619** was downloaded and each XML report inspected:
+  - ProjectStore: **42/42**.
+  - Workspace bridge dispatcher: **5/5**.
+  - Workspace repair dispatcher: **6/6**, including the multi-file exact-change-set approval/replay test.
+  - MCP handshake guards: **23/23**.
+  - MCP transport guards: **7/7**.
+  - **Total: 83 tests, 0 failures, 0 errors, 0 skipped.**
+- Exact-head repository workflows also completed successfully: QIR **50500231943**, VM **50500231947**, Browser **50500231916**, and Web Persistence **50500231975**.
+- The earlier nondeterministic ProjectStore test-selection assumption was corrected in test code only; the final artifact confirms the corrected suite passes. No production ProjectStore behavior was changed for that correction.
+- No APK/AAB was packaged, signed, downloaded, or installed. No physical-device acceptance, live Termux permission/connection, or real-device repair interaction is claimed.
+- **Decision:** PR #281 remains open and unmerged. The source change is ready for owner review; do not merge without explicit owner approval. APK build gate remains closed.
