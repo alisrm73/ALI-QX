@@ -1585,6 +1585,87 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun requestRepairApproval(prompt: RepairApprovalPrompt): Boolean {
+        val latch = CountDownLatch(1)
+        val approved = AtomicBoolean(false)
+        val dialogRef = AtomicReference<AlertDialog?>(null)
+        runOnUiThread {
+            if (isFinishing || isDestroyed) {
+                latch.countDown()
+                return@runOnUiThread
+            }
+            val review = buildString {
+                appendLine("المشروع: ${prompt.projectTitle}")
+                appendLine("المعرّف: ${prompt.projectId}")
+                appendLine("بصمة المشروع: ${prompt.projectDigest}")
+                appendLine("رقم المقترح: ${prompt.proposalId}")
+                appendLine()
+                appendLine("أساس الإصلاح:")
+                appendLine(prompt.basis)
+                appendLine()
+                appendLine("تقييم المخاطر:")
+                appendLine(prompt.risk)
+                prompt.changes.forEachIndexed { index, change ->
+                    appendLine()
+                    appendLine("التغيير ${index + 1}: ${change.relativePath}")
+                    appendLine("العملية: ${change.mode}")
+                    appendLine("السبب: ${change.rationale}")
+                    appendLine("بصمة المحتوى الجديد: ${change.proposedContentDigest}")
+                    if (change.currentContent != null) {
+                        appendLine("----- المحتوى الحالي -----")
+                        appendLine(change.currentContent)
+                    }
+                    appendLine("----- المحتوى المقترح كاملاً -----")
+                    appendLine(change.proposedContent)
+                    appendLine("----- نهاية التغيير -----")
+                }
+                appendLine()
+                appendLine("لن تُكتب الملفات إلا بعد موافقتك. راجع كل المحتوى أعلاه قبل الموافقة.")
+            }
+            val textView = TextView(this).apply {
+                text = review
+                textSize = 13f
+                setTextIsSelectable(true)
+                setPadding(dp(18), dp(12), dp(18), dp(12))
+            }
+            val scroll = android.widget.ScrollView(this).apply {
+                addView(textView)
+                layoutParams = android.view.ViewGroup.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(480)
+                )
+            }
+            val dialog = AlertDialog.Builder(this)
+                .setTitle("موافقة صريحة على إصلاح الملفات")
+                .setView(scroll)
+                .setPositiveButton("أوافق على هذه التغييرات") { _, _ ->
+                    approved.set(true)
+                    latch.countDown()
+                }
+                .setNegativeButton("رفض الإصلاح") { _, _ ->
+                    approved.set(false)
+                    latch.countDown()
+                }
+                .setOnCancelListener {
+                    approved.set(false)
+                    latch.countDown()
+                }
+                .create()
+            dialogRef.set(dialog)
+            dialog.show()
+        }
+        val completed = try {
+            latch.await(110, TimeUnit.SECONDS)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        }
+        if (!completed) {
+            runOnUiThread { dialogRef.get()?.dismiss() }
+        }
+        return completed && approved.get()
+    }
+
     private fun showMcpDiagnosticDialog() {
         val input = EditText(this).apply {
             hint = "اكتب رسالة الخطأ التي تريد تشخيصها"
