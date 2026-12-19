@@ -1097,3 +1097,29 @@ The entries above are historical records and must not be read as the current sta
 - No APK build, signing, download, installation, device permission change, new dependency, or paid service was performed.
 
 **Next audit/decision:** the remaining work divides into genuine new Android integration (SAF-based delivery/import/export and verified APK handoff), QX engine capability expansion (parameter values, variables, geometric symbols), and a trusted browser/device user-flow executor. These are not all simple wiring tasks. Continue read-only inventory unless the owner explicitly authorizes the implementation slices; never open the APK build gate as part of this audit.
+
+
+## Phase B12 — native integration surface reconciliation — 2026-12-19
+
+**Status:** read-only source audit completed; no application code or runtime behavior changed.
+
+### Confirmed connected in current Android source
+- MCP assistant discovery validates protocol version, exact server identity, tool catalogue and JSON-RPC envelopes before use. The client dispatches only discovered tools through the bounded Termux transport; no general shell API is exposed.
+- Integrations screen exposes environment listing, Android toolchain probe, Termux project listing, optional native Workspace project/file/read/analyze actions, project selection/manifest validation, bounded diagnosis, smart-test invocation, and latest Android build status lookup.
+- Native repair is connected beyond read-only: the UI creates a proposal, reviews up to 20 existing .qx files in order, previews exact replacements, and invokes repair execution only when the trusted device signer/tool is available. The native approval dialog displays exact project/proposal/change details and full before/after contents. Existing-file writes remain digest-bound and revision-preserving. Create-file repair remains unavailable.
+- Local editor completion is connected through window.QXEngine.complete; Android renders suggestion chips and applies validated replacement ranges. Its current suggestion catalogue remains limited to enabled command/domain prefixes and lexer keywords; parameter values, in-scope variables and full geometric-symbol suggestions remain gaps.
+- Smart tests are connected for four bounded local levels only: component, contract, integration, project. No Termux browser/device user_flow executor exists.
+- Build status is read-only in the Android UI. Backend worker can start a build, but the mobile assistant catalogue exposes only latest/status; no app-side build-start action exists. APK artifact handoff into app storage is absent.
+
+### Confirmed not connected / genuine implementation gaps
+- Delivery page showDelivery() is still an informational placeholder. No SAF document picker or native delivery adapter was found in MainActivity, manifest or ProjectStore. QX Core host delivery/export modules depend on Node filesystem APIs and are not a drop-in Android implementation.
+- No safe project-package import/round-trip API or Android document import/export flow was found.
+- Android Build Host status card is informational only; its green “source exists” label must not be read as an app-connected build backend. Build Center itself says the host is not connected and artifacts are unavailable.
+- No app-side verified APK retrieval/copy/open/install workflow exists; backend artifact path and SHA-256 report do not prove delivery to the app.
+- Android RUN_COMMAND declaration and source-level transport do not establish device-level permission grant or successful cross-app Termux connection. No physical handset verification is claimed.
+
+### Documentation reconciliation
+- Some older worklog paragraphs describe repair as single-file and multi-file/create-file UI as wholly pending. Current MainActivity.kt and README confirm multi-file existing-file repair (1–20 files) is already implemented; only create-file repair UI remains pending. Historical entries are retained as history; this entry is the current-state correction.
+- Current README correctly documents multi-file repair and the read-only build-status limitation. No changes were made to Android code, permissions, dependencies, build configuration, or APK workflows.
+
+**Recommended next implementation slice:** native SAF-based project package export/import and verified delivery handoff, built as a feature branch with bounded package size, canonical digest validation, create-only export/no overwrite, safe import into a new project UUID, and round-trip tests. Keep APK build and install gates closed until the integration work is complete and separately reviewed.
