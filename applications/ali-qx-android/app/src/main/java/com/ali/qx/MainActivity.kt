@@ -1441,7 +1441,7 @@ class MainActivity : Activity() {
                     })
                     gap(body, 4)
                     body.addView(button("فحص نموذج QX المعتمد", false) {
-                        mcpWorkspaceProjectId = projectId
+                        selectMcpWorkspaceProject(projectId)
                         runMcpReadOnlyTool(
                             "qx_workspace_read",
                             JSONObject().put("projectId", projectId).put("path", ".qx-project.json")
@@ -1449,7 +1449,7 @@ class MainActivity : Activity() {
                     })
                     gap(body, 4)
                     body.addView(button("عرض الملفات", false) {
-                        mcpWorkspaceProjectId = projectId
+                        selectMcpWorkspaceProject(projectId)
                         mcpWorkspaceEntries = JSONArray()
                         runMcpReadOnlyTool(
                             "qx_workspace_entries",
@@ -1458,7 +1458,7 @@ class MainActivity : Activity() {
                     })
                     gap(body, 4)
                     body.addView(button("تحليل مساحة المشروع", false) {
-                        mcpWorkspaceProjectId = projectId
+                        selectMcpWorkspaceProject(projectId)
                         mcpWorkspaceEntries = JSONArray()
                         runMcpReadOnlyTool(
                             "qx_workspace_analyze",
@@ -1886,6 +1886,13 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun selectMcpWorkspaceProject(projectId: String?) {
+        if (mcpWorkspaceProjectId != projectId) {
+            mcpRepairPreviewArguments = null
+        }
+        mcpWorkspaceProjectId = projectId
+    }
+
     private fun runMcpReadOnlyTool(name: String, arguments: JSONObject) {
         if (mcpToolCallInProgress) return
         if (mcpDiscoveredTools.none { it.name == name }) {
@@ -1905,10 +1912,10 @@ class MainActivity : Activity() {
                             mcpWorkspaceProjects = value.optJSONObject("structuredContent")
                                 ?.optJSONArray("projects") ?: JSONArray()
                             mcpWorkspaceEntries = JSONArray()
-                            mcpWorkspaceProjectId = null
+                            selectMcpWorkspaceProject(null)
                         }
                         "qx_workspace_entries" -> {
-                            mcpWorkspaceProjectId = arguments.optString("projectId")
+                            selectMcpWorkspaceProject(arguments.optString("projectId"))
                             mcpWorkspaceEntries = value.optJSONObject("structuredContent")
                                 ?.optJSONArray("entries") ?: JSONArray()
                         }
