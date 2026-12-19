@@ -84,6 +84,7 @@ class MainActivity : Activity() {
     private var mcpDiscoveredTools: List<McpToolDescriptor> = emptyList()
     private var mcpToolCallInProgress = false
     private var mcpToolResult: String? = null
+    private var mcpProjectTestReport: JSONObject? = null
     private var mcpWorkspaceProjects = JSONArray()
     private var mcpWorkspaceEntries = JSONArray()
     private var mcpWorkspaceProjectId: String? = null
@@ -1344,21 +1345,116 @@ class MainActivity : Activity() {
     }
 
     private fun showQuality() {
-        heading("الاختبارات والجودة", "تشغيل فحوص QX المحلية المتاحة من قناة التكاملات.")
+        heading("الاختبارات والجودة", "تشغيل حزمة اختبارات المشروع المعتمدة وعرض تقريرها المحلي.")
         statusCard("W1–W6", "مؤجلة حسب توجيهك", "لا نعيد هذه الفحوص قبل تنزيل النسخة المقبولة.", amber)
-        statusCard("Project Test Suite", "غير موصولة كحزمة مستقلة", "لا نخلطها مع فحوص QX الذكية الأربعة المتاحة عبر MCP.", amber)
         statusCard(
-            "Smart Test Runner",
-            "موصول عبر Termux / MCP",
-            "أربع فحوص محلية محددة: المكوّنات، عقد المصدر والتحليل الدلالي، QIR وVM، وهوية المشروع وبصمته. فحوص تدفق المتصفح والجهاز غير متاحة بعد.",
+            "Project Test Suite",
+            "محرك الاختبارات موصول عبر MCP",
+            "يستخدم Smart Test Runner محرك QX Core نفسه لإنشاء تقرير موثّق بالبصمة. الملف الحالي يوفّر أربعة مستويات محلية فقط؛ لا ندّعي اختبار تدفقات المستخدم أو جهاز Android.",
             green
         )
-        body.addView(button("فتح اختبارات QX الذكية", true) { render("integrations") })
-        gap(body, 7)
-        body.addView(infoCard(
-            "طريقة التشغيل",
-            "افتح التكاملات، افحص اتصال Termux واكتشف الأدوات، ثم اختر المشروع المعتمد واضغط تشغيل اختبارات QX الذكية."
-        ))
+
+        if (mcpDiscoveredTools.none { it.name == "qx_smart_test" }) {
+            statusCard("قناة الاختبارات", "غير مكتشفة", "افتح التكاملات وافحص اتصال Termux لاكتشاف أداة الاختبار.", amber)
+            body.addView(button("فتح التكاملات وفحص الاتصال", true) {
+                render("integrations")
+                startMcpDiscovery()
+            })
+            return
+        }
+
+        if (mcpWorkspaceProjects.length() == 0) {
+            body.addView(infoCard(
+                "لا توجد مشاريع معتمدة محمّلة",
+                "افتح التكاملات، ثم اعرض مشاريع التطبيق المحلية المعتمدة. ستظهر هنا المشاريع التي يسمح موفّر Termux بفحصها."
+            ))
+            body.addView(button("فتح المشاريع المعتمدة في التكاملات", true) {
+                render("integrations")
+            })
+        } else {
+            sectionLabel("المشاريع المعتمدة")
+            for (index in 0 until mcpWorkspaceProjects.length()) {
+                val project = mcpWorkspaceProjects.optJSONObject(index) ?: continue
+                val projectId = project.optString("id")
+                val projectName = project.optString("name", projectId)
+                if (projectId.isBlank()) continue
+                val panel = card()
+                panel.addView(label(projectName, 14f, ink, true))
+                gap(panel, 4)
+                panel.addView(label("معرّف المشروع: $projectId", 10f, muted))
+                gap(panel, 8)
+                panel.addView(button("تشغيل Project Test Suite", false) {
+                    mcpProjectTestReport = null
+                    runMcpAssistantTool(
+                        "qx_smart_test",
+                        JSONObject()
+                            .put("providerId", "termux-local")
+                            .put("projectId", projectId),
+                        "quality"
+                    ) { value ->
+                        mcpProjectTestReport = extractMcpStructuredContent(value)
+                            ?.optJSONObject("smartTestReport")
+                        val report = mcpProjectTestReport
+                        val summary = report?.optJSONObject("summary")
+                        toast(
+                            "نتيجة الاختبارات: ${report?.optString("status") ?: "غير متاحة"} · " +
+                                "${summary?.optInt("passed", 0) ?: 0} من ${summary?.optInt("total", 0) ?: 0}"
+                        )
+                    }
+                })
+                body.addView(panel)
+                gap(body, 7)
+            }
+        }
+
+        mcpProjectTestReport?.let { report ->
+            gap(body, 8)
+            sectionLabel("تقرير آخر تشغيل")
+            val summary = report.optJSONObject("summary")
+            val status = report.optString("status", "unknown")
+            val passed = summary?.optInt("passed", 0) ?: 0
+            val failed = summary?.optInt("failed", 0) ?: 0
+            val skipped = summary?.optInt("skipped", 0) ?: 0
+            val total = summary?.optInt("total", 0) ?: 0
+            statusCard(
+                "الحالة: ${report.optString("projectId")}",
+                when (status) {
+                    "passed" -> "اجتازت الاختبارات المحددة"
+                    "failed" -> "فشل اختبار واحد أو أكثر"
+                    "incomplete" -> "التقرير غير مكتمل"
+                    "cancelled" -> "أُلغي التشغيل"
+                    else -> status
+                },
+                "نجح: $passed · فشل: $failed · تخطّي: $skipped · الإجمالي: $total",
+                if (status == "passed") green else amber
+            )
+            val results = report.optJSONArray("results") ?: JSONArray()
+            for (index in 0 until results.length()) {
+                val item = results.optJSONObject(index) ?: continue
+                val resultStatus = item.optString("status", "unknown")
+                val resultLabel = when (resultStatus) {
+                    "passed" -> "نجح"
+                    "failed" -> "فشل"
+                    "skipped" -> "تخطّي"
+                    "not_run" -> "لم يُشغّل"
+                    else -> resultStatus
+                }
+                statusCard(
+                    item.optString("testId", "اختبار"),
+                    resultLabel,
+                    item.optString("summary", ""),
+                    when (resultStatus) {
+                        "passed" -> green
+                        "failed" -> red
+                        else -> amber
+                    }
+                )
+            }
+            body.addView(infoCard(
+                "حدود التغطية الحالية",
+                "هذه نتيجة أربعة اختبارات محلية محددة مرتبطة ببصمة المشروع. لا تشمل تدفق واجهة المستخدم في المتصفح أو التفاعل على جهاز Android؛ لم تُنفّذ هذه الاختبارات ولم تُحسب ضمن النجاح."
+            ))
+        }
     }
 
     private fun showDiagnostics() {
