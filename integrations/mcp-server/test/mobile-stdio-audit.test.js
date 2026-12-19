@@ -25,7 +25,7 @@ function withTimeout(promise, timeoutMs, message) {
   });
 }
 
-async function runMobileRequest(homeDirectory, requests) {
+async function runMobileRequest(homeDirectory, requests, { aiReadOnly = true } = {}) {
   const child = spawn(process.execPath, [mobileEntry], {
     cwd: packageRoot,
     env: { ...process.env, HOME: homeDirectory },
@@ -49,7 +49,7 @@ async function runMobileRequest(homeDirectory, requests) {
     "io.modelcontextprotocol/clientCapabilities": {}
   };
   const input = [
-    JSON.stringify({ aiReadOnly: false }),
+    JSON.stringify({ aiReadOnly }),
     ...requests.map(request => JSON.stringify({
       jsonrpc: "2.0",
       params: { _meta: meta, ...request.params },
@@ -68,6 +68,7 @@ test("mobile discovery and tools/list do not create durable audit storage; first
 }, async () => {
   const home = await mkdtemp(join(tmpdir(), "qx-mobile-audit-lazy-"));
   const auditDirectory = join(home, ".local", "share", "ali-qx", "audit");
+  const registryDirectory = join(home, ".local", "share", "ali-qx", "approved-projects");
   try {
     const discovery = await runMobileRequest(home, [
       { message: { id: 1, method: "server/discover" } },
@@ -77,6 +78,26 @@ test("mobile discovery and tools/list do not create durable audit storage; first
     assert.equal(discovery[0].result?.resultType, "complete");
     assert.ok(Array.isArray(discovery[1].result?.tools));
     await assert.rejects(() => stat(auditDirectory), error => error.code === "ENOENT");
+    await assert.rejects(() => stat(registryDirectory), error => error.code === "ENOENT");
+    const advertisedNames = discovery[1].result.tools.map(tool => tool.name).sort();
+    assert.deepEqual(advertisedNames, [
+      "qx_android_toolchain_probe",
+      "qx_environment_list",
+      "qx_project_diagnose",
+      "qx_project_list",
+      "qx_project_manifest_validate",
+      "qx_project_select"
+    ].sort());
+
+    const deniedCall = await runMobileRequest(home, [
+      {
+        message: { id: 4, method: "tools/call" },
+        params: { name: "qx_repair_execute", arguments: {} }
+      }
+    ]);
+    assert.equal(deniedCall.length, 1);
+    assert.equal(deniedCall[0].result?.isError, true);
+    assert.match(deniedCall[0].result?.content?.[0]?.text ?? "", /QX_AI_MCP_TOOL_NOT_ALLOWED/);
 
     const toolCall = await runMobileRequest(home, [
       {
