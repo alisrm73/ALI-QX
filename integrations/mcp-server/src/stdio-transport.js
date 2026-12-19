@@ -74,6 +74,7 @@ export function createQXStdioTransport(server, {
   rateWindowMs = DEFAULT_RATE_WINDOW_MS,
   clock = () => Date.now(),
   maxToolExecutionMs = DEFAULT_MAX_TOOL_EXECUTION_MS,
+  toolExecutionMsByName = Object.freeze({}),
   requireAudit = false
 } = {}) {
   if (!server || typeof server.callTool !== "function" ||
@@ -89,6 +90,17 @@ export function createQXStdioTransport(server, {
   boundedOption(maxRequestsPerWindow, "maxRequestsPerWindow", 1, 10000);
   boundedOption(rateWindowMs, "rateWindowMs", 1000, 3600000);
   boundedOption(maxToolExecutionMs, "maxToolExecutionMs", 100, 300000);
+  if (!isPlainObject(toolExecutionMsByName)) {
+    throw new TypeError("toolExecutionMsByName must be a plain object");
+  }
+  const toolExecutionDeadlines = new Map();
+  for (const [toolName, timeoutMs] of Object.entries(toolExecutionMsByName)) {
+    if (!/^[a-z][a-z0-9_]{0,95}$/.test(toolName)) {
+      throw new TypeError("toolExecutionMsByName contains an invalid tool name");
+    }
+    toolExecutionDeadlines.set(toolName,
+      boundedOption(timeoutMs, "toolExecutionMsByName." + toolName, 100, 300000));
+  }
 
   const serverInfo = { name: server.name, version: server.version };
   let activeRequests = 0;
@@ -264,6 +276,7 @@ export function createQXStdioTransport(server, {
 
         activeRequests += 1;
         const controller = new AbortController();
+        const executionDeadlineMs = toolExecutionDeadlines.get(name) ?? maxToolExecutionMs;
         const deadlineTimer = setTimeout(() => {
           if (!controller.signal.aborted) {
             controller.abort(Object.assign(
@@ -271,17 +284,17 @@ export function createQXStdioTransport(server, {
               { code: "QX_MCP_REQUEST_DEADLINE_EXCEEDED" }
             ));
           }
-        }, maxToolExecutionMs);
+        }, executionDeadlineMs);
         activeRequestsById.set(id, {
           controller,
           toolName: name,
-          deadlineAt: startedAt + maxToolExecutionMs
+          deadlineAt: startedAt + executionDeadlineMs
         });
         try {
           const toolResult = await server.callTool(name, rawArgs, {
             signal: controller.signal,
             requestId: id,
-            deadlineAt: startedAt + maxToolExecutionMs
+            deadlineAt: startedAt + executionDeadlineMs
           });
           const isError = toolResult?.isError === true;
           const abortCode = controller.signal.reason?.code;
