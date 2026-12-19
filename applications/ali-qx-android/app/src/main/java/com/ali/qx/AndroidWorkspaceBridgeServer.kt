@@ -106,7 +106,7 @@ internal class AndroidWorkspaceBridgeServer(store: ProjectStore) : Closeable {
                 require(output.size() < limit) { "Workspace request exceeds its limit" }
                 output.write(value)
             }
-            return output.toByteArray().toString(Charsets.UTF_8)
+            return String(output.toByteArray(), StandardCharsets.UTF_8)
         }
     }
 }
@@ -199,7 +199,7 @@ internal class AndroidWorkspaceBridgeDispatcher(
             return JSONObject()
                 .put("path", relativePath)
                 .put("content", raw)
-                .put("contentDigest", project.optString("digest"))
+                .put("contentDigest", digest(raw))
                 .put("sizeBytes", raw.toByteArray(Charsets.UTF_8).size)
         }
         if (!isSafeRelativePath(relativePath)) {
@@ -270,7 +270,9 @@ internal class AndroidWorkspaceBridgeDispatcher(
             ".kube", ".docker", "secrets", "secret", "credentials", "credential")
         if (segments.any { it in blocked }) return false
         val name = segments.last()
-        return !name.startsWith(".env") && !name.endsWith(".keystore") &&
+        val sensitiveName = Regex("(?i)(?:^|[-_.])(?:secret|token|password|credential|private[-_]key)(?:[-_.]|$)")
+        return segments.none { sensitiveName.containsMatchIn(it) } &&
+            !name.startsWith(".env") && !name.endsWith(".keystore") &&
             !name.endsWith(".jks") && !name.endsWith(".pem") &&
             !name.endsWith(".key") && !name.endsWith(".properties")
     }
@@ -290,6 +292,13 @@ internal class AndroidWorkspaceBridgeDispatcher(
 
     private fun error(code: String, message: String): JSONObject =
         JSONObject().put("error", code).put("message", message)
+
+    private fun digest(value: String): String {
+        val bytes = MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
+        return "sha256:" + bytes.joinToString("") { byte ->
+            (byte.toInt() and 0xff).toString(16).padStart(2, '0')
+        }
+    }
 
     private fun constantTimeEquals(expected: String, actual: String): Boolean =
         MessageDigest.isEqual(expected.toByteArray(Charsets.UTF_8), actual.toByteArray(Charsets.UTF_8))
