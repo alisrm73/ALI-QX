@@ -80,10 +80,14 @@ private object TermuxMcpPendingResults {
 /**
  * One-request-per-process MCP client over Termux RUN_COMMAND.
  *
- * This client performs protocol discovery, tools/list, and only the six
- * explicitly allowlisted read-only tools. It never exposes write or repair calls.
+ * This client performs protocol discovery and tools/list against the fixed native
+ * assistant profile. Read calls remain restricted to the read-only subset; repair
+ * calls use a separate exact allowlist and require the native approval host.
  */
-internal class TermuxMcpClient(context: Context) {
+internal class TermuxMcpClient(
+    context: Context,
+    private val approvalHandler: ((AndroidWorkspaceRepairApprovalRequest) -> Boolean)? = null
+) {
     private val appContext = context.applicationContext
     private val executor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "ali-qx-termux-mcp").apply { isDaemon = true }
@@ -112,6 +116,26 @@ internal class TermuxMcpClient(context: Context) {
                     .put("arguments", JSONObject(arguments.toString()))
                 val response = executeMcpRequest("tools/call", requestId, params)
                 requireJsonRpcResult(response, requestId)
+            }
+            runCatching { callback(result) }
+        }
+    }
+
+    /** Executes only one tool from the fixed native assistant catalogue. */
+    fun callAssistantTool(
+        name: String,
+        arguments: JSONObject,
+        callback: (Result<JSONObject>) -> Unit
+    ) {
+        executor.execute {
+            val result = runCatching {
+                requireTermuxReadyForInvocation()
+                TermuxMcpHandshakeGuards.requireAssistantToolName(name)
+                val params = JSONObject()
+                    .put("name", name)
+                    .put("arguments", JSONObject(arguments.toString()))
+                val response = executeMcpRequest("tools/call", 3, params)
+                requireJsonRpcResult(response, 3)
             }
             runCatching { callback(result) }
         }
@@ -207,9 +231,9 @@ internal class TermuxMcpClient(context: Context) {
             .put("params", params)
             .toString() + "\n"
         val workspaceBridge = runCatching {
-            AndroidWorkspaceBridgeServer(ProjectStore(appContext))
+            AndroidWorkspaceBridgeServer(ProjectStore(appContext), approvalHandler)
         }.getOrNull()
-        val envelope = JSONObject().put("aiReadOnly", true)
+        val envelope = JSONObject().put("aiAssistant", true)
         workspaceBridge?.let { envelope.put("workspaceBridge", it.config) }
         val stdin = envelope.toString() + "\n" + request
         try {

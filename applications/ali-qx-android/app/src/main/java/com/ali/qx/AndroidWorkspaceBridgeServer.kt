@@ -19,16 +19,80 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
+private fun JSONObject.toBridgeMap(): Map<String, Any?> {
+    val result = linkedMapOf<String, Any?>()
+    keys().forEach { key ->
+        val value = opt(key)
+        result[key] = when (value) {
+            JSONObject.NULL -> null
+            is JSONObject -> value.toBridgeMap()
+            is JSONArray -> value.toBridgeList()
+            else -> value
+        }
+    }
+    return result
+}
+
+private fun Map<String, Any?>.toBridgeJsonObject(): JSONObject {
+    val result = JSONObject()
+    forEach { (key, value) ->
+        result.put(key, when (value) {
+            null -> JSONObject.NULL
+            is Map<*, *> -> {
+                val nested = linkedMapOf<String, Any?>()
+                value.forEach { (nestedKey, nestedValue) ->
+                    if (nestedKey is String) nested[nestedKey] = nestedValue
+                }
+                nested.toBridgeJsonObject()
+            }
+            is List<*> -> JSONArray().apply {
+                value.forEach { item ->
+                    put(when (item) {
+                        null -> JSONObject.NULL
+                        is Map<*, *> -> {
+                            val nested = linkedMapOf<String, Any?>()
+                            item.forEach { (nestedKey, nestedValue) ->
+                                if (nestedKey is String) nested[nestedKey] = nestedValue
+                            }
+                            nested.toBridgeJsonObject()
+                        }
+                        is List<*> -> JSONArray(item)
+                        else -> item
+                    })
+                }
+            }
+            else -> value
+        })
+    }
+    return result
+}
+
+private fun JSONArray.toBridgeList(): List<Any?> =
+    (0 until length()).map { index ->
+        when (val value = opt(index)) {
+            JSONObject.NULL -> null
+            is JSONObject -> value.toBridgeMap()
+            is JSONArray -> value.toBridgeList()
+            else -> value
+        }
+    }
+
 /**
- * One-session, read-only bridge from Termux's Node process to the native app's
- * private ProjectStore. It uses an Android abstract UNIX socket, not TCP/HTTP,
- * shared storage, an exported component, or INTERNET permission.
+ * One-session bridge from Termux's Node process to the native app's private
+ * ProjectStore. Reads are available to the fixed assistant profile; writes are
+ * possible only after the native approval callback signs an exact change set.
+ * It uses an Android abstract UNIX socket, not TCP, shared storage, an exported
+ * component, or INTERNET permission.
  */
-internal class AndroidWorkspaceBridgeServer(store: ProjectStore) : Closeable {
+internal class AndroidWorkspaceBridgeServer(
+    store: ProjectStore,
+    approvalHandler: ((AndroidWorkspaceRepairApprovalRequest) -> Boolean)? = null
+) : Closeable {
     private val token = newSessionToken()
     private val socketName = "ali-qx-ws-" + UUID.randomUUID().toString().replace("-", "")
     private val server = LocalServerSocket(socketName)
-    private val dispatcher = AndroidWorkspaceBridgeDispatcher(store, token)
+    private val signer = if (approvalHandler != null) runCatching { AndroidRepairApprovalSigner() }.getOrNull() else null
+    private val dispatcher = AndroidWorkspaceBridgeDispatcher(store, token, signer, approvalHandler)
     private val closed = AtomicBoolean(false)
     private val clients = ThreadPoolExecutor(
         1, 4, 30L, TimeUnit.SECONDS, ArrayBlockingQueue(8)
@@ -61,15 +125,18 @@ internal class AndroidWorkspaceBridgeServer(store: ProjectStore) : Closeable {
                 client.soTimeout = CLIENT_TIMEOUT_MS
                 val requestLine = readBoundedLine(client.inputStream, MAX_REQUEST_BYTES)
                 val request = JSONObject(requestLine)
+                val bodyPresent = request.has("body") && !request.isNull("body")
+                val bodyObject = request.optJSONObject("body")
                 val response = dispatcher.dispatch(AndroidWorkspaceBridgeRequest(
                     token = request.optString("token"),
                     method = request.optString("method"),
                     path = request.optString("path"),
-                    bodyPresent = request.has("body") && !request.isNull("body")
+                    bodyPresent = bodyPresent,
+                    body = bodyObject?.toBridgeMap()
                 ))
                 val payload = JSONObject()
                     .put("status", response.status)
-                    .put("body", JSONObject(response.body))
+                    .put("body", response.body.toBridgeJsonObject())
                 val bytes = (payload.toString() + "\n").toByteArray(StandardCharsets.UTF_8)
                 require(bytes.size <= MAX_RESPONSE_BYTES) { "Workspace bridge response exceeds its limit" }
                 client.outputStream.write(bytes)
@@ -93,11 +160,12 @@ internal class AndroidWorkspaceBridgeServer(store: ProjectStore) : Closeable {
         runCatching { server.close() }
         clients.shutdownNow()
         runCatching { acceptThread.join(500L) }
+        signer?.close()
     }
 
     companion object {
         private const val CLIENT_TIMEOUT_MS = 10_000
-        private const val MAX_REQUEST_BYTES = 16 * 1024
+        private const val MAX_REQUEST_BYTES = 112 * 1024
         private const val MAX_RESPONSE_BYTES = 56 * 1024
 
         private fun newSessionToken(): String {
@@ -127,7 +195,8 @@ internal data class AndroidWorkspaceBridgeRequest(
     val token: String,
     val method: String,
     val path: String,
-    val bodyPresent: Boolean
+    val bodyPresent: Boolean,
+    val body: Map<String, Any?>? = null
 )
 
 internal data class AndroidWorkspaceBridgeResponse(
@@ -135,23 +204,28 @@ internal data class AndroidWorkspaceBridgeResponse(
     val body: Map<String, Any?>
 )
 
-/** Android-independent request dispatcher; every operation is read-only. */
+/** Android-independent request dispatcher; write routes require a signed native approval. */
 internal class AndroidWorkspaceBridgeDispatcher(
     private val store: ProjectStore,
-    private val sessionToken: String
+    private val sessionToken: String,
+    signer: AndroidWorkspaceRepairSigner? = null,
+    approvalHandler: ((AndroidWorkspaceRepairApprovalRequest) -> Boolean)? = null
 ) {
     private val workspaceAdapter = AndroidProjectWorkspaceAdapter(store)
+    private val repairDispatcher = AndroidWorkspaceRepairDispatcher(store, signer, approvalHandler)
 
     fun dispatch(request: AndroidWorkspaceBridgeRequest): AndroidWorkspaceBridgeResponse {
         if (!constantTimeEquals(sessionToken, request.token)) {
             return response(401, error("workspace_unauthorized", "Workspace session token is invalid"))
         }
-        if (request.method != "GET" || request.bodyPresent) {
-            return response(405, error("workspace_method_not_allowed", "Only read-only GET operations are available"))
-        }
         val rawPath = request.path
         if (rawPath.isBlank() || rawPath.length > 2048 || !rawPath.startsWith("/v1/")) {
             return response(400, error("workspace_path_invalid", "Workspace path is invalid"))
+        }
+        val repairResponse = repairDispatcher.dispatch(request)
+        if (repairResponse != null) return repairResponse
+        if (request.method != "GET" || request.bodyPresent) {
+            return response(405, error("workspace_method_not_allowed", "Only approved Workspace routes are available"))
         }
         return try {
             val uri = URI(rawPath)
@@ -292,6 +366,30 @@ internal class AndroidWorkspaceBridgeDispatcher(
             !name.endsWith(".jks") && !name.endsWith(".pem") &&
             !name.endsWith(".key") && !name.endsWith(".properties")
     }
+
+    private fun JSONObject.toMap(): Map<String, Any?> {
+        val result = linkedMapOf<String, Any?>()
+        keys().forEach { key ->
+            val value = opt(key)
+            result[key] = when (value) {
+                JSONObject.NULL -> null
+                is JSONObject -> value.toMap()
+                is JSONArray -> value.toList()
+                else -> value
+            }
+        }
+        return result
+    }
+
+    private fun JSONArray.toList(): List<Any?> =
+        (0 until length()).map { index ->
+            when (val value = opt(index)) {
+                JSONObject.NULL -> null
+                is JSONObject -> value.toMap()
+                is JSONArray -> value.toList()
+                else -> value
+            }
+        }
 
     private fun queryParameter(rawQuery: String?, key: String): String? {
         if (rawQuery.isNullOrBlank()) return null

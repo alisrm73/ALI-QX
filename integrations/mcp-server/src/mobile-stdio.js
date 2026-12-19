@@ -111,18 +111,22 @@ if (workspaceConfig) {
     const workspaceBridge = createQXWorkspaceBridgeClient(workspaceConfig);
     repairWorkspaceBridge = workspaceBridge;
     if (!aiReadOnly) {
-      const publicKey = await workspaceBridge.approvalPublicKey();
-      process.env.QX_PROJECT_REPAIR_APPROVAL_PUBLIC_KEY = publicKey;
-      approvalHost = packet => workspaceBridge.requestApproval({
-        project: packet.project,
-        proposal: packet.proposal,
-        changes: packet.changes,
-        serializedChallenge: packet.serializedChallenge
-      }, { signal: packet.signal });
+      try {
+        const publicKey = await workspaceBridge.approvalPublicKey();
+        process.env.QX_PROJECT_REPAIR_APPROVAL_PUBLIC_KEY = publicKey;
+        approvalHost = packet => workspaceBridge.requestApproval({
+          project: packet.project,
+          proposal: packet.proposal,
+          changes: packet.changes,
+          serializedChallenge: packet.serializedChallenge
+        }, { signal: packet.signal });
+      } catch {
+        // Preserve read-only Workspace access when the device signer is unavailable.
+        delete process.env.QX_PROJECT_REPAIR_APPROVAL_PUBLIC_KEY;
+      }
     }
   } catch {
     repairWorkspaceBridge = null;
-    // Keep repair execution disabled when the Android signer is unavailable.
     delete process.env.QX_PROJECT_REPAIR_APPROVAL_PUBLIC_KEY;
   }
 }

@@ -36,6 +36,8 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class MainActivity : Activity() {
     private val pageBackground = Color.rgb(248, 246, 242)
@@ -70,7 +72,9 @@ class MainActivity : Activity() {
     private var completionSuggestions: LinearLayout? = null
     private val highlightHandler = Handler(Looper.getMainLooper())
     private var highlightTask: Runnable? = null
-    private val termuxMcpClient by lazy(LazyThreadSafetyMode.NONE) { TermuxMcpClient(applicationContext) }
+    private val termuxMcpClient by lazy(LazyThreadSafetyMode.NONE) {
+        TermuxMcpClient(applicationContext) { request -> requestNativeRepairApproval(request) }
+    }
     private var mcpConnectionInProgress = false
     private var mcpConnectionStatus = "لم يتم اختبار الاتصال بعد"
     private var mcpServerLabel = "غير مكتشف"
@@ -80,6 +84,10 @@ class MainActivity : Activity() {
     private var mcpWorkspaceProjects = JSONArray()
     private var mcpWorkspaceEntries = JSONArray()
     private var mcpWorkspaceProjectId: String? = null
+    private var mcpRepairProposal: JSONObject? = null
+    private var mcpRepairChanges: JSONArray? = null
+    private var mcpRepairPreview: JSONObject? = null
+    private var mcpRepairProjectId: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -1358,8 +1366,354 @@ class MainActivity : Activity() {
     }
 
     private fun showRepair() {
-        heading("الإصلاح الموجّه", "مراجعة التغيير والموافقة قبل التنفيذ.")
-        body.addView(infoCard("غير مفعّل بعد", "وحدات الاقتراح والتفويض والتنفيذ والتحقق موجودة في QX Core، لكنها تحتاج إلى ربط Project Workspace ومضيف موثوق. لن يُعدّل أي ملف دون موافقتك."))
+        heading("الإصلاح الموجّه", "اقتراح ومراجعة التغيير، ثم موافقة أصلية قبل أي كتابة.")
+        val project = activeProject
+        if (project == null) {
+            body.addView(infoCard("اختر مشروعاً أولاً", "يعمل الإصلاح على مشروع محدد ومعتمد فقط."))
+            body.addView(button("فتح المشاريع", true) { render("projects") })
+            return
+        }
+        if (mcpRepairProjectId != project.id) {
+            mcpRepairProposal = null
+            mcpRepairChanges = null
+            mcpRepairPreview = null
+            mcpRepairProjectId = null
+        }
+        val approved = store.readApprovedProjectModel(project.id)
+        if (approved == null) {
+            body.addView(infoCard("المشروع غير معتمد", "اعتمد نموذج QX للمشروع أولاً من صفحة المشاريع؛ لا يمكن اقتراح إصلاح على مسودة."))
+            body.addView(button("فتح المشاريع ومواصفات المشروع", true) { render("projects") })
+            return
+        }
+        statusCard("المشروع المحدد", project.title, "البصمة: " + approved.digest.take(24), green)
+        if (mcpDiscoveredTools.isEmpty()) {
+            body.addView(infoCard("قناة MCP غير مكتشفة", "افتح التكاملات وافحص اتصال Termux قبل استخدام أدوات الإصلاح."))
+            body.addView(button("فتح التكاملات وفحص الاتصال", true) { render("integrations"); startMcpDiscovery() })
+            return
+        }
+        val hasProposalTool = mcpDiscoveredTools.any { it.name == "qx_repair_propose" }
+        val hasPreviewTool = mcpDiscoveredTools.any { it.name == "qx_repair_preview" }
+        val hasExecuteTool = mcpDiscoveredTools.any { it.name == "qx_repair_execute" }
+        statusCard(
+            "قدرة الإصلاح",
+            if (hasExecuteTool) "الموافقة والتطبيق متاحان" else "الاقتراح والمعاينة فقط",
+            if (hasExecuteTool) "التطبيق يتطلب نافذة موافقة أصلية وتوقيعاً مرتبطاً بالمحتوى." else "لم يتوفر مفتاح توقيع Ed25519 على هذا الجهاز؛ لن تظهر أداة التطبيق.",
+            if (hasExecuteTool) green else amber
+        )
+        if (!hasProposalTool || !hasPreviewTool) {
+            body.addView(infoCard("أدوات الإصلاح غير مكتملة", "أعد فحص قائمة أدوات MCP من صفحة التكاملات."))
+            body.addView(button("إعادة فحص MCP", false) { startMcpDiscovery() })
+            return
+        }
+        body.addView(button("＋  إعداد مقترح إصلاح", true) { showRepairProposalDialog() })
+        val proposal = mcpRepairProposal
+        if (proposal != null && mcpRepairProjectId == project.id) {
+            gap(body, 8)
+            body.addView(infoCard(
+                "مقترح جاهز للمراجعة",
+                "المعرّف: " + proposal.optString("id") +
+                    "\nالمخاطر: " + proposal.optString("risk") +
+                    "\nالملفات: " + (proposal.optJSONArray("changes")?.length() ?: 0) +
+                    "\nالحالة: " + proposal.optString("status")
+            ))
+            body.addView(button("معاينة المحتوى الدقيق قبل التطبيق", false) { showRepairPreviewDialog() })
+        }
+        val preview = mcpRepairPreview
+        if (preview != null && mcpRepairChanges != null) {
+            gap(body, 8)
+            body.addView(infoCard(
+                "المعاينة مكتملة — لم تُكتب ملفات",
+                "بصمة مجموعة التغييرات: " + preview.optString("changesDigest") +
+                    "\nعدد الملفات: " + (preview.optJSONArray("changes")?.length() ?: mcpRepairChanges!!.length()) +
+                    "\nالموافقة لم تُطلب بعد."
+            ))
+            if (hasExecuteTool) {
+                body.addView(button(
+                    if (mcpToolCallInProgress) "جارٍ تنفيذ طلب الإصلاح..." else "طلب الموافقة الأصلية وتطبيق الإصلاح",
+                    true
+                ) { executeApprovedRepair() })
+            } else {
+                body.addView(infoCard("التطبيق محجوب", "تتوفر المعاينة فقط حالياً؛ لا يوجد توقيع جهاز موثوق متاح."))
+            }
+        }
+        mcpToolResult?.let {
+            gap(body, 8)
+            body.addView(infoCard("نتيجة آخر عملية", it.take(10000)))
+        }
+    }
+
+    private fun showRepairProposalDialog() {
+        val project = activeProject ?: return toast("افتح مشروعاً أولاً")
+        val previousError = lastAnalysis?.optJSONObject("error")
+        val message = EditText(this).apply {
+            hint = "وصف المشكلة أو التشخيص"
+            setText(previousError?.optString("message")?.takeIf { it.isNotBlank() } ?: "")
+            minLines = 3
+            maxLines = 5
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        }
+        val basis = EditText(this).apply {
+            hint = "ما الدليل أو الأساس الذي يستند إليه الإصلاح؟"
+            minLines = 2
+            maxLines = 4
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        }
+        val filePath = EditText(this).apply {
+            hint = "مسار ملف QX النسبي"
+            setText(activeFileName)
+            inputType = InputType.TYPE_CLASS_TEXT
+        }
+        val scope = EditText(this).apply {
+            hint = "نطاق التغيير المقترح"
+            setText("إصلاح الجزء المرتبط بالتشخيص")
+        }
+        val rationale = EditText(this).apply {
+            hint = "سبب التغيير"
+            setText("معالجة المشكلة المحددة مع الحفاظ على بقية المشروع")
+            minLines = 2
+            maxLines = 3
+        }
+        val testName = EditText(this).apply {
+            hint = "اسم الاختبار المطلوب"
+            setText("تحليل والتحقق من الملف بعد الإصلاح")
+        }
+        val testPurpose = EditText(this).apply {
+            hint = "ما الذي يجب أن يثبته الاختبار؟"
+            setText("التأكد من خلو الملف من أخطاء التحليل والتحقق")
+            minLines = 2
+            maxLines = 3
+        }
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+        }
+        listOf(
+            "التشخيص" to message,
+            "أساس الإصلاح" to basis,
+            "مسار الملف" to filePath,
+            "نطاق التغيير" to scope,
+            "المبرر" to rationale,
+            "الاختبار" to testName,
+            "هدف الاختبار" to testPurpose
+        ).forEach { (caption, input) ->
+            form.addView(label(caption, 11f, muted, true))
+            gap(form, 4)
+            form.addView(input)
+            gap(form, 8)
+        }
+        val scroll = ScrollView(this).apply { addView(form) }
+        AlertDialog.Builder(this)
+            .setTitle("إعداد مقترح إصلاح — مستوى المخاطر متوسط")
+            .setView(scroll)
+            .setPositiveButton("إنشاء المقترح", null)
+            .setNegativeButton("إلغاء", null)
+            .create()
+            .also { dialog ->
+                dialog.setOnShowListener {
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val diagnosticMessage = message.text.toString().trim()
+                        val repairBasis = basis.text.toString().trim()
+                        val pathValue = filePath.text.toString().trim()
+                        if (diagnosticMessage.isBlank() || repairBasis.isBlank() ||
+                            pathValue.isBlank() || scope.text.toString().isBlank() ||
+                            rationale.text.toString().isBlank() || testName.text.toString().isBlank() ||
+                            testPurpose.text.toString().isBlank()) {
+                            toast("أكمل حقول التشخيص والمقترح والاختبار أولاً")
+                            return@setOnClickListener
+                        }
+                        dialog.dismiss()
+                        val diagnosticArgs = JSONObject()
+                            .put("message", diagnosticMessage.take(4000))
+                            .put("phase", "unknown")
+                            .put("source", "ali-qx-android")
+                            .put("certainty", "potential")
+                            .put("severity", "warning")
+                            .put("code", previousError?.optString("code")?.takeIf { it.isNotBlank() } ?: "QX_MANUAL_REVIEW")
+                            .put("errorName", previousError?.optString("name")?.takeIf { it.isNotBlank() } ?: "ManualReview")
+                            .put("filePath", pathValue)
+                        runMcpAssistantTool("qx_project_diagnose", diagnosticArgs) { diagnosticResult ->
+                            val diagnostic = extractMcpStructuredContent(diagnosticResult)
+                            if (diagnostic == null || diagnostic.optString("id").isBlank()) {
+                                toast("لم يُرجع QX تشخيصاً صالحاً لإنشاء المقترح")
+                                return@runMcpAssistantTool
+                            }
+                            val changes = JSONArray().put(JSONObject()
+                                .put("filePath", pathValue)
+                                .put("scope", scope.text.toString().trim())
+                                .put("rationale", rationale.text.toString().trim()))
+                            val tests = JSONArray().put(JSONObject()
+                                .put("name", testName.text.toString().trim())
+                                .put("purpose", testPurpose.text.toString().trim()))
+                            val proposalArgs = JSONObject()
+                                .put("providerId", "termux-local")
+                                .put("projectId", project.id)
+                                .put("diagnostic", diagnostic)
+                                .put("basis", repairBasis)
+                                .put("risk", "medium")
+                                .put("changes", changes)
+                                .put("tests", tests)
+                            runMcpAssistantTool("qx_repair_propose", proposalArgs) { proposalResult ->
+                                val proposal = extractMcpStructuredContent(proposalResult)
+                                if (proposal == null || proposal.optString("id").isBlank()) {
+                                    toast("لم يُرجع QX مقترح إصلاح صالحاً")
+                                } else {
+                                    mcpRepairProposal = proposal
+                                    mcpRepairChanges = null
+                                    mcpRepairPreview = null
+                                    mcpRepairProjectId = project.id
+                                    toast("أُنشئ مقترح مراجعة فقط؛ لم يتغير أي ملف")
+                                }
+                            }
+                        }
+                    }
+                }
+                dialog.show()
+            }
+    }
+
+    private fun showRepairPreviewDialog() {
+        val project = activeProject ?: return toast("افتح مشروعاً أولاً")
+        val proposal = mcpRepairProposal ?: return toast("أنشئ مقترح الإصلاح أولاً")
+        val proposalChanges = proposal.optJSONArray("changes")
+        val path = proposalChanges?.optJSONObject(0)?.optString("filePath")
+            ?.takeIf { it.isNotBlank() } ?: return toast("مسار الملف غير موجود في المقترح")
+        val current = runCatching { store.readProjectFile(project.id, path) }
+            .getOrElse { error -> return toast("تعذر قراءة الملف: " + (error.message ?: "خطأ")) }
+        val editor = EditText(this).apply {
+            setText(current)
+            minLines = 12
+            maxLines = 24
+            gravity = Gravity.TOP or Gravity.START
+            typeface = Typeface.MONOSPACE
+            textSize = 12f
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        }
+        val content = ScrollView(this).apply {
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            addView(editor)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("مراجعة المحتوى المقترح: $path")
+            .setMessage("حرّر النسخة الجديدة هنا. ستُعرض كاملة مرة أخرى قبل أي تطبيق.")
+            .setView(content)
+            .setPositiveButton("تحقق واعرض المعاينة", null)
+            .setNegativeButton("إلغاء", null)
+            .create()
+            .also { dialog ->
+                dialog.setOnShowListener {
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val newContent = editor.text.toString()
+                        if (newContent == current) {
+                            toast("لم يتغير محتوى الملف")
+                            return@setOnClickListener
+                        }
+                        if (newContent.toByteArray(Charsets.UTF_8).size > 60 * 1024) {
+                            toast("حجم التغيير يتجاوز الحد الآمن للنقل عبر MCP")
+                            return@setOnClickListener
+                        }
+                        val changes = JSONArray().put(JSONObject()
+                            .put("relativePath", path)
+                            .put("mode", "replace")
+                            .put("content", newContent)
+                            .put("expectedContentDigest", sha256Digest(current)))
+                        val previewArgs = JSONObject()
+                            .put("providerId", "termux-local")
+                            .put("projectId", project.id)
+                            .put("proposal", proposal)
+                            .put("changes", changes)
+                        dialog.dismiss()
+                        runMcpAssistantTool("qx_repair_preview", previewArgs) { previewResult ->
+                            val preview = extractMcpStructuredContent(previewResult)
+                            if (preview == null || preview.optString("changesDigest").isBlank()) {
+                                toast("تعذر إعداد معاينة موثوقة للتغييرات")
+                            } else {
+                                mcpRepairChanges = changes
+                                mcpRepairPreview = preview
+                                toast("اكتملت المعاينة؛ لم تُكتب ملفات ولم تُطلب موافقة")
+                            }
+                        }
+                    }
+                }
+                dialog.show()
+            }
+    }
+
+    private fun executeApprovedRepair() {
+        val project = activeProject ?: return toast("افتح مشروعاً أولاً")
+        val proposal = mcpRepairProposal ?: return toast("مقترح الإصلاح غير موجود")
+        val changes = mcpRepairChanges ?: return toast("اعرض معاينة التغييرات أولاً")
+        if (mcpDiscoveredTools.none { it.name == "qx_repair_execute" }) {
+            toast("أداة التطبيق غير متاحة؛ لا يوجد توقيع جهاز موثوق")
+            return
+        }
+        val args = JSONObject()
+            .put("providerId", "termux-local")
+            .put("projectId", project.id)
+            .put("proposal", proposal)
+            .put("changes", changes)
+        runMcpAssistantTool("qx_repair_execute", args) { result ->
+            val report = extractMcpStructuredContent(result)
+            val status = report?.optString("status") ?: ""
+            if (status == "applied" || status == "partial") {
+                mcpRepairProposal = null
+                mcpRepairChanges = null
+                mcpRepairPreview = null
+                mcpRepairProjectId = null
+                toast(if (status == "applied") "اكتمل الإصلاح مع حفظ النسخة السابقة" else "اكتمل جزء من الإصلاح؛ راجع تقرير النتائج قبل المتابعة")
+            } else if (status == "approval_declined_or_unavailable") {
+                toast("لم تتم الموافقة؛ لم يبدأ التطبيق")
+            } else {
+                toast("انتهى طلب الإصلاح؛ راجع تقرير النتيجة قبل أي محاولة أخرى")
+            }
+        }
+    }
+
+    private fun extractMcpStructuredContent(value: JSONObject): JSONObject? {
+        value.optJSONObject("structuredContent")?.let { return it }
+        val firstText = value.optJSONArray("content")?.optJSONObject(0)?.optString("text")
+        return if (firstText.isNullOrBlank()) null else runCatching { JSONObject(firstText) }.getOrNull()
+    }
+
+    private fun sha256Digest(value: String): String {
+        val bytes = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray(Charsets.UTF_8))
+        return "sha256:" + bytes.joinToString("") {
+            (it.toInt() and 0xff).toString(16).padStart(2, '0')
+        }
+    }
+
+    private fun runMcpAssistantTool(
+        name: String,
+        arguments: JSONObject,
+        onSuccess: (JSONObject) -> Unit
+    ) {
+        if (mcpToolCallInProgress) return
+        if (mcpDiscoveredTools.none { it.name == name }) {
+            toast("الأداة غير موجودة ضمن قائمة MCP التي تم التحقق منها: $name")
+            return
+        }
+        mcpToolCallInProgress = true
+        mcpToolResult = null
+        mcpConnectionStatus = "جارٍ تنفيذ أداة QX: $name"
+        render("repair")
+        termuxMcpClient.callAssistantTool(name, arguments) { result ->
+            runOnUiThread {
+                mcpToolCallInProgress = false
+                result.onSuccess { value ->
+                    mcpToolResult = value.toString(2)
+                    mcpConnectionStatus = "نجح استدعاء $name عبر MCP"
+                    onSuccess(value)
+                }.onFailure { error ->
+                    mcpToolResult = JSONObject()
+                        .put("tool", name)
+                        .put("error", error.message ?: "تعذر تنفيذ الأداة")
+                        .toString(2)
+                    mcpConnectionStatus = error.message?.take(500) ?: "فشل استدعاء أداة MCP"
+                    toast(mcpConnectionStatus)
+                }
+                if (!isFinishing && !mcpToolCallInProgress) render("repair")
+            }
+        }
     }
 
     private fun showDelivery() {
@@ -1494,8 +1848,8 @@ class MainActivity : Activity() {
         gap(body, 8)
         statusCard(
             "تنفيذ الأدوات",
-            if (mcpToolCallInProgress) "جارٍ تنفيذ فحص قراءة فقط" else if (mcpToolResult != null) "اكتمل آخر استدعاء" else "جاهز بعد نجاح الاتصال",
-            "التطبيق يسمح بست أدوات أساسية وأربع أدوات Workspace اختيارية للقراءة فقط. لا توجد كتابة أو إصلاح أو بناء عبر هذه القناة.",
+            if (mcpToolCallInProgress) "جارٍ تنفيذ أداة QX" else if (mcpToolResult != null) "اكتمل آخر استدعاء" else "جاهز بعد نجاح الاتصال",
+            "قائمة مساعد ثابتة: أدوات المشروع والتشخيص وWorkspace، مع تنفيذ الإصلاح فقط عند توفر توقيع الجهاز وموافقة أصلية. لا shell عام ولا بناء أو حذف.",
             if (mcpToolResult != null) green else amber
         )
         statusCard("الخدمات الخارجية", "غير مفعّلة",
@@ -1583,6 +1937,86 @@ class MainActivity : Activity() {
                 if (!isFinishing) render("integrations")
             }
         }
+    }
+
+    /**
+     * Displays every approved-project and exact file-change detail before the
+     * per-session Android Keystore signer is allowed to sign the challenge.
+     */
+    private fun requestNativeRepairApproval(request: AndroidWorkspaceRepairApprovalRequest): Boolean {
+        val latch = CountDownLatch(1)
+        val accepted = java.util.concurrent.atomic.AtomicBoolean(false)
+        var dialog: AlertDialog? = null
+        val details = buildString {
+            append("المشروع: ").append(request.projectTitle).append('\n')
+            append("المعرّف: ").append(request.projectId).append('\n')
+            append("بصمة المشروع: ").append(request.projectDigest).append('\n')
+            append("المقترح: ").append(request.proposal["id"] ?: "—").append('\n')
+            append("مستوى المخاطر: ").append(request.proposal["risk"] ?: "غير محدد").append('\n')
+            append("الأساس: ").append(request.proposal["basis"] ?: "—").append("\n")
+            append("الاختبارات المقترحة:\n")
+            (request.proposal["tests"] as? List<*>)?.forEach { rawTest ->
+                val test = rawTest as? Map<*, *>
+                append("• ").append(test?.get("name") ?: "اختبار").append(": ")
+                    .append(test?.get("purpose") ?: "—").append('\n')
+            }
+            append("\nالتغييرات الدقيقة (").append(request.changes.size).append("):\n")
+            request.changes.forEachIndexed { index, change ->
+                append("\n--- ").append(index + 1).append(" ---\n")
+                append("الملف: ").append(change.relativePath).append('\n')
+                append("العملية: ").append(change.mode).append('\n')
+                val proposalChange = (request.proposal["changes"] as? List<*>)?.getOrNull(index) as? Map<*, *>
+                append("النطاق: ").append(proposalChange?.get("scope") ?: "—").append('\n')
+                append("المبرر: ").append(proposalChange?.get("rationale") ?: "—").append('\n')
+                append("البصمة المتوقعة: ").append(change.expectedContentDigest ?: "ملف غير موجود").append('\n')
+                append("المحتوى السابق الكامل:\n")
+                append(change.originalContent ?: "— (ملف جديد)").append('\n')
+                append("المحتوى الجديد الكامل:\n")
+                append(change.content).append('\n')
+            }
+            append("\nتوقيع هذه الموافقة يسمح بتطبيق هذه الملفات والمحتويات فقط، مرة واحدة.")
+        }
+        runOnUiThread {
+            if (isFinishing || isDestroyed) {
+                latch.countDown()
+                return@runOnUiThread
+            }
+            val content = TextView(this).apply {
+                text = details
+                textSize = 12f
+                typeface = Typeface.MONOSPACE
+                setTextColor(ink)
+                setPadding(dp(16), dp(12), dp(16), dp(12))
+                setTextIsSelectable(true)
+            }
+            val scroll = ScrollView(this).apply {
+                addView(content)
+                isFillViewport = true
+            }
+            dialog = AlertDialog.Builder(this)
+                .setTitle("موافقة صريحة على تطبيق الإصلاح")
+                .setView(scroll)
+                .setPositiveButton("أوافق على التغييرات المعروضة") { _, _ ->
+                    accepted.set(true)
+                    latch.countDown()
+                }
+                .setNegativeButton("رفض الإصلاح") { _, _ ->
+                    accepted.set(false)
+                    latch.countDown()
+                }
+                .setOnCancelListener {
+                    accepted.set(false)
+                    latch.countDown()
+                }
+                .create()
+            dialog?.show()
+        }
+        val completed = runCatching { latch.await(110, TimeUnit.SECONDS) }.getOrDefault(false)
+        if (!completed) {
+            runOnUiThread { dialog?.dismiss() }
+            return false
+        }
+        return accepted.get()
     }
 
     private fun showMcpDiagnosticDialog() {
