@@ -84,7 +84,7 @@ public final class TermuxMcpHandshakeGuardsTest {
     }
 
     @Test public void allowsOnlyTheSixReadOnlyToolNamesForExecution() {
-        for (String name : TermuxMcpHandshakeGuards.REQUIRED_TOOL_NAMES) {
+        for (String name : TermuxMcpHandshakeGuards.ALL_READ_ONLY_TOOL_NAMES) {
             TermuxMcpHandshakeGuards.requireReadOnlyToolName(name);
         }
         assertThrows(IllegalArgumentException.class,
@@ -98,6 +98,11 @@ public final class TermuxMcpHandshakeGuardsTest {
     @Test public void acceptsExactlyTheSixApprovedTools() {
         TermuxMcpHandshakeGuards.requireToolCatalogue(
                 TermuxMcpHandshakeGuards.REQUIRED_TOOL_NAMES);
+    }
+
+    @Test public void acceptsTheTenToolWorkspaceReadOnlyProfile() {
+        TermuxMcpHandshakeGuards.requireToolCatalogue(
+                TermuxMcpHandshakeGuards.ALL_READ_ONLY_TOOL_NAMES);
     }
 
     @Test public void rejectsMissingTool() {
