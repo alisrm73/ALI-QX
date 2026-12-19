@@ -323,17 +323,17 @@ internal class AndroidWorkspaceRepairDispatcher(
                 val ch = source[index++]
                 when {
                     ch == '"' -> return result.toString()
-                    ch == '\\\\' -> {
+                    ch == '\\' -> {
                         require(index < source.length) { "تسلسل هروب JSON غير مكتمل" }
                         when (val escaped = source[index++]) {
                             '"' -> result.append('"')
-                            '\\\\' -> result.append('\\\\')
+                            '\\' -> result.append('\\')
                             '/' -> result.append('/')
-                            'b' -> result.append('\\b')
-                            'f' -> result.append('\\u000c')
-                            'n' -> result.append('\\n')
-                            'r' -> result.append('\\r')
-                            't' -> result.append('\\t')
+                            'b' -> result.append('\b')
+                            'f' -> result.append('\u000c')
+                            'n' -> result.append('\n')
+                            'r' -> result.append('\r')
+                            't' -> result.append('\t')
                             'u' -> {
                                 require(index + 4 <= source.length) { "تسلسل Unicode غير مكتمل" }
                                 val hex = source.substring(index, index + 4)
@@ -353,7 +353,7 @@ internal class AndroidWorkspaceRepairDispatcher(
         }
 
         private fun skipWhitespace() {
-            while (index < source.length && source[index] in charArrayOf(' ', '\\n', '\\r', '\\t')) {
+            while (index < source.length && source[index] in charArrayOf(' ', '\n', '\r', '\t')) {
                 index++
             }
         }
