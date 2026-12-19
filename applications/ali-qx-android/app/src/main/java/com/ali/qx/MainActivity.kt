@@ -2034,6 +2034,12 @@ class MainActivity : Activity() {
             toast("تغير ملف APK منذ عرضه؛ أُوقف الفتح")
             return
         }
+        withTrustedApkSigner(current) {
+            confirmOpenVerifiedBuildArtifact(current)
+        }
+    }
+
+    private fun confirmOpenVerifiedBuildArtifact(current: AndroidBuildArtifactInfo) {
         AlertDialog.Builder(this)
             .setTitle("فتح APK عبر Android")
             .setMessage(
@@ -2079,6 +2085,12 @@ class MainActivity : Activity() {
             toast("تغير ملف APK منذ عرضه؛ أُوقفت المشاركة")
             return
         }
+        withTrustedApkSigner(current) {
+            shareVerifiedBuildArtifactAfterTrust(current)
+        }
+    }
+
+    private fun shareVerifiedBuildArtifactAfterTrust(current: AndroidBuildArtifactInfo) {
         val uri = Uri.Builder()
             .scheme("content")
             .authority(packageName + ".build-artifacts")
@@ -2095,6 +2107,32 @@ class MainActivity : Activity() {
             startActivity(Intent.createChooser(send, "مشاركة ملف APK بعد التحقق"))
         } catch (error: Exception) {
             toast(error.message?.take(220) ?: "تعذرت مشاركة APK")
+        }
+    }
+
+    private fun withTrustedApkSigner(artifact: AndroidBuildArtifactInfo, onTrusted: () -> Unit) {
+        val signerTrust = AndroidApkSignerTrust(this)
+        val signer = runCatching {
+            signerTrust.inspect(File(filesDir, "android-build-artifacts/${artifact.fileName}"))
+        }.getOrElse {
+            toast(it.message?.take(220) ?: "تعذر فحص شهادة توقيع APK")
+            return
+        }
+        when (signerTrust.status(signer.sha256)) {
+            AndroidApkSignerTrust.Status.Trusted -> onTrusted()
+            AndroidApkSignerTrust.Status.Changed -> AlertDialog.Builder(this)
+                .setTitle("شهادة توقيع مختلفة")
+                .setMessage("بصمة شهادة APK الحالية لا تطابق الشهادة المعتمدة سابقاً. أُوقف الفتح والمشاركة.\n\nالبصمة الحالية:\n${signer.sha256}")
+                .setPositiveButton("حسناً", null).show()
+            AndroidApkSignerTrust.Status.Unpinned -> AlertDialog.Builder(this)
+                .setTitle("اعتماد شهادة توقيع APK")
+                .setMessage("لم تعتمد شهادة لهذا التطبيق بعد. راجع بصمة SHA-256 قبل الوثوق بها:\n\n${signer.sha256}\n\nهذه موافقة محلية على شهادة الملف، وليست إثباتاً مستقلاً لهوية الناشر.")
+                .setNegativeButton("إلغاء", null)
+                .setPositiveButton("أثق بهذه الشهادة") { _, _ ->
+                    runCatching { signerTrust.trust(signer.sha256) }
+                        .onSuccess { onTrusted() }
+                        .onFailure { toast(it.message?.take(220) ?: "تعذر حفظ الشهادة المعتمدة") }
+                }.show()
         }
     }
 
