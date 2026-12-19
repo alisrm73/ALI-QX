@@ -104,3 +104,17 @@ timestamped source snapshots on save. File/folder moves preserve their revision
 subtrees. Removed items are moved to a private recoverable trash with their
 revision data; restoring never overwrites an occupied path. `main.qx` cannot be
 renamed, moved, or trashed. No permanent-delete operation is exposed.
+
+
+### Native repair approval bridge
+
+The Android app now has a source-level repair path that is designed to remain fail-closed:
+
+- QX repair proposals and previews do not write files.
+- The native approval dialog displays the exact project, proposal, file paths, change rationale, expected digests, and complete replacement contents.
+- The Android Keystore Ed25519 signer signs only after the explicit positive confirmation action. Repair writes must match that one-session signature and exact approved content.
+- Replacements preserve the prior file revision; new `.qx` files use exclusive creation.
+- The optional repair-execution tool is advertised only when the device signer is available. If it is unavailable, Workspace read tools remain available and repair execution stays disabled.
+- The current repair UI slice previews one existing `.qx` file at a time. Multi-file editing and create-file UI remain pending.
+
+Ed25519 support is gated to Android 13+ and still requires live device verification. Source/CI success alone does not establish that RUN_COMMAND permission is granted or that the phone can complete the cross-app socket flow. No APK packaging or installation is part of this source integration step.
