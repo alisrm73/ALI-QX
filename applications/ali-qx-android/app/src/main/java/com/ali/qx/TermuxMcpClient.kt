@@ -80,8 +80,9 @@ private object TermuxMcpPendingResults {
 /**
  * One-request-per-process MCP client over Termux RUN_COMMAND.
  *
- * This client performs protocol discovery, tools/list, and only the six
- * explicitly allowlisted read-only tools. It never exposes write or repair calls.
+ * This client performs protocol discovery and tools/list against the fixed native
+ * assistant profile. Read calls remain restricted to the read-only subset; repair
+ * calls use a separate exact allowlist and require the native approval host.
  */
 internal class TermuxMcpClient(
     context: Context,
