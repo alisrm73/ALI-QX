@@ -274,34 +274,97 @@ internal class AndroidWorkspaceRepairDispatcher(
         return digest(canonicalJson(normalized))
     }
 
-    private fun parseJsonObject(value: String): Map<String, Any?> {
-        val json = org.json.JSONObject(value)
-        return json.toMap()
-    }
+    private fun parseJsonObject(value: String): Map<String, Any?> =
+        ChallengeJsonParser(value).parseStringObject()
 
-    private fun org.json.JSONObject.toMap(): Map<String, Any?> {
-        val result = linkedMapOf<String, Any?>()
-        keys().forEach { key ->
-            val value = opt(key)
-            result[key] = when (value) {
-                org.json.JSONObject.NULL -> null
-                is org.json.JSONObject -> value.toMap()
-                is org.json.JSONArray -> value.toList()
-                else -> value
+    /** Tiny JSON parser for the six-string challenge object; independent of Android org.json stubs. */
+    private class ChallengeJsonParser(private val source: String) {
+        private var index = 0
+
+        fun parseStringObject(): Map<String, Any?> {
+            skipWhitespace()
+            expect('{')
+            skipWhitespace()
+            val result = linkedMapOf<String, Any?>()
+            if (peek() == '}') {
+                index++
+                skipWhitespace()
+                require(index == source.length) { "تحدي الموافقة يحتوي على بيانات زائدة" }
+                return result
+            }
+            while (true) {
+                skipWhitespace()
+                val key = parseString()
+                skipWhitespace()
+                expect(':')
+                skipWhitespace()
+                val value = parseString()
+                require(!result.containsKey(key)) { "تحدي الموافقة يحتوي على مفتاح مكرر" }
+                result[key] = value
+                skipWhitespace()
+                when (peek()) {
+                    ',' -> index++
+                    '}' -> {
+                        index++
+                        break
+                    }
+                    else -> error("صيغة تحدي الموافقة غير صالحة")
+                }
+            }
+            skipWhitespace()
+            require(index == source.length) { "تحدي الموافقة يحتوي على بيانات زائدة" }
+            return result
+        }
+
+        private fun parseString(): String {
+            expect('"')
+            val result = StringBuilder()
+            while (index < source.length) {
+                val ch = source[index++]
+                when {
+                    ch == '"' -> return result.toString()
+                    ch == '\\\\' -> {
+                        require(index < source.length) { "تسلسل هروب JSON غير مكتمل" }
+                        when (val escaped = source[index++]) {
+                            '"' -> result.append('"')
+                            '\\\\' -> result.append('\\\\')
+                            '/' -> result.append('/')
+                            'b' -> result.append('\\b')
+                            'f' -> result.append('\\u000c')
+                            'n' -> result.append('\\n')
+                            'r' -> result.append('\\r')
+                            't' -> result.append('\\t')
+                            'u' -> {
+                                require(index + 4 <= source.length) { "تسلسل Unicode غير مكتمل" }
+                                val hex = source.substring(index, index + 4)
+                                val code = hex.toIntOrNull(16)
+                                    ?: error("تسلسل Unicode غير صالح")
+                                result.append(code.toChar())
+                                index += 4
+                            }
+                            else -> error("تسلسل هروب JSON غير صالح: $escaped")
+                        }
+                    }
+                    ch < ' ' -> error("سلسلة JSON تحتوي على محرف تحكم غير مهروب")
+                    else -> result.append(ch)
+                }
+            }
+            error("سلسلة JSON غير مكتملة")
+        }
+
+        private fun skipWhitespace() {
+            while (index < source.length && source[index] in charArrayOf(' ', '\\n', '\\r', '\\t')) {
+                index++
             }
         }
-        return result
-    }
 
-    private fun org.json.JSONArray.toList(): List<Any?> =
-        (0 until length()).map { index ->
-            when (val value = opt(index)) {
-                org.json.JSONObject.NULL -> null
-                is org.json.JSONObject -> value.toMap()
-                is org.json.JSONArray -> value.toList()
-                else -> value
-            }
+        private fun expect(expected: Char) {
+            require(peek() == expected) { "صيغة تحدي الموافقة غير صالحة" }
+            index++
         }
+
+        private fun peek(): Char? = source.getOrNull(index)
+    }
 
     private fun canonicalJson(value: Any?): String = when (value) {
         null -> "null"
