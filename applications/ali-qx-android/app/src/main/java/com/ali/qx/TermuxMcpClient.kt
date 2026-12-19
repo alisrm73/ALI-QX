@@ -264,6 +264,7 @@ internal class TermuxMcpClient(
             )
         }.getOrNull()
         val envelope = JSONObject().put("aiReadOnly", !assistantMode)
+        if (assistantMode) envelope.put("aiAssistant", true)
         workspaceBridge?.let { envelope.put("workspaceBridge", it.config) }
         val stdin = envelope.toString() + "\n" + request
         try {
