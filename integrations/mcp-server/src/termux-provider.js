@@ -3,6 +3,7 @@ import { constants as fsConstants } from "node:fs";
 import { chmod, lstat, mkdir, open, readdir, realpath, rmdir, unlink } from "node:fs/promises";
 import path from "node:path";
 import { approveProjectDraft, assertProjectApproved, inspectAndroidToolchain as inspectAndroidToolchainCore, openProjectWorkspaceBridge } from "../../../engine/qx-core/src/index.js";
+import { createTermuxSmartTestContext } from "./termux-smart-test-context.js";
 import { createAndroidBuildJobStore } from "./android-build-jobs.js";
 
 const RECORD_SCHEMA_VERSION = "1.0.0";
@@ -287,9 +288,16 @@ export function createTermuxProjectProvider({ registryRoot, workspaceBridge = nu
     name: "Termux local approved-project registry",
     capabilities: Object.freeze([
       "project.list", "project.open", "android.toolchain.inspect",
-      "android.build.debug.start", "android.build.debug.status",
+      "android.build.debug.start", "android.build.debug.status", "test.run",
       ...(workspaceBridge ? ["workspace.write"] : [])
     ]),
+    async createSmartTestContext(project, { signal } = {}) {
+      throwIfAborted(signal);
+      validateApprovedProject(project);
+      const context = createTermuxSmartTestContext(project);
+      throwIfAborted(signal);
+      return context;
+    },
     async inspectAndroidToolchain({ requireNdk = false, signal } = {}) {
       throwIfAborted(signal);
       const report = await inspectAndroidToolchainCore({ requireNdk, signal });
