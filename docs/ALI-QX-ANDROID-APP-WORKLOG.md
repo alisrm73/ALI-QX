@@ -869,3 +869,21 @@ These results verify source compilation and isolated tests, not a live Android/T
 - Android client now invokes only the six fixed read-only MCP tools. The three native UI actions are environment listing, Android toolchain inspection, and approved Termux project listing. Repair, build, writes, deletion, and arbitrary shell remain blocked.
 - No dependency or permission was added. No APK/AAB was packaged, signed, downloaded, installed, or tested on the phone. The device-side RUN_COMMAND permission and live channel remain unverified.
 - **Decision / next step:** continue connecting the native app's local ProjectStore to the MCP Workspace contract, then connect diagnostics, repair-preview/approval, test-runner, build-job, and delivery workflows. Keep APK packaging and final phone acceptance until those source integrations and CI checks are complete.
+
+
+## Phase B4 — native ProjectStore Workspace bridge over abstract UNIX socket — 2026-12-19
+
+**Owner authorization:** included in the owner's approval to connect the full native application feature set before the next APK. This slice is read-only; it does not implement repair writes or build dispatch.
+
+- Working branch: `feat/android-native-workspace-mcp-bridge`, based on the current `main` source after PR #273.
+- Added `AndroidWorkspaceBridgeServer.kt`: a per-MCP-call Android `LocalServerSocket` in the Linux abstract UNIX namespace, a fresh 256-bit random bearer token, bounded line protocol, bounded client concurrency/timeouts, and explicit shutdown when the Termux request completes.
+- Added `AndroidWorkspaceBridgeDispatcher`: lists only projects with a currently valid approved QX manifest; returns bounded project entries and analysis; reads only approved `.qx` files or the virtual `.qx-project.json` manifest; blocks sensitive paths, write methods, unapproved projects, and oversized reads. Mobile reads are capped at 20 KiB and bridge responses at 56 KiB.
+- No TCP listener, public listener, INTERNET permission, shared-storage copy, exported component, new dependency, or automatic project approval was added.
+- Extended `workspace-tools.js` and QX Core `project-workspace.js` to use authenticated abstract UNIX socket requests while retaining the existing HTTP loopback transport for compatible hosts. Node's abstract-socket path is gated by the fixed `ali-qx-ws-` prefix and a per-session token.
+- Extended the AI read-only MCP facade to expose the four Workspace read tools only when this local bridge is configured. The six existing read-only tools remain available; repair, smart-test, language execution, and build tools remain excluded.
+- Native Integrations UI now exposes approved native project listing, project selection, Workspace entries/read/analyze, QX manifest validation, and a user-entered bounded diagnostic message.
+- Added tests for abstract-socket Workspace client behavior, QX Core abstract-socket reads, Android dispatcher token/approval/write-denial boundaries, and the exact ten-tool read-only catalogue. CI is pending; no success is claimed yet.
+
+**Important limits:** the Workspace bridge intentionally does not support file writes, repair approval/signing, project registration, build execution, or arbitrary commands. It only exposes approved project manifests and read-only content. The 20 KiB mobile read limit is a deliberate fit for the current 64 KiB Termux MCP response ceiling.
+
+**Next step:** run MCP/QX Core tests and Android Workbench compilation/JUnit on this exact branch. Correct failures before merge. After acceptance, continue with the native repair-preview/approval path and local build-job lifecycle; do not build or install an APK yet.
