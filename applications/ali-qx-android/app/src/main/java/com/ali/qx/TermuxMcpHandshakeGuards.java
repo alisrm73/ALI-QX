@@ -51,6 +51,8 @@ final class TermuxMcpHandshakeGuards {
             "qx_android_build_debug_latest",
             "qx_android_build_debug_status"
     ));
+    static final String BUILD_START_TOOL_NAME = "qx_android_build_debug_start";
+    static final List<String> FULL_ASSISTANT_WITH_SMART_TEST_AND_BUILD_START_TOOL_NAMES;
     static final List<String> BASE_WITH_SMART_TEST_TOOL_NAMES;
     static final List<String> BASE_WITH_BUILD_STATUS_TOOL_NAMES;
     static final List<String> BASE_WITH_SMART_AND_BUILD_STATUS_TOOL_NAMES;
@@ -172,7 +174,8 @@ final class TermuxMcpHandshakeGuards {
                 BASE_WITH_SMART_TEST_TOOL_NAMES.contains(name) ||
                 BASE_WITH_BUILD_STATUS_TOOL_NAMES.contains(name) ||
                 WORKSPACE_WITH_BUILD_STATUS_TOOL_NAMES.contains(name) ||
-                ALL_ASSISTANT_TOOL_NAMES.contains(name))) {
+                ALL_ASSISTANT_TOOL_NAMES.contains(name) ||
+                BUILD_START_TOOL_NAME.equals(name))) {
             throw new IllegalArgumentException("MCP tool is not in the fixed native assistant allowlist");
         }
     }
@@ -197,6 +200,8 @@ final class TermuxMcpHandshakeGuards {
         Set<String> workspaceWithSmartAndBuild = new HashSet<>(WORKSPACE_WITH_SMART_AND_BUILD_STATUS_TOOL_NAMES);
         Set<String> fullLegacyWithSmart = new HashSet<>(FULL_ASSISTANT_LEGACY_WITH_SMART_TEST_TOOL_NAMES);
         Set<String> fullWithSmart = new HashSet<>(FULL_ASSISTANT_WITH_SMART_TEST_TOOL_NAMES);
+        Set<String> fullWithSmartAndBuildStart =
+                new HashSet<>(FULL_ASSISTANT_WITH_SMART_TEST_AND_BUILD_START_TOOL_NAMES);
         Set<String> fullLegacy = new HashSet<>(FULL_ASSISTANT_LEGACY_TOOL_NAMES);
         Set<String> full = new HashSet<>(FULL_ASSISTANT_TOOL_NAMES);
         if (!actual.equals(base) && !actual.equals(baseWithSmart) &&
