@@ -1953,7 +1953,7 @@ class MainActivity : Activity() {
             append("بصمة المشروع: ").append(request.projectDigest).append('\n')
             append("المقترح: ").append(request.proposal["id"] ?: "—").append('\n')
             append("مستوى المخاطر: ").append(request.proposal["risk"] ?: "غير محدد").append('\n')
-            append("الأساس: ").append(request.proposal["basis"] ?: "—").append('\n\n')
+            append("الأساس: ").append(request.proposal["basis"] ?: "—").append("\n\n")
             append("التغييرات الدقيقة (").append(request.changes.size).append("):\n")
             request.changes.forEachIndexed { index, change ->
                 append("\n--- ").append(index + 1).append(" ---\n")
@@ -1976,7 +1976,7 @@ class MainActivity : Activity() {
                 typeface = Typeface.MONOSPACE
                 setTextColor(ink)
                 setPadding(dp(16), dp(12), dp(16), dp(12))
-                textIsSelectable = true
+                setTextIsSelectable(true)
             }
             val scroll = ScrollView(this).apply {
                 addView(content)
