@@ -8,7 +8,13 @@ function provider(capabilities = ["project.list", "project.open"]) {
     name: "Test local provider",
     capabilities,
     async listProjects() { return []; },
-    async openProject() { throw new Error("not used"); }
+    async openProject() { throw new Error("not used"); },
+    async getAndroidBuildJob({ jobId, projectId }) {
+      return { jobId, projectId, status: "succeeded" };
+    },
+    async getLatestAndroidBuildJob({ projectId }) {
+      return { jobId: "12345678-1234-4234-8234-123456789012", projectId, status: "succeeded" };
+    }
   };
 }
 
@@ -22,6 +28,11 @@ test("AI assistant facade exposes build-job status only when the provider suppor
   assert.ok(names.includes("qx_android_build_debug_latest"));
   assert.ok(names.includes("qx_android_build_debug_status"));
   assert.equal(names.includes("qx_android_build_debug_start"), false);
+  const latest = await withBuild.callTool("qx_android_build_debug_latest", {
+    providerId: "test-local", projectId: "demo"
+  });
+  assert.equal(latest.isError, false);
+  assert.equal(latest.structuredContent.status, "succeeded");
 });
 
 test("AI assistant facade exposes read, draft, review, and repair preparation tools only", () => {
