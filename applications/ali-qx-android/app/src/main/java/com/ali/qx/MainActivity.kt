@@ -2399,7 +2399,8 @@ class MainActivity : Activity() {
                             ) { latest ->
                                 val latestJob = extractMcpStructuredContent(latest)?.optJSONObject("job")
                                 val jobId = latestJob?.optString("jobId").orEmpty()
-                                if (!Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$").matches(jobId)) {
+                                if (latestJob?.optString("projectId") != projectId ||
+                                    !Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$").matches(jobId)) {
                                     toast("لا توجد مهمة بناء محفوظة وصالحة لهذا المشروع")
                                 } else if (mcpDiscoveredTools.none { it.name == "qx_android_build_debug_status" }) {
                                     toast("آخر مهمة بناء: " + (latestJob?.optString("status") ?: "الحالة غير متاحة"))
@@ -2413,9 +2414,10 @@ class MainActivity : Activity() {
                                         "integrations"
                                     ) { statusResult ->
                                         val statusJob = extractMcpStructuredContent(statusResult)
-                                        val digestMatches = latestJob?.optString("projectDigest").orEmpty().let { expected ->
-                                            expected.isBlank() || statusJob?.optString("projectDigest") == expected
-                                        }
+                                        val expectedDigest = latestJob?.optString("projectDigest").orEmpty()
+                                        val digestMatches =
+                                            Regex("^sha256:[0-9a-f]{64}$").matches(expectedDigest) &&
+                                                statusJob?.optString("projectDigest") == expectedDigest
                                         if (statusJob == null ||
                                             statusJob.optString("jobId") != jobId ||
                                             statusJob.optString("projectId") != projectId ||
