@@ -148,3 +148,10 @@ const geometricSuggestionsResult = completeQXSource("", 0);
 assert.ok(geometricSuggestionsResult.suggestions.some(item => item.kind === "geometric" && item.label.includes("ORIGIN")),
   "statement context must offer canonical geometric symbols");
 assert.equal(completeQXSource("DATA.CREATE(total, 4)\nUI.TEXT(", "DATA.CREATE(total, 4)\nUI.TEXT(".length).status, "ok");
+
+const sameTypeSuggestions = completeQXSource("DATA.CREATE(total, 4)\nDATA.SET(total, ", "DATA.CREATE(total, 4)\nDATA.SET(total, ".length);
+assert.ok(sameTypeSuggestions.suggestions.some(item => item.kind === "value" && item.detail === "NUM" && item.insertText === "0"),
+  "sameTypeAsTarget parameters must offer values matching the target variable type");
+const namedGeometricSuggestions = completeQXSource("COLL", 4);
+assert.ok(namedGeometricSuggestions.suggestions.some(item => item.kind === "geometric" && item.label.includes("COLLECTION")),
+  "the complete geometric vocabulary must be searchable by symbol name");
