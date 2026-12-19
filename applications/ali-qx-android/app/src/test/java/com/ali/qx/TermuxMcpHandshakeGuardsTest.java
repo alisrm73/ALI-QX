@@ -108,7 +108,16 @@ public final class TermuxMcpHandshakeGuardsTest {
                 TermuxMcpHandshakeGuards.FULL_ASSISTANT_WITH_SMART_TEST_TOOL_NAMES);
         TermuxMcpHandshakeGuards.requireToolCatalogue(
                 TermuxMcpHandshakeGuards.FULL_ASSISTANT_WITH_SMART_TEST_AND_BUILD_START_TOOL_NAMES);
+        TermuxMcpHandshakeGuards.requireToolCatalogue(
+                TermuxMcpHandshakeGuards.FULL_ASSISTANT_WITH_SMART_TEST_AND_BUILD_START_AND_ARTIFACT_TRANSFER_TOOL_NAMES);
+        java.util.List<String> invalidBase = new java.util.ArrayList<>(
+                TermuxMcpHandshakeGuards.ASSISTANT_BASE_TOOL_NAMES);
+        invalidBase.add(TermuxMcpHandshakeGuards.BUILD_ARTIFACT_TRANSFER_TOOL_NAME);
+        assertThrows(IllegalStateException.class,
+                () -> TermuxMcpHandshakeGuards.requireToolCatalogue(invalidBase));
         TermuxMcpHandshakeGuards.requireAssistantToolName("qx_smart_test");
+        TermuxMcpHandshakeGuards.requireAssistantToolName(
+                TermuxMcpHandshakeGuards.BUILD_ARTIFACT_TRANSFER_TOOL_NAME);
     }
 
     @Test public void acceptsTheTenToolNativeAssistantProfile() {
@@ -148,6 +157,8 @@ public final class TermuxMcpHandshakeGuardsTest {
         assertThrows(IllegalArgumentException.class,
                 () -> TermuxMcpHandshakeGuards.requireReadOnlyToolName("qx_repair_execute"));
         TermuxMcpHandshakeGuards.requireAssistantToolName("qx_android_build_debug_start");
+        TermuxMcpHandshakeGuards.requireAssistantToolName(
+                TermuxMcpHandshakeGuards.BUILD_ARTIFACT_TRANSFER_TOOL_NAME);
     }
 
     @Test public void rejectsMissingTool() {
