@@ -440,6 +440,69 @@ export function createAndroidBuildJobStore({
       return Object.freeze(status);
     },
 
+    async getArtifactPath({ jobId, projectId } = {}) {
+      const status = await this.get({ jobId, projectId });
+      const artifact = status.artifact;
+      if (status.status !== "succeeded" || !artifact ||
+          typeof artifact.path !== "string" || !path.isAbsolute(artifact.path) ||
+          !Number.isSafeInteger(artifact.size) || artifact.size < 1 ||
+          artifact.size > 150 * 1024 * 1024 ||
+          !/^[a-f0-9]{64}$/.test(artifact.sha256 ?? "") ||
+          artifact.signatureVerified !== true || artifact.zipalignVerified !== true) {
+        fail("QX_ANDROID_ARTIFACT_NOT_VERIFIED", "Build job does not contain a verified APK artifact");
+      }
+
+      const root = await getExistingRoot();
+      if (!root) fail("QX_ANDROID_JOB_NOT_FOUND", "Android build job storage does not exist");
+      const workspaceRoot = path.join(path.dirname(root), "android-builds");
+      let workspaceInfo;
+      try { workspaceInfo = await fs.lstat(workspaceRoot); }
+      catch (error) {
+        fail("QX_ANDROID_ARTIFACT_PATH_UNSAFE", "Android build workspace is unavailable", error);
+      }
+      if (!workspaceInfo.isDirectory() || workspaceInfo.isSymbolicLink()) {
+        fail("QX_ANDROID_ARTIFACT_PATH_UNSAFE", "Android build workspace must be a real directory");
+      }
+      const canonicalWorkspace = await fs.realpath(workspaceRoot);
+      if (canonicalWorkspace !== path.resolve(workspaceRoot)) {
+        fail("QX_ANDROID_ARTIFACT_PATH_UNSAFE", "Android build workspace must not resolve through a symbolic link");
+      }
+
+      let artifactInfo;
+      let canonicalArtifact;
+      try {
+        artifactInfo = await fs.lstat(artifact.path);
+        canonicalArtifact = await fs.realpath(artifact.path);
+      } catch (error) {
+        fail("QX_ANDROID_ARTIFACT_NOT_FOUND", "Verified APK file is missing", error);
+      }
+      if (!artifactInfo.isFile() || artifactInfo.isSymbolicLink() ||
+          canonicalArtifact !== path.resolve(artifact.path) ||
+          artifactInfo.size !== artifact.size) {
+        fail("QX_ANDROID_ARTIFACT_PATH_UNSAFE",
+          "APK must be a regular file with the exact recorded size and no symbolic-link path");
+      }
+
+      const relative = path.relative(canonicalWorkspace, canonicalArtifact);
+      const segments = relative.split(path.sep);
+      const expectedPrefix = "android-" + status.projectDigest.slice(0, 16) + "-";
+      const expectedSuffix = ["app", "build", "outputs", "apk", "debug", "app-debug.apk"];
+      if (path.isAbsolute(relative) || relative.startsWith(".." + path.sep) ||
+          segments.length !== 1 + expectedSuffix.length ||
+          !segments[0].startsWith(expectedPrefix) ||
+          !JOB_ID_PATTERN.test(segments[0].slice(expectedPrefix.length)) ||
+          segments.slice(1).join(path.sep) !== expectedSuffix.join(path.sep)) {
+        fail("QX_ANDROID_ARTIFACT_PATH_UNSAFE",
+          "APK path is outside the exact Android Build Host output directory for this project digest");
+      }
+      const projectDirectory = path.join(canonicalWorkspace, segments[0]);
+      const projectInfo = await fs.lstat(projectDirectory);
+      if (!projectInfo.isDirectory() || projectInfo.isSymbolicLink()) {
+        fail("QX_ANDROID_ARTIFACT_PATH_UNSAFE", "Generated Android project directory is invalid");
+      }
+      return canonicalArtifact;
+    },
+
     async getLatest({ projectId } = {}) {
       if (typeof projectId !== "string" || !projectId.trim() || projectId.length > 128) {
         fail("QX_ANDROID_JOB_ID_INVALID", "A valid project ID is required");
