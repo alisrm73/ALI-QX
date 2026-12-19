@@ -289,7 +289,7 @@ export function createTermuxProjectProvider({ registryRoot, workspaceBridge = nu
     capabilities: Object.freeze([
       "project.list", "project.open", "android.toolchain.inspect",
       "android.build.debug.start", "android.build.debug.status", "test.run",
-      ...(workspaceBridge ? ["workspace.write"] : [])
+      ...(workspaceBridge ? ["workspace.write", "android.build.debug.transfer"] : [])
     ]),
     async createSmartTestContext(project, { signal } = {}) {
       throwIfAborted(signal);
@@ -316,6 +316,44 @@ export function createTermuxProjectProvider({ registryRoot, workspaceBridge = nu
     async getAndroidBuildJob({ jobId, projectId, signal } = {}) {
       throwIfAborted(signal);
       return androidBuildJobs.get({ jobId, projectId });
+    },
+    async transferAndroidBuildArtifact({
+      project, expectedProjectDigest, jobId, expectedArtifactSha256, expectedArtifactSize, signal
+    } = {}) {
+      throwIfAborted(signal);
+      if (!workspaceBridge || typeof workspaceBridge.sendBuildArtifact !== "function") {
+        fail("QX_ANDROID_ARTIFACT_TRANSPORT_UNAVAILABLE",
+          "The private Android artifact transfer bridge is not available");
+      }
+      assertProjectApproved(project, { expectedDigest: expectedProjectDigest });
+      if (project.target !== "android") {
+        fail("QX_ANDROID_BUILD_TARGET_UNSUPPORTED",
+          "Only approved Android projects can receive an APK artifact");
+      }
+      const status = await androidBuildJobs.get({ jobId, projectId: project.projectId });
+      throwIfAborted(signal);
+      const artifact = status?.artifact;
+      if (status?.status !== "succeeded" || status.projectId !== project.projectId ||
+          status.projectDigest !== expectedProjectDigest ||
+          !artifact || typeof artifact.path !== "string" ||
+          !Number.isSafeInteger(artifact.size) || artifact.size < 1 ||
+          artifact.size > 150 * 1024 * 1024 ||
+          !/^[0-9a-f]{64}$/.test(artifact.sha256 ?? "") ||
+          artifact.signatureVerified !== true || artifact.zipalignVerified !== true ||
+          artifact.sha256 !== expectedArtifactSha256 ||
+          artifact.size !== expectedArtifactSize) {
+        fail("QX_ANDROID_ARTIFACT_NOT_VERIFIED",
+          "The build job has no verified APK matching the exact project, size, and SHA-256 supplied by the app");
+      }
+      return workspaceBridge.sendBuildArtifact(artifact.path, {
+        jobId,
+        projectId: project.projectId,
+        projectDigest: expectedProjectDigest,
+        sizeBytes: artifact.size,
+        sha256: artifact.sha256,
+        signatureVerified: artifact.signatureVerified,
+        zipalignVerified: artifact.zipalignVerified
+      }, { signal });
     },
     async getLatestAndroidBuildJob({ projectId, signal } = {}) {
       throwIfAborted(signal);
