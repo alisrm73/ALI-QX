@@ -91,11 +91,6 @@ class MainActivity : Activity() {
     private var mcpRepairProjectId: String? = null
     private var pendingPackageExportProjectId: String? = null
 
-    companion object {
-        private const val REQUEST_EXPORT_PROJECT_PACKAGE = 7301
-        private const val REQUEST_IMPORT_PROJECT_PACKAGE = 7302
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = ProjectStore(this)
@@ -2682,6 +2677,8 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        private const val REQUEST_EXPORT_PROJECT_PACKAGE = 7301
+        private const val REQUEST_IMPORT_PROJECT_PACKAGE = 7302
         private const val ASSET_HOST = "appassets.androidplatform.net"
         private const val RUNTIME_URL = "https://appassets.androidplatform.net/assets/runtime.html"
     }
