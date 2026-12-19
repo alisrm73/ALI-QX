@@ -1861,6 +1861,7 @@ class MainActivity : Activity() {
 
     private fun discoverAssistantTools() {
         if (mcpConnectionInProgress) return
+        mcpRepairPreviewArguments = null
         mcpConnectionInProgress = true
         mcpAssistantStatus = "جارٍ فحص أدوات المساعد وتجهيز مفتاح الموافقة المحلي عند توفر الدعم"
         mcpAssistantResult = null
