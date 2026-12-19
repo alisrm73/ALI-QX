@@ -254,6 +254,19 @@ export function withQXWorkspaceTools(server, config = null) {
           isError: false
         };
       }
+      if (name === "qx_workspace_entries") {
+        return {
+          content: [{
+            type: "text",
+            text: JSON.stringify({
+              project: value.project,
+              entryCount: Array.isArray(value.entries) ? value.entries.length : 0
+            })
+          }],
+          structuredContent: value,
+          isError: false
+        };
+      }
       return {
         content: [{ type: "text", text: JSON.stringify(value) }],
         structuredContent: value,
