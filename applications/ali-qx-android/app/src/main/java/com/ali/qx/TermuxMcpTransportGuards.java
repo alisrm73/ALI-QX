@@ -35,7 +35,7 @@ final class TermuxMcpTransportGuards {
 
     static <T> T await(CompletableFuture<T> future, long timeout, TimeUnit unit)
             throws java.util.concurrent.ExecutionException,
-                   java.util.concurrent.InterruptedException,
+                   InterruptedException,
                    java.util.concurrent.TimeoutException {
         if (future == null || unit == null || timeout <= 0) {
             throw new IllegalArgumentException("Invalid Termux MCP wait configuration");
