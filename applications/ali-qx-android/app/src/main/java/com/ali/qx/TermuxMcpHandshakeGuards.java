@@ -9,7 +9,7 @@ import java.util.Set;
 /** Strict, Android-independent validation for the ALI-QX mobile MCP handshake. */
 final class TermuxMcpHandshakeGuards {
     static final String PROTOCOL_VERSION = "2026-07-28";
-    static final String SERVER_NAME = "ali-qx-ai-readonly-mcp";
+    static final String SERVER_NAME = "ali-qx-ai-assistant-mcp";
     static final String SERVER_VERSION = "0.1.0";
     static final List<String> REQUIRED_TOOL_NAMES = Collections.unmodifiableList(Arrays.asList(
             "qx_environment_list",
@@ -32,6 +32,30 @@ final class TermuxMcpHandshakeGuards {
         java.util.ArrayList<String> names = new java.util.ArrayList<>(REQUIRED_TOOL_NAMES);
         names.addAll(WORKSPACE_READ_TOOL_NAMES);
         ALL_READ_ONLY_TOOL_NAMES = Collections.unmodifiableList(names);
+    }
+
+    static final List<String> ASSISTANT_BASE_TOOL_NAMES = Collections.unmodifiableList(Arrays.asList(
+            "qx_environment_list",
+            "qx_android_toolchain_probe",
+            "qx_project_list",
+            "qx_project_select",
+            "qx_project_manifest_validate",
+            "qx_project_diagnose",
+            "qx_project_draft_create",
+            "qx_project_review_submit",
+            "qx_repair_propose",
+            "qx_repair_preview"
+    ));
+    static final List<String> ALL_ASSISTANT_TOOL_NAMES;
+    static final List<String> FULL_ASSISTANT_TOOL_NAMES;
+
+    static {
+        java.util.ArrayList<String> base = new java.util.ArrayList<>(ASSISTANT_BASE_TOOL_NAMES);
+        base.addAll(WORKSPACE_READ_TOOL_NAMES);
+        ALL_ASSISTANT_TOOL_NAMES = Collections.unmodifiableList(base);
+        java.util.ArrayList<String> full = new java.util.ArrayList<>(base);
+        full.add("qx_repair_execute");
+        FULL_ASSISTANT_TOOL_NAMES = Collections.unmodifiableList(full);
     }
 
     private TermuxMcpHandshakeGuards() { }
@@ -96,11 +120,15 @@ final class TermuxMcpHandshakeGuards {
         }
     }
 
+    static void requireAssistantToolName(String name) {
+        if (name == null || !FULL_ASSISTANT_TOOL_NAMES.contains(name)) {
+            throw new IllegalArgumentException("MCP tool is not in the fixed native assistant allowlist");
+        }
+    }
+
     static void requireToolCatalogue(List<String> names) {
-        if (names == null ||
-                (names.size() != REQUIRED_TOOL_NAMES.size() &&
-                 names.size() != ALL_READ_ONLY_TOOL_NAMES.size())) {
-            throw new IllegalStateException("MCP tool catalogue does not match an approved read-only profile");
+        if (names == null) {
+            throw new IllegalStateException("MCP tool catalogue is missing");
         }
         Set<String> actual = new HashSet<>();
         for (String name : names) {
@@ -108,10 +136,11 @@ final class TermuxMcpHandshakeGuards {
                 throw new IllegalStateException("MCP tool catalogue contains an invalid or duplicate tool name");
             }
         }
-        Set<String> readOnly = new HashSet<>(REQUIRED_TOOL_NAMES);
-        Set<String> workspace = new HashSet<>(ALL_READ_ONLY_TOOL_NAMES);
-        if (!actual.equals(readOnly) && !actual.equals(workspace)) {
-            throw new IllegalStateException("MCP tool catalogue differs from the approved read-only profiles");
+        Set<String> base = new HashSet<>(ASSISTANT_BASE_TOOL_NAMES);
+        Set<String> workspace = new HashSet<>(ALL_ASSISTANT_TOOL_NAMES);
+        Set<String> full = new HashSet<>(FULL_ASSISTANT_TOOL_NAMES);
+        if (!actual.equals(base) && !actual.equals(workspace) && !actual.equals(full)) {
+            throw new IllegalStateException("MCP tool catalogue differs from the approved native assistant profiles");
         }
     }
 }
