@@ -1140,4 +1140,4 @@ The entries above are historical records and must not be read as the current sta
 - Tests: not yet executed at the time of this entry; exact-head Android Workbench CI is required. No physical SAF interaction has been tested.
 - APK state: no APK/AAB built, signed, downloaded, installed or dispatched. No production deployment or device permission changes.
 
-**Next step:** open a draft PR to trigger exact-head Android compilation and JUnit tests; fix all failures before asking for merge review. Physical-device import/export acceptance remains after the separately approved APK stage.
+**Verification update:** PR #282 was opened and marked ready for review to trigger CI. The first Android Workbench run on intermediate head `f1431d0` compiled successfully but reported one round-trip test failure: the import guard compared a literal backslash-n instead of the actual initial main.qx template. Corrected the guard in commit `dc70cac`. The test must be rerun on the corrected head before this slice is considered verified. PR #282 remains open and unmerged. Physical-device import/export acceptance remains after the separately approved APK stage.
