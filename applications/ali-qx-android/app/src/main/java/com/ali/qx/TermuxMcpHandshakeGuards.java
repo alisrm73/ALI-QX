@@ -46,15 +46,22 @@ final class TermuxMcpHandshakeGuards {
             "qx_repair_propose",
             "qx_repair_preview"
     ));
+    static final List<String> SMART_TEST_TOOL_NAMES = Collections.unmodifiableList(Arrays.asList("qx_smart_test"));
     static final List<String> BUILD_STATUS_TOOL_NAMES = Collections.unmodifiableList(Arrays.asList(
             "qx_android_build_debug_latest",
             "qx_android_build_debug_status"
     ));
+    static final List<String> BASE_WITH_SMART_TEST_TOOL_NAMES;
     static final List<String> BASE_WITH_BUILD_STATUS_TOOL_NAMES;
+    static final List<String> BASE_WITH_SMART_AND_BUILD_STATUS_TOOL_NAMES;
+    static final List<String> WORKSPACE_WITH_SMART_TEST_TOOL_NAMES;
     static final List<String> WORKSPACE_WITH_BUILD_STATUS_TOOL_NAMES;
+    static final List<String> WORKSPACE_WITH_SMART_AND_BUILD_STATUS_TOOL_NAMES;
     static final List<String> ALL_ASSISTANT_TOOL_NAMES;
     static final List<String> FULL_ASSISTANT_LEGACY_TOOL_NAMES;
+    static final List<String> FULL_ASSISTANT_LEGACY_WITH_SMART_TEST_TOOL_NAMES;
     static final List<String> FULL_ASSISTANT_TOOL_NAMES;
+    static final List<String> FULL_ASSISTANT_WITH_SMART_TEST_TOOL_NAMES;
 
     static {
         java.util.ArrayList<String> base = new java.util.ArrayList<>(ASSISTANT_BASE_TOOL_NAMES);
@@ -63,15 +70,33 @@ final class TermuxMcpHandshakeGuards {
         java.util.ArrayList<String> legacyFull = new java.util.ArrayList<>(base);
         legacyFull.add("qx_repair_execute");
         FULL_ASSISTANT_LEGACY_TOOL_NAMES = Collections.unmodifiableList(legacyFull);
+        java.util.ArrayList<String> baseWithSmart = new java.util.ArrayList<>(ASSISTANT_BASE_TOOL_NAMES);
+        baseWithSmart.addAll(SMART_TEST_TOOL_NAMES);
+        BASE_WITH_SMART_TEST_TOOL_NAMES = Collections.unmodifiableList(baseWithSmart);
         java.util.ArrayList<String> baseWithBuild = new java.util.ArrayList<>(ASSISTANT_BASE_TOOL_NAMES);
         baseWithBuild.addAll(BUILD_STATUS_TOOL_NAMES);
         BASE_WITH_BUILD_STATUS_TOOL_NAMES = Collections.unmodifiableList(baseWithBuild);
+        java.util.ArrayList<String> baseWithSmartAndBuild = new java.util.ArrayList<>(baseWithSmart);
+        baseWithSmartAndBuild.addAll(BUILD_STATUS_TOOL_NAMES);
+        BASE_WITH_SMART_AND_BUILD_STATUS_TOOL_NAMES = Collections.unmodifiableList(baseWithSmartAndBuild);
+        java.util.ArrayList<String> workspaceWithSmart = new java.util.ArrayList<>(base);
+        workspaceWithSmart.addAll(SMART_TEST_TOOL_NAMES);
+        WORKSPACE_WITH_SMART_TEST_TOOL_NAMES = Collections.unmodifiableList(workspaceWithSmart);
         java.util.ArrayList<String> workspaceWithBuild = new java.util.ArrayList<>(base);
         workspaceWithBuild.addAll(BUILD_STATUS_TOOL_NAMES);
         WORKSPACE_WITH_BUILD_STATUS_TOOL_NAMES = Collections.unmodifiableList(workspaceWithBuild);
+        java.util.ArrayList<String> workspaceWithSmartAndBuild = new java.util.ArrayList<>(workspaceWithSmart);
+        workspaceWithSmartAndBuild.addAll(BUILD_STATUS_TOOL_NAMES);
+        WORKSPACE_WITH_SMART_AND_BUILD_STATUS_TOOL_NAMES = Collections.unmodifiableList(workspaceWithSmartAndBuild);
+        java.util.ArrayList<String> legacyWithSmart = new java.util.ArrayList<>(workspaceWithSmart);
+        legacyWithSmart.add("qx_repair_execute");
+        FULL_ASSISTANT_LEGACY_WITH_SMART_TEST_TOOL_NAMES = Collections.unmodifiableList(legacyWithSmart);
         java.util.ArrayList<String> fullWithBuild = new java.util.ArrayList<>(workspaceWithBuild);
         fullWithBuild.add("qx_repair_execute");
         FULL_ASSISTANT_TOOL_NAMES = Collections.unmodifiableList(fullWithBuild);
+        java.util.ArrayList<String> fullWithSmartAndBuild = new java.util.ArrayList<>(workspaceWithSmartAndBuild);
+        fullWithSmartAndBuild.add("qx_repair_execute");
+        FULL_ASSISTANT_WITH_SMART_TEST_TOOL_NAMES = Collections.unmodifiableList(fullWithSmartAndBuild);
     }
 
     private TermuxMcpHandshakeGuards() { }
@@ -137,8 +162,14 @@ final class TermuxMcpHandshakeGuards {
     }
 
     static void requireAssistantToolName(String name) {
-        if (name == null || !(FULL_ASSISTANT_TOOL_NAMES.contains(name) ||
+        if (name == null || !(FULL_ASSISTANT_WITH_SMART_TEST_TOOL_NAMES.contains(name) ||
+                FULL_ASSISTANT_LEGACY_WITH_SMART_TEST_TOOL_NAMES.contains(name) ||
+                FULL_ASSISTANT_TOOL_NAMES.contains(name) ||
                 FULL_ASSISTANT_LEGACY_TOOL_NAMES.contains(name) ||
+                WORKSPACE_WITH_SMART_AND_BUILD_STATUS_TOOL_NAMES.contains(name) ||
+                WORKSPACE_WITH_SMART_TEST_TOOL_NAMES.contains(name) ||
+                BASE_WITH_SMART_AND_BUILD_STATUS_TOOL_NAMES.contains(name) ||
+                BASE_WITH_SMART_TEST_TOOL_NAMES.contains(name) ||
                 BASE_WITH_BUILD_STATUS_TOOL_NAMES.contains(name) ||
                 WORKSPACE_WITH_BUILD_STATUS_TOOL_NAMES.contains(name) ||
                 ALL_ASSISTANT_TOOL_NAMES.contains(name))) {
@@ -158,13 +189,22 @@ final class TermuxMcpHandshakeGuards {
         }
         Set<String> base = new HashSet<>(ASSISTANT_BASE_TOOL_NAMES);
         Set<String> workspace = new HashSet<>(ALL_ASSISTANT_TOOL_NAMES);
+        Set<String> baseWithSmart = new HashSet<>(BASE_WITH_SMART_TEST_TOOL_NAMES);
         Set<String> baseWithBuild = new HashSet<>(BASE_WITH_BUILD_STATUS_TOOL_NAMES);
+        Set<String> baseWithSmartAndBuild = new HashSet<>(BASE_WITH_SMART_AND_BUILD_STATUS_TOOL_NAMES);
+        Set<String> workspaceWithSmart = new HashSet<>(WORKSPACE_WITH_SMART_TEST_TOOL_NAMES);
         Set<String> workspaceWithBuild = new HashSet<>(WORKSPACE_WITH_BUILD_STATUS_TOOL_NAMES);
+        Set<String> workspaceWithSmartAndBuild = new HashSet<>(WORKSPACE_WITH_SMART_AND_BUILD_STATUS_TOOL_NAMES);
+        Set<String> fullLegacyWithSmart = new HashSet<>(FULL_ASSISTANT_LEGACY_WITH_SMART_TEST_TOOL_NAMES);
+        Set<String> fullWithSmart = new HashSet<>(FULL_ASSISTANT_WITH_SMART_TEST_TOOL_NAMES);
         Set<String> fullLegacy = new HashSet<>(FULL_ASSISTANT_LEGACY_TOOL_NAMES);
         Set<String> full = new HashSet<>(FULL_ASSISTANT_TOOL_NAMES);
-        if (!actual.equals(base) && !actual.equals(baseWithBuild) &&
-                !actual.equals(workspace) && !actual.equals(workspaceWithBuild) &&
-                !actual.equals(fullLegacy) && !actual.equals(full)) {
+        if (!actual.equals(base) && !actual.equals(baseWithSmart) &&
+                !actual.equals(baseWithBuild) && !actual.equals(baseWithSmartAndBuild) &&
+                !actual.equals(workspace) && !actual.equals(workspaceWithSmart) &&
+                !actual.equals(workspaceWithBuild) && !actual.equals(workspaceWithSmartAndBuild) &&
+                !actual.equals(fullLegacy) && !actual.equals(fullLegacyWithSmart) &&
+                !actual.equals(full) && !actual.equals(fullWithSmart)) {
             throw new IllegalStateException("MCP tool catalogue differs from the approved native assistant profiles");
         }
     }
