@@ -13,7 +13,7 @@ import java.security.spec.ECGenParameterSpec
 import java.util.UUID
 
 /** Per-invocation Ed25519 signer. The private key never leaves Android Keystore. */
-internal class AndroidRepairApprovalSigner : Closeable {
+internal class AndroidRepairApprovalSigner : Closeable, AndroidWorkspaceRepairSigner {
     private val alias = "ali_qx_repair_" + UUID.randomUUID().toString().replace("-", "")
     private val keyPair: KeyPair
     private var closed = false
@@ -38,14 +38,14 @@ internal class AndroidRepairApprovalSigner : Closeable {
         keyPair = generator.generateKeyPair()
     }
 
-    fun publicKeyPem(): String {
+    override fun publicKeyPem(): String {
         check(!closed) { "مفتاح موافقة الإصلاح مغلق" }
         val encoded = Base64.encodeToString(keyPair.public.encoded, Base64.NO_WRAP)
         val wrapped = encoded.chunked(64).joinToString("\n")
         return "-----BEGIN PUBLIC KEY-----\n$wrapped\n-----END PUBLIC KEY-----\n"
     }
 
-    fun sign(serializedChallenge: String): String {
+    override fun sign(serializedChallenge: String): String {
         check(!closed) { "مفتاح موافقة الإصلاح مغلق" }
         require(serializedChallenge.toByteArray(Charsets.UTF_8).size <= 16 * 1024) {
             "تحدي الموافقة يتجاوز الحد المحلي"
