@@ -1848,8 +1848,8 @@ class MainActivity : Activity() {
         gap(body, 8)
         statusCard(
             "تنفيذ الأدوات",
-            if (mcpToolCallInProgress) "جارٍ تنفيذ فحص قراءة فقط" else if (mcpToolResult != null) "اكتمل آخر استدعاء" else "جاهز بعد نجاح الاتصال",
-            "التطبيق يسمح بست أدوات أساسية وأربع أدوات Workspace اختيارية للقراءة فقط. لا توجد كتابة أو إصلاح أو بناء عبر هذه القناة.",
+            if (mcpToolCallInProgress) "جارٍ تنفيذ أداة QX" else if (mcpToolResult != null) "اكتمل آخر استدعاء" else "جاهز بعد نجاح الاتصال",
+            "قائمة مساعد ثابتة: أدوات المشروع والتشخيص وWorkspace، مع تنفيذ الإصلاح فقط عند توفر توقيع الجهاز وموافقة أصلية. لا shell عام ولا بناء أو حذف.",
             if (mcpToolResult != null) green else amber
         )
         statusCard("الخدمات الخارجية", "غير مفعّلة",
