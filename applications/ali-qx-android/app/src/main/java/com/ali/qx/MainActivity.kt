@@ -77,6 +77,9 @@ class MainActivity : Activity() {
     private var mcpDiscoveredTools: List<McpToolDescriptor> = emptyList()
     private var mcpToolCallInProgress = false
     private var mcpToolResult: String? = null
+    private var mcpWorkspaceProjects = JSONArray()
+    private var mcpWorkspaceEntries = JSONArray()
+    private var mcpWorkspaceProjectId: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -1407,6 +1410,53 @@ class MainActivity : Activity() {
                 })
                 gap(body, 6)
             }
+            if (mcpDiscoveredTools.any { it.name == "qx_workspace_project_list" }) {
+                body.addView(button("عرض مشاريع التطبيق المحلية المعتمدة", false) {
+                    runMcpReadOnlyTool("qx_workspace_project_list", JSONObject())
+                })
+                gap(body, 6)
+                for (index in 0 until mcpWorkspaceProjects.length()) {
+                    val project = mcpWorkspaceProjects.optJSONObject(index) ?: continue
+                    val projectId = project.optString("id")
+                    val projectName = project.optString("name", projectId)
+                    if (projectId.isBlank()) continue
+                    body.addView(infoCard(projectName, "معرّف المشروع: $projectId"))
+                    body.addView(button("عرض الملفات", false) {
+                        mcpWorkspaceProjectId = projectId
+                        runMcpReadOnlyTool(
+                            "qx_workspace_entries",
+                            JSONObject().put("projectId", projectId)
+                        )
+                    })
+                    gap(body, 4)
+                    body.addView(button("تحليل مساحة المشروع", false) {
+                        mcpWorkspaceProjectId = projectId
+                        runMcpReadOnlyTool(
+                            "qx_workspace_analyze",
+                            JSONObject().put("projectId", projectId)
+                        )
+                    })
+                    gap(body, 8)
+                }
+            }
+            if (mcpWorkspaceEntries.length() > 0 && !mcpWorkspaceProjectId.isNullOrBlank()) {
+                sectionLabel("ملفات المشروع المحدد")
+                for (index in 0 until mcpWorkspaceEntries.length()) {
+                    val entry = mcpWorkspaceEntries.optJSONObject(index) ?: continue
+                    if (entry.optBoolean("directory")) continue
+                    val filePath = entry.optString("path")
+                    if (filePath.isBlank()) continue
+                    body.addView(button("قراءة الملف: $filePath", false) {
+                        runMcpReadOnlyTool(
+                            "qx_workspace_read",
+                            JSONObject()
+                                .put("projectId", mcpWorkspaceProjectId)
+                                .put("path", filePath)
+                        )
+                    })
+                    gap(body, 4)
+                }
+            }
             mcpToolResult?.let {
                 body.addView(infoCard("نتيجة آخر أداة MCP", it.take(12000)))
                 gap(body, 6)
@@ -1422,7 +1472,7 @@ class MainActivity : Activity() {
         statusCard(
             "تنفيذ الأدوات",
             if (mcpToolCallInProgress) "جارٍ تنفيذ فحص قراءة فقط" else if (mcpToolResult != null) "اكتمل آخر استدعاء" else "جاهز بعد نجاح الاتصال",
-            "التطبيق يسمح حالياً بست أدوات قراءة فقط. لا توجد كتابة ملفات أو إصلاح أو بناء عبر هذه القناة.",
+            "التطبيق يسمح بست أدوات أساسية وأربع أدوات Workspace اختيارية للقراءة فقط. لا توجد كتابة أو إصلاح أو بناء عبر هذه القناة.",
             if (mcpToolResult != null) green else amber
         )
         statusCard("الخدمات الخارجية", "غير مفعّلة",
@@ -1466,6 +1516,19 @@ class MainActivity : Activity() {
             runOnUiThread {
                 mcpToolCallInProgress = false
                 result.onSuccess { value ->
+                    when (name) {
+                        "qx_workspace_project_list" -> {
+                            mcpWorkspaceProjects = value.optJSONObject("structuredContent")
+                                ?.optJSONArray("projects") ?: JSONArray()
+                            mcpWorkspaceEntries = JSONArray()
+                            mcpWorkspaceProjectId = null
+                        }
+                        "qx_workspace_entries" -> {
+                            mcpWorkspaceProjectId = arguments.optString("projectId")
+                            mcpWorkspaceEntries = value.optJSONObject("structuredContent")
+                                ?.optJSONArray("entries") ?: JSONArray()
+                        }
+                    }
                     mcpToolResult = value.toString(2)
                     mcpConnectionStatus = "نجح استدعاء $name عبر MCP"
                     toast("اكتمل فحص MCP: $name")
