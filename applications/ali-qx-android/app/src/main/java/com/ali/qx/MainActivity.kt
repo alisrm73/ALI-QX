@@ -1332,7 +1332,13 @@ class MainActivity : Activity() {
         statusCard("Android Backend", "مصدره موجود", "يولّد مشروع Android من مواصفات QX المعتمدة.", green)
         statusCard("Android Build Host", "الربط البرمجي مهيأ", "بدء مهمة Debug APK متاح بعد تأكيد صريح للمشروع وبصمته؛ اتصال الهاتف الفعلي عبر Termux لم يُختبر بعد.", amber)
         statusCard("Web Build Host", "غير موصول بالتطبيق", "خدمة Node المحلية مؤجلة عن نسخة الهاتف الحالية.", amber)
-        statusCard("APK artifacts", "الاستلام الموثّق مهيأ برمجياً", "استلام الملف إلى مساحة التطبيق الخاصة يتطلب نجاح المهمة ومطابقة بصمة المشروع وSHA-256 وتأكيداً مستقلاً؛ اختبار النقل الفعلي على الهاتف لم يُنفذ، ولا يتم تثبيت APK تلقائياً.", amber)
+        val artifactCount = runCatching { AndroidBuildArtifactStore(this, store).listVerifiedArtifacts().size }.getOrDefault(0)
+        statusCard(
+            "APK artifacts",
+            if (artifactCount > 0) "ملفات محلية مفحوصة: $artifactCount" else "لا توجد ملفات مستلمة",
+            "تُعاد مطابقة SHA-256 وفحوص ZIP قبل العرض والفتح. فتح المثبّت يحتاج موافقتك داخل التطبيق ثم تأكيد Android النهائي؛ لا تثبيت تلقائي ولا صلاحية تثبيت جديدة.",
+            if (artifactCount > 0) green else amber
+        )
     }
 
     private fun showQuality() {
@@ -1939,9 +1945,12 @@ class MainActivity : Activity() {
                         runMcpAssistantTool(
                             "qx_android_build_debug_artifact_transfer",
                             transferArgs,
-                            "integrations"
+                            "delivery"
                         ) { transferred ->
                             val receipt = extractMcpStructuredContent(transferred)
+                            val localArtifact = runCatching {
+                                AndroidBuildArtifactStore(this, store).inspect(jobId)
+                            }.getOrNull()
                             if (receipt != null && receipt.optString("jobId") == jobId &&
                                 receipt.optString("projectId") == projectId &&
                                 receipt.optString("projectDigest") == currentDigest &&
@@ -1949,10 +1958,12 @@ class MainActivity : Activity() {
                                 receipt.optLong("sizeBytes", -1L) == sizeBytes &&
                                 receipt.optString("fileName") == "$jobId.apk" &&
                                 receipt.optBoolean("signatureVerified") &&
-                                receipt.optBoolean("zipalignVerified")) {
-                                toast("تم استلام APK والتحقق من بصمته داخل مساحة التطبيق الخاصة. لم يتم تثبيته.")
+                                receipt.optBoolean("zipalignVerified") &&
+                                localArtifact?.sha256 == sha256 &&
+                                localArtifact.sizeBytes == sizeBytes) {
+                                toast("تم استلام APK وإعادة فحص SHA-256 وبنية ZIP محلياً. لم يتم فتحه أو تثبيته.")
                             } else {
-                                toast("لم تصل إفادة استلام مطابقة؛ اعتبر النقل غير مكتمل")
+                                toast("لم تتطابق إفادة النقل مع الملف المحلي بعد إعادة فحصه؛ لا تفتح هذا الملف")
                             }
                         }
                     }
@@ -2010,6 +2021,81 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun openVerifiedBuildArtifact(info: AndroidBuildArtifactInfo) {
+        val current = runCatching {
+            AndroidBuildArtifactStore(this, store).inspect(info.jobId)
+        }.getOrElse {
+            toast(it.message?.take(220) ?: "تعذر إعادة التحقق من APK")
+            return
+        }
+        if (current.sha256 != info.sha256 || current.sizeBytes != info.sizeBytes) {
+            toast("تغير ملف APK منذ عرضه؛ أُوقف الفتح")
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("فتح APK عبر Android")
+            .setMessage(
+                "المهمة: ${current.jobId}\n" +
+                    "الحجم: ${current.sizeBytes} بايت\n" +
+                    "SHA-256: ${current.sha256}\n\n" +
+                    "سيُعاد فحص الملف عند فتحه. سيعرض Android شاشة النظام؛ لن يثبت التطبيق دون تأكيدك هناك. " +
+                    "لم نضف صلاحية تثبيت تطبيقات جديدة."
+            )
+            .setNegativeButton("إلغاء", null)
+            .setPositiveButton("متابعة إلى Android") { _, _ ->
+                val uri = Uri.Builder()
+                    .scheme("content")
+                    .authority(packageName + ".build-artifacts")
+                    .appendPath("artifact")
+                    .appendPath(current.jobId)
+                    .build()
+                val intent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, AndroidBuildArtifactProvider.APK_MIME_TYPE)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                try {
+                    startActivity(intent)
+                } catch (_: SecurityException) {
+                    toast("منع Android فتح المثبّت. لم نغيّر الأذونات؛ قد يتطلب ذلك موافقة مستقلة على السماح بالتثبيت من هذا التطبيق.")
+                } catch (_: android.content.ActivityNotFoundException) {
+                    toast("لا يوجد تطبيق نظام يفتح APK حالياً")
+                } catch (error: Exception) {
+                    toast(error.message?.take(220) ?: "تعذر فتح APK عبر Android")
+                }
+            }
+            .show()
+    }
+
+    private fun showVerifiedBuildArtifacts() {
+        sectionLabel("ملفات APK المستلمة")
+        val artifacts = runCatching {
+            AndroidBuildArtifactStore(this, store).listVerifiedArtifacts()
+        }.getOrElse { error ->
+            body.addView(infoCard("تعذر فحص ملفات APK", error.message?.take(220) ?: "خطأ غير معروف"))
+            return
+        }
+        if (artifacts.isEmpty()) {
+            body.addView(infoCard(
+                "لا توجد ملفات APK مستلمة",
+                "بعد نجاح مهمة بناء واستلامها من صفحة التكاملات ستظهر هنا الملفات الموجودة في مساحة التطبيق الخاصة."
+            ))
+            return
+        }
+        artifacts.forEach { artifact ->
+            val panel = card()
+            panel.addView(label(artifact.fileName, 13f, ink, true))
+            gap(panel, 4)
+            val sizeMb = String.format(Locale.US, "%.2f", artifact.sizeBytes / (1024.0 * 1024.0))
+            panel.addView(label("الحجم: $sizeMb MB · فحص SHA-256 وبنية ZIP ناجح", 10f, muted))
+            gap(panel, 3)
+            panel.addView(label("SHA-256: " + artifact.sha256, 9f, muted))
+            gap(panel, 8)
+            panel.addView(button("فتح عبر Android", false) { openVerifiedBuildArtifact(artifact) })
+            body.addView(panel)
+            gap(body, 7)
+        }
+    }
+
     private fun showDelivery() {
         heading("التسليم والاستيراد", "تصدير المشروع كحزمة ZIP موثقة البصمات أو استيراد نسخة جديدة بأمان.")
         body.addView(infoCard(
@@ -2026,6 +2112,8 @@ class MainActivity : Activity() {
                 .onFailure { toast("منتقي الملفات غير متاح على هذا الجهاز") }
         })
         gap(body, 10)
+        showVerifiedBuildArtifacts()
+        gap(body, 8)
         sectionLabel("مشاريعك المحلية")
         val projects = store.listProjects()
         if (projects.isEmpty()) {
