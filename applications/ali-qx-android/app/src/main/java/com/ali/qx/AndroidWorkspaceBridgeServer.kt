@@ -24,11 +24,16 @@ import java.util.concurrent.atomic.AtomicBoolean
  * private ProjectStore. It uses an Android abstract UNIX socket, not TCP/HTTP,
  * shared storage, an exported component, or INTERNET permission.
  */
-internal class AndroidWorkspaceBridgeServer(store: ProjectStore) : Closeable {
+internal class AndroidWorkspaceBridgeServer(
+    store: ProjectStore,
+    signer: RepairApprovalSigning,
+    approvalHandler: (RepairApprovalPrompt) -> Boolean
+) : Closeable {
     private val token = newSessionToken()
     private val socketName = "ali-qx-ws-" + UUID.randomUUID().toString().replace("-", "")
     private val server = LocalServerSocket(socketName)
-    private val dispatcher = AndroidWorkspaceBridgeDispatcher(store, token)
+    private val approvalCoordinator = AndroidRepairApprovalCoordinator(store, signer, approvalHandler)
+    private val dispatcher = AndroidWorkspaceBridgeDispatcher(store, token, approvalCoordinator)
     private val closed = AtomicBoolean(false)
     private val clients = ThreadPoolExecutor(
         1, 4, 30L, TimeUnit.SECONDS, ArrayBlockingQueue(8)
@@ -65,7 +70,7 @@ internal class AndroidWorkspaceBridgeServer(store: ProjectStore) : Closeable {
                     token = request.optString("token"),
                     method = request.optString("method"),
                     path = request.optString("path"),
-                    bodyPresent = request.has("body") && !request.isNull("body")
+                    body = request.optJSONObject("body")?.let(::jsonObjectToMap)
                 ))
                 val payload = JSONObject()
                     .put("status", response.status)
@@ -88,16 +93,37 @@ internal class AndroidWorkspaceBridgeServer(store: ProjectStore) : Closeable {
         }
     }
 
+
+    private fun jsonObjectToMap(value: JSONObject): Map<String, Any?> {
+        val result = linkedMapOf<String, Any?>()
+        val keys = value.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            result[key] = jsonValueToNative(value.opt(key))
+        }
+        return result
+    }
+
+    private fun jsonValueToNative(value: Any?): Any? = when (value) {
+        null, JSONObject.NULL -> null
+        is JSONObject -> jsonObjectToMap(value)
+        is JSONArray -> (0 until value.length()).map { index ->
+            jsonValueToNative(value.opt(index))
+        }
+        else -> value
+    }
+
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         runCatching { server.close() }
         clients.shutdownNow()
+        approvalCoordinator.close()
         runCatching { acceptThread.join(500L) }
     }
 
     companion object {
         private const val CLIENT_TIMEOUT_MS = 10_000
-        private const val MAX_REQUEST_BYTES = 16 * 1024
+        private const val MAX_REQUEST_BYTES = 128 * 1024
         private const val MAX_RESPONSE_BYTES = 56 * 1024
 
         private fun newSessionToken(): String {
@@ -127,7 +153,7 @@ internal data class AndroidWorkspaceBridgeRequest(
     val token: String,
     val method: String,
     val path: String,
-    val bodyPresent: Boolean
+    val body: Map<String, Any?>?
 )
 
 internal data class AndroidWorkspaceBridgeResponse(
@@ -138,16 +164,14 @@ internal data class AndroidWorkspaceBridgeResponse(
 /** Android-independent request dispatcher; every operation is read-only. */
 internal class AndroidWorkspaceBridgeDispatcher(
     private val store: ProjectStore,
-    private val sessionToken: String
+    private val sessionToken: String,
+    private val approvalCoordinator: AndroidRepairApprovalCoordinator? = null
 ) {
     private val workspaceAdapter = AndroidProjectWorkspaceAdapter(store)
 
     fun dispatch(request: AndroidWorkspaceBridgeRequest): AndroidWorkspaceBridgeResponse {
         if (!constantTimeEquals(sessionToken, request.token)) {
             return response(401, error("workspace_unauthorized", "Workspace session token is invalid"))
-        }
-        if (request.method != "GET" || request.bodyPresent) {
-            return response(405, error("workspace_method_not_allowed", "Only read-only GET operations are available"))
         }
         val rawPath = request.path
         if (rawPath.isBlank() || rawPath.length > 2048 || !rawPath.startsWith("/v1/")) {
@@ -156,25 +180,40 @@ internal class AndroidWorkspaceBridgeDispatcher(
         return try {
             val uri = URI(rawPath)
             val result = when {
-                uri.path == "/v1/projects" -> listProjects()
-                uri.path.matches(Regex("/v1/projects/[^/]+/entries")) -> {
+                request.method == "GET" && request.body == null && uri.path == "/v1/approval/public-key" ->
+                    approvalCoordinator?.publicKey()
+                        ?: throw AndroidAndroidWorkspaceBridgeException(503, "repair_signer_unavailable", "Repair approval signer is unavailable")
+                request.method == "POST" && uri.path == "/v1/approval/request" ->
+                    approvalCoordinator?.requestApproval(request.body
+                        ?: throw AndroidWorkspaceBridgeException(400, "repair_payload_invalid", "Approval request body is required"))
+                        ?: throw AndroidWorkspaceBridgeException(503, "repair_signer_unavailable", "Repair approval signer is unavailable")
+                request.method == "POST" && uri.path.matches(Regex("/v1/projects/[^/]+/repair-file")) ->
+                    approvalCoordinator?.applyRepairFile(
+                        decode(uri.path.split("/")[3]),
+                        request.body ?: throw AndroidWorkspaceBridgeException(400, "repair_payload_invalid", "Repair file body is required")
+                    ) ?: throw AndroidWorkspaceBridgeException(503, "repair_signer_unavailable", "Repair approval signer is unavailable")
+                request.method == "GET" && request.body == null && uri.path == "/v1/projects" -> listProjects()
+                request.method == "GET" && request.body == null &&
+                    uri.path.matches(Regex("/v1/projects/[^/]+/entries")) -> {
                     val projectId = decode(uri.path.split("/")[3])
                     listEntries(projectId)
                 }
-                uri.path.matches(Regex("/v1/projects/[^/]+/file")) -> {
+                request.method == "GET" && request.body == null &&
+                    uri.path.matches(Regex("/v1/projects/[^/]+/file")) -> {
                     val projectId = decode(uri.path.split("/")[3])
                     val relativePath = queryParameter(uri.rawQuery, "path")
                         ?: throw WorkspaceBridgeException(400, "workspace_path_invalid", "File path is required")
                     readFile(projectId, relativePath)
                 }
-                uri.path.matches(Regex("/v1/projects/[^/]+/analysis")) -> {
+                request.method == "GET" && request.body == null &&
+                    uri.path.matches(Regex("/v1/projects/[^/]+/analysis")) -> {
                     val projectId = decode(uri.path.split("/")[3])
                     analyzeProject(projectId)
                 }
-                else -> throw WorkspaceBridgeException(404, "workspace_not_found", "Workspace route was not found")
+                else -> throw AndroidWorkspaceBridgeException(405, "workspace_method_not_allowed", "Workspace route or method is not allowed")
             }
             response(200, result)
-        } catch (error: WorkspaceBridgeException) {
+        } catch (error: AndroidWorkspaceBridgeException) {
             response(error.status, error(error.code, error.message ?: "Workspace request failed"))
         } catch (error: Exception) {
             response(400, error("workspace_request_failed", (error.message ?: "Workspace request failed").take(300)))
@@ -318,12 +357,6 @@ internal class AndroidWorkspaceBridgeDispatcher(
 
     private fun constantTimeEquals(expected: String, actual: String): Boolean =
         MessageDigest.isEqual(expected.toByteArray(Charsets.UTF_8), actual.toByteArray(Charsets.UTF_8))
-
-    private class WorkspaceBridgeException(
-        val status: Int,
-        val code: String,
-        message: String
-    ) : Exception(message)
 
     companion object {
         private const val MAX_PROJECTS = 100
