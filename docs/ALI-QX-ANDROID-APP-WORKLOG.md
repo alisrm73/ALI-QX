@@ -1149,3 +1149,7 @@ The entries above are historical records and must not be read as the current sta
 - The prior 85-test result belongs to earlier head `db265797`; it does not verify this follow-up commit. No workflow run was returned for the new head yet, so compilation and tests for this change remain pending.
 - Remaining review items: hostile archive tests (path traversal, duplicate/missing entries, oversized payload/archive and rollback after partial project creation); export snapshot consistency under concurrent project edits; clarify SAF provider behavior because `ACTION_CREATE_DOCUMENT` cannot guarantee universal no-overwrite semantics. Do not describe export as universally create-only.
 - No APK/AAB build, signing, download or installation; no permission or dependency changes; PR #282 remains open and unmerged.
+
+
+- Follow-up commit `ed85b1dc40c6dfcdd702a00757f60670e8eede08`: SAF export now shows an explicit warning that a document provider may offer replacement of an existing file; users are told to choose a new name or cancel rather than approve replacement when preserving the old file. This is a UX safeguard, not a universal no-overwrite guarantee.
+- Current PR head is `ed85b1dc40c6dfcdd702a00757f60670e8eede08`; PR #282 remains open and unmerged. No workflow run or status check is currently reported for this exact head. The earlier 85 passing tests apply only to `db265797`, not these follow-up changes.
