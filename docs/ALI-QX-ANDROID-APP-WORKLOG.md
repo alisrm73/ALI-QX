@@ -1052,3 +1052,16 @@ The entries above are historical records and must not be read as the current sta
 - The earlier nondeterministic ProjectStore test-selection assumption was corrected in test code only; the final artifact confirms the corrected suite passes. No production ProjectStore behavior was changed for that correction.
 - No APK/AAB was packaged, signed, downloaded, or installed. No physical-device acceptance, live Termux permission/connection, or real-device repair interaction is claimed.
 - **Decision:** PR #281 remains open and unmerged. The source change is ready for owner review; do not merge without explicit owner approval. APK build gate remains closed.
+
+
+## Phase B9 — merge and main documentation reconciliation — 2026-12-19
+
+**Status:** merged and present on `main`.
+
+- PR #281 was squash-merged after explicit owner approval.
+- Merge commit: `2dd91fa87ee59f1cabe67c22f12159f9ee032eac`.
+- The merged feature supports proposal and preview of 1–20 existing `.qx` files in order, with one digest-bound native approval and a 60 KiB combined review-content bound. Create-file repair UI remains unavailable.
+- Exact PR-head validation remains: Android Workbench/host compile passed; Android JUnit **83/83**; QIR, VM, Browser and Web Persistence all passed.
+- Reconciled the Android README's stale single-file statement to reflect the merged multi-file UI. No production code changed in this documentation correction.
+- No APK/AAB was built, signed, downloaded, or installed. Live phone/Termux connection and physical-device acceptance remain unverified.
+- **Next audit focus:** inspect the remaining source-level gaps on current `main`: native delivery/import-export, parameter/value and variable/geometric completion, browser/device user-flow tests, create-file repair UI, and live Termux transport. Do not start APK packaging until the integration inventory is closed and the owner separately approves the build gate.
