@@ -1,0 +1,308 @@
+package com.ali.qx
+
+import android.net.LocalServerSocket
+import android.net.LocalSocket
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.Closeable
+import java.io.IOException
+import java.net.URI
+import java.net.URLDecoder
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
+import java.util.UUID
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * One-session, read-only bridge from Termux's Node process to the native app's
+ * private ProjectStore. It uses an Android abstract UNIX socket, not TCP/HTTP,
+ * shared storage, an exported component, or INTERNET permission.
+ */
+internal class AndroidWorkspaceBridgeServer(store: ProjectStore) : Closeable {
+    private val token = newSessionToken()
+    private val socketName = "ali-qx-ws-" + UUID.randomUUID().toString().replace("-", "")
+    private val server = LocalServerSocket(socketName)
+    private val dispatcher = AndroidWorkspaceBridgeDispatcher(store, token)
+    private val closed = AtomicBoolean(false)
+    private val clients = ThreadPoolExecutor(
+        1, 4, 30L, TimeUnit.SECONDS, ArrayBlockingQueue(8)
+    )
+    private val acceptThread = Thread({
+        while (!closed.get()) {
+            val socket = try {
+                server.accept()
+            } catch (error: IOException) {
+                if (!closed.get()) continue
+                break
+            }
+            try {
+                clients.execute { handleClient(socket) }
+            } catch (_: Exception) {
+                runCatching { socket.close() }
+            }
+        }
+    }, "ali-qx-workspace-accept").apply { isDaemon = true; start() }
+
+    val config: JSONObject
+        get() = JSONObject()
+            .put("transport", "abstract-unix")
+            .put("socketPath", "\u0000" + socketName)
+            .put("token", token)
+
+    private fun handleClient(socket: LocalSocket) {
+        socket.use { client ->
+            runCatching {
+                client.soTimeout = CLIENT_TIMEOUT_MS
+                val requestLine = readBoundedLine(client.inputStream, MAX_REQUEST_BYTES)
+                val response = dispatcher.handle(requestLine)
+                val bytes = (response.toString() + "\n").toByteArray(StandardCharsets.UTF_8)
+                require(bytes.size <= MAX_RESPONSE_BYTES) { "Workspace bridge response exceeds its limit" }
+                client.outputStream.write(bytes)
+                client.outputStream.flush()
+            }.onFailure { error ->
+                runCatching {
+                    val response = JSONObject()
+                        .put("status", 400)
+                        .put("body", JSONObject()
+                            .put("error", "workspace_request_failed")
+                            .put("message", (error.message ?: "Workspace request failed").take(300)))
+                    client.outputStream.write((response.toString() + "\n").toByteArray(StandardCharsets.UTF_8))
+                    client.outputStream.flush()
+                }
+            }
+        }
+    }
+
+    override fun close() {
+        if (!closed.compareAndSet(false, true)) return
+        runCatching { server.close() }
+        clients.shutdownNow()
+        runCatching { acceptThread.join(500L) }
+    }
+
+    companion object {
+        private const val CLIENT_TIMEOUT_MS = 10_000
+        private const val MAX_REQUEST_BYTES = 16 * 1024
+        private const val MAX_RESPONSE_BYTES = 56 * 1024
+
+        private fun newSessionToken(): String {
+            val bytes = ByteArray(32)
+            SecureRandom().nextBytes(bytes)
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+        }
+
+        private fun readBoundedLine(input: java.io.InputStream, limit: Int): String {
+            val output = ByteArrayOutputStream()
+            while (true) {
+                val value = input.read()
+                if (value < 0) throw IOException("Workspace request ended before its delimiter")
+                if (value == 10) break
+                require(output.size() < limit) { "Workspace request exceeds its limit" }
+                output.write(value)
+            }
+            return output.toByteArray().toString(Charsets.UTF_8)
+        }
+    }
+}
+
+/** Android-independent request dispatcher; every operation is read-only. */
+internal class AndroidWorkspaceBridgeDispatcher(
+    private val store: ProjectStore,
+    private val sessionToken: String
+) {
+    private val workspaceAdapter = AndroidProjectWorkspaceAdapter(store)
+
+    fun handle(requestLine: String): JSONObject {
+        val request = try {
+            JSONObject(requestLine)
+        } catch (_: Exception) {
+            return response(400, error("workspace_request_invalid", "Request JSON is invalid"))
+        }
+        val suppliedToken = request.optString("token")
+        if (!constantTimeEquals(sessionToken, suppliedToken)) {
+            return response(401, error("workspace_unauthorized", "Workspace session token is invalid"))
+        }
+        if (request.optString("method") != "GET" ||
+            (request.has("body") && !request.isNull("body"))) {
+            return response(405, error("workspace_method_not_allowed", "Only read-only GET operations are available"))
+        }
+        val rawPath = request.optString("path")
+        if (rawPath.isBlank() || rawPath.length > 2048 || !rawPath.startsWith("/v1/")) {
+            return response(400, error("workspace_path_invalid", "Workspace path is invalid"))
+        }
+        return try {
+            val uri = URI(rawPath)
+            val result = when {
+                uri.path == "/v1/projects" -> listProjects()
+                uri.path.matches(Regex("/v1/projects/[^/]+/entries")) -> {
+                    val projectId = decode(uri.path.split("/")[3])
+                    listEntries(projectId)
+                }
+                uri.path.matches(Regex("/v1/projects/[^/]+/file")) -> {
+                    val projectId = decode(uri.path.split("/")[3])
+                    val relativePath = queryParameter(uri.rawQuery, "path")
+                        ?: throw WorkspaceBridgeException(400, "workspace_path_invalid", "File path is required")
+                    readFile(projectId, relativePath)
+                }
+                uri.path.matches(Regex("/v1/projects/[^/]+/analysis")) -> {
+                    val projectId = decode(uri.path.split("/")[3])
+                    analyzeProject(projectId)
+                }
+                else -> throw WorkspaceBridgeException(404, "workspace_not_found", "Workspace route was not found")
+            }
+            response(200, result)
+        } catch (error: WorkspaceBridgeException) {
+            response(error.status, error(error.code, error.message ?: "Workspace request failed"))
+        } catch (error: Exception) {
+            response(400, error("workspace_request_failed", (error.message ?: "Workspace request failed").take(300)))
+        }
+    }
+
+    private fun listProjects(): JSONObject {
+        val projects = JSONArray()
+        for (project in store.listProjects()) {
+            val model = approvedModel(project.id) ?: continue
+            if (model.optString("title") != project.title) continue
+            projects.put(JSONObject().put("id", project.id).put("name", project.title))
+            if (projects.length() >= MAX_PROJECTS) break
+        }
+        return JSONObject().put("projects", projects)
+    }
+
+    private fun listEntries(projectId: String): JSONObject {
+        val project = requireApprovedProject(projectId)
+        val entries = JSONArray()
+        for (entry in store.listProjectEntries(projectId)) {
+            if (!isSafeRelativePath(entry.name)) continue
+            entries.put(JSONObject()
+                .put("path", entry.name)
+                .put("directory", entry.isDirectory)
+                .put("sizeBytes", entry.sizeBytes))
+            if (entries.length() >= MAX_ENTRIES) break
+        }
+        return JSONObject()
+            .put("project", JSONObject().put("id", projectId).put("name", project.optString("title")))
+            .put("entries", entries)
+    }
+
+    private fun readFile(projectId: String, relativePath: String): JSONObject {
+        val project = requireApprovedProject(projectId)
+        if (relativePath == ".qx-project.json") {
+            val raw = store.readProjectModel(projectId)
+                ?: throw WorkspaceBridgeException(404, "file_not_found_or_unreadable", "Project model was not found")
+            return JSONObject()
+                .put("path", relativePath)
+                .put("content", raw)
+                .put("contentDigest", project.optString("digest"))
+                .put("sizeBytes", raw.toByteArray(Charsets.UTF_8).size)
+        }
+        if (!isSafeRelativePath(relativePath)) {
+            throw WorkspaceBridgeException(403, "workspace_sensitive_path_blocked", "Sensitive or unsafe project path is blocked")
+        }
+        val file = try {
+            workspaceAdapter.readFile(projectId, project.optString("digest"), relativePath)
+        } catch (error: Exception) {
+            throw WorkspaceBridgeException(404, "file_not_found_or_unreadable",
+                (error.message ?: "Project file is not readable").take(250))
+        }
+        if (file.sizeBytes > MAX_READ_BYTES) {
+            throw WorkspaceBridgeException(413, "workspace_file_too_large",
+                "Mobile MCP file reads are limited to $MAX_READ_BYTES UTF-8 bytes")
+        }
+        return JSONObject()
+            .put("path", file.relativePath)
+            .put("content", file.content)
+            .put("contentDigest", file.contentDigest)
+            .put("sizeBytes", file.sizeBytes)
+    }
+
+    private fun analyzeProject(projectId: String): JSONObject {
+        val project = requireApprovedProject(projectId)
+        val entries = store.listProjectEntries(projectId).filter { isSafeRelativePath(it.name) }
+        val files = entries.filterNot { it.isDirectory }
+        val extensions = JSONObject()
+        files.forEach { file ->
+            val extension = file.name.substringAfterLast('.', "").lowercase()
+            if (extension.isNotBlank()) extensions.put(extension, extensions.optInt(extension) + 1)
+        }
+        val analysis = JSONObject()
+            .put("fileCount", files.size)
+            .put("directoryCount", entries.count { it.isDirectory })
+            .put("entryCount", entries.size)
+            .put("totalBytes", files.sumOf { it.sizeBytes })
+            .put("extensions", extensions)
+            .put("hasMainQx", files.any { it.name == "main.qx" })
+        return JSONObject()
+            .put("project", JSONObject().put("id", projectId).put("name", project.optString("title")))
+            .put("analysis", analysis)
+    }
+
+    private fun requireApprovedProject(projectId: String): JSONObject =
+        approvedModel(projectId) ?: throw WorkspaceBridgeException(
+            403, "workspace_project_not_approved",
+            "The selected project has no valid, currently approved QX manifest"
+        )
+
+    private fun approvedModel(projectId: String): JSONObject? {
+        val raw = runCatching { store.readProjectModel(projectId) }.getOrNull() ?: return null
+        val model = runCatching { JSONObject(raw) }.getOrNull() ?: return null
+        if (model.optString("status") != "approved" ||
+            model.optString("projectId") != projectId) return null
+        return runCatching {
+            store.assertProjectModelApproved(projectId, model.optString("digest"))
+            model
+        }.getOrNull()
+    }
+
+    private fun isSafeRelativePath(value: String): Boolean {
+        if (value.isBlank() || value.length > 255 || value.startsWith("/") ||
+            value.contains('\\') || value.split('/').any { it.isBlank() || it == "." || it == ".." }) {
+            return false
+        }
+        val segments = value.split('/').map { it.lowercase() }
+        val blocked = setOf(".git", ".qx-workspace", ".ssh", ".aws", ".azure",
+            ".kube", ".docker", "secrets", "secret", "credentials", "credential")
+        if (segments.any { it in blocked }) return false
+        val name = segments.last()
+        return !name.startsWith(".env") && !name.endsWith(".keystore") &&
+            !name.endsWith(".jks") && !name.endsWith(".pem") &&
+            !name.endsWith(".key") && !name.endsWith(".properties")
+    }
+
+    private fun queryParameter(rawQuery: String?, key: String): String? {
+        if (rawQuery.isNullOrBlank()) return null
+        return rawQuery.split('&').firstNotNullOfOrNull { item ->
+            val pair = item.split('=', limit = 2)
+            if (decode(pair[0]) == key) decode(pair.getOrElse(1) { "" }) else null
+        }
+    }
+
+    private fun decode(value: String): String = URLDecoder.decode(value, "UTF-8")
+
+    private fun response(status: Int, body: JSONObject): JSONObject =
+        JSONObject().put("status", status).put("body", body)
+
+    private fun error(code: String, message: String): JSONObject =
+        JSONObject().put("error", code).put("message", message)
+
+    private fun constantTimeEquals(expected: String, actual: String): Boolean =
+        MessageDigest.isEqual(expected.toByteArray(Charsets.UTF_8), actual.toByteArray(Charsets.UTF_8))
+
+    private class WorkspaceBridgeException(
+        val status: Int,
+        val code: String,
+        message: String
+    ) : Exception(message)
+
+    companion object {
+        private const val MAX_PROJECTS = 100
+        private const val MAX_ENTRIES = 100
+        private const val MAX_READ_BYTES = 20 * 1024
+    }
+}
