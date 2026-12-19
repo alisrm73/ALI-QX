@@ -136,16 +136,30 @@ internal class AndroidWorkspaceBridgeServer(
                     }
                     val body = request.optJSONObject("body")
                         ?: throw IllegalArgumentException("Build artifact metadata is missing")
+                    val expectedKeys = setOf(
+                        "jobId", "projectId", "projectDigest", "sizeBytes", "sha256",
+                        "signatureVerified", "zipalignVerified"
+                    )
+                    require(body.keys().asSequence().toSet() == expectedKeys) {
+                        "Build artifact metadata contains missing or unexpected fields"
+                    }
+                    val sizeNumber = body.opt("sizeBytes") as? Number
+                        ?: throw IllegalArgumentException("Build artifact size must be an integer")
+                    val sizeBytes = sizeNumber.toLong()
+                    require(sizeNumber.toDouble().isFinite() &&
+                        sizeNumber.toDouble() == sizeBytes.toDouble()) {
+                        "Build artifact size must be an integer"
+                    }
                     val receiver = artifactStore
                         ?: throw IllegalStateException("Build artifact receiving is unavailable")
                     val transfer = AndroidBuildArtifactTransferRequest(
-                        jobId = body.optString("jobId"),
-                        projectId = body.optString("projectId"),
-                        projectDigest = body.optString("projectDigest"),
-                        sizeBytes = body.optLong("sizeBytes", -1L),
-                        sha256 = body.optString("sha256"),
-                        signatureVerified = body.optBoolean("signatureVerified", false),
-                        zipalignVerified = body.optBoolean("zipalignVerified", false)
+                        jobId = body.opt("jobId") as? String ?: "",
+                        projectId = body.opt("projectId") as? String ?: "",
+                        projectDigest = body.opt("projectDigest") as? String ?: "",
+                        sizeBytes = sizeBytes,
+                        sha256 = body.opt("sha256") as? String ?: "",
+                        signatureVerified = body.opt("signatureVerified") == true,
+                        zipalignVerified = body.opt("zipalignVerified") == true
                     )
                     val receipt = receiver.receive(client.inputStream, transfer)
                     JSONObject().put("status", 200).put("body", JSONObject()
