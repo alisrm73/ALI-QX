@@ -1426,3 +1426,14 @@ The entries above are historical records and must not be read as the current sta
 - Corrected the remaining caller in `AndroidBuildArtifactProvider.kt`; `MainActivity.kt` already updated. Source review confirms no remaining `AndroidApkSignerTrust.Status` references in the trust adapter, provider, activity, or policy test.
 - Fix commit: `152bcf25a8ed9097332300deec419dc0028b45b0`.
 - Validation for this fix head is pending; do not treat the prior failed run as passing or claim the new tests executed.
+
+
+## Phase B20 — dedicated Project Test Suite screen — 2026-12-19
+
+- Added a dedicated Quality-page entry point for the existing Project Test Suite engine through the already approved mobile MCP `qx_smart_test` operation.
+- The Quality page lists approved Android-local projects already discovered through the read-only Workspace list; each action passes the exact project ID and fixed `termux-local` provider to the existing assistant allowlist.
+- The page now renders the structured `smartTestReport`: overall status, passed/failed/skipped/total counts, per-test IDs/status/summaries, and an explicit coverage limitation.
+- The underlying suite is not duplicated: `runProjectSmartTestRunner` continues to invoke QX Core `runProjectTestSuite`. This UI makes the existing connection accessible from Quality rather than claiming a new test engine.
+- Coverage remains the four deterministic Termux checks only (component, contract, integration, project). User-flow/browser/device execution is explicitly reported as not included; no false pass is generated for unavailable levels.
+- W1–W6 remain deferred. This change does not add tools, capabilities, permissions, external services, dependencies, filesystem writes, build execution, or APK packaging.
+- Validation: pending exact-head Android Workbench compile and unit tests, plus repository CI. No physical-device test has yet been performed.
