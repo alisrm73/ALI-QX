@@ -1132,7 +1132,7 @@ export function analyze(program) {
   // Module declarations are analyzed first to establish globals and function contracts.
   for (const node of semanticProgram.body) if (!["FunctionDeclaration", "ModuleDeclaration", "GeometricComponentDeclaration", "GeometricEventDeclaration", "GeometricTriggerDeclaration"].includes(node.type)) block([node], moduleScope, null, null, true);
   for (const fn of functions.values()) {
-    const scope = new Scope(moduleScope, "function"); fn.params.forEach(p => declare(scope, p.node.name, p.cell, p.node, "parameter"));
+    const scope = new Scope(moduleScope, "function"); fn.scope = scope; fn.params.forEach(p => declare(scope, p.node.name, p.cell, p.node, "parameter"));
     const returnsAllPaths = block(fn.node.body, scope, fn);
     if (!fn.valueReturnNodes.length) {
       root(fn.result).allowed = new Set(["NULL"]);
@@ -1262,6 +1262,6 @@ export function analyze(program) {
       ? { phases: projectLifecycleAnalysis.phases, locations: projectLifecycleAnalysis.locations }
       : null,
     symbols: [...moduleScope.symbols.values()].map(({ name, cell, kind, location }) => ({ name, type: typeOf(cell), kind, location })),
-    functions: [...functions.values()].map(fn => ({ name: fn.node.name, parameters: fn.params.map(p => ({ name: p.node.name, type: typeOf(p.cell) })), returnType: typeOf(fn.result), kind: typeOf(fn.result) === "NULL" ? "procedure" : "function" }))
+    functions: [...functions.values()].map(fn => ({ name: fn.node.name, parameters: fn.params.map(p => ({ name: p.node.name, type: typeOf(p.cell) })), symbols: [...(fn.scope?.symbols.values() ?? [])].map(({ name, cell, kind, location }) => ({ name, type: typeOf(cell), kind, location })), returnType: typeOf(fn.result), kind: typeOf(fn.result) === "NULL" ? "procedure" : "function" }))
   };
 }
