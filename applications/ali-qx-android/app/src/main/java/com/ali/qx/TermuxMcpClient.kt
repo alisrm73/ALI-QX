@@ -153,8 +153,9 @@ internal class TermuxMcpClient(context: Context) {
                     .put("io.modelcontextprotocol/clientCapabilities", JSONObject())
             ))
             .toString() + "\n"
-        require(request.toByteArray(Charsets.UTF_8).size <= MAX_REQUEST_BYTES) {
-            "MCP request exceeds the Android transport limit"
+        val stdin = JSONObject().put("aiReadOnly", true).toString() + "\n" + request
+        require(stdin.toByteArray(Charsets.UTF_8).size <= MAX_REQUEST_BYTES) {
+            "MCP request envelope exceeds the Android transport limit"
         }
 
         val executionId = nextExecutionId()
@@ -177,7 +178,7 @@ internal class TermuxMcpClient(context: Context) {
             putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
             putExtra(
                 "com.termux.RUN_COMMAND_STDIN",
-                JSONObject().put("aiReadOnly", true).toString() + "\n" + request
+                stdin
             )
             putExtra("com.termux.RUN_COMMAND_COMMAND_LABEL", "ALI-QX MCP discovery")
             putExtra(
