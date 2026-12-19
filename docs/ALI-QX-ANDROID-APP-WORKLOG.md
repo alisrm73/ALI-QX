@@ -957,7 +957,7 @@ These results verify source compilation and isolated tests, not a live Android/T
 
 ## Phase B7 — trusted local QX smart-test execution — 2026-12-19
 
-**Status:** implemented on `feat/android-smart-test-execution`; automated verification pending.
+**Status:** implemented and automated-test verified on `feat/android-smart-test-execution`; PR #278 remains draft and unmerged.
 
 - Branch created from `main` at `9e5fa410d48424026ab057cf6a64b115ff9cd774`; no changes were made to `main`.
 - Added `integrations/mcp-server/src/termux-smart-test-context.js`. It creates a digest-bound QX build plan and four required local tests from the exact approved project manifest:
@@ -971,6 +971,8 @@ These results verify source compilation and isolated tests, not a live Android/T
 - The AI assistant conditionally exposes `qx_smart_test` only when the provider declares `test.run`. The Android native tool catalogue has a matching exact profile and the Integrations page adds a per-project smart-test action.
 - Tests added for local context execution, rejection of unapproved manifests, conditional tool exposure, actual MCP smart-test invocation, and native catalogue acceptance.
 - Files changed: `integrations/mcp-server/src/termux-smart-test-context.js`, `integrations/mcp-server/src/termux-provider.js`, `integrations/mcp-server/src/index.js`, `integrations/mcp-server/src/ai-assistant-mcp.js`, corresponding MCP tests, `applications/ali-qx-android/app/src/main/java/com/ali/qx/TermuxMcpHandshakeGuards.java`, its JVM test, `applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt`, and integration documentation.
-- Tests have not yet been run against this branch. CI must verify the QX source-generation/component-tree/QIR path and the exact Android catalogue profile before this slice can be accepted.
+- Initial MCP run `50492905333` found one test expectation mismatch (the helper returned its own unapproved-project error before delegating to QX Core). Corrected the helper to call `assertProjectApproved` first; the final MCP package run `50493029034` passed **164/164 tests, 0 failures**.
+- Android Workbench run `50493029037` succeeded on head `57bf555bb73105bf616948c2c3e204dd34db02a6`: embedded runtime checks and Kotlin host compilation passed; Android JUnit artifact `17312290244` contains **82 tests, 0 failures, 0 errors, 0 skipped**. This workflow compiled the host only and did not package an APK.
+- QIR `50493029051`, VM `50493029052`, browser `50493029056`, and Web Persistence `50493029045` all succeeded on the same PR head.
 - APK/AAB build, signing, download, installation, Android RUN_COMMAND permission, live Termux connection, and physical-device test remain not performed.
-- **Next:** run MCP package tests and Android Workbench/JUnit on the exact branch head; fix any failures, then review the resulting PR. Do not merge or dispatch APK build without the required review/approval gate.
+- **Next:** final PR review and owner decision. Do not merge or dispatch APK build without the required review/approval gate.
