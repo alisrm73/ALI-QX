@@ -40,9 +40,11 @@ internal class AndroidRepairApprovalCoordinator(
     private val workspaceAdapter = AndroidProjectWorkspaceAdapter(store)
     private val pending = ConcurrentHashMap<String, PendingApproval>()
 
-    @Synchronized\n    fun publicKey(): Map<String, Any?> = mapOf("publicKey" to signer.publicKeyPem())
+    @Synchronized
+    fun publicKey(): Map<String, Any?> = mapOf("publicKey" to signer.publicKeyPem())
 
-    @Synchronized\n    fun requestApproval(body: Map<String, Any?>): Map<String, Any?> {
+    @Synchronized
+    fun requestApproval(body: Map<String, Any?>): Map<String, Any?> {
         cleanupExpired()
         if (pending.size >= MAX_PENDING_APPROVALS) {
             fail(429, "repair_approval_busy", "Another repair approval is already pending")
@@ -181,7 +183,8 @@ internal class AndroidRepairApprovalCoordinator(
         return mapOf("approved" to true, "signature" to signature)
     }
 
-    @Synchronized\n    fun applyRepairFile(projectId: String, body: Map<String, Any?>): Map<String, Any?> {
+    @Synchronized
+    fun applyRepairFile(projectId: String, body: Map<String, Any?>): Map<String, Any?> {
         val challengeId = string(body, "challengeId")
         val state = pending[challengeId]
             ?: fail(403, "repair_approval_missing", "No matching approved repair challenge is active")
@@ -243,7 +246,8 @@ internal class AndroidRepairApprovalCoordinator(
         )
     }
 
-    @Synchronized\n    fun close() {
+    @Synchronized
+    fun close() {
         pending.clear()
     }
 
