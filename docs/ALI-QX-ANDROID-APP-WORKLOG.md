@@ -1460,3 +1460,23 @@ The entries above are historical records and must not be read as the current sta
 - PR #290 was merged to main as `0888475540de7b374ee9db68dfbeb56a8f2e8f93`; its Project Test Suite UI is now part of main. Its CI report was 112 Android unit tests passed, with no failures, errors, or skipped tests; this does not replace physical-device validation.
 
 **Next gate:** validate this focused status-UI change on its exact PR head. Keep Web Build Host deferred, and keep Phase F repair execution behind its separate owner-approval gate.
+
+
+## Phase B22 — Android Termux permission onboarding and integration continuation — 2026-12-19
+
+## Phase B22 — Android Termux permission onboarding and integration continuation — 2026-12-19
+
+- Baseline: current `main` commit `258a704bec73456e769394296d4f7c59e8d50683` (PR #291 merged).
+- Re-audited the current Android source and confirmed that Termux MCP discovery/handshake, Workspace read tools, assistant profile, Smart Test Runner, Android Build Host start/status, artifact transfer, private artifact storage, signer trust gate, and Delivery UI are already connected in source. This work must not be described as a fresh implementation of those existing paths.
+- The current Integrations page exposes the MCP discovery action and the approved tools it discovers. The Quality page consumes the structured Smart Test report. The mobile Termux test context remains limited to four deterministic checks: component, contract, integration, and approved-project manifest binding; browser/user-flow/device test executors are not present.
+- Android Build Host start/status and artifact-transfer actions are present in the app source. PR #291 added verified latest-job status retrieval and was merged as `258a704bec73456e769394296d4f7c59e8d50683`. Its exact-head CI completed successfully, including Android Workbench compilation/unit tests and repository checks. This does not constitute a real Termux build or APK transfer on the phone.
+- Artifact receive and Delivery are present in source with private storage, size/hash/ZIP validation, PackageManager signer trust gate, non-exported ContentProvider, and explicit open/share actions. The physical signer extraction, transfer, URI handoff, installer/share, and device flows remain unverified.
+- Previous device setup evidence: Termux `allow-external-apps=true` was written successfully. At the last device check, `com.termux.permission.RUN_COMMAND` had not been granted because ALI-QX was not yet installed. The permission must be granted by the owner from Android App Info; it cannot be silently granted by the app.
+- Added a conditional setup card and button in `MainActivity.kt` to open ALI-QX App Info when RUN_COMMAND permission is missing. This does not request/grant the permission or change Termux settings.
+- PR #292: `feat/android-termux-permission-guidance-2026-12-19`, head `4b5dc87a59e5777a061c33222067e2912c1e8bd0`. One source file changed; PR opened and confirmed mergeable. Exact-head Android Workbench and CI are pending; no run was visible at the time of this entry.
+- Web Build Host remains not connected to Android/Termux. The separate full Project Test Suite workflow and user-flow/device executors are also not connected; the existing Smart Test runner is not to be represented as covering those missing levels.
+- PR #275 native repair bridge remains draft and unmerged. Its latest commit `f927d6e1dac87b06144bd0510dd1904d34e1758f` has no GitHub Actions push workflow run visible and only Netlify preview status; exact-head Android compile/JUnit and security review are still required before merge. This capability changes project files only through native approval and remains separately gated.
+- PR #237 duplicates tests already present on main; PR #218 records a historical 2026-12-13 APK and is not current package evidence; PR #289 is documentation-only and based on an older main snapshot. No stale PR was merged or closed, and no branches were deleted.
+- No APK was built, transferred, opened, or installed. No Termux settings, Android permissions, external services, paid dependencies, or release settings were changed.
+
+**Next actions:** validate PR #292 exact-head CI; then continue source-level gap audit. Physical Termux/MCP and Workspace acceptance must wait until a later owner-approved APK build/install step. Keep W1–W6 deferred. Do not enable or merge repair execution without exact-head validation and a complete security review.
