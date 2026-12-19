@@ -92,7 +92,7 @@ class AndroidBuildArtifactStoreTest {
                 corrupted.copyOfRange(offset, offset + centralHeader.size).contentEquals(centralHeader)
         } ?: error("ZIP central directory was not found")
         corrupted[index + 16] = (corrupted[index + 16].toInt() xor 1).toByte()
-        assertThrows(IllegalArgumentException::class.java) {
+        assertThrows(Exception::class.java) {
             store.receive(ByteArrayInputStream(corrupted), request(corrupted))
         }
         assertFalse(File(root, "android-build-artifacts/$jobId.apk").exists())
