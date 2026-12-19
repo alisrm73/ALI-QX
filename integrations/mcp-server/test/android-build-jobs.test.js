@@ -51,6 +51,21 @@ async function fixture(t, options = {}) {
   return { root, jobRoot, store, calls, project: approvedAndroidProject(), ...options };
 }
 
+test("read-only latest-job lookup does not create a missing job store", async t => {
+  const state = await fixture(t);
+  assert.equal(await state.store.getLatest({ projectId: state.project.projectId }), null);
+  await assert.rejects(fs.lstat(state.jobRoot), { code: "ENOENT" });
+});
+
+test("read-only job status lookup does not create a missing job store", async t => {
+  const state = await fixture(t);
+  await assert.rejects(state.store.get({
+    jobId: "123e4567-e89b-42d3-a456-426614174000",
+    projectId: state.project.projectId
+  }), { code: "QX_ANDROID_JOB_NOT_FOUND" });
+  await assert.rejects(fs.lstat(state.jobRoot), { code: "ENOENT" });
+});
+
 test("Android build job store starts a detached worker and persists a private queued job", async t => {
   const state = await fixture(t);
   const job = await state.store.start({
