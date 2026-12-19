@@ -99,6 +99,10 @@ final class TermuxMcpHandshakeGuards {
         java.util.ArrayList<String> fullWithSmartAndBuild = new java.util.ArrayList<>(workspaceWithSmartAndBuild);
         fullWithSmartAndBuild.add("qx_repair_execute");
         FULL_ASSISTANT_WITH_SMART_TEST_TOOL_NAMES = Collections.unmodifiableList(fullWithSmartAndBuild);
+        java.util.ArrayList<String> fullWithSmartAndBuildStart = new java.util.ArrayList<>(fullWithSmartAndBuild);
+        fullWithSmartAndBuildStart.add(BUILD_START_TOOL_NAME);
+        FULL_ASSISTANT_WITH_SMART_TEST_AND_BUILD_START_TOOL_NAMES =
+                Collections.unmodifiableList(fullWithSmartAndBuildStart);
     }
 
     private TermuxMcpHandshakeGuards() { }
