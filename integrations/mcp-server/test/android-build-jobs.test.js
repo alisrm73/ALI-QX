@@ -139,6 +139,50 @@ test("Android build job status is scoped to the matching project and rejects sym
   }), { code: "QX_ANDROID_JOB_NOT_FOUND" });
 });
 
+test("APK artifact path is restricted to the matching generated Android build workspace", async t => {
+  const state = await fixture(t);
+  const job = await state.store.start({
+    project: state.project,
+    expectedProjectDigest: state.project.digest
+  });
+  const workspaceRoot = path.join(path.dirname(state.jobRoot), "android-builds");
+  const generatedDirectory = "android-" + state.project.digest.slice(0, 16) +
+    "-" + "123e4567-e89b-42d3-a456-426614174000";
+  const artifactPath = path.join(
+    workspaceRoot, generatedDirectory, "app", "build", "outputs", "apk", "debug", "app-debug.apk"
+  );
+  await fs.mkdir(path.dirname(artifactPath), { recursive: true });
+  const bytes = Buffer.from("verified apk bytes");
+  await fs.writeFile(artifactPath, bytes);
+  const statusPath = path.join(state.jobRoot, job.jobId, "status.json");
+  const initial = await state.store.get({ jobId: job.jobId, projectId: state.project.projectId });
+  const completed = {
+    ...initial,
+    status: "succeeded",
+    artifact: {
+      path: artifactPath,
+      size: bytes.length,
+      sha256: (await import("node:crypto")).createHash("sha256").update(bytes).digest("hex"),
+      signatureVerified: true,
+      zipalignVerified: true
+    }
+  };
+  await fs.writeFile(statusPath, JSON.stringify(completed));
+  assert.equal(await state.store.getArtifactPath({
+    jobId: job.jobId, projectId: state.project.projectId
+  }), artifactPath);
+
+  const outsidePath = path.join(state.root, "outside.apk");
+  await fs.writeFile(outsidePath, bytes);
+  await fs.writeFile(statusPath, JSON.stringify({
+    ...completed,
+    artifact: { ...completed.artifact, path: outsidePath }
+  }));
+  await assert.rejects(state.store.getArtifactPath({
+    jobId: job.jobId, projectId: state.project.projectId
+  }), { code: "QX_ANDROID_ARTIFACT_PATH_UNSAFE" });
+});
+
 test("Android build job store recovers the latest job for a project without exposing other projects", async t => {
   const state = await fixture(t);
   const job = await state.store.start({
