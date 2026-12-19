@@ -110,7 +110,13 @@ export function createTermuxSmartTestContext(project) {
         };
       }
       const module = lowerToQIR(ast, semantic);
-      validateQIR(module);
+      const qirDiagnostics = validateQIR(module);
+      if (qirDiagnostics.length > 0) {
+        return {
+          status: "failed",
+          summary: "QIR validation failed: " + JSON.stringify(qirDiagnostics).slice(0, 700)
+        };
+      }
       runQIR(module, {
         uiLock: createDefaultUILock(),
         limits: {
