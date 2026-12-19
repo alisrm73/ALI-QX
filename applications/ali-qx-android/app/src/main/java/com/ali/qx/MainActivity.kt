@@ -2168,6 +2168,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        termuxMcpClient.close()
         highlightTask?.let(highlightHandler::removeCallbacks)
         highlightTask = null
         if (::engineView.isInitialized) {
