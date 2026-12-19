@@ -55,7 +55,7 @@ class AndroidWorkspaceRepairDispatcherTest {
         store.saveProjectFile(project.id, "source.qx", "original")
         val change = repairChange("source.qx", "replace", "repaired", sha256("original"))
         val packet = approvalPacket(listOf(change))
-        val approval = dispatcher.dispatch(request("/v1/approval/request", packet))
+        val approval = dispatcher.dispatch(request("/v1/approval/request", packet.body))
         assertEquals(200, approval?.status)
         assertEquals(true, approval?.body?.get("approved"))
         assertEquals(signature, approval?.body?.get("signature"))
@@ -100,7 +100,7 @@ class AndroidWorkspaceRepairDispatcherTest {
         val packet = approvalPacket(listOf(
             repairChange("source.qx", "replace", "approved content", sha256("original"))
         ))
-        val approval = dispatcher.dispatch(request("/v1/approval/request", packet))
+        val approval = dispatcher.dispatch(request("/v1/approval/request", packet.body))
         assertEquals(true, approval?.body?.get("approved"))
 
         val apply = dispatcher.dispatch(request(
@@ -126,7 +126,7 @@ class AndroidWorkspaceRepairDispatcherTest {
         val packet = approvalPacket(listOf(
             repairChange("source.qx", "replace", "new", sha256("stale"))
         ))
-        val response = dispatcher.dispatch(request("/v1/approval/request", packet))
+        val response = dispatcher.dispatch(request("/v1/approval/request", packet.body))
         assertEquals(400, response?.status)
         assertEquals("current", store.readProjectFile(project.id, "source.qx"))
     }
@@ -136,7 +136,7 @@ class AndroidWorkspaceRepairDispatcherTest {
         val packet = approvalPacket(listOf(
             repairChange("new.qx", "create", "new source", null)
         ))
-        val approval = dispatcher.dispatch(request("/v1/approval/request", packet))
+        val approval = dispatcher.dispatch(request("/v1/approval/request", packet.body))
         assertEquals(true, approval?.body?.get("approved"))
         val apply = dispatcher.dispatch(request(
             "/v1/projects/${project.id}/repair-file",
