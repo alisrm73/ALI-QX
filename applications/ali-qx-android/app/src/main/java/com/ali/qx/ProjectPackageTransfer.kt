@@ -2,6 +2,7 @@ package com.ali.qx
 
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.io.FilterInputStream
 import java.io.OutputStream
 import java.security.MessageDigest
 import java.util.Base64
@@ -85,7 +86,8 @@ class ProjectPackageTransfer(private val store: ProjectStore) {
     }
 
     fun importProject(input: InputStream): ProjectPackageResult {
-        val zip = ZipInputStream(input)
+        val boundedInput = ArchiveInputStream(input, MAX_ARCHIVE_BYTES)
+        val zip = ZipInputStream(boundedInput)
         val first = zip.nextEntry ?: throw IllegalArgumentException("حزمة المشروع فارغة")
         require(first.name == MANIFEST_ENTRY && !first.isDirectory) {
             "بيان الحزمة مفقود أو ليس أول عنصر"
@@ -159,6 +161,9 @@ class ProjectPackageTransfer(private val store: ProjectStore) {
             entry = zip.nextEntry
         }
         require(expected.isEmpty()) { "الحزمة ناقصة؛ بعض العناصر المعلنة غير موجودة" }
+        // Count the central directory and any trailing bytes too; ZipInputStream may stop at the directory.
+        val drainBuffer = ByteArray(8192)
+        while (boundedInput.read(drainBuffer) != -1) { }
 
         val project = store.createProject(parsed.title)
         try {
@@ -244,6 +249,27 @@ class ProjectPackageTransfer(private val store: ProjectStore) {
         return ParsedManifest(title, createdAt, records)
     }
 
+    private class ArchiveInputStream(input: InputStream, private val limit: Long) : FilterInputStream(input) {
+        private var consumed = 0L
+
+        override fun read(): Int {
+            val value = super.read()
+            if (value >= 0) account(1)
+            return value
+        }
+
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            val count = super.read(buffer, offset, length)
+            if (count > 0) account(count)
+            return count
+        }
+
+        private fun account(count: Int) {
+            consumed += count.toLong()
+            require(consumed <= limit) { "حجم ملف ZIP المضغوط يتجاوز الحد المسموح" }
+        }
+    }
+
     private fun readBounded(input: InputStream, limit: Int): ByteArray {
         val output = ByteArrayOutputStream()
         val buffer = ByteArray(8192)
@@ -282,5 +308,6 @@ class ProjectPackageTransfer(private val store: ProjectStore) {
         private const val MAX_MODEL_BYTES = 256_000
         private const val MAX_MANIFEST_BYTES = 512_000
         private const val MAX_PACKAGE_BYTES = 50L * 1024L * 1024L
+        private const val MAX_ARCHIVE_BYTES = 52L * 1024L * 1024L
     }
 }
