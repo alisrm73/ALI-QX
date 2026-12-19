@@ -295,6 +295,116 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         }
     }
 
+    internal fun validatePackageFilePath(path: String) = validateRelativeFilePath(path)
+
+    internal fun validatePackageDirectoryPath(path: String) {
+        validateRelativeDirectoryPath(path)
+    }
+
+    internal fun validatePackageRevisionName(name: String) {
+        require(REVISION_FILE_PATTERN.matches(name)) { "اسم نسخة محفوظة في الحزمة غير صالح" }
+    }
+
+    /** Imports into a just-created UUID project; existing user files are never replaced. */
+    internal fun importPackageFile(projectId: String, relativePath: String, bytes: ByteArray) {
+        validateRelativeFilePath(relativePath)
+        require(bytes.size <= MAX_PROJECT_FILE_BYTES) { "حجم ملف الحزمة يتجاوز الحد المحلي" }
+        val project = projectDirectory(projectId)
+        require(listProjectFiles(projectId).size < MAX_PROJECT_FILES) { "عدد ملفات الحزمة يتجاوز الحد المحلي" }
+        val target = resolveProjectFile(projectId, relativePath)
+        require(target.parentFile.isDirectory && !target.isSymbolicLinkCompat()) {
+            "مجلد الملف المستورد غير موجود أو غير صالح"
+        }
+        if (relativePath == "main.qx") {
+            require(target.isFile && target.readText(Charsets.UTF_8) ==
+                "# مشروع ALI-QX جديد\\n# اكتب مواصفاتك أو شيفرة QX هنا.\\n") {
+                "ملف التشغيل موجود مسبقاً؛ رُفض الاستبدال"
+            }
+            val temporary = File(target.parentFile, target.name + ".import-" + UUID.randomUUID())
+            try {
+                FileOutputStream(temporary).use { output -> output.write(bytes); output.fd.sync() }
+                Files.move(temporary.toPath(), target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            } finally {
+                if (temporary.exists()) temporary.delete()
+            }
+        } else {
+            require(!target.exists()) { "يوجد ملف بالمسار نفسه؛ رُفض الاستيراد" }
+            check(target.createNewFile()) { "تعذر إنشاء ملف مستورد" }
+            try {
+                FileOutputStream(target).use { output -> output.write(bytes); output.fd.sync() }
+            } catch (error: Exception) {
+                target.delete()
+                throw error
+            }
+        }
+        writeManifest(project, readManifest(project).copy(updatedAt = System.currentTimeMillis()))
+    }
+
+    internal fun importPackageRevision(
+        projectId: String,
+        relativePath: String,
+        revisionName: String,
+        bytes: ByteArray
+    ) {
+        validateRelativeFilePath(relativePath)
+        validatePackageRevisionName(revisionName)
+        require(bytes.size <= MAX_PROJECT_FILE_BYTES) { "حجم النسخة المستوردة يتجاوز الحد المحلي" }
+        val project = projectDirectory(projectId)
+        val revisions = if (relativePath == "main.qx") {
+            File(project, "revisions").apply {
+                if (!exists()) check(mkdir()) { "تعذر إنشاء سجل نسخ main.qx" }
+                require(isDirectory && !isSymbolicLinkCompat()) { "سجل نسخ main.qx غير صالح" }
+            }
+        } else {
+            revisionDirectory(projectId, relativePath, create = true)
+        }
+        val target = File(revisions, revisionName)
+        require(!target.exists() && !target.isSymbolicLinkCompat()) { "نسخة مكررة في الحزمة" }
+        check(target.createNewFile()) { "تعذر إنشاء نسخة مستوردة" }
+        try {
+            FileOutputStream(target).use { output -> output.write(bytes); output.fd.sync() }
+            revisionName.substringBefore('-').toLongOrNull()?.let { target.setLastModified(it) }
+        } catch (error: Exception) {
+            target.delete()
+            throw error
+        }
+    }
+
+    /** Rebinds a portable model to its new project UUID and deliberately removes prior approval. */
+    internal fun rebindImportedProjectModel(projectId: String, rawJson: String): String {
+        require(rawJson.toByteArray(Charsets.UTF_8).size <= MAX_PROJECT_MODEL_BYTES) {
+            "نموذج المشروع المستورد كبير جداً"
+        }
+        val model = ManifestJsonParser(rawJson).readObject().toMutableMap()
+        require(model["schemaVersion"] == "1.0.0" &&
+            model["projectId"] is String) { "نموذج المشروع المستورد غير صالح" }
+        model["projectId"] = projectId
+        model["status"] = "draft"
+        model["approval"] = null
+        val required = listOf(
+            "schemaVersion", "projectId", "revision", "title", "description",
+            "requirements", "pages", "dataRequirements", "integrationRequirements", "openQuestions"
+        )
+        require(required.all(model::containsKey)) { "نموذج المشروع المستورد يفتقد حقولاً أساسية" }
+        val content = linkedMapOf<String, Any?>()
+        required.forEach { key -> content[key] = model[key] }
+        if (model.containsKey("target")) content["target"] = model["target"]
+        val digest = "sha256:" + MessageDigest.getInstance("SHA-256")
+            .digest(canonicalJson(content).toByteArray(Charsets.UTF_8))
+            .joinToString("") { byte -> (byte.toInt() and 0xff).toString(16).padStart(2, '0') }
+        model["digest"] = digest
+        validateProjectModelDigest(model)
+        return canonicalJson(model)
+    }
+
+    /** Roll back only the newly-created UUID directory when an import fails. */
+    internal fun rollbackImportedProject(projectId: String) {
+        val directory = projectDirectory(projectId)
+        require(directory.exists() && directory.isDirectory) { "مشروع الاستيراد المؤقت غير موجود" }
+        check(directory.deleteRecursively()) { "تعذر تنظيف مشروع الاستيراد غير المكتمل" }
+    }
+
     /**
      * Recomputes the exact QX Core projectContent digest. QX Core canonicalJSON
      * sorts object keys by JavaScript UTF-16 order, preserves array order and
