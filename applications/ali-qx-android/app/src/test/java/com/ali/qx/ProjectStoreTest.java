@@ -11,6 +11,11 @@ import org.junit.Before;
 import org.junit.Test;
 
 import java.io.File;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.Comparator;
@@ -744,6 +749,73 @@ public final class ProjectStoreTest {
         return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"")
                 .replace("\b", "\\b").replace("\f", "\\f").replace("\n", "\\n")
                 .replace("\r", "\\r").replace("\t", "\\t") + "\"";
+    }
+
+    @Test
+    public void projectPackageRoundTripPreservesFilesDirectoriesHistoryAndRebindsModel() throws Exception {
+        LocalProject original = store.createProject("حزمة QX");
+        store.createProjectDirectory(original.getId(), "src");
+        store.createProjectDirectory(original.getId(), "empty");
+        store.createProjectFile(original.getId(), "src/app.qx");
+        store.saveProjectFile(original.getId(), "src/app.qx", "نسخة أولى");
+        store.saveProjectFile(original.getId(), "src/app.qx", "نسخة حالية");
+        store.saveSource(original.getId(), "# main source\n");
+        String modelDigest = projectModelDigest(original.getId(), 1, "Model test", "android");
+        store.saveProjectModel(original.getId(),
+                projectModelJson(original.getId(), modelDigest.substring(7), 1, "approved",
+                        modelDigest.substring(7)), null);
+
+        ByteArrayOutputStream archive = new ByteArrayOutputStream();
+        ProjectPackageResult exported = new ProjectPackageTransfer(store)
+                .exportProject(original.getId(), archive);
+        assertEquals(2, exported.getFileCount());
+        assertTrue(exported.getDirectoryCount() >= 2);
+        assertTrue(exported.getRevisionCount() >= 2);
+
+        ProjectPackageResult imported = new ProjectPackageTransfer(store)
+                .importProject(new ByteArrayInputStream(archive.toByteArray()));
+        assertFalse(original.getId().equals(imported.getProjectId()));
+        assertEquals("حزمة QX", imported.getTitle());
+        assertEquals("# main source\n", store.readSource(imported.getProjectId()));
+        assertEquals("نسخة حالية", store.readProjectFile(imported.getProjectId(), "src/app.qx"));
+        assertEquals("نسخة أولى", store.readRevision(imported.getProjectId(), "src/app.qx",
+                store.listRevisions(imported.getProjectId(), "src/app.qx").get(0).getFileName()));
+        assertTrue(store.listProjectEntries(imported.getProjectId()).stream()
+                .anyMatch(entry -> entry.getName().equals("empty") && entry.isDirectory()));
+
+        String importedModel = store.readProjectModel(imported.getProjectId());
+        assertTrue(importedModel.contains("\"projectId\":\"" + imported.getProjectId() + "\""));
+        assertTrue(importedModel.contains("\"status\":\"draft\""));
+        assertTrue(importedModel.contains("\"approval\":null"));
+        assertTrue(store.readApprovedProjectModel(imported.getProjectId()) == null);
+    }
+
+    @Test
+    public void projectPackageRejectsTamperedPayloadBeforeCreatingAnyProject() throws Exception {
+        LocalProject original = store.createProject("tamper source");
+        ByteArrayOutputStream archive = new ByteArrayOutputStream();
+        new ProjectPackageTransfer(store).exportProject(original.getId(), archive);
+
+        ByteArrayOutputStream tampered = new ByteArrayOutputStream();
+        try (ZipInputStream input = new ZipInputStream(new ByteArrayInputStream(archive.toByteArray()));
+             ZipOutputStream output = new ZipOutputStream(tampered)) {
+            ZipEntry entry;
+            while ((entry = input.getNextEntry()) != null) {
+                byte[] bytes = input.readAllBytes();
+                output.putNextEntry(new ZipEntry(entry.getName()));
+                if (entry.getName().equals("files/main.qx")) {
+                    bytes = "# tampered".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                }
+                output.write(bytes);
+                output.closeEntry();
+                input.closeEntry();
+            }
+        }
+        int before = store.listProjects().size();
+        assertThrows(IllegalArgumentException.class, () ->
+                new ProjectPackageTransfer(store).importProject(
+                        new ByteArrayInputStream(tampered.toByteArray())));
+        assertEquals(before, store.listProjects().size());
     }
 
     static String projectModelJson(String projectId, String digest, long revision,
