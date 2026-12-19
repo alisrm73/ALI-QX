@@ -223,7 +223,7 @@ final class TermuxMcpHandshakeGuards {
                 break;
             }
         }
-        if (!actual.equals(base) && !actual.equals(baseWithSmart) &&
+        if (!acceptedBuildStartProfile && !actual.equals(base) && !actual.equals(baseWithSmart) &&
                 !actual.equals(baseWithBuild) && !actual.equals(baseWithSmartAndBuild) &&
                 !actual.equals(workspace) && !actual.equals(workspaceWithSmart) &&
                 !actual.equals(workspaceWithBuild) && !actual.equals(workspaceWithSmartAndBuild) &&
