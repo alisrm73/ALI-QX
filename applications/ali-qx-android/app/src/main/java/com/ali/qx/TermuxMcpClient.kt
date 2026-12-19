@@ -206,7 +206,12 @@ internal class TermuxMcpClient(context: Context) {
             .put("method", method)
             .put("params", params)
             .toString() + "\n"
-        val stdin = JSONObject().put("aiReadOnly", true).toString() + "\n" + request
+        val workspaceBridge = runCatching {
+            AndroidWorkspaceBridgeServer(ProjectStore(appContext))
+        }.getOrNull()
+        val envelope = JSONObject().put("aiReadOnly", true)
+        workspaceBridge?.let { envelope.put("workspaceBridge", it.config) }
+        val stdin = envelope.toString() + "\n" + request
         TermuxMcpTransportGuards.requireRequestWithinLimit(stdin, MAX_REQUEST_BYTES)
 
         val executionId = nextExecutionId()
@@ -279,6 +284,7 @@ internal class TermuxMcpClient(context: Context) {
             }
         } finally {
             TermuxMcpPendingResults.remove(executionId)
+            workspaceBridge?.close()
         }
     }
 
