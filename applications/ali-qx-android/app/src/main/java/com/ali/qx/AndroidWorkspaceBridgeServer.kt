@@ -33,6 +33,40 @@ private fun JSONObject.toBridgeMap(): Map<String, Any?> {
     return result
 }
 
+private fun Map<String, Any?>.toBridgeJsonObject(): JSONObject {
+    val result = JSONObject()
+    forEach { (key, value) ->
+        result.put(key, when (value) {
+            null -> JSONObject.NULL
+            is Map<*, *> -> {
+                val nested = linkedMapOf<String, Any?>()
+                value.forEach { (nestedKey, nestedValue) ->
+                    if (nestedKey is String) nested[nestedKey] = nestedValue
+                }
+                nested.toBridgeJsonObject()
+            }
+            is List<*> -> JSONArray().apply {
+                value.forEach { item ->
+                    put(when (item) {
+                        null -> JSONObject.NULL
+                        is Map<*, *> -> {
+                            val nested = linkedMapOf<String, Any?>()
+                            item.forEach { (nestedKey, nestedValue) ->
+                                if (nestedKey is String) nested[nestedKey] = nestedValue
+                            }
+                            nested.toBridgeJsonObject()
+                        }
+                        is List<*> -> JSONArray(item)
+                        else -> item
+                    })
+                }
+            }
+            else -> value
+        })
+    }
+    return result
+}
+
 private fun JSONArray.toBridgeList(): List<Any?> =
     (0 until length()).map { index ->
         when (val value = opt(index)) {
@@ -102,7 +136,7 @@ internal class AndroidWorkspaceBridgeServer(
                 ))
                 val payload = JSONObject()
                     .put("status", response.status)
-                    .put("body", JSONObject(response.body))
+                    .put("body", response.body.toBridgeJsonObject())
                 val bytes = (payload.toString() + "\n").toByteArray(StandardCharsets.UTF_8)
                 require(bytes.size <= MAX_RESPONSE_BYTES) { "Workspace bridge response exceeds its limit" }
                 client.outputStream.write(bytes)
