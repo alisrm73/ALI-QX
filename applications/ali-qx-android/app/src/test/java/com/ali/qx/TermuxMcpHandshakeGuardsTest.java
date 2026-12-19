@@ -43,6 +43,23 @@ public final class TermuxMcpHandshakeGuardsTest {
                 () -> TermuxMcpHandshakeGuards.requireServerIdentity("ali-qx-ai-readonly-mcp", ""));
     }
 
+    @Test public void requiresDiscoverAndToolsListServerIdentityToMatch() {
+        TermuxMcpHandshakeGuards.requireMatchingServerIdentity(
+                "ali-qx-ai-readonly-mcp", "0.1.0",
+                "ali-qx-ai-readonly-mcp", "0.1.0");
+        assertThrows(IllegalStateException.class, () ->
+                TermuxMcpHandshakeGuards.requireMatchingServerIdentity(
+                        "other-server", "0.1.0",
+                        "ali-qx-ai-readonly-mcp", "0.1.0"));
+        assertThrows(IllegalStateException.class, () ->
+                TermuxMcpHandshakeGuards.requireMatchingServerIdentity(
+                        "ali-qx-ai-readonly-mcp", "0.2.0",
+                        "ali-qx-ai-readonly-mcp", "0.1.0"));
+        assertThrows(IllegalStateException.class, () ->
+                TermuxMcpHandshakeGuards.requireMatchingServerIdentity(
+                        null, "0.1.0", "ali-qx-ai-readonly-mcp", "0.1.0"));
+    }
+
     @Test public void requiresCompleteResultType() {
         TermuxMcpHandshakeGuards.requireCompleteResultType("complete");
         assertThrows(IllegalStateException.class,
