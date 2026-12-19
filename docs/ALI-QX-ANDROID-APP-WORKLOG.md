@@ -1500,3 +1500,15 @@ The entries above are historical records and must not be read as the current sta
 - Corrected the test to select the second snapshot by a filename distinct from the first selected snapshot, rather than relying on unstable ordering. No production behavior, data format, permissions, dependencies, or app settings changed.
 - Change is isolated on branch `fix/android-revision-comparison-test-order-2026-12-19`, based on the exact current `main` head. Exact-head CI is pending; no merge, APK packaging, installation, or device test was performed.
 - The 12 language groups and 72 symbols remain deferred by owner direction; this correction is limited to the current Android app integration test.
+
+
+## Phase B26 — Termux RUN_COMMAND foreground-service launch — 2026-12-20
+
+- Owner approved a focused correction after the installed foreground-dispatch APK continued to receive Android's `Not allowed to start service ... app is in background uid null` rejection.
+- Reviewed the current Termux RUN_COMMAND implementation and official Android foreground-service launch guidance. Termux's `RunCommandService` calls `startForeground()` from `onCreate()` and again in `onStartCommand()`, then forwards the command to its own `TermuxService`; this satisfies the service-side promotion contract for `startForegroundService()`.
+- Changed the existing explicit, fixed Termux service invocation in `TermuxMcpClient.executeMcpRequest` from `appContext.startService(commandIntent)` to `appContext.startForegroundService(commandIntent)`. The request still targets only `com.termux/.app.RunCommandService` with the same fixed Node executable, MCP script, work directory, bounded stdin, result PendingIntent, permission check, and allowlisted MCP tool catalogue.
+- New branch: `fix/termux-run-command-foreground-service`, created directly from main commit `d6df304781bdf23276ca700a0c26772450f66fc1`. Source commit: `3f06080e2b85d9500c742488b606b40db8921de2`.
+- Only `applications/ali-qx-android/app/src/main/java/com/ali/qx/TermuxMcpClient.kt` is changed in the code portion. No new permission, service, dependency, Termux setting, shell path, external endpoint, or paid component was added. Main and the existing draft PR #295 were not changed.
+- Android documentation notes that foreground-service starts remain restricted while an app is backgrounded on newer target SDKs, with an exemption for a user action on an app UI element. Therefore the call must be initiated by the user's visible in-app connection action; this source change is not a guarantee of device acceptance.
+- Validation state: source change committed only. Exact-head Android compilation/unit tests and repository CI are pending. No APK was built, installed, or tested on a device; no merge was performed.
+- Decision: keep this branch isolated and validate exact-head CI before requesting a one-time owner-approved device retest. Do not merge automatically.
