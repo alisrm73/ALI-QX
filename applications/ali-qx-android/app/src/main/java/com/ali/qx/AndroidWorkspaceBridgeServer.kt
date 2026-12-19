@@ -184,14 +184,14 @@ internal class AndroidWorkspaceBridgeDispatcher(
         if (!constantTimeEquals(sessionToken, request.token)) {
             return response(401, error("workspace_unauthorized", "Workspace session token is invalid"))
         }
+        val rawPath = request.path
+        if (rawPath.isBlank() || rawPath.length > 2048 || !rawPath.startsWith("/v1/")) {
+            return response(400, error("workspace_path_invalid", "Workspace path is invalid"))
+        }
         val repairResponse = repairDispatcher.dispatch(request)
         if (repairResponse != null) return repairResponse
         if (request.method != "GET" || request.bodyPresent) {
             return response(405, error("workspace_method_not_allowed", "Only approved Workspace routes are available"))
-        }
-        val rawPath = request.path
-        if (rawPath.isBlank() || rawPath.length > 2048 || !rawPath.startsWith("/v1/")) {
-            return response(400, error("workspace_path_invalid", "Workspace path is invalid"))
         }
         return try {
             val uri = URI(rawPath)
