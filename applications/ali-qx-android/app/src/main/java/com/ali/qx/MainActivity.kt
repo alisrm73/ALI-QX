@@ -2396,7 +2396,74 @@ class MainActivity : Activity() {
                                 "qx_android_build_debug_latest",
                                 JSONObject().put("providerId", "termux-local").put("projectId", projectId),
                                 "integrations"
-                            ) { }
+                            ) { latest ->
+                                val latestJob = extractMcpStructuredContent(latest)?.optJSONObject("job")
+                                val jobId = latestJob?.optString("jobId").orEmpty()
+                                if (!Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$").matches(jobId)) {
+                                    toast("لا توجد مهمة بناء محفوظة وصالحة لهذا المشروع")
+                                } else if (mcpDiscoveredTools.none { it.name == "qx_android_build_debug_status" }) {
+                                    toast("آخر مهمة بناء: " + (latestJob?.optString("status") ?: "الحالة غير متاحة"))
+                                } else {
+                                    runMcpAssistantTool(
+                                        "qx_android_build_debug_status",
+                                        JSONObject()
+                                            .put("providerId", "termux-local")
+                                            .put("projectId", projectId)
+                                            .put("jobId", jobId),
+                                        "integrations"
+                                    ) { statusResult ->
+                                        val statusJob = extractMcpStructuredContent(statusResult)
+                                        val digestMatches = latestJob?.optString("projectDigest").orEmpty().let { expected ->
+                                            expected.isBlank() || statusJob?.optString("projectDigest") == expected
+                                        }
+                                        if (statusJob == null ||
+                                            statusJob.optString("jobId") != jobId ||
+                                            statusJob.optString("projectId") != projectId ||
+                                            !digestMatches) {
+                                            toast("تعذر التحقق من تطابق حالة مهمة البناء مع المشروع")
+                                        } else {
+                                            val rawStatus = statusJob.optString("status", "unknown")
+                                            val statusLabel = when (rawStatus) {
+                                                "queued" -> "في قائمة الانتظار"
+                                                "preparing" -> "تجهيز بيئة البناء"
+                                                "building" -> "قيد البناء"
+                                                "verifying" -> "التحقق من ملف APK"
+                                                "succeeded" -> "نجاح"
+                                                "failed" -> "فشل"
+                                                else -> rawStatus
+                                            }
+                                            val phases = statusJob.optJSONArray("completedPhases")
+                                            val phaseText = if (phases == null || phases.length() == 0) {
+                                                "لم تكتمل مراحل بعد"
+                                            } else {
+                                                (0 until phases.length()).joinToString("، ") { phases.optString(it) }
+                                            }
+                                            val artifact = statusJob.optJSONObject("artifact")
+                                            val artifactText = if (artifact != null) {
+                                                "\nحجم APK: " + artifact.optLong("size", 0L) +
+                                                    " بايت\nSHA-256: " + artifact.optString("sha256").take(16) + "…"
+                                            } else ""
+                                            val failureText = if (rawStatus == "failed") {
+                                                "\nرمز الخطأ: " + statusJob.optString("errorCode", "غير متاح") +
+                                                    "\nالتفاصيل: " + statusJob.optString("message", "لا توجد تفاصيل").take(400)
+                                            } else {
+                                                "\n" + statusJob.optString("message", "")
+                                            }
+                                            AlertDialog.Builder(this)
+                                                .setTitle("حالة مهمة بناء Android")
+                                                .setMessage(
+                                                    "المشروع: $projectName\n" +
+                                                        "المهمة: $jobId\n" +
+                                                        "الحالة: $statusLabel\n" +
+                                                        "المراحل المكتملة: $phaseText" +
+                                                        artifactText + failureText
+                                                )
+                                                .setPositiveButton("حسناً", null)
+                                                .show()
+                                        }
+                                    }
+                                }
+                            }
                         })
                         gap(body, 4)
                     }
