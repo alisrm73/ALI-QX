@@ -190,11 +190,18 @@ function callFrame(tokens) {
       } else if (previous?.type === "GEOMETRIC_SYMBOL") {
         geometric = previous.value;
       }
-      stack.push({ command, geometric, argumentIndex: 0 });
+      if (stack.length) stack[stack.length - 1].currentArgumentTokens.push(token);
+      stack.push({ command, geometric, argumentIndex: 0, currentArgumentTokens: [], firstArgumentTokens: null });
     } else if (token.type === "COMMA" && stack.length) {
-      stack[stack.length - 1].argumentIndex++;
+      const frame = stack[stack.length - 1];
+      if (frame.argumentIndex === 0) frame.firstArgumentTokens = [...frame.currentArgumentTokens];
+      frame.argumentIndex++;
+      frame.currentArgumentTokens = [];
     } else if (token.type === "RPAREN" && stack.length) {
       stack.pop();
+      if (stack.length) stack[stack.length - 1].currentArgumentTokens.push(token);
+    } else if (stack.length) {
+      stack[stack.length - 1].currentArgumentTokens.push(token);
     }
   }
   return stack.at(-1) ?? null;
@@ -239,9 +246,14 @@ function parameterSuggestions(frame, tokens, source, cursor) {
     }];
   }
 
-  const allowed = parameter?.types ??
+  let allowed = parameter?.types ??
     (parameter?.resultType ? [parameter.resultType] :
       parameter?.type && !["Identifier", "Expression"].includes(parameter.type) ? [parameter.type] : []);
+  if (!allowed.length && parameter?.sameTypeAsTarget && frame.firstArgumentTokens?.length === 1 &&
+      frame.firstArgumentTokens[0]?.type === "IDENTIFIER") {
+    const target = visible.find(symbol => symbol.name === frame.firstArgumentTokens[0].value);
+    if (target && ["NUM", "TXT", "BOOL", "LIST"].includes(target.type)) allowed = [target.type];
+  }
   if (!allowed.length) return [];
 
   const literals = [];
@@ -270,8 +282,9 @@ function parameterSuggestions(frame, tokens, source, cursor) {
   return suggestions;
 }
 
-function geometricSuggestions(cursor) {
-  return GEOMETRIC_SYMBOLS.slice(0, MAX_SUGGESTIONS).map(symbol => ({
+function geometricSuggestions(cursor, prefix = "") {
+  const matches = GEOMETRIC_SYMBOLS.filter(symbol => !prefix || normalize(symbol.name).startsWith(normalize(prefix)));
+  return matches.slice(0, MAX_SUGGESTIONS).map(symbol => ({
     label: symbol.glyph + " " + symbol.name,
     kind: "geometric",
     detail: symbol.group,
@@ -371,7 +384,10 @@ export function completeQXSource(source, cursor = source?.length) {
     const keywords = QX_KEYWORDS
       .filter(keyword => normalize(keyword.alias).startsWith(normalize(prefix)))
       .map(keyword => keywordSuggestion(keyword, last.offset, last.endOffset));
-    return finish([...domains, ...commands, ...keywords], "identifier");
+    const geometric = geometricSuggestions(last.offset, prefix).map(item => ({
+      ...item, replaceEnd: last.endOffset
+    }));
+    return finish([...domains, ...commands, ...keywords, ...geometric], "identifier");
   }
 
   if (last && last.type !== "NEWLINE" && !["IF", "ELSE", "WHILE", "FUNCTION", "RETURN", "TRUE", "FALSE", "NULL", "AND", "OR", "NOT"].includes(last.type)) {
