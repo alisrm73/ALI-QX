@@ -154,9 +154,7 @@ internal class TermuxMcpClient(context: Context) {
             ))
             .toString() + "\n"
         val stdin = JSONObject().put("aiReadOnly", true).toString() + "\n" + request
-        require(stdin.toByteArray(Charsets.UTF_8).size <= MAX_REQUEST_BYTES) {
-            "MCP request envelope exceeds the Android transport limit"
-        }
+        TermuxMcpTransportGuards.requireRequestWithinLimit(stdin, MAX_REQUEST_BYTES)
 
         val executionId = nextExecutionId()
         val resultFuture = CompletableFuture<Bundle>()
@@ -190,7 +188,7 @@ internal class TermuxMcpClient(context: Context) {
 
         try {
             appContext.startService(commandIntent)
-            val bundle = resultFuture.get(COMMAND_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            val bundle = TermuxMcpTransportGuards.await(resultFuture, COMMAND_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             val commandResult = parseCommandResult(bundle)
             check(commandResult.internalErrorCode == Activity.RESULT_OK) {
                 commandResult.internalErrorMessage.ifBlank { "فشل Termux في بدء أمر MCP" }
@@ -198,16 +196,13 @@ internal class TermuxMcpClient(context: Context) {
             check(commandResult.exitCode == 0) {
                 commandResult.stderr.take(500).ifBlank { "انتهى أمر MCP برمز " + commandResult.exitCode }
             }
-            check(commandResult.stdout.isNotBlank()) { "لم يُرجع خادم MCP أي استجابة" }
-            check(
-                commandResult.stdoutOriginalLength == null ||
-                    commandResult.stdoutOriginalLength == commandResult.stdout.toByteArray(Charsets.UTF_8).size
-            ) { "استجابة MCP اقتُطعت بسبب حد نقل Termux؛ لم تُقبل النتيجة" }
-            check(commandResult.stdout.toByteArray(Charsets.UTF_8).size <= MAX_RESPONSE_BYTES) {
-                "استجابة MCP تجاوزت الحد الآمن المعتمد في تطبيق Android"
-            }
+            val boundedStdout = TermuxMcpTransportGuards.requireResponseWithinLimit(
+                commandResult.stdout,
+                commandResult.stdoutOriginalLength,
+                MAX_RESPONSE_BYTES
+            )
             return try {
-                JSONObject(commandResult.stdout.trim())
+                JSONObject(boundedStdout.trim())
             } catch (_: Exception) {
                 throw IllegalStateException(
                     commandResult.stderr.take(500).ifBlank { "استجابة MCP ليست JSON صالحاً" }
