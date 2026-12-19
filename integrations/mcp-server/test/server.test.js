@@ -130,6 +130,59 @@ test("Android Debug build MCP tools start and read a project-scoped asynchronous
   assert.equal(latest.structuredContent.job.jobId, jobId);
 });
 
+test("APK artifact transfer requires an approved Android digest and exact verified artifact metadata", async () => {
+  const project = approvedProject("mcp-android-artifact-transfer", "android");
+  const jobId = "123e4567-e89b-42d3-a456-426614174000";
+  const sha256 = "b".repeat(64);
+  let transferCalls = 0;
+  const provider = {
+    id: "test-termux",
+    name: "Test Termux",
+    capabilities: ["project.list", "project.open", "android.build.debug.transfer"],
+    async listProjects() { return []; },
+    async openProject(projectId) {
+      assert.equal(projectId, project.projectId);
+      return { project };
+    },
+    async transferAndroidBuildArtifact(args) {
+      transferCalls += 1;
+      assert.equal(args.project.digest, project.digest);
+      assert.equal(args.expectedProjectDigest, project.digest);
+      assert.equal(args.jobId, jobId);
+      assert.equal(args.expectedArtifactSha256, sha256);
+      assert.equal(args.expectedArtifactSize, 4096);
+      return {
+        jobId, projectId: project.projectId, projectDigest: project.digest,
+        fileName: jobId + ".apk", sizeBytes: 4096, sha256,
+        signatureVerified: true, zipalignVerified: true
+      };
+    }
+  };
+  const server = createQXMCPServer({ providers: [provider] });
+  const result = await server.callTool("qx_android_build_debug_artifact_transfer", {
+    providerId: provider.id,
+    projectId: project.projectId,
+    jobId,
+    expectedProjectDigest: project.digest,
+    expectedArtifactSha256: sha256,
+    expectedArtifactSize: 4096
+  });
+  assert.equal(result.isError, false);
+  assert.equal(result.structuredContent.fileName, jobId + ".apk");
+  assert.equal(transferCalls, 1);
+
+  const stale = await server.callTool("qx_android_build_debug_artifact_transfer", {
+    providerId: provider.id,
+    projectId: project.projectId,
+    jobId,
+    expectedProjectDigest: "sha256:" + "c".repeat(64),
+    expectedArtifactSha256: sha256,
+    expectedArtifactSize: 4096
+  });
+  assert.equal(stale.isError, true);
+  assert.equal(transferCalls, 1);
+});
+
 test("Android Debug build MCP tool rejects stale digests and non-Android projects", async () => {
   let startCalls = 0;
   const android = approvedProject("mcp-android-stale", "android");
