@@ -160,7 +160,7 @@ function visibleSymbols(source, cursor) {
     const completedPrefix = before.slice(0, lineStart);
     const tokens = tokenize(completedPrefix).filter(token => token.type !== "EOF");
     const ast = parse(completedPrefix + closeOpenSyntax(tokens));
-    const result = analyze(ast);
+    const result = analyze(ast, { includeFunctionSymbols: true });
     const activeFunction = activeFunctionName(tokens);
     const locals = activeFunction
       ? result.functions.find(fn => fn.name === activeFunction)?.symbols ?? []
