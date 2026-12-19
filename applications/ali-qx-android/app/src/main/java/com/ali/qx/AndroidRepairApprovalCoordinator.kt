@@ -220,11 +220,12 @@ internal class AndroidRepairApprovalCoordinator(
         }
 
         val receipt = try {
-            workspaceAdapter.writeFile(
+            workspaceAdapter.applyApprovedChange(
                 projectId = projectId,
                 expectedProjectDigest = state.projectDigest,
                 relativePath = relativePath,
                 content = content,
+                mode = mode,
                 expectedContentDigest = expectedContentDigest,
                 ownerConfirmed = true
             )
@@ -426,14 +427,8 @@ internal class AndroidRepairApprovalCoordinator(
         val appliedPaths: MutableSet<String> = mutableSetOf()
     )
 
-    private class AndroidWorkspaceBridgeException(
-        val status: Int,
-        val code: String,
-        message: String
-    ) : RuntimeException(message)
-
     private fun fail(status: Int, code: String, message: String): Nothing =
-        throw WorkspaceApprovalException(status, code, message)
+        throw AndroidWorkspaceBridgeException(status, code, message)
 
     companion object {
         private const val MAX_PENDING_APPROVALS = 1
