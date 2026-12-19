@@ -1379,3 +1379,20 @@ The entries above are historical records and must not be read as the current sta
 - Important limitation: this slice intentionally does not declare `REQUEST_INSTALL_PACKAGES` and does not open Android settings. Therefore Android may block the installer intent; the app reports that clearly and does not change permission state. The share chooser is available without that install permission.
 - Build/install state: no workflow dispatch, no build-job start, no APK/AAB build, no transfer, no open/share launch, and no installation. No permission, Termux setting, paid service, external endpoint, or dependency changed.
 - Decision: run exact-head Android Workbench, MCP/repository tests, inspect JUnit and source review; then present PR for owner review. Keep actual APK build and device acceptance gates closed until separately authorized.
+
+
+### Phase B18 — initial exact-head CI evidence — 2026-12-19
+
+- Source head tested: `614d77bf927f072582e24a19a4f10dfb762306d5`.
+- Android Workbench run `50515727677`: success. Embedded QX Core sync, browser runtime, JavaScript syntax, Android host compilation **without APK packaging**, local Android unit tests, report publication, and XML upload all succeeded.
+- JUnit artifact `17321032329` inspected: **102 tests, 0 failures, 0 errors, 0 skipped**:
+  * ProjectStore 50
+  * Android Workspace Bridge dispatcher 5
+  * Android Workspace Repair dispatcher 6
+  * MCP handshake guards 23
+  * MCP transport guards 7
+  * Android Build Artifact Store 11
+- QX Core validation run `50515727631`, QIR `50515727628`, Browser `50515727610`, and Web Persistence `50515727637`: all success.
+- PR #287 has seven changed files, no review submissions or unresolved review threads, and GitHub reports it mergeable. It remains open and unmerged.
+- No APK packaging, build-job start, transfer, open/share launch, or installation occurred. No physical device was used. The installer permission remains intentionally undeclared.
+- The worklog update itself is documentation-only; exact source head above is the code that passed the tests.
