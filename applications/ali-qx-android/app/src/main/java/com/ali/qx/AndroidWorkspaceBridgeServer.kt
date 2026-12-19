@@ -24,11 +24,15 @@ import java.util.concurrent.atomic.AtomicBoolean
  * private ProjectStore. It uses an Android abstract UNIX socket, not TCP/HTTP,
  * shared storage, an exported component, or INTERNET permission.
  */
-internal class AndroidWorkspaceBridgeServer(store: ProjectStore) : Closeable {
+internal class AndroidWorkspaceBridgeServer(
+    store: ProjectStore,
+    approvalHandler: ((AndroidWorkspaceRepairApprovalRequest) -> Boolean)? = null
+) : Closeable {
     private val token = newSessionToken()
     private val socketName = "ali-qx-ws-" + UUID.randomUUID().toString().replace("-", "")
     private val server = LocalServerSocket(socketName)
-    private val dispatcher = AndroidWorkspaceBridgeDispatcher(store, token)
+    private val signer = runCatching { AndroidRepairApprovalSigner() }.getOrNull()
+    private val dispatcher = AndroidWorkspaceBridgeDispatcher(store, token, signer, approvalHandler)
     private val closed = AtomicBoolean(false)
     private val clients = ThreadPoolExecutor(
         1, 4, 30L, TimeUnit.SECONDS, ArrayBlockingQueue(8)
@@ -61,11 +65,14 @@ internal class AndroidWorkspaceBridgeServer(store: ProjectStore) : Closeable {
                 client.soTimeout = CLIENT_TIMEOUT_MS
                 val requestLine = readBoundedLine(client.inputStream, MAX_REQUEST_BYTES)
                 val request = JSONObject(requestLine)
+                val bodyPresent = request.has("body") && !request.isNull("body")
+                val bodyObject = request.optJSONObject("body")
                 val response = dispatcher.dispatch(AndroidWorkspaceBridgeRequest(
                     token = request.optString("token"),
                     method = request.optString("method"),
                     path = request.optString("path"),
-                    bodyPresent = request.has("body") && !request.isNull("body")
+                    bodyPresent = bodyPresent,
+                    body = bodyObject?.toMap()
                 ))
                 val payload = JSONObject()
                     .put("status", response.status)
@@ -93,11 +100,12 @@ internal class AndroidWorkspaceBridgeServer(store: ProjectStore) : Closeable {
         runCatching { server.close() }
         clients.shutdownNow()
         runCatching { acceptThread.join(500L) }
+        signer?.close()
     }
 
     companion object {
         private const val CLIENT_TIMEOUT_MS = 10_000
-        private const val MAX_REQUEST_BYTES = 16 * 1024
+        private const val MAX_REQUEST_BYTES = 112 * 1024
         private const val MAX_RESPONSE_BYTES = 56 * 1024
 
         private fun newSessionToken(): String {
@@ -127,7 +135,8 @@ internal data class AndroidWorkspaceBridgeRequest(
     val token: String,
     val method: String,
     val path: String,
-    val bodyPresent: Boolean
+    val bodyPresent: Boolean,
+    val body: Map<String, Any?>? = null
 )
 
 internal data class AndroidWorkspaceBridgeResponse(
@@ -138,16 +147,21 @@ internal data class AndroidWorkspaceBridgeResponse(
 /** Android-independent request dispatcher; every operation is read-only. */
 internal class AndroidWorkspaceBridgeDispatcher(
     private val store: ProjectStore,
-    private val sessionToken: String
+    private val sessionToken: String,
+    signer: AndroidWorkspaceRepairSigner? = null,
+    approvalHandler: ((AndroidWorkspaceRepairApprovalRequest) -> Boolean)? = null
 ) {
     private val workspaceAdapter = AndroidProjectWorkspaceAdapter(store)
+    private val repairDispatcher = AndroidWorkspaceRepairDispatcher(store, signer, approvalHandler)
 
     fun dispatch(request: AndroidWorkspaceBridgeRequest): AndroidWorkspaceBridgeResponse {
         if (!constantTimeEquals(sessionToken, request.token)) {
             return response(401, error("workspace_unauthorized", "Workspace session token is invalid"))
         }
+        val repairResponse = repairDispatcher.dispatch(request)
+        if (repairResponse != null) return repairResponse
         if (request.method != "GET" || request.bodyPresent) {
-            return response(405, error("workspace_method_not_allowed", "Only read-only GET operations are available"))
+            return response(405, error("workspace_method_not_allowed", "Only approved Workspace routes are available"))
         }
         val rawPath = request.path
         if (rawPath.isBlank() || rawPath.length > 2048 || !rawPath.startsWith("/v1/")) {
@@ -292,6 +306,30 @@ internal class AndroidWorkspaceBridgeDispatcher(
             !name.endsWith(".jks") && !name.endsWith(".pem") &&
             !name.endsWith(".key") && !name.endsWith(".properties")
     }
+
+    private fun JSONObject.toMap(): Map<String, Any?> {
+        val result = linkedMapOf<String, Any?>()
+        keys().forEach { key ->
+            val value = opt(key)
+            result[key] = when (value) {
+                JSONObject.NULL -> null
+                is JSONObject -> value.toMap()
+                is JSONArray -> value.toList()
+                else -> value
+            }
+        }
+        return result
+    }
+
+    private fun JSONArray.toList(): List<Any?> =
+        (0 until length()).map { index ->
+            when (val value = opt(index)) {
+                JSONObject.NULL -> null
+                is JSONObject -> value.toMap()
+                is JSONArray -> value.toList()
+                else -> value
+            }
+        }
 
     private fun queryParameter(rawQuery: String?, key: String): String? {
         if (rawQuery.isNullOrBlank()) return null
