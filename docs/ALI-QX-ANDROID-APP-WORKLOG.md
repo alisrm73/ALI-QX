@@ -901,3 +901,17 @@ These results verify source compilation and isolated tests, not a live Android/T
 - After the dispatcher test refactor, Android host compilation succeeded, but `compileDebugUnitTestKotlin` failed because one overloaded Java test fixture helper remained private. This was a test visibility issue; production Kotlin compilation had passed.
 - Changed both overloaded project-model fixture helpers to package-visible static methods so the Kotlin dispatcher test can build the same valid approved manifest fixture used by the existing ProjectStore tests.
 - The corrected branch head is awaiting a complete CI rerun. No merge or APK build is performed on a failing check.
+
+
+**B4 final acceptance and merge — 2026-12-19:**
+- PR [#274](https://github.com/alisrm73/ALI-QX/pull/274) was reviewed and squash-merged into `main`.
+- Merge commit: `c7e80348563e9db7ac889fe7c61ead4aad15b9f7`; final tested PR head: `36d6a015e46bbd64a1039c89346d7a4b274165ea`.
+- MCP package run **50479731487**: **156/156** tests passed, including the authenticated abstract UNIX socket Workspace transport test.
+- QX Core run **50479731492**: **740/740** tests passed, including approved project file reads over the abstract UNIX socket.
+- Android Workbench run **50479731510**: host compilation succeeded; Android unit artifact **17306691843** was downloaded and XML-inspected: AndroidWorkspaceBridgeDispatcher **5**, ProjectStore **42**, MCP handshake guards **17**, transport guards **7** — **71 tests total, 0 failures, 0 errors, 0 skipped**.
+- QIR **50479731552**, VM **50479731503**, Browser **50479731548**, Group 6 **50479731542**, and Web Persistence **50479731538** completed successfully. Netlify status was Deploy Preview only; no production deployment.
+- The initial dispatcher test failure caused by Android `org.json` JVM stubs was corrected by separating pure request/response policy from the Android JSON socket adapter. A second compile-time test-fixture visibility error was also corrected. Only the final successful run above is counted as acceptance.
+- Source now exposes ten read-only MCP tools when the per-call native Workspace socket is available: six core environment/project/diagnostic tools plus four Workspace project-list/entries/read/analyze tools. The Android client checks the exact six-tool or ten-tool catalogue and rejects repair/build tools.
+- The native Workspace bridge uses a fresh 256-bit token and Android abstract UNIX socket per MCP call. It exposes only approved project models, read-only entries/analysis, and bounded 20 KiB file reads. No TCP listener, INTERNET permission, shared-storage copy, exported component, dependency, or package installation was added.
+- No APK/AAB packaging, signing, download, installation, or physical phone verification occurred. Termux RUN_COMMAND permission and cross-UID Android abstract-socket operation remain pending final phone acceptance.
+- **Next step:** connect the repair proposal/preview and explicit Android Keystore Ed25519 approval/apply flow, followed by build-job controls and test/delivery workflows. Preserve the explicit in-app approval gate for every file-changing repair. APK remains deferred until all source connections and CI checks are accepted.
