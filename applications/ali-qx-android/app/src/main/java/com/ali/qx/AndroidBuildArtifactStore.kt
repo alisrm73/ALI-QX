@@ -283,7 +283,7 @@ internal class AndroidBuildArtifactStore(
     companion object {
         const val MAX_APK_BYTES = 150L * 1024L * 1024L
         private const val ARTIFACT_DIRECTORY = "android-build-artifacts"
-        private const val MAX_LISTED_ARTIFACTS = 50
+        private const val MAX_LISTED_ARTIFACTS = 10
         private const val MAX_APK_ENTRIES = 100_000
         private const val MAX_APK_UNCOMPRESSED_BYTES = 512L * 1024L * 1024L
         private val JOB_ID_PATTERN = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", RegexOption.IGNORE_CASE)
