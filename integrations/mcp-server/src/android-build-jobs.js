@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
+import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 import { homedir } from "node:os";
 import fs from "node:fs/promises";
@@ -446,12 +447,18 @@ export function createAndroidBuildJobStore({
         fail("QX_ANDROID_JOB_STATUS_INVALID", "Android build job project digest is invalid");
       }
       const artifact = status.artifact;
+      const expectedPackageDigest = artifact && /^[a-f0-9]{64}$/.test(artifact.sha256 ?? "")
+        ? createHash("sha256").update(JSON.stringify({
+            projectDigest: status.projectDigest, apkSha256: artifact.sha256
+          })).digest("hex")
+        : null;
       if (status.status !== "succeeded" || !artifact ||
           typeof artifact.path !== "string" || !path.isAbsolute(artifact.path) ||
           !Number.isSafeInteger(artifact.size) || artifact.size < 1 ||
           artifact.size > 150 * 1024 * 1024 ||
           !/^[a-f0-9]{64}$/.test(artifact.sha256 ?? "") ||
           !/^[a-f0-9]{64}$/.test(artifact.packageDigest ?? "") ||
+          artifact.packageDigest !== expectedPackageDigest ||
           artifact.signatureVerified !== true || artifact.zipalignVerified !== true) {
         fail("QX_ANDROID_ARTIFACT_NOT_VERIFIED", "Build job does not contain a verified APK artifact");
       }
