@@ -228,7 +228,7 @@ internal class AndroidWorkspaceRepairDispatcher(
             proposal["projectDigest"] == projectDigest &&
             proposal["status"] == "proposed" &&
             proposal["application"] == "not_applied" &&
-            proposal["risk"] in setOf("low", "medium", "high") &&
+            (proposal["risk"] as? String) in setOf("low", "medium", "high") &&
             proposal["basis"] is String &&
             proposal["changes"] is List<*> &&
             proposal["tests"] is List<*>) { "مقترح الإصلاح غير صالح أو قديم" }
