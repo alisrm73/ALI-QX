@@ -196,6 +196,10 @@ internal class AndroidWorkspaceBridgeDispatcher(
         if (relativePath == ".qx-project.json") {
             val raw = store.readProjectModel(projectId)
                 ?: throw WorkspaceBridgeException(404, "file_not_found_or_unreadable", "Project model was not found")
+            if (raw.toByteArray(Charsets.UTF_8).size > MAX_READ_BYTES) {
+                throw WorkspaceBridgeException(413, "workspace_manifest_too_large",
+                    "Mobile MCP project manifests are limited to $MAX_READ_BYTES UTF-8 bytes")
+            }
             return JSONObject()
                 .put("path", relativePath)
                 .put("content", raw)
