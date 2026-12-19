@@ -20,9 +20,11 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * One-session, read-only bridge from Termux's Node process to the native app's
- * private ProjectStore. It uses an Android abstract UNIX socket, not TCP/HTTP,
- * shared storage, an exported component, or INTERNET permission.
+ * One-session bridge from Termux's Node process to the native app's private
+ * ProjectStore. Reads are available to the fixed assistant profile; writes are
+ * possible only after the native approval callback signs an exact change set.
+ * It uses an Android abstract UNIX socket, not TCP, shared storage, an exported
+ * component, or INTERNET permission.
  */
 internal class AndroidWorkspaceBridgeServer(
     store: ProjectStore,
@@ -144,7 +146,7 @@ internal data class AndroidWorkspaceBridgeResponse(
     val body: Map<String, Any?>
 )
 
-/** Android-independent request dispatcher; every operation is read-only. */
+/** Android-independent request dispatcher; write routes require a signed native approval. */
 internal class AndroidWorkspaceBridgeDispatcher(
     private val store: ProjectStore,
     private val sessionToken: String,
