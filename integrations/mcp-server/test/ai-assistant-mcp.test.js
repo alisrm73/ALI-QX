@@ -12,6 +12,9 @@ function provider(capabilities = ["project.list", "project.open"]) {
     async getAndroidBuildJob({ jobId, projectId }) {
       return { jobId, projectId, status: "succeeded" };
     },
+    async startAndroidBuild({ project, expectedProjectDigest }) {
+      return { jobId: "12345678-1234-4234-8234-123456789012", projectId: project.projectId, projectDigest: expectedProjectDigest, status: "queued" };
+    },
     async getLatestAndroidBuildJob({ projectId }) {
       return { jobId: "12345678-1234-4234-8234-123456789012", projectId, status: "succeeded" };
     }
@@ -22,12 +25,16 @@ test("AI assistant facade exposes build-job status only when the provider suppor
   const withoutBuild = createAIAssistantMCPServer({ providers: [provider()] });
   assert.equal(withoutBuild.listTools().some(tool => tool.name === "qx_android_build_debug_latest"), false);
   const withBuild = createAIAssistantMCPServer({
-    providers: [provider(["project.list", "project.open", "android.build.debug.status"])]
+    providers: [provider(["project.list", "project.open", "android.build.debug.status", "android.build.debug.start"])]
   });
   const names = withBuild.listTools().map(tool => tool.name);
   assert.ok(names.includes("qx_android_build_debug_latest"));
   assert.ok(names.includes("qx_android_build_debug_status"));
-  assert.equal(names.includes("qx_android_build_debug_start"), false);
+  assert.ok(names.includes("qx_android_build_debug_start"));
+  const statusOnly = createAIAssistantMCPServer({
+    providers: [provider(["project.list", "project.open", "android.build.debug.status"])]
+  });
+  assert.equal(statusOnly.listTools().some(tool => tool.name === "qx_android_build_debug_start"), false);
   const latest = await withBuild.callTool("qx_android_build_debug_latest", {
     providerId: "test-local", projectId: "demo"
   });
