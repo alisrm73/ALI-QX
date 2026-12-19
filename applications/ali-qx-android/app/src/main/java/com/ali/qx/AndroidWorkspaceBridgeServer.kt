@@ -20,8 +20,9 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * One-session, read-only bridge from Termux's Node process to the native app's
- * private ProjectStore. It uses an Android abstract UNIX socket, not TCP/HTTP,
+ * One-session bridge from Termux's Node process to the native app's private
+ * ProjectStore. Reads are allowed for approved projects; writes require a
+ * signed, explicit owner approval. It uses an Android abstract UNIX socket, not TCP/HTTP,
  * shared storage, an exported component, or INTERNET permission.
  */
 internal class AndroidWorkspaceBridgeServer(
@@ -161,7 +162,7 @@ internal data class AndroidWorkspaceBridgeResponse(
     val body: Map<String, Any?>
 )
 
-/** Android-independent request dispatcher; every operation is read-only. */
+/** Android-independent dispatcher with read-only defaults and explicit repair approval. */
 internal class AndroidWorkspaceBridgeDispatcher(
     private val store: ProjectStore,
     private val sessionToken: String,
@@ -182,7 +183,7 @@ internal class AndroidWorkspaceBridgeDispatcher(
             val result = when {
                 request.method == "GET" && request.body == null && uri.path == "/v1/approval/public-key" ->
                     approvalCoordinator?.publicKey()
-                        ?: throw AndroidAndroidWorkspaceBridgeException(503, "repair_signer_unavailable", "Repair approval signer is unavailable")
+                        ?: throw AndroidWorkspaceBridgeException(503, "repair_signer_unavailable", "Repair approval signer is unavailable")
                 request.method == "POST" && uri.path == "/v1/approval/request" ->
                     approvalCoordinator?.requestApproval(request.body
                         ?: throw AndroidWorkspaceBridgeException(400, "repair_payload_invalid", "Approval request body is required"))
@@ -202,7 +203,7 @@ internal class AndroidWorkspaceBridgeDispatcher(
                     uri.path.matches(Regex("/v1/projects/[^/]+/file")) -> {
                     val projectId = decode(uri.path.split("/")[3])
                     val relativePath = queryParameter(uri.rawQuery, "path")
-                        ?: throw WorkspaceBridgeException(400, "workspace_path_invalid", "File path is required")
+                        ?: throw AndroidWorkspaceBridgeException(400, "workspace_path_invalid", "File path is required")
                     readFile(projectId, relativePath)
                 }
                 request.method == "GET" && request.body == null &&
@@ -254,7 +255,7 @@ internal class AndroidWorkspaceBridgeDispatcher(
             val raw = project.rawJson
             val size = raw.toByteArray(Charsets.UTF_8).size
             if (size > MAX_READ_BYTES) {
-                throw WorkspaceBridgeException(413, "workspace_manifest_too_large",
+                throw AndroidWorkspaceBridgeException(413, "workspace_manifest_too_large",
                     "Mobile MCP project manifests are limited to $MAX_READ_BYTES UTF-8 bytes")
             }
             return mapOf(
@@ -265,17 +266,17 @@ internal class AndroidWorkspaceBridgeDispatcher(
             )
         }
         if (!isSafeRelativePath(relativePath)) {
-            throw WorkspaceBridgeException(403, "workspace_sensitive_path_blocked",
+            throw AndroidWorkspaceBridgeException(403, "workspace_sensitive_path_blocked",
                 "Sensitive or unsafe project path is blocked")
         }
         val file = try {
             workspaceAdapter.readFile(projectId, project.digest, relativePath)
         } catch (error: Exception) {
-            throw WorkspaceBridgeException(404, "file_not_found_or_unreadable",
+            throw AndroidWorkspaceBridgeException(404, "file_not_found_or_unreadable",
                 (error.message ?: "Project file is not readable").take(250))
         }
         if (file.sizeBytes > MAX_READ_BYTES) {
-            throw WorkspaceBridgeException(413, "workspace_file_too_large",
+            throw AndroidWorkspaceBridgeException(413, "workspace_file_too_large",
                 "Mobile MCP file reads are limited to $MAX_READ_BYTES UTF-8 bytes")
         }
         return mapOf(
@@ -310,7 +311,7 @@ internal class AndroidWorkspaceBridgeDispatcher(
     }
 
     private fun requireApprovedProject(projectId: String): ApprovedProjectModel =
-        store.readApprovedProjectModel(projectId) ?: throw WorkspaceBridgeException(
+        store.readApprovedProjectModel(projectId) ?: throw AndroidWorkspaceBridgeException(
             403, "workspace_project_not_approved",
             "The selected project has no valid, currently approved QX manifest"
         )
