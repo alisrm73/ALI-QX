@@ -19,7 +19,7 @@ public final class TermuxMcpTransportGuardsTest {
 
     @Test public void responseWithinLimitIsAccepted() {
         assertEquals("{\"jsonrpc\":\"2.0\"}",
-                TermuxMcpTransportGuards.requireResponseWithinLimit("{\"jsonrpc\":\"2.0\"}", 16, 32));
+                TermuxMcpTransportGuards.requireResponseWithinLimit("{\"jsonrpc\":\"2.0\"}", 17, 32));
     }
 
     @Test public void truncatedResponseIsRejected() {
