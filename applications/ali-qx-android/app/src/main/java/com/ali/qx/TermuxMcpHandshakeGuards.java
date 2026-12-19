@@ -52,7 +52,9 @@ final class TermuxMcpHandshakeGuards {
             "qx_android_build_debug_status"
     ));
     static final String BUILD_START_TOOL_NAME = "qx_android_build_debug_start";
+    static final String BUILD_ARTIFACT_TRANSFER_TOOL_NAME = "qx_android_build_debug_artifact_transfer";
     static final List<String> FULL_ASSISTANT_WITH_SMART_TEST_AND_BUILD_START_TOOL_NAMES;
+    static final List<String> FULL_ASSISTANT_WITH_SMART_TEST_AND_BUILD_START_AND_ARTIFACT_TRANSFER_TOOL_NAMES;
     static final List<String> BASE_WITH_SMART_TEST_TOOL_NAMES;
     static final List<String> BASE_WITH_BUILD_STATUS_TOOL_NAMES;
     static final List<String> BASE_WITH_SMART_AND_BUILD_STATUS_TOOL_NAMES;
@@ -103,6 +105,11 @@ final class TermuxMcpHandshakeGuards {
         fullWithSmartAndBuildStart.add(BUILD_START_TOOL_NAME);
         FULL_ASSISTANT_WITH_SMART_TEST_AND_BUILD_START_TOOL_NAMES =
                 Collections.unmodifiableList(fullWithSmartAndBuildStart);
+        java.util.ArrayList<String> fullWithSmartAndBuildStartAndTransfer =
+                new java.util.ArrayList<>(fullWithSmartAndBuildStart);
+        fullWithSmartAndBuildStartAndTransfer.add(BUILD_ARTIFACT_TRANSFER_TOOL_NAME);
+        FULL_ASSISTANT_WITH_SMART_TEST_AND_BUILD_START_AND_ARTIFACT_TRANSFER_TOOL_NAMES =
+                Collections.unmodifiableList(fullWithSmartAndBuildStartAndTransfer);
     }
 
     private TermuxMcpHandshakeGuards() { }
@@ -179,7 +186,8 @@ final class TermuxMcpHandshakeGuards {
                 BASE_WITH_BUILD_STATUS_TOOL_NAMES.contains(name) ||
                 WORKSPACE_WITH_BUILD_STATUS_TOOL_NAMES.contains(name) ||
                 ALL_ASSISTANT_TOOL_NAMES.contains(name) ||
-                BUILD_START_TOOL_NAME.equals(name))) {
+                BUILD_START_TOOL_NAME.equals(name) ||
+                BUILD_ARTIFACT_TRANSFER_TOOL_NAME.equals(name))) {
             throw new IllegalArgumentException("MCP tool is not in the fixed native assistant allowlist");
         }
     }
@@ -187,6 +195,18 @@ final class TermuxMcpHandshakeGuards {
     private static Set<String> withBuildStart(Set<String> profile) {
         Set<String> result = new HashSet<>(profile);
         result.add(BUILD_START_TOOL_NAME);
+        return result;
+    }
+
+    private static Set<String> withArtifactTransfer(Set<String> profile) {
+        Set<String> result = new HashSet<>(profile);
+        result.add(BUILD_ARTIFACT_TRANSFER_TOOL_NAME);
+        return result;
+    }
+
+    private static Set<String> withBuildStartAndArtifactTransfer(Set<String> profile) {
+        Set<String> result = withBuildStart(profile);
+        result.add(BUILD_ARTIFACT_TRANSFER_TOOL_NAME);
         return result;
     }
 
@@ -223,7 +243,16 @@ final class TermuxMcpHandshakeGuards {
                 break;
             }
         }
-        if (!acceptedBuildStartProfile && !actual.equals(base) && !actual.equals(baseWithSmart) &&
+        boolean acceptedArtifactTransferProfile = false;
+        for (Set<String> profile : Arrays.asList(workspace, workspaceWithSmart, workspaceWithBuild,
+                workspaceWithSmartAndBuild, fullLegacy, fullLegacyWithSmart, full, fullWithSmart)) {
+            if (actual.equals(withArtifactTransfer(profile)) ||
+                    actual.equals(withBuildStartAndArtifactTransfer(profile))) {
+                acceptedArtifactTransferProfile = true;
+                break;
+            }
+        }
+        if (!acceptedBuildStartProfile && !acceptedArtifactTransferProfile && !actual.equals(base) && !actual.equals(baseWithSmart) &&
                 !actual.equals(baseWithBuild) && !actual.equals(baseWithSmartAndBuild) &&
                 !actual.equals(workspace) && !actual.equals(workspaceWithSmart) &&
                 !actual.equals(workspaceWithBuild) && !actual.equals(workspaceWithSmartAndBuild) &&
