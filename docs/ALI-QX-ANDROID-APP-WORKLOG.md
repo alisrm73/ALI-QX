@@ -1123,3 +1123,21 @@ The entries above are historical records and must not be read as the current sta
 - Current README correctly documents multi-file repair and the read-only build-status limitation. No changes were made to Android code, permissions, dependencies, build configuration, or APK workflows.
 
 **Recommended next implementation slice:** native SAF-based project package export/import and verified delivery handoff, built as a feature branch with bounded package size, canonical digest validation, create-only export/no overwrite, safe import into a new project UUID, and round-trip tests. Keep APK build and install gates closed until the integration work is complete and separately reviewed.
+
+
+## Phase B13 — native project package SAF transfer — 2026-12-19
+
+**Status:** implementation added on feature branch; automated verification and device acceptance pending. No merge to main.
+
+- Created feature branch `feat/android-project-package-saf-transfer` from main commit `360f2b43210f65d7540597e4c0edd5b73e830dd5`.
+- Added `ProjectPackageTransfer.kt`: bounded ZIP archive with first-entry manifest, strict record parsing, SHA-256 verification, duplicate/unlisted/missing entry rejection, 50 MiB aggregate payload limit, 2 MiB per QX file, 256 KiB project model, 100 QX file cap and 2,000 total record cap. ZIP entry names are never used directly as filesystem destinations.
+- Export includes QX source files, nested and empty directories, revision snapshots, and optional project model. Import validates the complete archive before creating a new UUID-scoped project; file creation is create-only, and failures roll back only the newly created import directory.
+- Imported project models are rebound to the new UUID and canonical digest, set to `draft`, and have prior approval cleared. Existing projects and approvals are not modified.
+- Connected native Delivery screen to Android Storage Access Framework `ACTION_CREATE_DOCUMENT` and `ACTION_OPEN_DOCUMENT`; no broad storage permission, network access, new dependency or paid service added.
+- Added round-trip test for nested/empty directories, source, revision history and model approval reset; added tampered-payload rejection test asserting no project is created.
+- Files changed: `ProjectPackageTransfer.kt`, `ProjectStore.kt`, `MainActivity.kt`, `ProjectStoreTest.java`, Android README.
+- Commits on feature branch include: `c229ae7`, `af5bde1`, `f9764c5`, `71f4fd6`, `43e58c4`, `f83b36e`, `21106c7`, `493d6fd` (plus README and this log update).
+- Tests: not yet executed at the time of this entry; exact-head Android Workbench CI is required. No physical SAF interaction has been tested.
+- APK state: no APK/AAB built, signed, downloaded, installed or dispatched. No production deployment or device permission changes.
+
+**Next step:** open a draft PR to trigger exact-head Android compilation and JUnit tests; fix all failures before asking for merge review. Physical-device import/export acceptance remains after the separately approved APK stage.
