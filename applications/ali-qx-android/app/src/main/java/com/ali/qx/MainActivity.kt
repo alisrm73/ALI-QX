@@ -1607,7 +1607,7 @@ class MainActivity : Activity() {
                             toast("لم يتغير محتوى الملف")
                             return@setOnClickListener
                         }
-                        if (newContent.toByteArray(Charsets.UTF_8).size > 80 * 1024) {
+                        if (newContent.toByteArray(Charsets.UTF_8).size > 60 * 1024) {
                             toast("حجم التغيير يتجاوز الحد الآمن للنقل عبر MCP")
                             return@setOnClickListener
                         }
@@ -1959,6 +1959,9 @@ class MainActivity : Activity() {
                 append("\n--- ").append(index + 1).append(" ---\n")
                 append("الملف: ").append(change.relativePath).append('\n')
                 append("العملية: ").append(change.mode).append('\n')
+                val proposalChange = (request.proposal["changes"] as? List<*>)?.getOrNull(index) as? Map<*, *>
+                append("النطاق: ").append(proposalChange?.get("scope") ?: "—").append('\n')
+                append("المبرر: ").append(proposalChange?.get("rationale") ?: "—").append('\n')
                 append("البصمة المتوقعة: ").append(change.expectedContentDigest ?: "ملف غير موجود").append('\n')
                 append("المحتوى الكامل بعد التغيير:\n")
                 append(change.content).append('\n')
