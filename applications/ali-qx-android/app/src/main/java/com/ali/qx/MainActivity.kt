@@ -1447,6 +1447,7 @@ class MainActivity : Activity() {
                     gap(body, 4)
                     body.addView(button("تحليل مساحة المشروع", false) {
                         mcpWorkspaceProjectId = projectId
+                        mcpWorkspaceEntries = JSONArray()
                         runMcpReadOnlyTool(
                             "qx_workspace_analyze",
                             JSONObject().put("projectId", projectId)
