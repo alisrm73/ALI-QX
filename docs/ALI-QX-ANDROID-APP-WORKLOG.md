@@ -1153,3 +1153,13 @@ The entries above are historical records and must not be read as the current sta
 
 - Follow-up commit `ed85b1dc40c6dfcdd702a00757f60670e8eede08`: SAF export now shows an explicit warning that a document provider may offer replacement of an existing file; users are told to choose a new name or cancel rather than approve replacement when preserving the old file. This is a UX safeguard, not a universal no-overwrite guarantee.
 - Current PR head is `ed85b1dc40c6dfcdd702a00757f60670e8eede08`; PR #282 remains open and unmerged. No workflow run or status check is currently reported for this exact head. The earlier 85 passing tests apply only to `db265797`, not these follow-up changes.
+
+
+**Security test and export-snapshot update — 2026-12-19:**
+- Added six hostile-package tests: traversal path, duplicate manifest record, missing declared payload, declared per-file oversize, raw ZIP archive oversize including trailing bytes, and rollback after file creation when the imported model fails validation.
+- Exact test commit `26ae6217cc80b1b1f5a103b657635f3bf8e4e91b` passed all five PR workflows: Android Workbench, Web Persistence, QIR, VM and Browser.
+- Android Workbench run `50504757503` compiled the Android host without packaging an APK and passed **91 JUnit tests, 0 failures, 0 errors, 0 skipped**. ProjectStore suite: 50 tests; the eight project-package tests all passed. Artifact `17316448180` was downloaded and its five XML reports were inspected directly.
+- Follow-up commit `65334b90450d6c055ddf670abccce8b93f70556c` adds export snapshot revalidation: project metadata, directory/file listings, source contents, revision listings/content and project model are re-read before ZIP output; if any change is detected during collection, export fails closed rather than emitting a mixed snapshot.
+- This snapshot-revalidation change is newer than the 91-test run and is not yet verified by CI. Exact-head CI is pending. The extra verification narrows races but is not a cross-process filesystem lock.
+- SAF provider replacement remains provider-dependent; the UI warns the user, but universal no-overwrite cannot be guaranteed by ACTION_CREATE_DOCUMENT.
+- PR #282 remains open and unmerged; `main` is unchanged. No APK/AAB built, signed, downloaded, installed or dispatched; no permissions or dependencies added.
