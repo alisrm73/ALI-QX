@@ -153,7 +153,7 @@ test("workspace tools use a per-session authenticated abstract UNIX socket", asy
 });
 
 test("APK transfer streams raw bytes over the authenticated abstract socket and validates the receipt", async () => {
-  const socketPath = "\\0ali-qx-ws-" + "c".repeat(32);
+  const socketPath = "\0ali-qx-ws-" + "c".repeat(32);
   const root = await mkdtemp(path.join(tmpdir(), "qx-apk-transfer-"));
   const artifactPath = path.join(root, "sample.apk");
   const bytes = Buffer.from("bounded apk fixture bytes");
@@ -203,7 +203,7 @@ test("APK transfer streams raw bytes over the authenticated abstract socket and 
           fileName: jobId + ".apk", sizeBytes: bytes.length, sha256,
           signatureVerified: true, zipalignVerified: true
         }
-      }) + "\\n");
+      }) + "\n");
     });
   });
   await new Promise(resolve => socketServer.listen(socketPath, resolve));
