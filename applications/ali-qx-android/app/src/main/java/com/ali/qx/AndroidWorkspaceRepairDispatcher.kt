@@ -234,23 +234,51 @@ internal class AndroidWorkspaceRepairDispatcher(
     }
 
     private fun validateProposal(proposal: Map<String, Any?>, projectDigest: String) {
+        require(proposal.keys == setOf(
+            "schemaVersion", "id", "diagnosticId", "projectDigest", "basis",
+            "risk", "status", "changes", "tests", "application"
+        )) { "مقترح الإصلاح يحتوي على حقول غير متوقعة" }
+        val basis = proposal["basis"] as? String ?: error("أساس الإصلاح غير صالح")
+        val diagnosticId = proposal["diagnosticId"] as? String ?: error("معرّف التشخيص غير صالح")
+        val proposedChanges = proposal["changes"] as? List<*> ?: error("قائمة تغييرات المقترح غير صالحة")
+        val tests = proposal["tests"] as? List<*> ?: error("قائمة الاختبارات غير صالحة")
         require(proposal["schemaVersion"] == "1.0.0" &&
             proposal["projectDigest"] == projectDigest &&
             proposal["status"] == "proposed" &&
             proposal["application"] == "not_applied" &&
             (proposal["risk"] as? String) in setOf("low", "medium", "high") &&
-            proposal["basis"] is String &&
-            proposal["changes"] is List<*> &&
-            proposal["tests"] is List<*>) { "مقترح الإصلاح غير صالح أو قديم" }
+            basis.isNotBlank() && basis.length <= 4000 &&
+            DIAGNOSTIC_ID.matches(diagnosticId) &&
+            proposedChanges.isNotEmpty() && proposedChanges.size <= MAX_CHANGES &&
+            tests.isNotEmpty() && tests.size <= MAX_CHANGES) {
+            "مقترح الإصلاح غير صالح أو قديم"
+        }
+        proposedChanges.forEach { raw ->
+            val item = raw as? Map<*, *> ?: error("تفاصيل تغيير المقترح غير صالحة")
+            require(item.keys == setOf("filePath", "scope", "lineRange", "rationale") &&
+                item["filePath"] is String &&
+                (item["scope"] as? String)?.isNotBlank() == true &&
+                (item["rationale"] as? String)?.isNotBlank() == true) {
+                "تفاصيل تغيير المقترح غير مكتملة أو تحتوي على حقول غير متوقعة"
+            }
+        }
+        tests.forEach { raw ->
+            val item = raw as? Map<*, *> ?: error("تفاصيل اختبار المقترح غير صالحة")
+            require(item.keys == setOf("name", "purpose") &&
+                (item["name"] as? String)?.isNotBlank() == true &&
+                (item["purpose"] as? String)?.isNotBlank() == true) {
+                "تفاصيل اختبار المقترح غير مكتملة أو تحتوي على حقول غير متوقعة"
+            }
+        }
         val base = linkedMapOf<String, Any?>(
             "schemaVersion" to proposal["schemaVersion"],
-            "diagnosticId" to proposal["diagnosticId"],
+            "diagnosticId" to diagnosticId,
             "projectDigest" to proposal["projectDigest"],
-            "basis" to proposal["basis"],
+            "basis" to basis,
             "risk" to proposal["risk"],
             "status" to proposal["status"],
-            "changes" to proposal["changes"],
-            "tests" to proposal["tests"],
+            "changes" to proposedChanges,
+            "tests" to tests,
             "application" to proposal["application"]
         )
         val expectedId = "qxrepair:" + digest(canonicalJson(base)).removePrefix("sha256:")
@@ -444,6 +472,7 @@ internal class AndroidWorkspaceRepairDispatcher(
         private const val MAX_APPROVAL_BYTES = 96 * 1024
         private const val MAX_CHALLENGE_BYTES = 16 * 1024
         private val DIGEST = Regex("sha256:[0-9a-f]{64}")
+        private val DIAGNOSTIC_ID = Regex("qxdiag:[0-9a-f]{64}")
         private val SIGNATURE = Regex("[A-Za-z0-9_-]{86}")
         private val SENSITIVE_NAME = Regex("(?i)(?:^|[-_.])(?:secret|token|password|credential|private[-_]key)(?:[-_.]|$)")
     }
