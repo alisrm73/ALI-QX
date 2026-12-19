@@ -16,7 +16,7 @@ async function withWorkspaceServer(run) {
     });
     response.setHeader("content-type", "application/json");
     if (request.url === "/v1/approval/public-key") {
-      response.end(JSON.stringify({ publicKey: "-----BEGIN PUBLIC KEY-----\\ntest\\n-----END PUBLIC KEY-----" }));
+      response.end(JSON.stringify({ publicKey: "-----BEGIN PUBLIC KEY-----\ntest\n-----END PUBLIC KEY-----" }));
     } else if (request.url === "/v1/approval/request" && request.method === "POST") {
       let body = "";
       for await (const chunk of request) body += chunk;
@@ -98,13 +98,13 @@ test("workspace tools use authenticated loopback GET requests only", async () =>
 
 
 test("workspace tools use a per-session authenticated abstract UNIX socket", async () => {
-  const socketPath = "\\0ali-qx-ws-" + "b".repeat(32);
+  const socketPath = "\0ali-qx-ws-" + "b".repeat(32);
   const requests = [];
   const socketServer = createNetServer(socket => {
     let buffer = "";
     socket.on("data", chunk => {
       buffer += chunk.toString("utf8");
-      const delimiter = buffer.indexOf("\\n");
+      const delimiter = buffer.indexOf("\n");
       if (delimiter < 0) return;
       const request = JSON.parse(buffer.slice(0, delimiter));
       requests.push(request);
@@ -114,14 +114,14 @@ test("workspace tools use a per-session authenticated abstract UNIX socket", asy
       } else if (request.path === "/v1/projects/p1/entries") {
         body = { project: { id: "p1", name: "Native project" }, entries: [{ path: "main.qx", directory: false }] };
       } else if (request.path === "/v1/projects/p1/file?path=main.qx") {
-        body = { path: "main.qx", content: "print(1)\\n", contentDigest: "sha256:" + "a".repeat(64), sizeBytes: 9 };
+        body = { path: "main.qx", content: "print(1)\n", contentDigest: "sha256:" + "a".repeat(64), sizeBytes: 9 };
       } else if (request.path === "/v1/projects/p1/analysis") {
         body = { analysis: { fileCount: 1, directoryCount: 0, totalBytes: 9 } };
       } else {
-        socket.end(JSON.stringify({ status: 404, body: { error: "not_found" } }) + "\\n");
+        socket.end(JSON.stringify({ status: 404, body: { error: "not_found" } }) + "\n");
         return;
       }
-      socket.end(JSON.stringify({ status: 200, body }) + "\\n");
+      socket.end(JSON.stringify({ status: 200, body }) + "\n");
     });
   });
   await new Promise(resolve => socketServer.listen(socketPath, resolve));
@@ -134,7 +134,7 @@ test("workspace tools use a per-session authenticated abstract UNIX socket", asy
     const entries = await server.callTool("qx_workspace_entries", { projectId: "p1" });
     assert.equal(entries.structuredContent.entries[0].path, "main.qx");
     const file = await server.callTool("qx_workspace_read", { projectId: "p1", path: "main.qx" });
-    assert.equal(file.content[0].text, "print(1)\\n");
+    assert.equal(file.content[0].text, "print(1)\n");
     assert.equal(file.structuredContent.contentDigest, "sha256:" + "a".repeat(64));
     const analysis = await server.callTool("qx_workspace_analyze", { projectId: "p1" });
     assert.equal(analysis.structuredContent.analysis.fileCount, 1);
