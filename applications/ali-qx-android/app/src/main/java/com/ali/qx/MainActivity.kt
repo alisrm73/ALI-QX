@@ -87,6 +87,7 @@ class MainActivity : Activity() {
     private var mcpWorkspaceProjectId: String? = null
     private var mcpRepairProposal: JSONObject? = null
     private var mcpRepairChanges: JSONArray? = null
+    private var mcpRepairCreatePaths: Set<String> = emptySet()
     private var mcpRepairPreview: JSONObject? = null
     private var mcpRepairProjectId: String? = null
     private var pendingPackageExportProjectId: String? = null
@@ -1441,6 +1442,7 @@ class MainActivity : Activity() {
         if (mcpRepairProjectId != project.id) {
             mcpRepairProposal = null
             mcpRepairChanges = null
+            mcpRepairCreatePaths = emptySet()
             mcpRepairPreview = null
             mcpRepairProjectId = null
         }
@@ -1524,10 +1526,16 @@ class MainActivity : Activity() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
         }
         val filePath = EditText(this).apply {
-            hint = "مسارات ملفات QX النسبية — مسار واحد بكل سطر (حتى 20 ملفاً)"
+            hint = "مسارات ملفات QX الحالية — مسار واحد بكل سطر"
             setText(activeFileName)
             minLines = 2
             maxLines = 6
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        }
+        val newFilePaths = EditText(this).apply {
+            hint = "مسارات ملفات QX جديدة — اتركه فارغاً إن لم تحتج إنشاء ملفات"
+            minLines = 1
+            maxLines = 4
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
         }
         val scope = EditText(this).apply {
@@ -1557,7 +1565,8 @@ class MainActivity : Activity() {
         listOf(
             "التشخيص" to message,
             "أساس الإصلاح" to basis,
-            "مسارات الملفات" to filePath,
+            "مسارات الملفات الحالية" to filePath,
+            "ملفات جديدة (اختياري)" to newFilePaths,
             "نطاق التغيير" to scope,
             "المبرر" to rationale,
             "الاختبار" to testName,
@@ -1580,10 +1589,15 @@ class MainActivity : Activity() {
                     dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         val diagnosticMessage = message.text.toString().trim()
                         val repairBasis = basis.text.toString().trim()
-                        val paths = filePath.text.toString().lineSequence()
+                        val existingPaths = filePath.text.toString().lineSequence()
                             .map { it.trim() }
                             .filter { it.isNotEmpty() }
                             .toList()
+                        val createPaths = newFilePaths.text.toString().lineSequence()
+                            .map { it.trim() }
+                            .filter { it.isNotEmpty() }
+                            .toList()
+                        val paths = existingPaths + createPaths
                         if (diagnosticMessage.isBlank() || repairBasis.isBlank() ||
                             paths.isEmpty() || scope.text.toString().isBlank() ||
                             rationale.text.toString().isBlank() || testName.text.toString().isBlank() ||
@@ -1592,16 +1606,37 @@ class MainActivity : Activity() {
                             return@setOnClickListener
                         }
                         if (paths.size > 20 || paths.distinct().size != paths.size) {
-                            toast("يسمح بحد أقصى 20 مساراً فريداً؛ احذف المسارات المكررة")
+                            toast("يسمح بحد أقصى 20 مساراً فريداً بين الملفات الحالية والجديدة")
                             return@setOnClickListener
                         }
-                        val pathReadError = paths.firstNotNullOfOrNull { pathValue ->
+                        val pathReadError = existingPaths.firstNotNullOfOrNull { pathValue ->
                             runCatching { store.readProjectFile(project.id, pathValue) }
                                 .exceptionOrNull()?.let { pathValue to it }
                         }
                         if (pathReadError != null) {
                             toast("تعذر قراءة الملف ${pathReadError.first}: " +
                                 (pathReadError.second.message ?: "مسار غير صالح"))
+                            return@setOnClickListener
+                        }
+                        val entries = store.listProjectEntries(project.id)
+                        val createPathError = createPaths.firstNotNullOfOrNull { pathValue ->
+                            val validationError = runCatching { store.validatePackageFilePath(pathValue) }
+                                .exceptionOrNull()
+                            val parentPath = pathValue.substringBeforeLast('/', "")
+                            val parentExists = parentPath.isBlank() ||
+                                entries.any { it.isDirectory && it.name == parentPath }
+                            when {
+                                validationError != null -> pathValue to validationError
+                                entries.any { it.name == pathValue } ->
+                                    pathValue to IllegalArgumentException("المسار موجود مسبقاً")
+                                !parentExists ->
+                                    pathValue to IllegalArgumentException("المجلد الأب غير موجود")
+                                else -> null
+                            }
+                        }
+                        if (createPathError != null) {
+                            toast("تعذر إنشاء الملف ${createPathError.first}: " +
+                                (createPathError.second.message ?: "مسار غير صالح"))
                             return@setOnClickListener
                         }
                         dialog.dismiss()
@@ -1645,6 +1680,7 @@ class MainActivity : Activity() {
                                 } else {
                                     mcpRepairProposal = proposal
                                     mcpRepairChanges = null
+                                    mcpRepairCreatePaths = createPaths.toSet()
                                     mcpRepairPreview = null
                                     mcpRepairProjectId = project.id
                                     toast("أُنشئ مقترح مراجعة فقط؛ لم يتغير أي ملف")
@@ -1679,7 +1715,8 @@ class MainActivity : Activity() {
             if (path.isBlank() || !seenPaths.add(path)) {
                 return toast("مسارات المقترح فارغة أو مكررة")
             }
-            val current = runCatching { store.readProjectFile(project.id, path) }
+            val isCreate = path in mcpRepairCreatePaths
+            val current = if (isCreate) "" else runCatching { store.readProjectFile(project.id, path) }
                 .getOrElse { error ->
                     return toast("تعذر قراءة الملف $path: " + (error.message ?: "خطأ"))
                 }
@@ -1687,7 +1724,7 @@ class MainActivity : Activity() {
             if (originalTotalBytes > 60 * 1024) {
                 return toast("مجموع الملفات يتجاوز حد النقل الآمن الحالي البالغ 60 كيلوبايت")
             }
-            form.addView(label(path, 12f, ink, true))
+            form.addView(label(path + if (isCreate) " · ملف جديد" else "", 12f, ink, true))
             gap(form, 5)
             val editor = EditText(this).apply {
                 setText(current)
@@ -1720,8 +1757,13 @@ class MainActivity : Activity() {
                         var totalBytes = 0
                         for ((path, current, editor) in fileEditors) {
                             val newContent = editor.text.toString()
-                            if (newContent == current) {
+                            val isCreate = path in mcpRepairCreatePaths
+                            if (!isCreate && newContent == current) {
                                 toast("لم يتغير الملف $path؛ عدّل كل الملفات المقترحة أو أعد إنشاء المقترح")
+                                return@setOnClickListener
+                            }
+                            if (isCreate && newContent.isBlank()) {
+                                toast("اكتب محتوى الملف الجديد $path قبل المعاينة")
                                 return@setOnClickListener
                             }
                             val bytes = newContent.toByteArray(Charsets.UTF_8).size
@@ -1732,9 +1774,9 @@ class MainActivity : Activity() {
                             }
                             changes.put(JSONObject()
                                 .put("relativePath", path)
-                                .put("mode", "replace")
+                                .put("mode", if (isCreate) "create" else "replace")
                                 .put("content", newContent)
-                                .put("expectedContentDigest", sha256Digest(current)))
+                                .put("expectedContentDigest", if (isCreate) JSONObject.NULL else sha256Digest(current)))
                         }
                         val previewArgs = JSONObject()
                             .put("providerId", "termux-local")
@@ -1777,6 +1819,7 @@ class MainActivity : Activity() {
             if (status == "applied" || status == "partial") {
                 mcpRepairProposal = null
                 mcpRepairChanges = null
+                mcpRepairCreatePaths = emptySet()
                 mcpRepairPreview = null
                 mcpRepairProjectId = null
                 toast(if (status == "applied") "اكتمل الإصلاح مع حفظ النسخة السابقة" else "اكتمل جزء من الإصلاح؛ راجع تقرير النتائج قبل المتابعة")
