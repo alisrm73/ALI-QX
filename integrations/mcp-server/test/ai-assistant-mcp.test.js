@@ -58,7 +58,7 @@ test("AI assistant exposes APK transfer only with the private workspace bridge a
       "android.build.debug.start", "android.build.debug.transfer"])],
     workspaceConfig: {
       transport: "abstract-unix",
-      socketPath: "\\0ali-qx-ws-" + "d".repeat(32),
+      socketPath: "\0ali-qx-ws-" + "d".repeat(32),
       token: "a".repeat(43)
     }
   });
