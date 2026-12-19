@@ -147,13 +147,13 @@ class MainActivity : Activity() {
 
         val latch = CountDownLatch(1)
         var startError: Throwable? = null
-        val posted = runOnUiThread {
+        val posted = highlightHandler.post {
             try {
                 check(activityResumed && !isFinishing && !isDestroyed) {
                     "افتح ALI-QX واتركه في الواجهة قبل تشغيل اتصال Termux"
                 }
                 startService(intent)
-            } catch (error: Throwable) {
+            } catch (error: Exception) {
                 startError = error
             } finally {
                 latch.countDown()
