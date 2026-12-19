@@ -83,6 +83,21 @@ class AndroidBuildArtifactStoreTest {
         }
     }
 
+    @Test fun rejectsZipEntryCrcMismatch() {
+        val bytes = apkBytes()
+        val corrupted = bytes.copyOf()
+        val centralHeader = byteArrayOf(0x50, 0x4b, 0x01, 0x02)
+        val index = corrupted.indices.firstOrNull { offset ->
+            offset + centralHeader.size <= corrupted.size &&
+                corrupted.copyOfRange(offset, offset + centralHeader.size).contentEquals(centralHeader)
+        } ?: error("ZIP central directory was not found")
+        corrupted[index + 16] = (corrupted[index + 16].toInt() xor 1).toByte()
+        assertThrows(IllegalArgumentException::class.java) {
+            store.receive(ByteArrayInputStream(corrupted), request(corrupted))
+        }
+        assertFalse(File(root, "android-build-artifacts/$jobId.apk").exists())
+    }
+
     @Test fun rejectsNonApkZipPayload() {
         val bytes = zipBytes("not-an-apk.txt", byteArrayOf(1, 2, 3))
         assertThrows(IllegalArgumentException::class.java) {
