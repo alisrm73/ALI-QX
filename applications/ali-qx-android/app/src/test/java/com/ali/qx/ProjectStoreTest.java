@@ -784,10 +784,10 @@ public final class ProjectStoreTest {
         String manifest = new String(entries.get("qx-package/manifest.tsv"), StandardCharsets.UTF_8);
         String[] lines = manifest.split("\\n");
         String duplicate = null;
-        for (String line : lines) if (line.startsWith("ENTRY\\t")) { duplicate = line; break; }
+        for (String line : lines) if (line.startsWith("ENTRY\t")) { duplicate = line; break; }
         assertTrue(duplicate != null);
         entries.put("qx-package/manifest.tsv",
-                (manifest + duplicate + "\\n").getBytes(StandardCharsets.UTF_8));
+                (manifest + duplicate + "\n").getBytes(StandardCharsets.UTF_8));
         int before = store.listProjects().size();
 
         assertThrows(IllegalArgumentException.class, () -> new ProjectPackageTransfer(store)
@@ -820,11 +820,11 @@ public final class ProjectStoreTest {
         String[] lines = manifest.split("\\n");
         StringBuilder changed = new StringBuilder();
         for (String line : lines) {
-            if (line.startsWith("ENTRY\\tM\\t")) {
-                String[] fields = line.split("\\t");
-                line = "ENTRY\\tM\\t\\t\\t" + invalidModel.length + "\\t" + sha256Hex(invalidModel);
+            if (line.startsWith("ENTRY\tM\t")) {
+                String[] fields = line.split("\t");
+                line = "ENTRY\tM\t\t\t" + invalidModel.length + "\t" + sha256Hex(invalidModel);
             }
-            if (!line.isEmpty()) changed.append(line).append('\\n');
+            if (!line.isEmpty()) changed.append(line).append('\n');
         }
         entries.put("project-model.json", invalidModel);
         entries.put("qx-package/manifest.tsv", changed.toString().getBytes(StandardCharsets.UTF_8));
