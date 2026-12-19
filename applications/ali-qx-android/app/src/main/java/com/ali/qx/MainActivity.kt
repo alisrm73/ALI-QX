@@ -36,6 +36,10 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 class MainActivity : Activity() {
     private val pageBackground = Color.rgb(248, 246, 242)
@@ -1507,7 +1511,7 @@ class MainActivity : Activity() {
                     if (canExecuteRepair) "التوقيع متاح؛ كل تنفيذ سيعرض التغييرات وينتظر موافقتك."
                     else "القراءة والاقتراح متاحان؛ تنفيذ الإصلاح غير متاح دون مفتاح توقيع صالح."
             ))
-            body.addView(caption(mcpAssistantTools.joinToString("\n") { it.name }))
+            body.addView(infoCard("الأدوات المتاحة", mcpAssistantTools.joinToString("\n") { it.name }))
         }
         mcpAssistantResult?.let {
             body.addView(infoCard("نتيجة آخر فحص مساعد", it.take(12000)))
