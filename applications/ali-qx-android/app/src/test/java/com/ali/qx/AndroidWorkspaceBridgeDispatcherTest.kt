@@ -84,7 +84,7 @@ class AndroidWorkspaceBridgeDispatcherTest {
     @Test
     fun rejectsWriteMethodsAndPathTraversal() {
         val write = dispatcher.dispatch(
-            request("/v1/projects", method = "POST", bodyPresent = true)
+            request("/v1/projects", method = "POST", body = mapOf("change" to "ignored"))
         )
         assertEquals(405, write.status)
         val traversal = dispatcher.dispatch(request("/v1/projects/../../etc/passwd"))
@@ -95,6 +95,6 @@ class AndroidWorkspaceBridgeDispatcherTest {
         path: String,
         token: String = this.token,
         method: String = "GET",
-        bodyPresent: Boolean = false
-    ) = AndroidWorkspaceBridgeRequest(token, method, path, bodyPresent)
+        body: Map<String, Any?>? = null
+    ) = AndroidWorkspaceBridgeRequest(token, method, path, body)
 }
