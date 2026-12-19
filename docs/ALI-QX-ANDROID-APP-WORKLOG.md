@@ -953,3 +953,26 @@ These results verify source compilation and isolated tests, not a live Android/T
 - Files changed: `integrations/mcp-server/src/ai-assistant-mcp.js`, `integrations/mcp-server/src/android-build-jobs.js`, `integrations/mcp-server/test/ai-assistant-mcp.test.js`, `integrations/mcp-server/test/android-build-jobs.test.js`, `applications/ali-qx-android/app/src/main/java/com/ali/qx/TermuxMcpHandshakeGuards.java`, `applications/ali-qx-android/app/src/test/java/com/ali/qx/TermuxMcpHandshakeGuardsTest.java`, `applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt`, `applications/ali-qx-android/README.md`, and this worklog.
 - **Pending:** rerun MCP package tests and Android host compilation/JUnit on the corrected final PR head; review the exact runtime catalogue before merge. No APK build was dispatched.
 - **Next:** complete trusted local smart-test context/adapters, then add guarded build-job start only in the final integration gate, followed by delivery and import/export workflows.
+
+
+## Phase B7 — trusted local QX smart-test execution — 2026-12-19
+
+**Status:** implemented and automated-test verified on `feat/android-smart-test-execution`; PR #278 remains draft and unmerged.
+
+- Branch created from `main` at `9e5fa410d48424026ab057cf6a64b115ff9cd774`; no changes were made to `main`.
+- Added `integrations/mcp-server/src/termux-smart-test-context.js`. It creates a digest-bound QX build plan and four required local tests from the exact approved project manifest:
+  - component: validate the generated UI tree against the QX component registry/lifecycle contract;
+  - contract: parse and semantically analyze the generated QX source;
+  - integration: lower to QIR, validate QIR diagnostics, and execute inside the bounded local QX VM;
+  - project: verify generated source identity/revision/digest/title/pages against the approved manifest.
+- No arbitrary shell, external service, dependency, APK build, file write, project registration, or automatic repair was added. The tests use QX Core APIs only.
+- Android browser/device `user_flow` coverage is deliberately not advertised: it requires a real browser/device executor and remains a separate pending capability. No test is marked passed merely because an executor is missing.
+- Termux provider now declares `test.run` and supplies a trusted context factory. MCP validates that providers declaring `test.run` actually implement that factory.
+- The AI assistant conditionally exposes `qx_smart_test` only when the provider declares `test.run`. The Android native tool catalogue has a matching exact profile and the Integrations page adds a per-project smart-test action.
+- Tests added for local context execution, rejection of unapproved manifests, conditional tool exposure, actual MCP smart-test invocation, and native catalogue acceptance.
+- Files changed: `integrations/mcp-server/src/termux-smart-test-context.js`, `integrations/mcp-server/src/termux-provider.js`, `integrations/mcp-server/src/index.js`, `integrations/mcp-server/src/ai-assistant-mcp.js`, corresponding MCP tests, `applications/ali-qx-android/app/src/main/java/com/ali/qx/TermuxMcpHandshakeGuards.java`, its JVM test, `applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt`, and integration documentation.
+- Initial MCP run `50492905333` found one test expectation mismatch (the helper returned its own unapproved-project error before delegating to QX Core). Corrected the helper to call `assertProjectApproved` first; the final MCP package run `50493029034` passed **164/164 tests, 0 failures**.
+- Android Workbench run `50493029037` succeeded on head `57bf555bb73105bf616948c2c3e204dd34db02a6`: embedded runtime checks and Kotlin host compilation passed; Android JUnit artifact `17312290244` contains **82 tests, 0 failures, 0 errors, 0 skipped**. This workflow compiled the host only and did not package an APK.
+- QIR `50493029051`, VM `50493029052`, browser `50493029056`, and Web Persistence `50493029045` all succeeded on the same PR head.
+- APK/AAB build, signing, download, installation, Android RUN_COMMAND permission, live Termux connection, and physical-device test remain not performed.
+- **Next:** final PR review and owner decision. Do not merge or dispatch APK build without the required review/approval gate.

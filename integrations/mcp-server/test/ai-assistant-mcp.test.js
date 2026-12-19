@@ -63,6 +63,15 @@ test("AI assistant facade exposes read, draft, review, and repair preparation to
   }
 });
 
+test("AI assistant advertises smart tests only for providers with a trusted test context", () => {
+  const withoutTests = createAIAssistantMCPServer({ providers: [provider()] });
+  assert.equal(withoutTests.listTools().some(tool => tool.name === "qx_smart_test"), false);
+  const withTests = createAIAssistantMCPServer({
+    providers: [({ ...provider(["project.list", "project.open", "test.run"]), createSmartTestContext: async () => ({}) })]
+  });
+  assert.equal(withTests.listTools().some(tool => tool.name === "qx_smart_test"), true);
+});
+
 test("repair execution requires a validated workspace bridge, write capability, and trusted approval host", () => {
   const readOnly = createAIAssistantMCPServer({
     providers: [provider(["project.list", "project.open", "workspace.write"])]

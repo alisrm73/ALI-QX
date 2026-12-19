@@ -95,6 +95,20 @@ public final class TermuxMcpHandshakeGuardsTest {
                 () -> TermuxMcpHandshakeGuards.requireReadOnlyToolName(null));
     }
 
+    @Test public void acceptsSmartTestAssistantProfiles() {
+        TermuxMcpHandshakeGuards.requireToolCatalogue(
+                TermuxMcpHandshakeGuards.BASE_WITH_SMART_TEST_TOOL_NAMES);
+        TermuxMcpHandshakeGuards.requireToolCatalogue(
+                TermuxMcpHandshakeGuards.BASE_WITH_SMART_AND_BUILD_STATUS_TOOL_NAMES);
+        TermuxMcpHandshakeGuards.requireToolCatalogue(
+                TermuxMcpHandshakeGuards.WORKSPACE_WITH_SMART_TEST_TOOL_NAMES);
+        TermuxMcpHandshakeGuards.requireToolCatalogue(
+                TermuxMcpHandshakeGuards.WORKSPACE_WITH_SMART_AND_BUILD_STATUS_TOOL_NAMES);
+        TermuxMcpHandshakeGuards.requireToolCatalogue(
+                TermuxMcpHandshakeGuards.FULL_ASSISTANT_WITH_SMART_TEST_TOOL_NAMES);
+        TermuxMcpHandshakeGuards.requireAssistantToolName("qx_smart_test");
+    }
+
     @Test public void acceptsTheTenToolNativeAssistantProfile() {
         TermuxMcpHandshakeGuards.requireToolCatalogue(
                 TermuxMcpHandshakeGuards.ASSISTANT_BASE_TOOL_NAMES);
