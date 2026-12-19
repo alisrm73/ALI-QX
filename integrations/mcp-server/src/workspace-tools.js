@@ -108,7 +108,7 @@ export function createQXWorkspaceBridgeClient(config = {}) {
   let base = null;
   if (abstractTransport) {
     if (typeof socketPath !== "string" ||
-        !/^\\0ali-qx-ws-[a-f0-9]{32}$/.test(socketPath) ||
+        !/^\0ali-qx-ws-[a-f0-9]{32}$/.test(socketPath) ||
         socketPath.length > 100 ||
         typeof token !== "string" || !/^[A-Za-z0-9_-]{40,64}$/.test(token)) {
       throw new TypeError("Workspace bridge must use a bounded authenticated abstract UNIX socket");
