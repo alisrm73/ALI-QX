@@ -530,3 +530,57 @@ test("stdio transport enforces a request-wide execution deadline", async () => {
   input.destroy();
   output.destroy();
 });
+
+
+test("stdio transport applies an extended deadline only to the named APK transfer tool", async () => {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const audit = [];
+  const signals = [];
+  const server = {
+    name: "test-mcp",
+    version: "1.0.0",
+    listTools: () => [],
+    async callTool(name, args, { signal }) {
+      signals.push({ name, signal });
+      return await new Promise(resolve => {
+        const timer = setTimeout(() => resolve({
+          isError: false, structuredContent: { status: "completed", tool: name }
+        }), 150);
+        signal.addEventListener("abort", () => {
+          clearTimeout(timer);
+          resolve({ isError: false, structuredContent: { status: "cancelled", tool: name } });
+        }, { once: true });
+      });
+    }
+  };
+  const transport = createQXStdioTransport(server, {
+    input, output, onError: () => {}, onAudit: record => audit.push(record),
+    maxToolExecutionMs: 100,
+    toolExecutionMsByName: { qx_android_build_debug_artifact_transfer: 300 }
+  });
+
+  const transferResponse = nextMessageWithId(output, 603);
+  input.write(JSON.stringify({
+    jsonrpc: "2.0", id: 603, method: "tools/call",
+    params: { _meta: meta(), name: "qx_android_build_debug_artifact_transfer", arguments: {} }
+  }) + "\n");
+  const transfer = await transferResponse;
+  assert.equal(signals[0].signal.aborted, false);
+  assert.equal(transfer.result.structuredContent.status, "completed");
+
+  const ordinaryResponse = nextMessageWithId(output, 604);
+  input.write(JSON.stringify({
+    jsonrpc: "2.0", id: 604, method: "tools/call",
+    params: { _meta: meta(), name: "qx_environment_list", arguments: {} }
+  }) + "\n");
+  const ordinary = await ordinaryResponse;
+  assert.equal(signals[1].signal.aborted, true);
+  assert.equal(signals[1].signal.reason.code, "QX_MCP_REQUEST_DEADLINE_EXCEEDED");
+  assert.equal(ordinary.result.structuredContent.status, "cancelled");
+  assert.deepEqual(audit.map(record => record.outcome), ["success", "deadline_exceeded"]);
+
+  transport.close();
+  input.destroy();
+  output.destroy();
+});
