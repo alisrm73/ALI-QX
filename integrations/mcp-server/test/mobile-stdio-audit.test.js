@@ -89,15 +89,20 @@ test("mobile discovery and tools/list do not create durable audit storage; first
       "qx_project_select"
     ].sort());
 
-    const deniedCall = await runMobileRequest(home, [
-      {
-        message: { id: 4, method: "tools/call" },
-        params: { name: "qx_repair_execute", arguments: {} }
-      }
-    ]);
-    assert.equal(deniedCall.length, 1);
-    assert.equal(deniedCall[0].result?.isError, true);
-    assert.match(deniedCall[0].result?.content?.[0]?.text ?? "", /QX_AI_MCP_TOOL_NOT_ALLOWED/);
+    const deniedHome = await mkdtemp(join(tmpdir(), "qx-mobile-readonly-denied-"));
+    try {
+      const deniedCall = await runMobileRequest(deniedHome, [
+        {
+          message: { id: 4, method: "tools/call" },
+          params: { name: "qx_repair_execute", arguments: {} }
+        }
+      ]);
+      assert.equal(deniedCall.length, 1);
+      assert.equal(deniedCall[0].result?.isError, true);
+      assert.match(deniedCall[0].result?.content?.[0]?.text ?? "", /QX_AI_MCP_TOOL_NOT_ALLOWED/);
+    } finally {
+      await rm(deniedHome, { recursive: true, force: true });
+    }
 
     const toolCall = await runMobileRequest(home, [
       {
