@@ -2343,6 +2343,23 @@ class MainActivity : Activity() {
             "التشغيل محصور في Node وملف mobile-stdio.js المحدد؛ لا يوجد shell عام.",
             if (mcpDiscoveredTools.isNotEmpty()) green else red
         )
+        if (checkSelfPermission("com.termux.permission.RUN_COMMAND") !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            body.addView(infoCard(
+                "صلاحية Termux مطلوبة",
+                "إعداد allow-external-apps في Termux سبق ضبطه. بقي منح صلاحية تشغيل الأوامر لهذا التطبيق من إعدادات Android: معلومات تطبيق ALI-QX ← الأذونات ← الأذونات الإضافية ← تشغيل الأوامر في بيئة Termux. لا يمكن منحها تلقائياً من داخل التطبيق."
+            ))
+            gap(body, 6)
+            body.addView(button("فتح إعدادات صلاحيات ALI-QX", false) {
+                val settingsIntent = Intent(
+                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", packageName, null)
+                )
+                runCatching { startActivity(settingsIntent) }
+                    .onFailure { toast("تعذر فتح إعدادات التطبيق؛ افتح معلومات ALI-QX يدوياً من إعدادات Android") }
+            })
+            gap(body, 8)
+        }
         if (mcpDiscoveredTools.isNotEmpty()) {
             val toolNames = mcpDiscoveredTools.joinToString("\n") { "• " + it.name }
             body.addView(infoCard("الأدوات التي أعلنها الخادم (" + mcpDiscoveredTools.size + ")", toolNames))
