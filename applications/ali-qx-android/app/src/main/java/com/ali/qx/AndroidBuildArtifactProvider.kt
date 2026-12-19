@@ -66,7 +66,7 @@ class AndroidBuildArtifactProvider : ContentProvider() {
         }
         val signerTrust = AndroidApkSignerTrust(appContext)
         val signer = signerTrust.inspect(file)
-        require(signerTrust.status(signer.sha256) == AndroidApkSignerTrust.Status.Trusted) {
+        require(signerTrust.status(signer.sha256) == AndroidApkSignerTrustPolicy.Status.Trusted) {
             "شهادة توقيع APK غير معتمدة أو تغيرت؛ رُفض تسليم الملف"
         }
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
