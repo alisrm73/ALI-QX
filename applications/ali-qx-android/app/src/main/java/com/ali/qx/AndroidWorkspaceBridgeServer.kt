@@ -91,7 +91,7 @@ internal class AndroidWorkspaceBridgeServer(
     private val token = newSessionToken()
     private val socketName = "ali-qx-ws-" + UUID.randomUUID().toString().replace("-", "")
     private val server = LocalServerSocket(socketName)
-    private val signer = runCatching { AndroidRepairApprovalSigner() }.getOrNull()
+    private val signer = if (approvalHandler != null) runCatching { AndroidRepairApprovalSigner() }.getOrNull() else null
     private val dispatcher = AndroidWorkspaceBridgeDispatcher(store, token, signer, approvalHandler)
     private val closed = AtomicBoolean(false)
     private val clients = ThreadPoolExecutor(
