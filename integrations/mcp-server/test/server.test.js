@@ -167,7 +167,7 @@ test("APK artifact transfer requires an approved Android digest and exact verifi
     expectedArtifactSha256: sha256,
     expectedArtifactSize: 4096
   });
-  assert.equal(result.isError, false);
+  assert.equal(result.isError, false, JSON.stringify(result));
   assert.equal(result.structuredContent.fileName, jobId + ".apk");
   assert.equal(transferCalls, 1);
 
