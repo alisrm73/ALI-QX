@@ -1340,3 +1340,22 @@ The entries above are historical records and must not be read as the current sta
 - Browser run `50514305638` was still running at the time of this note. Web Persistence run `50514305670` was cancelled by concurrency after a newer PR update; it is queued again on the latest head.
 - Android Workbench run `50514305657` was compiling the Android host without APK packaging; its unit tests had not started at the time of this note. A newer run is queued for the idempotent receiver update.
 - These are intermediate results only. The latest head still requires its own Android and repository workflow conclusions before PR review/merge.
+
+
+### Phase B17 — final CI and source review — 2026-12-19
+
+- Tested source head: `87d90aba5590c9daf5c9b4555008e68a063e6630` on PR #286.
+- Android Workbench run `50514606144`: success. QX Core sync, browser runtime validation, embedded JS syntax, Android host compile **without APK packaging**, local unit tests, report publication, and XML upload all succeeded.
+- JUnit artifact `17320661869`: **99 tests, 0 failures, 0 errors, 0 skipped**:
+  * ProjectStore 50
+  * Android Workspace Bridge dispatcher 5
+  * Android Workspace Repair dispatcher 6
+  * MCP handshake guards 23
+  * MCP transport guards 7
+  * Android Build Artifact Store 8
+- MCP package run `50514606356`: success, **170/170 tests**.
+- QIR run `50514606115`, QX VM run `50514606127`, Browser run `50514606260`, and Web Persistence run `50514606287`: all success.
+- Source review: exact provider capability gating, project/job/digest binding, package digest recomputation, artifact path confinement, no-follow file opening, raw binary socket streaming, exact receipt validation, app-private create-only storage, idempotent exact retry, and per-tool timeout were reviewed. No review comments or unresolved review threads were present when checked.
+- PR #286 remains open and unmerged; `main` remains at PR #285 merge commit `0d499b5f66c3071e57af6936874ff7b61b54fdc4`. Merge requires separate owner approval.
+- **Build/device gate:** no APK/AAB workflow was run; no build job was started; no APK was built, signed, downloaded, transferred, opened, or installed. No physical-device cross-UID Termux socket test or real artifact transfer has been performed. No permission or Termux setting was changed.
+- Decision: present PR #286 for owner review and explicit merge approval. After merge, continue with the separate Delivery-page/open/install handoff and remaining browser/device user-flow integration. Keep APK build/install closed until all integration slices are reviewed and approved.
