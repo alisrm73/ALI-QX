@@ -1202,3 +1202,22 @@ The entries above are historical records and must not be read as the current sta
 - PR #283 remains **open and draft**. This verification does not authorize merging; `main` remains at the B13 merge base. Physical-device UI/approval/create flow and Termux cross-app operation remain unverified.
 - No APK/AAB build, signing, download, installation, device permission change, dependency addition, paid service, or production deployment.
 - **Next decision:** owner reviews PR #283 and explicitly approves or declines merge. APK gate remains closed.
+
+
+## Phase B15 — contextual smart completion — 2026-12-19
+
+**Status:** implementation on feature branch; repository CI mostly successful, Android Workbench still queued at the latest check. PR #284 is open and ready for owner review; not merged.
+
+- Base: `main` at `a0af89c6635f4829885c704af4e960a0dfc83388`.
+- Branch: `feat/qx-smart-completion-contexts`.
+- PR: https://github.com/alisrm73/ALI-QX/pull/284
+- Audited the existing completion API, parser, lexer, command signatures, geometric vocabulary, semantic scope handling, Android WebView bridge, and native suggestion insertion offsets.
+- Added local contextual suggestions for declared command parameter values, type-compatible visible module/function variables, same-type-as-target assignments, and searchable canonical geometric-symbol names. Blank statement context offers the first canonical geometric suggestions; typing a symbol name searches the remaining vocabulary.
+- Semantic analyzer can optionally expose function-local symbol metadata only when completion requests it. The default `analyze(program)` result shape remains unchanged to preserve existing consumers.
+- Completion remains local/deterministic. No model calls, network access, command execution, project writes, permissions, dependency changes, or Android UI changes.
+- Tests added to `applications/ali-qx-android/scripts/test-browser-runtime.mjs` for TXT literals, module variables, function-local NUM variables, same-type target values, and geometric symbol search.
+- First CI attempt at head `8066aae12db7671252133bbe61fb31f292109c4f` exposed an existing semantic-analyzer result-shape contract test failure because local symbols were initially added unconditionally. Corrected by making local-symbol output opt-in; no existing analyzer consumer contract was changed.
+- Corrected head: `aec53b426242edf8dd263e4bf9b730d93c6d3968`.
+- At latest recorded check: MCP package, QIR, VM, Group 6, Core, Web Persistence, and Browser workflows succeeded. Android Workbench run `50507608595` remained queued; its Kotlin compile and browser-runtime completion tests are not yet verified on the corrected head.
+- No APK/AAB build, signing, download, installation, device permission change, paid service, or merge.
+- **Next:** wait for Android Workbench exact-head result; inspect its JUnit/browser-runtime evidence, fix any remaining issue, then present final PR status for owner review. APK gate remains closed.
