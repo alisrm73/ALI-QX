@@ -64,6 +64,11 @@ class AndroidBuildArtifactProvider : ContentProvider() {
             file.canonicalFile.parentFile == File(appContext.filesDir, "android-build-artifacts").canonicalFile) {
             "مسار APK تغيّر بعد التحقق"
         }
+        val signerTrust = AndroidApkSignerTrust(appContext)
+        val signer = signerTrust.inspect(file)
+        require(signerTrust.status(signer.sha256) == AndroidApkSignerTrustPolicy.Status.Trusted) {
+            "شهادة توقيع APK غير معتمدة أو تغيرت؛ رُفض تسليم الملف"
+        }
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     }
 

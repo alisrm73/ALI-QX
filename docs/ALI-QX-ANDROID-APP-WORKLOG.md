@@ -1404,3 +1404,25 @@ The entries above are historical records and must not be read as the current sta
 - Every later Delivery listing, explicit open, share, and ContentProvider read compares the current bytes to that stored receipt before ZIP validation. A retry for an already received identical APK can reconstruct a missing receipt only after the exact size and SHA-256 match the retry metadata; a conflicting receipt is rejected.
 - Added a regression test replacing the APK with a different but valid ZIP and verifying inspection rejects it.
 - This hardening was added after the first B18 CI pass (102 tests). The latest branch head must rerun Android Workbench and repository CI; do not treat the earlier pass as evidence for this latest code.
+
+
+## Phase B19 — APK signer certificate trust gate — 2026-12-19
+
+- Added `AndroidApkSignerTrust.kt`: reads the APK signing certificate from Android PackageManager (API 26+), requires exactly one current APK content signer, and calculates the certificate SHA-256 fingerprint from the certificate bytes.
+- First use displays the full fingerprint and requires an explicit in-app owner confirmation before the app stores a local pin in app-private SharedPreferences. A later different signer is rejected; this implementation deliberately has no silent pin replacement/reset path.
+- Both Delivery-page actions (open via Android and share) pass through the signer check after the existing artifact receipt/hash/ZIP reinspection. The read-only content provider independently rechecks the signer pin again when another app opens the granted content URI.
+- Trust boundary: first-pin approval is TOFU. The UI warns that this is local acceptance, not independent publisher authentication; the initial fingerprint must be checked against a separately trusted source before approval.
+- Extracted the pure fingerprint/pin decision logic into `AndroidApkSignerTrustPolicy.kt` and added nine JVM tests in `AndroidApkSignerTrustPolicyTest.kt`: format validation, Unpinned/Trusted/Changed states, first pin, same-pin confirmation, replacement rejection, invalid input, and corrupt stored pin fail-closed.
+- Files added: `AndroidApkSignerTrustPolicy.kt`, `AndroidApkSignerTrustPolicyTest.kt`. Files changed: `AndroidApkSignerTrust.kt`, `MainActivity.kt`, and this worklog.
+- No new dependency; existing JUnit 4.13.2 is used.
+- Exact-head CI for the final branch head is pending. Earlier 103-test success predates these nine tests and is not evidence for them.
+- Remaining gap: PackageManager certificate extraction and ContentProvider handoff require Android runtime/device coverage; JVM tests cover only the pure trust policy.
+- No APK build, install, device setting change, paid service, or permission change was performed. Do not merge without explicit owner approval.
+
+
+### B19 CI correction — 2026-12-19
+
+- Latest Android Workbench run for head `18583cf3500e1f65b57b3fd5a0216fee63a4fe32` failed at Kotlin compilation because one caller in `AndroidBuildArtifactProvider.kt` still referenced the enum under the adapter class after the policy extraction.
+- Corrected the remaining caller in `AndroidBuildArtifactProvider.kt`; `MainActivity.kt` already updated. Source review confirms no remaining `AndroidApkSignerTrust.Status` references in the trust adapter, provider, activity, or policy test.
+- Fix commit: `152bcf25a8ed9097332300deec419dc0028b45b0`.
+- Validation for this fix head is pending; do not treat the prior failed run as passing or claim the new tests executed.
