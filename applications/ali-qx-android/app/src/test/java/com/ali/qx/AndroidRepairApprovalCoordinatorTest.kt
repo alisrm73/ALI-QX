@@ -166,7 +166,6 @@ class AndroidRepairApprovalCoordinatorTest {
     private fun repairRequest(path: String, content: String, mode: String): RepairRequest {
         val expected = if (mode == "replace") oldContentDigest else null
         val contentDigest = digestRaw(content)
-        val proposalId = "qxrepair:" + "a".repeat(64)
         val challengeId = "11111111-2222-3333-4444-555555555555"
         val normalizedChange = mapOf(
             "relativePath" to path,
@@ -182,17 +181,8 @@ class AndroidRepairApprovalCoordinatorTest {
             "contentDigest" to contentDigest
         )
         val changesDigest = digestRaw(canonicalJson(listOf(digestChange)))
-        val challenge = mapOf(
+        val proposalBase = mapOf(
             "schemaVersion" to "1.0.0",
-            "challengeId" to challengeId,
-            "projectId" to project.id,
-            "projectDigest" to approvedDigest,
-            "proposalId" to proposalId,
-            "changesDigest" to changesDigest
-        )
-        val proposal = mapOf(
-            "schemaVersion" to "1.0.0",
-            "id" to proposalId,
             "diagnosticId" to "qxdiag:" + "b".repeat(64),
             "projectDigest" to approvedDigest,
             "basis" to "Test repair basis",
@@ -205,6 +195,16 @@ class AndroidRepairApprovalCoordinatorTest {
             )),
             "tests" to listOf(mapOf("name" to "unit", "purpose" to "verify repair")),
             "application" to "not_applied"
+        )
+        val proposalId = "qxrepair:" + digestRaw(canonicalJson(proposalBase)).removePrefix("sha256:")
+        val proposal = proposalBase + ("id" to proposalId)
+        val challenge = mapOf(
+            "schemaVersion" to "1.0.0",
+            "challengeId" to challengeId,
+            "projectId" to project.id,
+            "projectDigest" to approvedDigest,
+            "proposalId" to proposalId,
+            "changesDigest" to changesDigest
         )
         val body = mapOf(
             "project" to mapOf(
