@@ -1470,9 +1470,11 @@ class MainActivity : Activity() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
         }
         val filePath = EditText(this).apply {
-            hint = "مسار ملف QX النسبي"
+            hint = "مسارات ملفات QX النسبية — مسار واحد بكل سطر (حتى 20 ملفاً)"
             setText(activeFileName)
-            inputType = InputType.TYPE_CLASS_TEXT
+            minLines = 2
+            maxLines = 6
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
         }
         val scope = EditText(this).apply {
             hint = "نطاق التغيير المقترح"
@@ -1524,12 +1526,28 @@ class MainActivity : Activity() {
                     dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         val diagnosticMessage = message.text.toString().trim()
                         val repairBasis = basis.text.toString().trim()
-                        val pathValue = filePath.text.toString().trim()
+                        val paths = filePath.text.toString().lineSequence()
+                            .map { it.trim() }
+                            .filter { it.isNotEmpty() }
+                            .toList()
                         if (diagnosticMessage.isBlank() || repairBasis.isBlank() ||
-                            pathValue.isBlank() || scope.text.toString().isBlank() ||
+                            paths.isEmpty() || scope.text.toString().isBlank() ||
                             rationale.text.toString().isBlank() || testName.text.toString().isBlank() ||
                             testPurpose.text.toString().isBlank()) {
                             toast("أكمل حقول التشخيص والمقترح والاختبار أولاً")
+                            return@setOnClickListener
+                        }
+                        if (paths.size > 20 || paths.distinct().size != paths.size) {
+                            toast("يسمح بحد أقصى 20 مساراً فريداً؛ احذف المسارات المكررة")
+                            return@setOnClickListener
+                        }
+                        val pathReadError = paths.firstNotNullOfOrNull { pathValue ->
+                            runCatching { store.readProjectFile(project.id, pathValue) }
+                                .exceptionOrNull()?.let { pathValue to it }
+                        }
+                        if (pathReadError != null) {
+                            toast("تعذر قراءة الملف ${pathReadError.first}: " +
+                                (pathReadError.second.message ?: "مسار غير صالح"))
                             return@setOnClickListener
                         }
                         dialog.dismiss()
@@ -1541,17 +1559,20 @@ class MainActivity : Activity() {
                             .put("severity", "warning")
                             .put("code", previousError?.optString("code")?.takeIf { it.isNotBlank() } ?: "QX_MANUAL_REVIEW")
                             .put("errorName", previousError?.optString("name")?.takeIf { it.isNotBlank() } ?: "ManualReview")
-                            .put("filePath", pathValue)
+                            .put("filePath", paths.first())
                         runMcpAssistantTool("qx_project_diagnose", diagnosticArgs) { diagnosticResult ->
                             val diagnostic = extractMcpStructuredContent(diagnosticResult)
                             if (diagnostic == null || diagnostic.optString("id").isBlank()) {
                                 toast("لم يُرجع QX تشخيصاً صالحاً لإنشاء المقترح")
                                 return@runMcpAssistantTool
                             }
-                            val changes = JSONArray().put(JSONObject()
-                                .put("filePath", pathValue)
-                                .put("scope", scope.text.toString().trim())
-                                .put("rationale", rationale.text.toString().trim()))
+                            val changes = JSONArray()
+                            paths.forEach { pathValue ->
+                                changes.put(JSONObject()
+                                    .put("filePath", pathValue)
+                                    .put("scope", scope.text.toString().trim())
+                                    .put("rationale", rationale.text.toString().trim()))
+                            }
                             val tests = JSONArray().put(JSONObject()
                                 .put("name", testName.text.toString().trim())
                                 .put("purpose", testPurpose.text.toString().trim()))
@@ -1586,26 +1607,54 @@ class MainActivity : Activity() {
         val project = activeProject ?: return toast("افتح مشروعاً أولاً")
         val proposal = mcpRepairProposal ?: return toast("أنشئ مقترح الإصلاح أولاً")
         val proposalChanges = proposal.optJSONArray("changes")
-        val path = proposalChanges?.optJSONObject(0)?.optString("filePath")
-            ?.takeIf { it.isNotBlank() } ?: return toast("مسار الملف غير موجود في المقترح")
-        val current = runCatching { store.readProjectFile(project.id, path) }
-            .getOrElse { error -> return toast("تعذر قراءة الملف: " + (error.message ?: "خطأ")) }
-        val editor = EditText(this).apply {
-            setText(current)
-            minLines = 12
-            maxLines = 24
-            gravity = Gravity.TOP or Gravity.START
-            typeface = Typeface.MONOSPACE
-            textSize = 12f
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            ?: return toast("قائمة ملفات المقترح غير موجودة")
+        if (proposalChanges.length() !in 1..20) {
+            return toast("عدد ملفات المقترح خارج الحد المسموح")
+        }
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+        }
+        val fileEditors = mutableListOf<Triple<String, String, EditText>>()
+        val seenPaths = mutableSetOf<String>()
+        var originalTotalBytes = 0
+        for (index in 0 until proposalChanges.length()) {
+            val item = proposalChanges.optJSONObject(index)
+                ?: return toast("بيانات أحد ملفات المقترح غير صالحة")
+            val path = item.optString("filePath").trim()
+            if (path.isBlank() || !seenPaths.add(path)) {
+                return toast("مسارات المقترح فارغة أو مكررة")
+            }
+            val current = runCatching { store.readProjectFile(project.id, path) }
+                .getOrElse { error ->
+                    return toast("تعذر قراءة الملف $path: " + (error.message ?: "خطأ"))
+                }
+            originalTotalBytes += current.toByteArray(Charsets.UTF_8).size
+            if (originalTotalBytes > 60 * 1024) {
+                return toast("مجموع الملفات يتجاوز حد النقل الآمن الحالي البالغ 60 كيلوبايت")
+            }
+            form.addView(label(path, 12f, ink, true))
+            gap(form, 5)
+            val editor = EditText(this).apply {
+                setText(current)
+                minLines = 7
+                maxLines = 14
+                gravity = Gravity.TOP or Gravity.START
+                typeface = Typeface.MONOSPACE
+                textSize = 12f
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            }
+            form.addView(editor)
+            gap(form, 12)
+            fileEditors.add(Triple(path, current, editor))
         }
         val content = ScrollView(this).apply {
-            setPadding(dp(10), dp(8), dp(10), dp(8))
-            addView(editor)
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            addView(form)
         }
         AlertDialog.Builder(this)
-            .setTitle("مراجعة المحتوى المقترح: $path")
-            .setMessage("حرّر النسخة الجديدة هنا. ستُعرض كاملة مرة أخرى قبل أي تطبيق.")
+            .setTitle("مراجعة ${fileEditors.size} ملفاً قبل المعاينة")
+            .setMessage("حرّر كل ملف مقترح. يجب أن يطابق ترتيب المسارات المقترح، ولن تُكتب أي ملفات في هذه الخطوة.")
             .setView(content)
             .setPositiveButton("تحقق واعرض المعاينة", null)
             .setNegativeButton("إلغاء", null)
@@ -1613,20 +1662,26 @@ class MainActivity : Activity() {
             .also { dialog ->
                 dialog.setOnShowListener {
                     dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                        val newContent = editor.text.toString()
-                        if (newContent == current) {
-                            toast("لم يتغير محتوى الملف")
-                            return@setOnClickListener
+                        val changes = JSONArray()
+                        var totalBytes = 0
+                        for ((path, current, editor) in fileEditors) {
+                            val newContent = editor.text.toString()
+                            if (newContent == current) {
+                                toast("لم يتغير الملف $path؛ عدّل كل الملفات المقترحة أو أعد إنشاء المقترح")
+                                return@setOnClickListener
+                            }
+                            val bytes = newContent.toByteArray(Charsets.UTF_8).size
+                            totalBytes += bytes
+                            if (bytes > 60 * 1024 || totalBytes > 60 * 1024) {
+                                toast("مجموع محتوى التغييرات يتجاوز حد النقل الآمن البالغ 60 كيلوبايت")
+                                return@setOnClickListener
+                            }
+                            changes.put(JSONObject()
+                                .put("relativePath", path)
+                                .put("mode", "replace")
+                                .put("content", newContent)
+                                .put("expectedContentDigest", sha256Digest(current)))
                         }
-                        if (newContent.toByteArray(Charsets.UTF_8).size > 60 * 1024) {
-                            toast("حجم التغيير يتجاوز الحد الآمن للنقل عبر MCP")
-                            return@setOnClickListener
-                        }
-                        val changes = JSONArray().put(JSONObject()
-                            .put("relativePath", path)
-                            .put("mode", "replace")
-                            .put("content", newContent)
-                            .put("expectedContentDigest", sha256Digest(current)))
                         val previewArgs = JSONObject()
                             .put("providerId", "termux-local")
                             .put("projectId", project.id)
@@ -1640,7 +1695,7 @@ class MainActivity : Activity() {
                             } else {
                                 mcpRepairChanges = changes
                                 mcpRepairPreview = preview
-                                toast("اكتملت المعاينة؛ لم تُكتب ملفات ولم تُطلب موافقة")
+                                toast("اكتملت معاينة ${changes.length()} ملفات؛ لم تُكتب ملفات ولم تُطلب موافقة")
                             }
                         }
                     }
