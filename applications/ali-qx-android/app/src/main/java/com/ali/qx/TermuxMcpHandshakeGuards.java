@@ -53,12 +53,16 @@ final class TermuxMcpHandshakeGuards {
     static final List<String> BASE_WITH_BUILD_STATUS_TOOL_NAMES;
     static final List<String> WORKSPACE_WITH_BUILD_STATUS_TOOL_NAMES;
     static final List<String> ALL_ASSISTANT_TOOL_NAMES;
+    static final List<String> FULL_ASSISTANT_LEGACY_TOOL_NAMES;
     static final List<String> FULL_ASSISTANT_TOOL_NAMES;
 
     static {
         java.util.ArrayList<String> base = new java.util.ArrayList<>(ASSISTANT_BASE_TOOL_NAMES);
         base.addAll(WORKSPACE_READ_TOOL_NAMES);
         ALL_ASSISTANT_TOOL_NAMES = Collections.unmodifiableList(base);
+        java.util.ArrayList<String> legacyFull = new java.util.ArrayList<>(base);
+        legacyFull.add("qx_repair_execute");
+        FULL_ASSISTANT_LEGACY_TOOL_NAMES = Collections.unmodifiableList(legacyFull);
         java.util.ArrayList<String> baseWithBuild = new java.util.ArrayList<>(ASSISTANT_BASE_TOOL_NAMES);
         baseWithBuild.addAll(BUILD_STATUS_TOOL_NAMES);
         BASE_WITH_BUILD_STATUS_TOOL_NAMES = Collections.unmodifiableList(baseWithBuild);
@@ -134,6 +138,7 @@ final class TermuxMcpHandshakeGuards {
 
     static void requireAssistantToolName(String name) {
         if (name == null || !(FULL_ASSISTANT_TOOL_NAMES.contains(name) ||
+                FULL_ASSISTANT_LEGACY_TOOL_NAMES.contains(name) ||
                 BASE_WITH_BUILD_STATUS_TOOL_NAMES.contains(name) ||
                 WORKSPACE_WITH_BUILD_STATUS_TOOL_NAMES.contains(name) ||
                 ALL_ASSISTANT_TOOL_NAMES.contains(name))) {
@@ -155,9 +160,11 @@ final class TermuxMcpHandshakeGuards {
         Set<String> workspace = new HashSet<>(ALL_ASSISTANT_TOOL_NAMES);
         Set<String> baseWithBuild = new HashSet<>(BASE_WITH_BUILD_STATUS_TOOL_NAMES);
         Set<String> workspaceWithBuild = new HashSet<>(WORKSPACE_WITH_BUILD_STATUS_TOOL_NAMES);
+        Set<String> fullLegacy = new HashSet<>(FULL_ASSISTANT_LEGACY_TOOL_NAMES);
         Set<String> full = new HashSet<>(FULL_ASSISTANT_TOOL_NAMES);
         if (!actual.equals(base) && !actual.equals(baseWithBuild) &&
-                !actual.equals(workspace) && !actual.equals(workspaceWithBuild) && !actual.equals(full)) {
+                !actual.equals(workspace) && !actual.equals(workspaceWithBuild) &&
+                !actual.equals(fullLegacy) && !actual.equals(full)) {
             throw new IllegalStateException("MCP tool catalogue differs from the approved native assistant profiles");
         }
     }
