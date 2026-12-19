@@ -119,6 +119,16 @@ internal class TermuxMcpClient(context: Context) {
 
         val listing = executeMcpRequest("tools/list", 2)
         val listingResult = requireJsonRpcResult(listing, 2)
+        val listingServerInfo = listingResult.optJSONObject("_meta")
+            ?.optJSONObject("io.modelcontextprotocol/serverInfo")
+            ?: throw IllegalStateException("MCP tools/list returned no server identity")
+        val listingServerName = listingServerInfo.opt("name") as? String
+            ?: throw IllegalStateException("MCP tools/list returned an invalid server name")
+        val listingServerVersion = listingServerInfo.opt("version") as? String
+            ?: throw IllegalStateException("MCP tools/list returned an invalid server version")
+        TermuxMcpHandshakeGuards.requireMatchingServerIdentity(
+            listingServerName, listingServerVersion, serverName, serverVersion
+        )
         val toolArray = listingResult.optJSONArray("tools")
             ?: throw IllegalStateException("MCP tools/list returned no tools array")
         val tools = (0 until toolArray.length()).map { index ->
