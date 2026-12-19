@@ -106,6 +106,8 @@ public final class TermuxMcpHandshakeGuardsTest {
                 TermuxMcpHandshakeGuards.WORKSPACE_WITH_SMART_AND_BUILD_STATUS_TOOL_NAMES);
         TermuxMcpHandshakeGuards.requireToolCatalogue(
                 TermuxMcpHandshakeGuards.FULL_ASSISTANT_WITH_SMART_TEST_TOOL_NAMES);
+        TermuxMcpHandshakeGuards.requireToolCatalogue(
+                TermuxMcpHandshakeGuards.FULL_ASSISTANT_WITH_SMART_TEST_AND_BUILD_START_TOOL_NAMES);
         TermuxMcpHandshakeGuards.requireAssistantToolName("qx_smart_test");
     }
 
@@ -145,8 +147,7 @@ public final class TermuxMcpHandshakeGuardsTest {
         TermuxMcpHandshakeGuards.requireAssistantToolName("qx_android_build_debug_status");
         assertThrows(IllegalArgumentException.class,
                 () -> TermuxMcpHandshakeGuards.requireReadOnlyToolName("qx_repair_execute"));
-        assertThrows(IllegalArgumentException.class,
-                () -> TermuxMcpHandshakeGuards.requireAssistantToolName("qx_android_build_debug_start"));
+        TermuxMcpHandshakeGuards.requireAssistantToolName("qx_android_build_debug_start");
     }
 
     @Test public void rejectsMissingTool() {
