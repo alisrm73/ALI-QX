@@ -1,6 +1,7 @@
 import { createConnection } from "node:net";
 
-const MAX_ABSTRACT_RESPONSE_BYTES = 56 * 1024;\nconst MAX_ABSTRACT_REQUEST_BYTES = 128 * 1024;
+const MAX_ABSTRACT_RESPONSE_BYTES = 56 * 1024;
+const MAX_ABSTRACT_REQUEST_BYTES = 128 * 1024;
 
 const WORKSPACE_TOOLS = Object.freeze([
   {
