@@ -12,6 +12,18 @@ function provider(capabilities = ["project.list", "project.open"]) {
   };
 }
 
+test("AI assistant facade exposes build-job status only when the provider supports it", () => {
+  const withoutBuild = createAIAssistantMCPServer({ providers: [provider()] });
+  assert.equal(withoutBuild.listTools().some(tool => tool.name === "qx_android_build_debug_latest"), false);
+  const withBuild = createAIAssistantMCPServer({
+    providers: [provider(["project.list", "project.open", "android.build.debug.status"])]
+  });
+  const names = withBuild.listTools().map(tool => tool.name);
+  assert.ok(names.includes("qx_android_build_debug_latest"));
+  assert.ok(names.includes("qx_android_build_debug_status"));
+  assert.equal(names.includes("qx_android_build_debug_start"), false);
+});
+
 test("AI assistant facade exposes read, draft, review, and repair preparation tools only", () => {
   const server = createAIAssistantMCPServer({ providers: [provider()] });
   const names = server.listTools().map(tool => tool.name);
@@ -31,6 +43,7 @@ test("AI assistant facade exposes read, draft, review, and repair preparation to
     "qx_project_approve",
     "qx_repair_execute",
     "qx_smart_test",
+    "qx_android_build_debug_start",
     "qx_language_execute",
     "qx_workspace_read",
     "shell_exec"
