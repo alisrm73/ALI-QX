@@ -100,7 +100,11 @@ public final class ProjectStoreTest {
         store.createProjectFile(project.getId(), "src/app.qx");
         store.saveProjectFile(project.getId(), "src/app.qx", "version one");
         store.saveProjectFile(project.getId(), "src/app.qx", "version two");
-        LocalRevision first = store.listRevisions(project.getId(), "src/app.qx").get(0);
+        LocalRevision first = store.listRevisions(project.getId(), "src/app.qx").stream()
+                .filter(revision -> "version one".equals(
+                        store.readRevision(project.getId(), "src/app.qx", revision.getFileName())))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("version one snapshot is missing"));
 
         store.restoreProjectFile(project.getId(), "src/app.qx", first.getFileName());
 
