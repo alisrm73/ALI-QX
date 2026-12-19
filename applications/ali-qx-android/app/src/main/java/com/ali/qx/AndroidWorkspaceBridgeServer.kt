@@ -19,6 +19,30 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
+private fun JSONObject.toBridgeMap(): Map<String, Any?> {
+    val result = linkedMapOf<String, Any?>()
+    keys().forEach { key ->
+        val value = opt(key)
+        result[key] = when (value) {
+            JSONObject.NULL -> null
+            is JSONObject -> value.toBridgeMap()
+            is JSONArray -> value.toBridgeList()
+            else -> value
+        }
+    }
+    return result
+}
+
+private fun JSONArray.toBridgeList(): List<Any?> =
+    (0 until length()).map { index ->
+        when (val value = opt(index)) {
+            JSONObject.NULL -> null
+            is JSONObject -> value.toBridgeMap()
+            is JSONArray -> value.toBridgeList()
+            else -> value
+        }
+    }
+
 /**
  * One-session bridge from Termux's Node process to the native app's private
  * ProjectStore. Reads are available to the fixed assistant profile; writes are
@@ -74,7 +98,7 @@ internal class AndroidWorkspaceBridgeServer(
                     method = request.optString("method"),
                     path = request.optString("path"),
                     bodyPresent = bodyPresent,
-                    body = bodyObject?.toMap()
+                    body = bodyObject?.toBridgeMap()
                 ))
                 val payload = JSONObject()
                     .put("status", response.status)
