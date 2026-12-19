@@ -211,7 +211,11 @@ internal class AndroidWorkspaceBridgeDispatcher(
                     val projectId = decode(uri.path.split("/")[3])
                     analyzeProject(projectId)
                 }
-                else -> throw AndroidWorkspaceBridgeException(405, "workspace_method_not_allowed", "Workspace route or method is not allowed")
+                else -> if (request.method == "GET") {
+                throw AndroidWorkspaceBridgeException(404, "workspace_not_found", "Workspace route was not found")
+            } else {
+                throw AndroidWorkspaceBridgeException(405, "workspace_method_not_allowed", "Workspace route or method is not allowed")
+            }
             }
             response(200, result)
         } catch (error: AndroidWorkspaceBridgeException) {
