@@ -1489,3 +1489,14 @@ The entries above are historical records and must not be read as the current sta
 - The exact-head QIR run `50522085762`, VM run `50522085764`, Web Persistence run `50522085832`, and browser run `50522085898` also completed successfully.
 - This is CI/source validation only. No APK was packaged, no physical Android/Termux permission was granted, and no device-level Termux MCP or Workspace invocation was tested.
 - PR #292 remains open and unmerged; main remains unchanged. The next source-only task is to complete the current-main integration inventory without importing code from stale branches. Device acceptance remains gated on a later owner-approved APK build/install.
+
+
+## CI regression correction — revision comparison test — 2026-12-19
+
+- Baseline: `main` commit `11cc498f18adb34ee660c7a536ca209af7e5942b` (PR #292 merged).
+- The post-merge Android Workbench run `50522999327` compiled the Android host and passed the embedded QX runtime and JavaScript syntax checks, but its unit-test task failed: 111/112 tests passed.
+- Inspected the JUnit XML artifact `17323742414`. The sole failure was `ProjectStoreTest.compareRevisionsReturnsOnlyTheSelectedFilesSnapshots`, with `IllegalArgumentException: اختر نسختين مختلفتين للمقارنة`.
+- Root cause: the test selected index 0 twice from a revision list sorted only by filesystem modification time. Two snapshots created within the same timestamp resolution can tie, so index 0 is not guaranteed to identify the newly added distinct snapshot. The production method correctly rejected comparing the same snapshot twice.
+- Corrected the test to select the second snapshot by a filename distinct from the first selected snapshot, rather than relying on unstable ordering. No production behavior, data format, permissions, dependencies, or app settings changed.
+- Change is isolated on branch `fix/android-revision-comparison-test-order-2026-12-19`, based on the exact current `main` head. Exact-head CI is pending; no merge, APK packaging, installation, or device test was performed.
+- The 12 language groups and 72 symbols remain deferred by owner direction; this correction is limited to the current Android app integration test.
