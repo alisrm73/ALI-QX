@@ -229,7 +229,7 @@ function parameterSuggestions(frame, tokens, source, cursor) {
   const identifierOnly = (parameter?.type === "Identifier" || geometricType === "Identifier");
   const mustResolve = parameter?.mustBeDeclared === true ||
     typeof parameter?.variableType === "string" ||
-    (frame.geometric === "STORE" && frame.argumentIndex === 0);
+    (["STORE", "FETCH"].includes(frame.geometric) && frame.argumentIndex === 0);
   if (identifierOnly && mustResolve) {
     const required = parameter?.variableType ?? null;
     for (const symbol of visible) {
