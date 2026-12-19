@@ -140,11 +140,11 @@ Ed25519 support is gated to Android 13+ and still requires live device verificat
 ### Phase B18 — Delivery page APK open/share handoff — 2026-12-19
 
 - Branch: `feat/android-delivery-apk-open`, based on `main` at `04294a73f4fe2224c2c7b1f62cb8b6492f97e360`.
-- Added bounded listing of up to ten recent APKs in app-private storage. Each item is re-inspected before display: UUID-only filename, private-directory confinement, size bound, full SHA-256 recomputation, ZIP entry/path/CRC checks, and required AndroidManifest.xml.
+- Added bounded listing of up to ten recent APKs in app-private storage. Each receipt is persisted create-only beside the APK; every item is re-inspected before display against the original recorded size/SHA-256, then ZIP entry/path/CRC checks and required AndroidManifest.xml are revalidated.
 - Added a read-only, non-exported Android ContentProvider. It exposes only a validated job UUID URI, grants temporary read access only when an explicit Android intent is launched, rejects all write modes and arbitrary paths, and rechecks the APK immediately before opening.
 - Connected the Delivery page to display verified local APKs, file size and SHA-256, with separate explicit actions to open through Android or share through the Android chooser. The open flow asks for confirmation in ALI-QX first; Android's own installer/system UI remains the final authority and requires its own user confirmation. The app does not install silently.
 - After artifact transfer, the app now re-inspects the actual file in private storage and checks local size/SHA-256 against the transfer receipt before reporting success; the UI returns to Delivery.
-- Added unit tests for local inspection, bounded listing, rejection of changed bytes, and rejection of unsafe job IDs.
+- Added unit tests for local inspection, bounded listing, rejection of changed bytes (including a different but structurally valid ZIP), and rejection of unsafe job IDs.
 - Manifest change: registers only the private read-only content provider with URI grants. No new Android permission, dependency, network listener, external service, or paid component was added.
 - Limitations: no physical-device acceptance test yet. Android may block the package-installer intent because this slice deliberately does not declare `REQUEST_INSTALL_PACKAGES`; no permission or system setting is changed. The share action remains available through the system chooser. Host-reported signing/zipalign flags are not a substitute for a physical-device installer signature acceptance test.
 - No APK build, job start, APK transfer, opening, or installation was performed during this implementation.
