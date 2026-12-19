@@ -310,7 +310,6 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         validateRelativeFilePath(relativePath)
         require(bytes.size <= MAX_PROJECT_FILE_BYTES) { "حجم ملف الحزمة يتجاوز الحد المحلي" }
         val project = projectDirectory(projectId)
-        require(listProjectFiles(projectId).size < MAX_PROJECT_FILES) { "عدد ملفات الحزمة يتجاوز الحد المحلي" }
         val target = resolveProjectFile(projectId, relativePath)
         require(target.parentFile.isDirectory && !target.isSymbolicLinkCompat()) {
             "مجلد الملف المستورد غير موجود أو غير صالح"
@@ -333,6 +332,9 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
                 if (temporary.exists()) temporary.delete()
             }
         } else {
+            require(listProjectFiles(projectId).size < MAX_PROJECT_FILES) {
+                "عدد ملفات الحزمة يتجاوز الحد المحلي"
+            }
             require(!target.exists()) { "يوجد ملف بالمسار نفسه؛ رُفض الاستيراد" }
             check(target.createNewFile()) { "تعذر إنشاء ملف مستورد" }
             try {
