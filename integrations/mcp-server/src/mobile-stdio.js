@@ -117,13 +117,15 @@ if (workspaceConfig) {
         project: packet.project,
         proposal: packet.proposal,
         changes: packet.changes,
+        challenge: packet.challenge,
         serializedChallenge: packet.serializedChallenge
       }, { signal: packet.signal });
     }
   } catch {
-    repairWorkspaceBridge = null;
-    // Keep repair execution disabled when the Android signer is unavailable.
+    // Keep the read-only Workspace bridge when only the Android signer is unavailable.
+    // createQXWorkspaceBridgeClient failures leave repairWorkspaceBridge null.
     delete process.env.QX_PROJECT_REPAIR_APPROVAL_PUBLIC_KEY;
+    approvalHost = null;
   }
 }
 

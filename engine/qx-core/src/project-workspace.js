@@ -405,6 +405,11 @@ async function readBackup(workspace, backupId) {
 }
 
 function requestAbstractWorkspaceBridge(socketPath, packet, { timeoutMs, signal }) {
+  const packetBytes = Buffer.from(JSON.stringify(packet) + "\n", "utf8");
+  if (packetBytes.length > 128 * 1024) {
+    return Promise.reject(new QXProjectError("QX_WORKSPACE_BRIDGE_REQUEST_TOO_LARGE",
+      "Workspace bridge request exceeds its limit"));
+  }
   return new Promise((resolve, reject) => {
     const socket = createConnection({ path: socketPath });
     let received = Buffer.alloc(0);
@@ -424,7 +429,7 @@ function requestAbstractWorkspaceBridge(socketPath, packet, { timeoutMs, signal 
       Object.assign(new Error("Workspace bridge request timed out"), { name: "TimeoutError", code: "ETIMEDOUT" })
     ), timeoutMs);
     timer.unref?.();
-    socket.once("connect", () => socket.write(JSON.stringify(packet) + "\n"));
+    socket.once("connect", () => socket.write(packetBytes));
     socket.on("data", chunk => {
       received = Buffer.concat([received, chunk]);
       if (received.length > 56 * 1024) {

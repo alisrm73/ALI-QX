@@ -12,6 +12,8 @@ data class AndroidWorkspaceFile(
 data class AndroidWorkspaceWriteReceipt(
     val relativePath: String,
     val contentDigest: String,
+    val backupId: String?,
+    val publicationMode: String,
     val backupPreserved: Boolean
 )
 
@@ -46,22 +48,61 @@ internal class AndroidProjectWorkspaceAdapter(private val store: ProjectStore) {
         content: String,
         expectedContentDigest: String,
         ownerConfirmed: Boolean
+    ): AndroidWorkspaceWriteReceipt = applyApprovedChange(
+        projectId = projectId,
+        expectedProjectDigest = expectedProjectDigest,
+        relativePath = relativePath,
+        content = content,
+        mode = "replace",
+        expectedContentDigest = expectedContentDigest,
+        ownerConfirmed = ownerConfirmed
+    )
+
+    fun applyApprovedChange(
+        projectId: String,
+        expectedProjectDigest: String,
+        relativePath: String,
+        content: String,
+        mode: String,
+        expectedContentDigest: String?,
+        ownerConfirmed: Boolean
     ): AndroidWorkspaceWriteReceipt {
         require(ownerConfirmed) { "تعديل مساحة العمل يتطلب موافقة صريحة من المالك" }
         store.assertProjectModelApproved(projectId, expectedProjectDigest)
-        require(DIGEST_PATTERN.matches(expectedContentDigest)) {
-            "بصمة محتوى الملف المتوقعة غير صالحة"
+        val contentDigest = digest(content)
+        return when (mode) {
+            "create" -> {
+                require(expectedContentDigest == null) {
+                    "إنشاء ملف جديد يتطلب تأكيد أن الملف غير موجود"
+                }
+                store.createProjectFileWithContent(projectId, relativePath, content)
+                AndroidWorkspaceWriteReceipt(
+                    relativePath = relativePath,
+                    contentDigest = contentDigest,
+                    backupId = null,
+                    publicationMode = "exclusive-create",
+                    backupPreserved = false
+                )
+            }
+            "replace" -> {
+                require(expectedContentDigest != null && DIGEST_PATTERN.matches(expectedContentDigest)) {
+                    "بصمة محتوى الملف المتوقعة غير صالحة"
+                }
+                val current = store.readProjectFile(projectId, relativePath)
+                require(digest(current) == expectedContentDigest) {
+                    "تغير محتوى الملف منذ آخر قراءة؛ أعد تحميله قبل الحفظ"
+                }
+                val saved = store.saveProjectFileWithReceipt(projectId, relativePath, content)
+                AndroidWorkspaceWriteReceipt(
+                    relativePath = relativePath,
+                    contentDigest = contentDigest,
+                    backupId = saved.backupId,
+                    publicationMode = "atomic-rename",
+                    backupPreserved = true
+                )
+            }
+            else -> throw IllegalArgumentException("وضع تغيير الملف غير مدعوم")
         }
-        val current = store.readProjectFile(projectId, relativePath)
-        require(digest(current) == expectedContentDigest) {
-            "تغير محتوى الملف منذ آخر قراءة؛ أعد تحميله قبل الحفظ"
-        }
-        store.saveProjectFile(projectId, relativePath, content)
-        return AndroidWorkspaceWriteReceipt(
-            relativePath = relativePath,
-            contentDigest = digest(content),
-            backupPreserved = true
-        )
     }
 
     private fun digest(value: String): String {

@@ -915,3 +915,38 @@ These results verify source compilation and isolated tests, not a live Android/T
 - The native Workspace bridge uses a fresh 256-bit token and Android abstract UNIX socket per MCP call. It exposes only approved project models, read-only entries/analysis, and bounded 20 KiB file reads. No TCP listener, INTERNET permission, shared-storage copy, exported component, dependency, or package installation was added.
 - No APK/AAB packaging, signing, download, installation, or physical phone verification occurred. Termux RUN_COMMAND permission and cross-UID Android abstract-socket operation remain pending final phone acceptance.
 - **Next step:** connect the repair proposal/preview and explicit Android Keystore Ed25519 approval/apply flow, followed by build-job controls and test/delivery workflows. Preserve the explicit in-app approval gate for every file-changing repair. APK remains deferred until all source connections and CI checks are accepted.
+
+
+## Phase B5 — Native repair approval and controlled apply bridge — 2026-12-19
+
+**Status:** implementation in progress on `feat/android-repair-approval-bridge`; not merged and not accepted until the current CI rerun completes.
+
+**Implemented in source:**
+- Separate assistant MCP profile with strict identity and exact 10-tool, 14-tool, or 15-tool catalogue validation. The existing six/ten read-only profile remains separate.
+- The Android client has a safe assistant-call method for non-mutating tools and a dedicated `executeApprovedRepair` method. Draft creation and review submission are not exposed through the generic safe-call method.
+- Ed25519 approval signing with the private key encrypted at rest by an AES-256-GCM Android Keystore wrapping key. The Ed25519 private key is not stored in Termux, Git, logs, or shared storage. This is not hardware-backed Ed25519; the app fails closed if the wrapping key or Ed25519 provider is unavailable.
+- Approval challenge verification covers canonical challenge serialization, proposal ID digest, diagnostic identity, project approval/digest, exact normalized change-set digest, expected file digests, safe paths, and one-time/expiry state.
+- Native approval UI displays project identity, proposal basis/risk, test plan, old file content, full proposed content, and expected/new content digests. The callback returns approved only after the positive native button is pressed; cancellation and timeout deny.
+- Exact repair writes are limited to 16 KiB per file and 32 KiB total. Existing files use atomic replacement and UUID backup receipts; new files use exclusive creation without overwriting. The approved project manifest and sensitive paths are blocked.
+- The Node abstract-socket clients now bound request size to 128 KiB; signer unavailability retains read-only Workspace access but does not expose `qx_repair_execute`.
+
+**Initial CI finding and correction:**
+- The first Android Workbench attempt exposed Kotlin source issues in synchronization annotations, receipt shape, nullable create/replace preconditions, and MainActivity imports. These were corrected by introducing a receipt-bearing ProjectStore write path, explicit create/replace adapter operations, a shared bridge exception, and the required UI concurrency imports.
+- The first MCP attempt exposed a malformed newline in the workspace request-size constant; corrected. The subsequent MCP run passed.
+
+**Pending:** final Android Workbench compilation/JUnit results and final MCP/QX Core reruns for the latest branch head. No merge, APK/AAB packaging, signing, installation, or phone-side repair test has occurred.
+
+
+**Native repair UI connection added:**
+- The Integrations screen now discovers the assistant profile separately from the read-only profile and reports whether the signed repair tool is available.
+- Added a user-driven single-file repair workflow: collect diagnostic and proposed content, create a QX diagnostic, create a repair proposal, read the current file digest for replacement, and request a repair preview.
+- The preview is retained only for the selected project and is cleared when the selected project changes or assistant discovery is repeated.
+- Execution is a separate button and calls the dedicated `executeApprovedRepair` client method; the Android-native approval dialog displays the exact current/proposed contents and test plan before signing.
+- This is a manual proposal/content-entry workflow. No LLM provider or automatic code-generation service is connected, and no paid service was added. The proposed test plan is metadata only; automated test-runner wiring remains a separate unfinished integration.
+- Mobile UI enforces a 16 KiB UTF-8 content cap per file, matching the native approval coordinator.
+
+**First Android test run evidence:** 85 tests, 2 failures. The failures were:
+1. JCA exposed the Ed25519 key algorithm label as `EdDSA` during reload; the signer now accepts both standard provider labels while continuing to use the Ed25519 signature algorithm.
+2. An unknown GET route returned 405 rather than 404; the dispatcher now returns 404 for unknown read paths and reserves 405 for unsupported methods.
+
+**Current state:** latest source includes the fixes and repair UI; final Android Workbench and regression runs for the latest branch head are pending. No PR merge or APK build has occurred.

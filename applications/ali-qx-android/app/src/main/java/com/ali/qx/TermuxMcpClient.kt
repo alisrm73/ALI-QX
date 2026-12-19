@@ -80,11 +80,19 @@ private object TermuxMcpPendingResults {
 /**
  * One-request-per-process MCP client over Termux RUN_COMMAND.
  *
- * This client performs protocol discovery, tools/list, and only the six
- * explicitly allowlisted read-only tools. It never exposes write or repair calls.
+ * The client supports two fixed profiles: the six core plus four optional
+ * Workspace read-only tools, and a constrained assistant profile. Repair writes
+ * are reachable only through the assistant profile and an explicit native approval dialog.
  */
-internal class TermuxMcpClient(context: Context) {
+internal class TermuxMcpClient(
+    context: Context,
+    private val approvalHandler: (RepairApprovalPrompt) -> Boolean = { false }
+) {
     private val appContext = context.applicationContext
+    private val approvalSigner by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        AndroidRepairApprovalSigner(appContext)
+    }
+    @Volatile private var assistantAllowedTools: Set<String> = emptySet()
     private val executor = Executors.newSingleThreadExecutor { task ->
         Thread(task, "ali-qx-termux-mcp").apply { isDaemon = true }
     }
@@ -92,6 +100,70 @@ internal class TermuxMcpClient(context: Context) {
     fun discoverTools(callback: (Result<McpConnectionSnapshot>) -> Unit) {
         executor.execute {
             val result = runCatching { discoverToolsBlocking() }
+            runCatching { callback(result) }
+        }
+    }
+
+    fun discoverAssistantTools(callback: (Result<McpConnectionSnapshot>) -> Unit) {
+        assistantAllowedTools = emptySet()
+        executor.execute {
+            val result = runCatching {
+                discoverToolsBlocking(assistantMode = true).also { snapshot ->
+                    assistantAllowedTools = snapshot.tools.map { it.name }.toSet()
+                }
+            }
+            runCatching { callback(result) }
+        }
+    }
+
+    fun close() {
+        assistantAllowedTools = emptySet()
+        executor.shutdownNow()
+    }
+
+    /** Executes an assistant-profile tool only if it was present in the last strict assistant catalogue. */
+    fun callAssistantTool(
+        name: String,
+        arguments: JSONObject,
+        callback: (Result<JSONObject>) -> Unit
+    ) {
+        executor.execute {
+            val result = runCatching {
+                requireTermuxReadyForInvocation()
+                TermuxMcpHandshakeGuards.requireAssistantToolName(name)
+                check(name in SAFE_ASSISTANT_READ_TOOLS) {
+                    "This client method only permits non-mutating assistant tools"
+                }
+                check(name in assistantAllowedTools) {
+                    "MCP assistant tool was not present in the last verified catalogue"
+                }
+                val params = JSONObject()
+                    .put("name", name)
+                    .put("arguments", JSONObject(arguments.toString()))
+                val response = executeMcpRequest("tools/call", 3, params, assistantMode = true)
+                requireJsonRpcResult(response, 3)
+            }
+            runCatching { callback(result) }
+        }
+    }
+
+    /** Executes repair only after the caller has presented the exact preview and the server confirms native approval. */
+    fun executeApprovedRepair(
+        arguments: JSONObject,
+        callback: (Result<JSONObject>) -> Unit
+    ) {
+        executor.execute {
+            val result = runCatching {
+                requireTermuxReadyForInvocation()
+                check("qx_repair_execute" in assistantAllowedTools) {
+                    "Repair execution is unavailable until the signed assistant profile is verified"
+                }
+                val params = JSONObject()
+                    .put("name", "qx_repair_execute")
+                    .put("arguments", JSONObject(arguments.toString()))
+                val response = executeMcpRequest("tools/call", 3, params, assistantMode = true)
+                requireJsonRpcResult(response, 3)
+            }
             runCatching { callback(result) }
         }
     }
@@ -117,10 +189,10 @@ internal class TermuxMcpClient(context: Context) {
         }
     }
 
-    private fun discoverToolsBlocking(): McpConnectionSnapshot {
+    private fun discoverToolsBlocking(assistantMode: Boolean = false): McpConnectionSnapshot {
         requireTermuxReadyForInvocation()
 
-        val discovery = executeMcpRequest("server/discover", 1)
+        val discovery = executeMcpRequest("server/discover", 1, assistantMode = assistantMode)
         val discoveryResult = requireJsonRpcResult(discovery, 1)
         val supportedVersions = discoveryResult.optJSONArray("supportedVersions")
             ?: throw IllegalStateException("MCP discovery returned no supported protocol versions")
@@ -136,9 +208,13 @@ internal class TermuxMcpClient(context: Context) {
             ?: throw IllegalStateException("MCP discovery returned an invalid server name")
         val serverVersion = serverInfo.opt("version") as? String
             ?: throw IllegalStateException("MCP discovery returned an invalid server version")
-        TermuxMcpHandshakeGuards.requireServerIdentity(serverName, serverVersion)
+        if (assistantMode) {
+            TermuxMcpHandshakeGuards.requireAssistantServerIdentity(serverName, serverVersion)
+        } else {
+            TermuxMcpHandshakeGuards.requireServerIdentity(serverName, serverVersion)
+        }
 
-        val listing = executeMcpRequest("tools/list", 2)
+        val listing = executeMcpRequest("tools/list", 2, assistantMode = assistantMode)
         val listingResult = requireJsonRpcResult(listing, 2)
         val listingServerInfo = listingResult.optJSONObject("_meta")
             ?.optJSONObject("io.modelcontextprotocol/serverInfo")
@@ -171,7 +247,11 @@ internal class TermuxMcpClient(context: Context) {
                 inputSchemaJson = inputSchema.toString()
             )
         }
-        TermuxMcpHandshakeGuards.requireToolCatalogue(tools.map { it.name })
+        if (assistantMode) {
+            TermuxMcpHandshakeGuards.requireAssistantToolCatalogue(tools.map { it.name })
+        } else {
+            TermuxMcpHandshakeGuards.requireToolCatalogue(tools.map { it.name })
+        }
         return McpConnectionSnapshot(serverName, serverVersion, tools)
     }
 
@@ -192,7 +272,8 @@ internal class TermuxMcpClient(context: Context) {
     private fun executeMcpRequest(
         method: String,
         requestId: Int,
-        additionalParams: JSONObject = JSONObject()
+        additionalParams: JSONObject = JSONObject(),
+        assistantMode: Boolean = false
     ): JSONObject {
         val params = JSONObject(additionalParams.toString()).put(
             "_meta",
@@ -207,9 +288,14 @@ internal class TermuxMcpClient(context: Context) {
             .put("params", params)
             .toString() + "\n"
         val workspaceBridge = runCatching {
-            AndroidWorkspaceBridgeServer(ProjectStore(appContext))
+            AndroidWorkspaceBridgeServer(
+                ProjectStore(appContext),
+                approvalSigner,
+                approvalHandler
+            )
         }.getOrNull()
-        val envelope = JSONObject().put("aiReadOnly", true)
+        val envelope = JSONObject().put("aiReadOnly", !assistantMode)
+        if (assistantMode) envelope.put("aiAssistant", true)
         workspaceBridge?.let { envelope.put("workspaceBridge", it.config) }
         val stdin = envelope.toString() + "\n" + request
         try {
@@ -247,14 +333,22 @@ internal class TermuxMcpClient(context: Context) {
             )
             putExtra(
                 "com.termux.RUN_COMMAND_COMMAND_LABEL",
-                if (method == "tools/call") "ALI-QX read-only MCP tool" else "ALI-QX MCP discovery"
+                when {
+                    assistantMode && method == "tools/call" -> "ALI-QX assistant MCP tool"
+                    assistantMode -> "ALI-QX assistant MCP discovery"
+                    method == "tools/call" -> "ALI-QX read-only MCP tool"
+                    else -> "ALI-QX MCP discovery"
+                }
             )
             putExtra(
                 "com.termux.RUN_COMMAND_COMMAND_DESCRIPTION",
-                if (method == "tools/call") {
-                    "One explicitly allowlisted read-only MCP tool; no file writes or repair execution."
-                } else {
-                    "Read-only MCP protocol discovery and tool catalogue."
+                when {
+                    assistantMode && method == "tools/call" ->
+                        "Bounded assistant MCP tool. Repair execution requires an explicit native approval dialog."
+                    assistantMode -> "Assistant MCP discovery with optional local workspace approval capability."
+                    method == "tools/call" ->
+                        "One explicitly allowlisted read-only MCP tool; no file writes or repair execution."
+                    else -> "Read-only MCP protocol discovery and tool catalogue."
                 }
             )
             putExtra("com.termux.RUN_COMMAND_PENDING_INTENT", resultPendingIntent)
@@ -353,6 +447,20 @@ internal class TermuxMcpClient(context: Context) {
     }
 
     companion object {
+        private val SAFE_ASSISTANT_READ_TOOLS = setOf(
+            "qx_environment_list",
+            "qx_android_toolchain_probe",
+            "qx_project_list",
+            "qx_project_select",
+            "qx_project_manifest_validate",
+            "qx_project_diagnose",
+            "qx_repair_propose",
+            "qx_repair_preview",
+            "qx_workspace_project_list",
+            "qx_workspace_entries",
+            "qx_workspace_read",
+            "qx_workspace_analyze"
+        )
         private const val TERMUX_PACKAGE = "com.termux"
         private const val TERMUX_RUN_COMMAND_SERVICE = "com.termux.app.RunCommandService"
         private const val TERMUX_RUN_COMMAND_ACTION = "com.termux.RUN_COMMAND"
