@@ -104,3 +104,14 @@ timestamped source snapshots on save. File/folder moves preserve their revision
 subtrees. Removed items are moved to a private recoverable trash with their
 revision data; restoring never overwrites an occupied path. `main.qx` cannot be
 renamed, moved, or trashed. No permanent-delete operation is exposed.
+
+
+## Protected repair execution bridge
+
+The native Android host now includes a separate assistant MCP profile in addition to the existing read-only profile. It exposes the assistant catalogue only after strict server identity and exact tool-list validation. The optional `qx_repair_execute` tool is advertised only when the per-call Workspace socket and local approval signer are both available.
+
+The approval signer uses an Ed25519 key pair. Android 13 devices do not consistently expose an AndroidKeyStore Ed25519 key generator, so the Ed25519 private key is encrypted at rest with an AES-256-GCM wrapping key held by Android Keystore. The private key is never sent to Termux, Git, logs, shared storage, or a network service. This is an encrypted software Ed25519 key, not a claim of hardware-backed Ed25519 signing. If the wrapping key or crypto provider is unavailable, repair execution remains disabled while read-only Workspace access stays available.
+
+Before a repair write, the native host verifies the approved project digest, proposal identifier, canonical approval challenge, exact change-set digest, current file preconditions, safe relative paths, and mobile size limits. The Android screen displays the project identity, risk, test plan, rationale, current file contents, and complete proposed contents. Only the positive native approval action signs the challenge. The server then accepts only the exact approved file changes, once, within the approval lifetime.
+
+Mobile repair limits are 16 KiB per file and 32 KiB total. Replacement uses an atomic rename and records a UUID backup revision. Creation uses an exclusive same-directory move and never overwrites an existing file. The approved project manifest and secret/credential paths are not repair targets. No generic shell, deletion, APK build, release signing, or automatic installation is exposed by this repair profile.
