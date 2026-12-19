@@ -159,6 +159,24 @@ const TOOL_DEFINITIONS = Object.freeze([
     }
   },
   {
+    name: "qx_android_build_debug_artifact_transfer",
+    description: "Transfer one previously built, signature-verified Android APK from the local Termux job store into ALI-QX private app storage. Does not start or install a build.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        providerId: { type: "string", minLength: 1, maxLength: 80 },
+        projectId: { type: "string", minLength: 1, maxLength: 128 },
+        jobId: { type: "string", minLength: 36, maxLength: 36 },
+        expectedProjectDigest: { type: "string", minLength: 71, maxLength: 71 },
+        expectedArtifactSha256: { type: "string", minLength: 64, maxLength: 64 },
+        expectedArtifactSize: { type: "integer", minimum: 1, maximum: 157286400 }
+      },
+      required: ["providerId", "projectId", "jobId", "expectedProjectDigest",
+        "expectedArtifactSha256", "expectedArtifactSize"],
+      additionalProperties: false
+    }
+  },
+  {
     name: "qx_environment_list",
     description: "List registered optional environment providers and their declared capabilities.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false }
@@ -381,6 +399,8 @@ function normalizeProvider(provider) {
       (provider.capabilities.includes("android.build.debug.status") &&
         (typeof provider.getAndroidBuildJob !== "function" ||
           typeof provider.getLatestAndroidBuildJob !== "function")) ||
+      (provider.capabilities.includes("android.build.debug.transfer") &&
+        typeof provider.transferAndroidBuildArtifact !== "function") ||
       (provider.capabilities.includes("test.run") &&
         typeof provider.createSmartTestContext !== "function")) {
     fail("QX_MCP_PROVIDER_INVALID", "Each environment provider must declare an id, name, capabilities, listProjects, and openProject");
@@ -400,6 +420,8 @@ function normalizeProvider(provider) {
           getAndroidBuildJob: provider.getAndroidBuildJob,
           getLatestAndroidBuildJob: provider.getLatestAndroidBuildJob
         } : {}),
+    ...(provider.capabilities.includes("android.build.debug.transfer")
+      ? { transferAndroidBuildArtifact: provider.transferAndroidBuildArtifact } : {}),
     ...(provider.capabilities.includes("test.run")
       ? { createSmartTestContext: provider.createSmartTestContext } : {})
   });
@@ -694,6 +716,50 @@ export function createQXMCPServer({
           "Android build provider returned an invalid job status");
       }
       return result(status);
+    }
+
+    if (name === "qx_android_build_debug_artifact_transfer") {
+      const { provider, context } = await resolveProjectContext(
+        args.providerId, args.projectId, { signal }
+      );
+      requireCapability(provider, "android.build.debug.transfer");
+      const expectedProjectDigest = boundedText(
+        args.expectedProjectDigest, "expectedProjectDigest", 80
+      );
+      const expectedArtifactSha256 = boundedText(
+        args.expectedArtifactSha256, "expectedArtifactSha256", 64
+      );
+      if (!/^sha256:[0-9a-f]{64}$/.test(expectedProjectDigest) ||
+          !/^[0-9a-f]{64}$/.test(expectedArtifactSha256) ||
+          !Number.isSafeInteger(args.expectedArtifactSize) ||
+          args.expectedArtifactSize < 1 || args.expectedArtifactSize > 150 * 1024 * 1024) {
+        fail("QX_MCP_INPUT_INVALID", "Expected APK digest or size is invalid");
+      }
+      if (context.project.digest !== expectedProjectDigest ||
+          context.project.target !== "android") {
+        fail("QX_MCP_PROJECT_DIGEST_MISMATCH",
+          "The approved Android project changed before artifact transfer");
+      }
+      const receipt = await provider.transferAndroidBuildArtifact({
+        project: context.project,
+        expectedProjectDigest,
+        jobId: boundedText(args.jobId, "jobId", 36),
+        expectedArtifactSha256,
+        expectedArtifactSize: args.expectedArtifactSize,
+        signal
+      });
+      throwIfAborted(signal);
+      if (!isPlainObject(receipt) || receipt.jobId !== args.jobId ||
+          receipt.projectId !== context.project.projectId ||
+          receipt.projectDigest !== expectedProjectDigest ||
+          receipt.sha256 !== expectedArtifactSha256 ||
+          receipt.sizeBytes !== args.expectedArtifactSize ||
+          receipt.fileName !== args.jobId + ".apk" ||
+          receipt.signatureVerified !== true || receipt.zipalignVerified !== true) {
+        fail("QX_MCP_PROVIDER_RESULT_INVALID",
+          "Android artifact receiver returned a receipt that does not match the requested APK");
+      }
+      return result(receipt);
     }
 
     if (name === "qx_android_toolchain_probe") {

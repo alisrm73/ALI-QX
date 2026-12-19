@@ -1,4 +1,9 @@
 import { createConnection } from "node:net";
+import { createReadStream } from "node:fs";
+import { constants as fsConstants } from "node:fs";
+import { lstat, open as openFile, realpath } from "node:fs/promises";
+import path from "node:path";
+import { createHash } from "node:crypto";
 
 const MAX_ABSTRACT_RESPONSE_BYTES = 56 * 1024;
 
@@ -94,6 +99,139 @@ function abstractSocketRequest(socketPath, packet, { timeoutMs, signal }) {
     socket.once("end", () => {
       if (!settled) finish(Object.assign(new Error("Workspace bridge closed before returning a response"), {
         code: "QX_WORKSPACE_BRIDGE_RESPONSE_INVALID"
+      }));
+    });
+    socket.once("error", error => finish(error));
+    if (signal?.aborted) onAbort();
+    else signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+async function sendBuildArtifactOverAbstractSocket(socketPath, token, artifactPath, metadata, { signal, timeoutMs = 300000 } = {}) {
+  if (typeof artifactPath !== "string" || !path.isAbsolute(artifactPath) ||
+      !metadata || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(metadata.jobId ?? "") ||
+      typeof metadata.projectId !== "string" || metadata.projectId.length < 1 ||
+      metadata.projectId.length > 128 || !/^sha256:[0-9a-f]{64}$/.test(metadata.projectDigest ?? "") ||
+      !Number.isSafeInteger(metadata.sizeBytes) || metadata.sizeBytes < 1 ||
+      metadata.sizeBytes > 150 * 1024 * 1024 || !/^[0-9a-f]{64}$/.test(metadata.sha256 ?? "") ||
+      metadata.signatureVerified !== true || metadata.zipalignVerified !== true) {
+    throw Object.assign(new Error("Build artifact transfer metadata is invalid"), {
+      code: "QX_ANDROID_ARTIFACT_METADATA_INVALID"
+    });
+  }
+  const before = await lstat(artifactPath);
+  if (!before.isFile() || before.isSymbolicLink() || before.size !== metadata.sizeBytes) {
+    throw Object.assign(new Error("Build artifact must be a regular file with the declared size"), {
+      code: "QX_ANDROID_ARTIFACT_FILE_INVALID"
+    });
+  }
+  const canonical = await realpath(artifactPath);
+  if (canonical !== path.resolve(artifactPath)) {
+    throw Object.assign(new Error("Build artifact path must not resolve through a symbolic link"), {
+      code: "QX_ANDROID_ARTIFACT_PATH_UNSAFE"
+    });
+  }
+  const handle = await openFile(canonical, fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0));
+  const opened = await handle.stat();
+  if (!opened.isFile() || opened.size !== metadata.sizeBytes ||
+      opened.dev !== before.dev || opened.ino !== before.ino) {
+    await handle.close();
+    throw Object.assign(new Error("Build artifact changed while it was being opened"), {
+      code: "QX_ANDROID_ARTIFACT_CONCURRENT_CHANGE"
+    });
+  }
+
+  return await new Promise((resolve, reject) => {
+    const socket = createConnection({ path: socketPath });
+    const hash = createHash("sha256");
+    let stream = null;
+    let received = Buffer.alloc(0);
+    let settled = false;
+    const finish = async (error, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      stream?.destroy();
+      socket.destroy();
+      await handle.close().catch(() => {});
+      if (error) reject(error);
+      else resolve(value);
+    };
+    const onAbort = () => finish(signal.reason ??
+      Object.assign(new Error("Build artifact transfer was cancelled"), { name: "AbortError" }));
+    const timer = setTimeout(() => finish(
+      Object.assign(new Error("Build artifact transfer timed out"), { name: "TimeoutError", code: "ETIMEDOUT" })
+    ), timeoutMs);
+    timer.unref?.();
+
+    socket.once("connect", () => {
+      socket.write(JSON.stringify({
+        token,
+        method: "PUT",
+        path: "/v1/build-artifacts/receive",
+        body: metadata
+      }) + "\n");
+      stream = createReadStream(null, { fd: handle.fd, autoClose: false });
+      stream.on("data", chunk => hash.update(chunk));
+      stream.once("error", error => finish(error));
+      stream.once("end", async () => {
+        try {
+          const finalInfo = await handle.stat();
+          const actual = hash.digest("hex");
+          if (finalInfo.size !== metadata.sizeBytes ||
+              finalInfo.dev !== opened.dev || finalInfo.ino !== opened.ino ||
+              actual !== metadata.sha256) {
+            throw Object.assign(new Error("Build artifact bytes changed or failed SHA-256 verification"), {
+              code: "QX_ANDROID_ARTIFACT_DIGEST_MISMATCH"
+            });
+          }
+          socket.end();
+        } catch (error) {
+          finish(error);
+        }
+      });
+      stream.pipe(socket, { end: false });
+    });
+    socket.on("data", chunk => {
+      received = Buffer.concat([received, chunk]);
+      if (received.length > MAX_ABSTRACT_RESPONSE_BYTES) {
+        finish(Object.assign(new Error("Build artifact receipt exceeds its response limit"), {
+          code: "QX_WORKSPACE_RESPONSE_TOO_LARGE"
+        }));
+        return;
+      }
+      const delimiter = received.indexOf(10);
+      if (delimiter < 0) return;
+      try {
+        if (delimiter !== received.length - 1) {
+          throw Object.assign(new Error("Android app returned trailing bytes after the APK receipt"), {
+            code: "QX_ANDROID_ARTIFACT_RECEIPT_INVALID"
+          });
+        }
+        const response = JSON.parse(received.subarray(0, delimiter).toString("utf8"));
+        const body = response?.body;
+        const expectedReceiptKeys = ["jobId", "projectId", "projectDigest", "fileName",
+          "sizeBytes", "sha256", "signatureVerified", "zipalignVerified"];
+        if (response?.status !== 200 || !body ||
+            Object.keys(body).sort().join(",") !== expectedReceiptKeys.sort().join(",") ||
+            body.jobId !== metadata.jobId ||
+            body.projectId !== metadata.projectId || body.projectDigest !== metadata.projectDigest ||
+            body.sizeBytes !== metadata.sizeBytes || body.sha256 !== metadata.sha256 ||
+            body.signatureVerified !== true || body.zipalignVerified !== true ||
+            body.fileName !== metadata.jobId + ".apk") {
+          throw Object.assign(new Error("Android app returned an invalid APK receipt"), {
+            code: typeof body?.error === "string" ? body.error : "QX_ANDROID_ARTIFACT_RECEIPT_INVALID"
+          });
+        }
+        finish(null, body);
+      } catch (error) {
+        finish(error);
+      }
+    });
+    socket.once("end", () => {
+      if (!settled) finish(Object.assign(new Error("Android app closed before confirming the APK receipt"), {
+        code: "QX_ANDROID_ARTIFACT_RECEIPT_MISSING"
       }));
     });
     socket.once("error", error => finish(error));
@@ -219,6 +357,14 @@ export function createQXWorkspaceBridgeClient(config = {}) {
         timeoutMs: 30000,
         signal
       });
+    },
+    sendBuildArtifact(artifactPath, metadata, { signal } = {}) {
+      if (!abstractTransport) {
+        throw Object.assign(new Error("APK transfer requires the private abstract UNIX bridge"), {
+          code: "QX_ANDROID_ARTIFACT_TRANSPORT_UNAVAILABLE"
+        });
+      }
+      return sendBuildArtifactOverAbstractSocket(socketPath, token, artifactPath, metadata, { signal });
     }
   });
 }

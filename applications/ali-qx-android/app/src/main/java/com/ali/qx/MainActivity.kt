@@ -1330,9 +1330,9 @@ class MainActivity : Activity() {
     private fun showBuildCenter() {
         heading("مركز البناء", "تجهيز المشاريع الناتجة ومتابعة عمليات البناء.")
         statusCard("Android Backend", "مصدره موجود", "يولّد مشروع Android من مواصفات QX المعتمدة.", green)
-        statusCard("Android Build Host", "مربوط عبر Termux / MCP", "بدء مهمة Debug APK متاح بعد تأكيد صريح للمشروع وبصمته؛ لم يبدأ أي بناء من هذا التوصيل.", green)
+        statusCard("Android Build Host", "الربط البرمجي مهيأ", "بدء مهمة Debug APK متاح بعد تأكيد صريح للمشروع وبصمته؛ اتصال الهاتف الفعلي عبر Termux لم يُختبر بعد.", amber)
         statusCard("Web Build Host", "غير موصول بالتطبيق", "خدمة Node المحلية مؤجلة عن نسخة الهاتف الحالية.", amber)
-        statusCard("APK artifacts", "الاستلام إلى التطبيق غير موصول بعد", "عامل البناء يعيد مسار الملف وبصمته ونتيجة التوقيع والمحاذاة؛ نقل الملف إلى مساحة التطبيق والتحقق منه ما زالا قيد الربط.", amber)
+        statusCard("APK artifacts", "الاستلام الموثّق مهيأ برمجياً", "استلام الملف إلى مساحة التطبيق الخاصة يتطلب نجاح المهمة ومطابقة بصمة المشروع وSHA-256 وتأكيداً مستقلاً؛ اختبار النقل الفعلي على الهاتف لم يُنفذ، ولا يتم تثبيت APK تلقائياً.", amber)
     }
 
     private fun showQuality() {
@@ -1877,6 +1877,90 @@ class MainActivity : Activity() {
         }
     }
 
+    /**
+     * Transfers only the exact verified APK from the latest successful job.
+     * The native confirmation is shown after revalidating the currently
+     * approved project digest; the receiver never installs the package.
+     */
+    private fun confirmAndTransferAndroidBuildArtifact(projectId: String, projectName: String) {
+        val selectArgs = JSONObject()
+            .put("providerId", "termux-local")
+            .put("projectId", projectId)
+        runMcpAssistantTool("qx_project_select", selectArgs, "integrations") { selected ->
+            val selectedProject = extractMcpStructuredContent(selected)
+            val currentDigest = selectedProject?.optString("projectDigest").orEmpty()
+            if (currentDigest.isBlank() || selectedProject?.optString("target") != "android") {
+                toast("تعذر التحقق من بصمة مشروع Android الحالية؛ لم يبدأ نقل أي ملف")
+                return@runMcpAssistantTool
+            }
+            val latestArgs = JSONObject()
+                .put("providerId", "termux-local")
+                .put("projectId", projectId)
+            runMcpAssistantTool("qx_android_build_debug_latest", latestArgs, "integrations") { latest ->
+                val job = extractMcpStructuredContent(latest)?.optJSONObject("job")
+                val artifact = job?.optJSONObject("artifact")
+                val jobId = job?.optString("jobId").orEmpty()
+                val projectDigest = job?.optString("projectDigest").orEmpty()
+                val sizeBytes = artifact?.optLong("size", -1L) ?: -1L
+                val sha256 = artifact?.optString("sha256").orEmpty()
+                val signatureVerified = artifact?.optBoolean("signatureVerified", false) == true
+                val zipalignVerified = artifact?.optBoolean("zipalignVerified", false) == true
+                if (job == null || job.optString("status") != "succeeded" ||
+                    job.optString("projectId") != projectId ||
+                    projectDigest != currentDigest ||
+                    !Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$").matches(jobId) ||
+                    sizeBytes !in 1..AndroidBuildArtifactStore.MAX_APK_BYTES ||
+                    !Regex("^[0-9a-f]{64}$").matches(sha256) ||
+                    !signatureVerified || !zipalignVerified) {
+                    toast("لا توجد مهمة ناجحة بملف APK موثّق ومطابق للمشروع الحالي")
+                    return@runMcpAssistantTool
+                }
+                val sizeMb = String.format(java.util.Locale.US, "%.2f", sizeBytes / (1024.0 * 1024.0))
+                AlertDialog.Builder(this)
+                    .setTitle("تأكيد استلام APK")
+                    .setMessage(
+                        "المشروع: $projectName\n" +
+                            "المهمة: $jobId\n" +
+                            "الحجم: $sizeMb MB\n" +
+                            "SHA-256: $sha256\n\n" +
+                            "توقيع البناء ومحاذاة APK موثّقان من مضيف Termux. " +
+                            "سيُعاد فحص الحجم والبصمة أثناء النقل، وسيُحفظ الملف في مساحة ALI-QX الخاصة دون استبدال ملف سابق. " +
+                            "لن يتم تثبيت APK."
+                    )
+                    .setNegativeButton("إلغاء", null)
+                    .setPositiveButton("استلام الملف") { _, _ ->
+                        val transferArgs = JSONObject()
+                            .put("providerId", "termux-local")
+                            .put("projectId", projectId)
+                            .put("jobId", jobId)
+                            .put("expectedProjectDigest", currentDigest)
+                            .put("expectedArtifactSha256", sha256)
+                            .put("expectedArtifactSize", sizeBytes)
+                        runMcpAssistantTool(
+                            "qx_android_build_debug_artifact_transfer",
+                            transferArgs,
+                            "integrations"
+                        ) { transferred ->
+                            val receipt = extractMcpStructuredContent(transferred)
+                            if (receipt != null && receipt.optString("jobId") == jobId &&
+                                receipt.optString("projectId") == projectId &&
+                                receipt.optString("projectDigest") == currentDigest &&
+                                receipt.optString("sha256") == sha256 &&
+                                receipt.optLong("sizeBytes", -1L) == sizeBytes &&
+                                receipt.optString("fileName") == "$jobId.apk" &&
+                                receipt.optBoolean("signatureVerified") &&
+                                receipt.optBoolean("zipalignVerified")) {
+                                toast("تم استلام APK والتحقق من بصمته داخل مساحة التطبيق الخاصة. لم يتم تثبيته.")
+                            } else {
+                                toast("لم تصل إفادة استلام مطابقة؛ اعتبر النقل غير مكتمل")
+                            }
+                        }
+                    }
+                    .show()
+            }
+        }
+    }
+
     private fun extractMcpStructuredContent(value: JSONObject): JSONObject? {
         value.optJSONObject("structuredContent")?.let { return it }
         val firstText = value.optJSONArray("content")?.optJSONObject(0)?.optString("text")
@@ -2058,6 +2142,12 @@ class MainActivity : Activity() {
                     if (mcpDiscoveredTools.any { it.name == "qx_android_build_debug_start" }) {
                         body.addView(button("بدء بناء Android Debug APK", false) {
                             confirmAndStartAndroidBuild(projectId, projectName)
+                        })
+                        gap(body, 4)
+                    }
+                    if (mcpDiscoveredTools.any { it.name == "qx_android_build_debug_artifact_transfer" }) {
+                        body.addView(button("استلام APK موثّق إلى التطبيق", false) {
+                            confirmAndTransferAndroidBuildArtifact(projectId, projectName)
                         })
                         gap(body, 4)
                     }

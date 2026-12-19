@@ -86,7 +86,8 @@ private fun JSONArray.toBridgeList(): List<Any?> =
  */
 internal class AndroidWorkspaceBridgeServer(
     store: ProjectStore,
-    approvalHandler: ((AndroidWorkspaceRepairApprovalRequest) -> Boolean)? = null
+    approvalHandler: ((AndroidWorkspaceRepairApprovalRequest) -> Boolean)? = null,
+    private val artifactStore: AndroidBuildArtifactStore? = null
 ) : Closeable {
     private val token = newSessionToken()
     private val socketName = "ali-qx-ws-" + UUID.randomUUID().toString().replace("-", "")
@@ -125,18 +126,64 @@ internal class AndroidWorkspaceBridgeServer(
                 client.soTimeout = CLIENT_TIMEOUT_MS
                 val requestLine = readBoundedLine(client.inputStream, MAX_REQUEST_BYTES)
                 val request = JSONObject(requestLine)
-                val bodyPresent = request.has("body") && !request.isNull("body")
-                val bodyObject = request.optJSONObject("body")
-                val response = dispatcher.dispatch(AndroidWorkspaceBridgeRequest(
-                    token = request.optString("token"),
-                    method = request.optString("method"),
-                    path = request.optString("path"),
-                    bodyPresent = bodyPresent,
-                    body = bodyObject?.toBridgeMap()
-                ))
-                val payload = JSONObject()
-                    .put("status", response.status)
-                    .put("body", response.body.toBridgeJsonObject())
+                val requestToken = request.optString("token")
+                val method = request.optString("method")
+                val path = request.optString("path")
+                val payload = if (method == "PUT" && path == "/v1/build-artifacts/receive") {
+                    if (!MessageDigest.isEqual(token.toByteArray(StandardCharsets.UTF_8),
+                            requestToken.toByteArray(StandardCharsets.UTF_8))) {
+                        throw SecurityException("Workspace session token is invalid")
+                    }
+                    val body = request.optJSONObject("body")
+                        ?: throw IllegalArgumentException("Build artifact metadata is missing")
+                    val expectedKeys = setOf(
+                        "jobId", "projectId", "projectDigest", "sizeBytes", "sha256",
+                        "signatureVerified", "zipalignVerified"
+                    )
+                    require(body.keys().asSequence().toSet() == expectedKeys) {
+                        "Build artifact metadata contains missing or unexpected fields"
+                    }
+                    val sizeNumber = body.opt("sizeBytes") as? Number
+                        ?: throw IllegalArgumentException("Build artifact size must be an integer")
+                    val sizeBytes = sizeNumber.toLong()
+                    require(sizeNumber.toDouble().isFinite() &&
+                        sizeNumber.toDouble() == sizeBytes.toDouble()) {
+                        "Build artifact size must be an integer"
+                    }
+                    val receiver = artifactStore
+                        ?: throw IllegalStateException("Build artifact receiving is unavailable")
+                    val transfer = AndroidBuildArtifactTransferRequest(
+                        jobId = body.opt("jobId") as? String ?: "",
+                        projectId = body.opt("projectId") as? String ?: "",
+                        projectDigest = body.opt("projectDigest") as? String ?: "",
+                        sizeBytes = sizeBytes,
+                        sha256 = body.opt("sha256") as? String ?: "",
+                        signatureVerified = body.opt("signatureVerified") == true,
+                        zipalignVerified = body.opt("zipalignVerified") == true
+                    )
+                    val receipt = receiver.receive(client.inputStream, transfer)
+                    JSONObject().put("status", 200).put("body", JSONObject()
+                        .put("jobId", receipt.jobId)
+                        .put("projectId", receipt.projectId)
+                        .put("projectDigest", receipt.projectDigest)
+                        .put("fileName", receipt.fileName)
+                        .put("sizeBytes", receipt.sizeBytes)
+                        .put("sha256", receipt.sha256)
+                        .put("signatureVerified", receipt.signatureVerified)
+                        .put("zipalignVerified", receipt.zipalignVerified))
+                } else {
+                    val bodyPresent = request.has("body") && !request.isNull("body")
+                    val bodyObject = request.optJSONObject("body")
+                    val response = dispatcher.dispatch(AndroidWorkspaceBridgeRequest(
+                        token = requestToken,
+                        method = method,
+                        path = path,
+                        bodyPresent = bodyPresent,
+                        body = bodyObject?.toBridgeMap()
+                    ))
+                    JSONObject().put("status", response.status)
+                        .put("body", response.body.toBridgeJsonObject())
+                }
                 val bytes = (payload.toString() + "\n").toByteArray(StandardCharsets.UTF_8)
                 require(bytes.size <= MAX_RESPONSE_BYTES) { "Workspace bridge response exceeds its limit" }
                 client.outputStream.write(bytes)
@@ -164,7 +211,7 @@ internal class AndroidWorkspaceBridgeServer(
     }
 
     companion object {
-        private const val CLIENT_TIMEOUT_MS = 10_000
+        private const val CLIENT_TIMEOUT_MS = 300_000
         private const val MAX_REQUEST_BYTES = 112 * 1024
         private const val MAX_RESPONSE_BYTES = 56 * 1024
 

@@ -1281,3 +1281,81 @@ The entries above are historical records and must not be read as the current sta
 - No APK/AAB build was triggered, no APK was signed/downloaded/installed, no device permission or Termux setting was changed, no paid service/dependency was added, and `main` was not modified.
 - Remaining B16 follow-up: implement a bounded, authenticated native artifact handoff from Termux's private build output to app-private storage, then independently recompute SHA-256 and verify package identity/signature metadata before offering an open/share action. The current Termux MCP response is intentionally capped at 64 KiB, so returning APK bytes in JSON/stdout is not an acceptable transfer design. No artifact is currently transferred to the app.
 - **Next:** run exact-head CI, inspect Android JUnit and MCP tests, and present the PR for review. Artifact handoff remains a separate implementation slice; do not run the APK build workflow or start a build job as part of CI.
+
+
+## Phase B17 — verified Android APK artifact handoff — 2026-12-19
+
+**Status:** implementation on feature branch; CI pending; not merged. No APK build or transfer was executed during implementation.
+
+- Base: `main` at `0d499b5f66c3071e57af6936874ff7b61b54fdc4` (PR #285 merge).
+- Branch: `feat/android-apk-artifact-handoff`.
+- Inspected the current native abstract UNIX bridge, Termux MCP client, QX workspace bridge client, Termux provider, Android build-job store, app-private ProjectStore, and manifest. The existing per-call bridge has a 56 KiB JSON response limit, so APK bytes are not sent through MCP/stdout.
+- Added `AndroidBuildArtifactStore.kt`: exact approved-project digest check, 150 MiB transfer bound, app-private `filesDir/android-build-artifacts` destination, temporary-file receive, streamed SHA-256 recomputation, ZIP entry/path/duplicate/count/expanded-size/CRC checks, required AndroidManifest.xml, and create-only publication. Existing artifact names are never replaced.
+- Extended `AndroidWorkspaceBridgeServer.kt` with one exact authenticated binary receive route. It checks the session token before consuming bytes, then hands the bounded stream to the artifact store. The bridge remains per MCP invocation; no TCP/HTTP listener, shared storage, or INTERNET permission was added.
+- Wired the receiver through `TermuxMcpClient.kt`. Artifact transfer receives a dedicated five-minute command timeout; other MCP calls retain the existing two-minute timeout. Updated the RUN_COMMAND label/description to reflect exact assistant tools and their separate native confirmation gates.
+- Added `sendBuildArtifact` to `workspace-tools.js`: only the abstract UNIX transport is accepted; the source must be a regular non-symlink file with the exact declared size; the open file identity is checked; bytes are streamed directly; SHA-256 is computed during streaming; and the native receipt must match the job/project/digest/size/name and host verification flags.
+- Added provider method `transferAndroidBuildArtifact`. It requires the current approved Android project, a successful matching build job, exact expected artifact SHA-256 and size, and host-side signature and zipalign verification before opening the artifact path for transfer.
+- Added conditional MCP tool `qx_android_build_debug_artifact_transfer`. It is advertised only when the private bridge and transfer-capable provider are both configured. The MCP handler reopens the approved project and validates its current digest, exact job ID, expected artifact digest and size, then validates the native receipt.
+- Extended the exact native MCP catalogue for both repair-enabled and repair-disabled transfer profiles. Arbitrary tools remain rejected.
+- Added native UI flow: revalidate selected project/digest; read latest build job; require successful job, matching project digest, size <=150 MiB, valid SHA-256, and host signature/zipalign flags; display job/digest/size and request a second explicit native confirmation; then transfer and verify the exact receipt. The app reports private storage receipt only. It does not install or automatically open the APK.
+- Tests added:
+  * `AndroidBuildArtifactStoreTest.kt`: successful receive; digest mismatch; unverified metadata; create-only/no-overwrite; truncated and trailing streams; invalid ZIP payload.
+  * `workspace-tools.test.js`: raw binary streaming over authenticated abstract UNIX socket and exact receipt.
+  * `server.test.js`: transfer requires approved Android digest and exact artifact metadata.
+  * `ai-assistant-mcp.test.js` and `mobile-stdio-ai-assistant.test.js`: conditional transfer-tool exposure.
+  * `TermuxMcpHandshakeGuardsTest.java`: exact transfer-enabled catalogue profiles and rejection of transfer tool in a base profile.
+- Files changed: `AndroidBuildArtifactStore.kt`, `AndroidBuildArtifactStoreTest.kt`, `AndroidWorkspaceBridgeServer.kt`, `TermuxMcpClient.kt`, `TermuxMcpHandshakeGuards.java`, `TermuxMcpHandshakeGuardsTest.java`, `MainActivity.kt`, `workspace-tools.js`, `workspace-tools.test.js`, `termux-provider.js`, `index.js`, `server.test.js`, `stdio-transport.js`, `stdio-transport.test.js`, `mobile-stdio.js`, `ai-assistant-mcp.js`, `ai-assistant-mcp.test.js`, `mobile-stdio-ai-assistant.test.js`, Android README, and this worklog.
+- **Tests:** authored but not yet executed on the final feature-branch head. Exact-head CI and JUnit report remain pending.
+- **Errors/risks:** no live Android/Termux cross-UID socket test; no real APK transfer test; Android validates host-reported signature/zipalign success and independently recomputes APK bytes/ZIP integrity, but no physical-device package-installer signature check has been performed. No APK open/install UI is included in this slice.
+- **Install/build state:** no APK/AAB built, signed, downloaded, transferred, opened, or installed. No workflow dispatch, build-job start, device permission grant, Termux setting change, paid dependency/service, or external network listener.
+- **Decision:** keep all build/install gates closed. Run exact-head MCP, Android Workbench and repository CI; inspect logs and JUnit artifact; correct only concrete failures; then present PR for owner review. Do not merge without explicit approval.
+
+
+### Phase B17 — artifact source-path hardening addendum — 2026-12-19
+
+- Follow-up source review found that trusting an artifact path from the job status alone could allow a modified local status record to point at an unrelated Termux file. The transfer provider now calls `androidBuildJobs.getArtifactPath`, which rechecks the job/status project digests, recomputes the package digest from the project digest and APK SHA-256, rejects symlinked build roots/files, and confines the source to the exact generated `android-{projectDigest-prefix}-{UUID}/app/build/outputs/apk/debug/app-debug.apk` location under the private `android-builds` workspace.
+- Added a regression test that accepts the exact generated output path and rejects an APK path outside the build workspace.
+- The private Android receive route now requires exactly seven typed metadata fields; no extra/missing fields, numeric-string sizes, or string-coerced verification flags are accepted. The Termux client requires an exact eight-field receipt and rejects trailing response bytes.
+- Latest source changes are included in PR #286. CI must be rechecked against the latest PR head after these changes; no CI success is inferred from earlier commits.
+
+
+### Phase B17 — long-transfer deadline alignment — 2026-12-19
+
+- Source review found the mobile STDIO transport's default 120-second request-wide deadline would have aborted a large APK transfer before the Android client's five-minute timeout. Added a per-tool execution-deadline override and set only `qx_android_build_debug_artifact_transfer` to 300 seconds; all other mobile MCP tools retain the existing 120-second default.
+- Added a regression test proving the transfer tool receives the extended deadline while an ordinary tool still observes the 120-second/default test deadline.
+- The Android Workbench run for the preceding Android-source head completed successfully: Android host compile without APK packaging passed; local Android unit tests passed, 98 tests, 0 failures, 0 errors, 0 skipped. The latest source head's Android Workbench run is pending separately. MCP package tests on the prior tested head passed 169/169; the new per-tool deadline test awaits the next exact-head MCP run.
+- No APK build or transfer was started.
+
+
+### Phase B17 — idempotent receipt recovery — 2026-12-19
+
+- Hardened retry behavior for a completed transfer whose MCP response/audit receipt might be lost: if the job-named APK already exists, the native receiver recomputes its SHA-256, verifies its ZIP structure/CRC again, and returns the same receipt only when the bytes and declared size match exactly. A different file with the same job ID is rejected and never overwritten.
+- Added tests for exact-repeat idempotency and rejection/preservation of a different artifact. The five-minute per-tool MCP deadline is also covered by a dedicated transport test; all other tools keep the 120-second default.
+
+
+### Phase B17 — intermediate CI evidence — 2026-12-19
+
+- MCP package run `50514305667` passed **170/170** tests, 0 failures, 0 skipped. This includes the new per-tool five-minute transfer-deadline regression.
+- QIR run `50514305721` and QX VM validation run `50514305775` passed.
+- Browser run `50514305638` was still running at the time of this note. Web Persistence run `50514305670` was cancelled by concurrency after a newer PR update; it is queued again on the latest head.
+- Android Workbench run `50514305657` was compiling the Android host without APK packaging; its unit tests had not started at the time of this note. A newer run is queued for the idempotent receiver update.
+- These are intermediate results only. The latest head still requires its own Android and repository workflow conclusions before PR review/merge.
+
+
+### Phase B17 — final CI and source review — 2026-12-19
+
+- Tested source head: `87d90aba5590c9daf5c9b4555008e68a063e6630` on PR #286.
+- Android Workbench run `50514606144`: success. QX Core sync, browser runtime validation, embedded JS syntax, Android host compile **without APK packaging**, local unit tests, report publication, and XML upload all succeeded.
+- JUnit artifact `17320661869`: **99 tests, 0 failures, 0 errors, 0 skipped**:
+  * ProjectStore 50
+  * Android Workspace Bridge dispatcher 5
+  * Android Workspace Repair dispatcher 6
+  * MCP handshake guards 23
+  * MCP transport guards 7
+  * Android Build Artifact Store 8
+- MCP package run `50514606356`: success, **170/170 tests**.
+- QIR run `50514606115`, QX VM run `50514606127`, Browser run `50514606260`, and Web Persistence run `50514606287`: all success.
+- Source review: exact provider capability gating, project/job/digest binding, package digest recomputation, artifact path confinement, no-follow file opening, raw binary socket streaming, exact receipt validation, app-private create-only storage, idempotent exact retry, and per-tool timeout were reviewed. No review comments or unresolved review threads were present when checked.
+- PR #286 remains open and unmerged; `main` remains at PR #285 merge commit `0d499b5f66c3071e57af6936874ff7b61b54fdc4`. Merge requires separate owner approval.
+- **Build/device gate:** no APK/AAB workflow was run; no build job was started; no APK was built, signed, downloaded, transferred, opened, or installed. No physical-device cross-UID Termux socket test or real artifact transfer has been performed. No permission or Termux setting was changed.
+- Decision: present PR #286 for owner review and explicit merge approval. After merge, continue with the separate Delivery-page/open/install handoff and remaining browser/device user-flow integration. Keep APK build/install closed until all integration slices are reviewed and approved.

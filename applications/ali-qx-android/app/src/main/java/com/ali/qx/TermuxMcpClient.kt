@@ -134,7 +134,10 @@ internal class TermuxMcpClient(
                 val params = JSONObject()
                     .put("name", name)
                     .put("arguments", JSONObject(arguments.toString()))
-                val response = executeMcpRequest("tools/call", 3, params)
+                val timeout = if (name == TermuxMcpHandshakeGuards.BUILD_ARTIFACT_TRANSFER_TOOL_NAME) {
+                    ARTIFACT_TRANSFER_TIMEOUT_SECONDS
+                } else COMMAND_TIMEOUT_SECONDS
+                val response = executeMcpRequest("tools/call", 3, params, timeout)
                 requireJsonRpcResult(response, 3)
             }
             runCatching { callback(result) }
@@ -216,7 +219,8 @@ internal class TermuxMcpClient(
     private fun executeMcpRequest(
         method: String,
         requestId: Int,
-        additionalParams: JSONObject = JSONObject()
+        additionalParams: JSONObject = JSONObject(),
+        timeoutSeconds: Long = COMMAND_TIMEOUT_SECONDS
     ): JSONObject {
         val params = JSONObject(additionalParams.toString()).put(
             "_meta",
@@ -231,7 +235,12 @@ internal class TermuxMcpClient(
             .put("params", params)
             .toString() + "\n"
         val workspaceBridge = runCatching {
-            AndroidWorkspaceBridgeServer(ProjectStore(appContext), approvalHandler)
+            val projectStore = ProjectStore(appContext)
+            AndroidWorkspaceBridgeServer(
+                projectStore,
+                approvalHandler,
+                AndroidBuildArtifactStore(appContext, projectStore)
+            )
         }.getOrNull()
         val envelope = JSONObject().put("aiAssistant", true)
         workspaceBridge?.let { envelope.put("workspaceBridge", it.config) }
@@ -271,12 +280,12 @@ internal class TermuxMcpClient(
             )
             putExtra(
                 "com.termux.RUN_COMMAND_COMMAND_LABEL",
-                if (method == "tools/call") "ALI-QX read-only MCP tool" else "ALI-QX MCP discovery"
+                if (method == "tools/call") "ALI-QX approved MCP tool" else "ALI-QX MCP discovery"
             )
             putExtra(
                 "com.termux.RUN_COMMAND_COMMAND_DESCRIPTION",
                 if (method == "tools/call") {
-                    "One explicitly allowlisted read-only MCP tool; no file writes or repair execution."
+                    "One exact allowlisted MCP tool; project repair, build start, and APK receive require separate native confirmation and digest-bound checks."
                 } else {
                     "Read-only MCP protocol discovery and tool catalogue."
                 }
@@ -286,7 +295,7 @@ internal class TermuxMcpClient(
 
         try {
             appContext.startService(commandIntent)
-            val bundle = TermuxMcpTransportGuards.await(resultFuture, COMMAND_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            val bundle = TermuxMcpTransportGuards.await(resultFuture, timeoutSeconds, TimeUnit.SECONDS)
             val commandResult = parseCommandResult(bundle)
             check(commandResult.internalErrorCode == Activity.RESULT_OK) {
                 commandResult.internalErrorMessage.ifBlank { "فشل Termux في بدء أمر MCP" }
@@ -390,6 +399,7 @@ internal class TermuxMcpClient(
         private const val MAX_REQUEST_BYTES = 128 * 1024
         private const val MAX_RESPONSE_BYTES = 64 * 1024
         private const val COMMAND_TIMEOUT_SECONDS = 120L
+        private const val ARTIFACT_TRANSFER_TIMEOUT_SECONDS = 300L
         private val executionIds = AtomicInteger((System.nanoTime() and 0x3fffffff).toInt())
     }
 }

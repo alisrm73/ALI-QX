@@ -17,6 +17,9 @@ function provider(capabilities = ["project.list", "project.open"]) {
     },
     async getLatestAndroidBuildJob({ projectId }) {
       return { jobId: "12345678-1234-4234-8234-123456789012", projectId, status: "succeeded" };
+    },
+    async transferAndroidBuildArtifact() {
+      return { jobId: "12345678-1234-4234-8234-123456789012" };
     }
   };
 }
@@ -40,6 +43,27 @@ test("AI assistant facade exposes build-job status only when the provider suppor
   });
   assert.equal(latest.isError, false);
   assert.equal(latest.structuredContent.job.status, "succeeded");
+});
+
+test("AI assistant exposes APK transfer only with the private workspace bridge and provider capability", () => {
+  const noBridge = createAIAssistantMCPServer({
+    providers: [provider(["project.list", "project.open", "android.build.debug.status",
+      "android.build.debug.start", "android.build.debug.transfer"])]
+  });
+  assert.equal(noBridge.listTools().some(tool =>
+    tool.name === "qx_android_build_debug_artifact_transfer"), false);
+
+  const withBridge = createAIAssistantMCPServer({
+    providers: [provider(["project.list", "project.open", "android.build.debug.status",
+      "android.build.debug.start", "android.build.debug.transfer"])],
+    workspaceConfig: {
+      transport: "abstract-unix",
+      socketPath: "\0ali-qx-ws-" + "d".repeat(32),
+      token: "a".repeat(43)
+    }
+  });
+  assert.equal(withBridge.listTools().some(tool =>
+    tool.name === "qx_android_build_debug_artifact_transfer"), true);
 });
 
 test("AI assistant facade exposes read, draft, review, and repair preparation tools only", () => {

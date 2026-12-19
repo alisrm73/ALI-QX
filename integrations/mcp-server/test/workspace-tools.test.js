@@ -2,6 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { createServer as createNetServer } from "node:net";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { createHash } from "node:crypto";
 import { createQXWorkspaceBridgeClient, withQXWorkspaceTools } from "../src/workspace-tools.js";
 
 const token = "a".repeat(43);
@@ -145,6 +149,77 @@ test("workspace tools use a per-session authenticated abstract UNIX socket", asy
     await new Promise((resolve, reject) =>
       socketServer.close(error => error ? reject(error) : resolve())
     );
+  }
+});
+
+test("APK transfer streams raw bytes over the authenticated abstract socket and validates the receipt", async () => {
+  const socketPath = "\0ali-qx-ws-" + "c".repeat(32);
+  const root = await mkdtemp(path.join(tmpdir(), "qx-apk-transfer-"));
+  const artifactPath = path.join(root, "sample.apk");
+  const bytes = Buffer.from("bounded apk fixture bytes");
+  await writeFile(artifactPath, bytes);
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const jobId = "12345678-1234-4234-8234-123456789012";
+  const metadata = {
+    jobId,
+    projectId: "project-android",
+    projectDigest: "sha256:" + "a".repeat(64),
+    sizeBytes: bytes.length,
+    sha256,
+    signatureVerified: true,
+    zipalignVerified: true
+  };
+  let receivedHeader = "";
+  const receivedChunks = [];
+  const socketServer = createNetServer(socket => {
+    let headerComplete = false;
+    socket.on("data", chunk => {
+      if (!headerComplete) {
+        const delimiter = chunk.indexOf(10);
+        if (delimiter < 0) {
+          receivedHeader += chunk.toString("utf8");
+          return;
+        }
+        receivedHeader += chunk.subarray(0, delimiter).toString("utf8");
+        headerComplete = true;
+        const remainder = chunk.subarray(delimiter + 1);
+        if (remainder.length) receivedChunks.push(Buffer.from(remainder));
+      } else {
+        receivedChunks.push(Buffer.from(chunk));
+      }
+    });
+    socket.on("end", () => {
+      const packet = JSON.parse(receivedHeader);
+      const transferred = Buffer.concat(receivedChunks);
+      assert.equal(packet.token, token);
+      assert.equal(packet.method, "PUT");
+      assert.equal(packet.path, "/v1/build-artifacts/receive");
+      assert.deepEqual(packet.body, metadata);
+      assert.deepEqual(transferred, bytes);
+      socket.end(JSON.stringify({
+        status: 200,
+        body: {
+          jobId, projectId: metadata.projectId, projectDigest: metadata.projectDigest,
+          fileName: jobId + ".apk", sizeBytes: bytes.length, sha256,
+          signatureVerified: true, zipalignVerified: true
+        }
+      }) + "\n");
+    });
+  });
+  await new Promise(resolve => socketServer.listen(socketPath, resolve));
+  try {
+    const bridge = createQXWorkspaceBridgeClient({
+      transport: "abstract-unix", socketPath, token
+    });
+    const receipt = await bridge.sendBuildArtifact(artifactPath, metadata);
+    assert.equal(receipt.jobId, jobId);
+    assert.equal(receipt.sha256, sha256);
+    assert.equal(receipt.sizeBytes, bytes.length);
+  } finally {
+    await new Promise((resolve, reject) =>
+      socketServer.close(error => error ? reject(error) : resolve())
+    );
+    await rm(root, { recursive: true, force: true });
   }
 });
 
