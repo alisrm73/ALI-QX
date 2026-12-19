@@ -7,6 +7,7 @@ import java.io.InputStream
 import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.UUID
+import java.util.zip.CRC32
 import java.util.zip.ZipFile
 
 internal data class AndroidBuildArtifactTransferRequest(
@@ -160,13 +161,16 @@ internal class AndroidBuildArtifactStore(
                 require(totalExpandedBytes <= MAX_APK_UNCOMPRESSED_BYTES) {
                     "الحجم المفكوك لحزمة APK يتجاوز الحد المحلي المسموح"
                 }
+                require(entry.crc >= 0L) { "إدخال APK لا يحتوي بصمة CRC صالحة" }
                 var actualEntryBytes = 0L
+                val actualCrc = CRC32()
                 archive.getInputStream(entry).use { input ->
                     while (true) {
                         val count = input.read(buffer)
                         if (count < 0) break
                         if (count == 0) continue
                         actualEntryBytes += count
+                        actualCrc.update(buffer, 0, count)
                         require(actualEntryBytes <= entry.size) {
                             "إدخال APK تجاوز حجمه المعلن"
                         }
@@ -174,6 +178,9 @@ internal class AndroidBuildArtifactStore(
                 }
                 require(actualEntryBytes == entry.size) {
                     "محتوى أحد إدخالات APK لا يطابق حجمه المعلن"
+                }
+                require(actualCrc.value == entry.crc) {
+                    "فشل التحقق من CRC لأحد إدخالات APK"
                 }
             }
             require(hasManifest) {
