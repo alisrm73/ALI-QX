@@ -107,13 +107,9 @@ internal class AndroidRepairApprovalSigner(
                 output.write(encrypted)
                 output.fd.sync()
             }
-            if (!temporary.setReadable(false, false) ||
-                !temporary.setReadable(true, true) ||
-                !temporary.renameTo(keyFile)) {
+            if (!temporary.renameTo(keyFile)) {
                 throw IllegalStateException("Repair approval key could not be stored atomically")
             }
-            keyFile.setReadable(false, false)
-            keyFile.setReadable(true, true)
         } finally {
             if (temporary.exists()) temporary.delete()
         }
