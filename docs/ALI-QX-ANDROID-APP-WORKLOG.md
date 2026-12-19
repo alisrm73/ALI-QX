@@ -753,3 +753,35 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 - Before merge, MCP package suite passed 154/154 (0 failures); new lazy-audit integration test passed; independent STDIO smoke and durable-audit verification passed; Web Persistence, QIR, Browser, and validation workflows passed. Netlify-related checks were neutral; no Netlify action was taken.
 - Scope remains source/tests/docs only. No Termux settings, Android permissions, APK build/sign/install, or live device connection test was performed.
 - Next step remains owner-reviewed device-side enablement and live handshake testing as a separate gate; no automatic action is authorized.
+
+
+## Android MCP read-only discovery and lazy registry — 2026-12-19
+
+**Owner authorization:** approved the two source hardening changes only. No device-side Termux setting, Android permission, APK build/sign/install, or live connection test is authorized by this change.
+
+- Android now sends the explicit `aiReadOnly: true` envelope on every discovery request. The server therefore exposes only the fixed six-tool read-only allowlist; the unrestricted core and assistant modes are not selected by this client.
+- `mobile-stdio.js` no longer creates or chmods the approved-project registry during process startup or discovery.
+- The Termux provider treats a missing registry as an empty project list and returns a bounded not-found error when opening a project before any registration.
+- The registry directory is created with private permissions only inside the explicit approved-project registration path, after the human approval callback accepts the exact reviewed digest.
+- Extended the isolated mobile child-process test to assert that discovery creates neither audit nor approved-project storage, advertises exactly the six read-only tools, and rejects `qx_repair_execute`.
+
+**Verification:** implementation and isolated tests are authored on `fix/android-mcp-readonly-lazy-registry`. CI and test outcomes are pending; no passing result is claimed yet.
+
+**Files changed:** `TermuxMcpClient.kt`, `mobile-stdio.js`, `termux-provider.js`, `mobile-stdio-audit.test.js`, this work log.
+
+**Device / APK state:** no Termux settings or Android permissions changed; no helper or dependency installed; no APK built, signed, downloaded or installed; no live device connection attempted.
+
+**Decision / next step:** inspect the complete diff and run the relevant MCP and Android verification workflows. Keep `main` unchanged and do not merge until the owner reviews the evidence and separately approves.
+
+
+**Verification update — 2026-12-19:** all six PR-triggered workflow runs completed successfully on exact source/test head `136a385fc6257df8af1c706beff41cede43d4071`:
+- MCP package run **50471308296** — **154 tests passed, 0 failed**; the mobile discovery/read-only regression is test **71** and passed; independent STDIO smoke and durable-audit verification passed.
+- Android Workbench run **50471308255** — Kotlin compilation succeeded; Android JVM suite **42 tests, 0 failures, 0 errors, 0 skipped**. The workflow compiled the host and ran unit tests only; it did not package an APK.
+- Web Persistence run **50471308158** — success.
+- QX browser run **50471308176** — success.
+- QIR run **50471308241** — success.
+- VM run **50471308290** — success.
+
+These results verify source compilation and isolated tests, not a live Android/Termux connection. No APK, device permission, Termux setting, or install operation was performed. The work-log verification append is documentation-only and is not part of the tested source head.
+
+**Current review state:** PR #270 remains open and unmerged; `main` remains at `008ea9962165681b715205301787d53d8874edbf`. Await owner review and separate merge approval.

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
-import { lstat, mkdir, open, readdir, realpath, rmdir, unlink } from "node:fs/promises";
+import { chmod, lstat, mkdir, open, readdir, realpath, rmdir, unlink } from "node:fs/promises";
 import path from "node:path";
 import { approveProjectDraft, assertProjectApproved, inspectAndroidToolchain as inspectAndroidToolchainCore, openProjectWorkspaceBridge } from "../../../engine/qx-core/src/index.js";
 import { createAndroidBuildJobStore } from "./android-build-jobs.js";
@@ -144,7 +144,13 @@ async function readRecord(registryRoot, fileName, { signal } = {}) {
 export async function registerApprovedTermuxProject({ registryRoot, project } = {}) {
   const configuredRoot = resolveRegistryRoot(registryRoot);
   validateApprovedProject(project);
-  const root = await assertRegistryDirectory(configuredRoot);
+  await mkdir(configuredRoot, { recursive: true, mode: 0o700 });
+  const rootInfo = await lstat(configuredRoot);
+  if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) {
+    fail("QX_TERMUX_REGISTRY_UNSAFE", "Registry root must be a real directory, not a symbolic link");
+  }
+  await chmod(configuredRoot, 0o700);
+  const root = await realpath(configuredRoot);
   const releaseLock = await acquireRegistrationLock(root);
   try {
     await cleanStaleTemporaryRecords(root);
@@ -228,7 +234,6 @@ export async function approveAndRegisterTermuxProject({
   }
 
   const configuredRoot = resolveRegistryRoot(registryRoot);
-  const root = await assertRegistryDirectory(configuredRoot);
 
   // QX Core validates the review state and exact digest before the host is
   // asked to approve anything. This operation is pure and does not persist.
@@ -259,7 +264,7 @@ export async function approveAndRegisterTermuxProject({
 
   const approved = approveProjectDraft(project, { approvedDigest });
   const registration = await registerApprovedTermuxProject({
-    registryRoot: root,
+    registryRoot: configuredRoot,
     project: approved
   });
   return Object.freeze({
@@ -350,7 +355,13 @@ export function createTermuxProjectProvider({ registryRoot, workspaceBridge = nu
         return approvedProjects;
       }
 
-      const root = await assertRegistryDirectory(configuredRoot);
+      let root;
+      try {
+        root = await assertRegistryDirectory(configuredRoot);
+      } catch (error) {
+        if (error?.code === "ENOENT") return [];
+        throw error;
+      }
       throwIfAborted(signal);
       await cleanStaleTemporaryRecords(root, signal);
       const entries = await readdir(root, { withFileTypes: true });
@@ -413,7 +424,15 @@ export function createTermuxProjectProvider({ registryRoot, workspaceBridge = nu
         return Object.freeze({ project, workspace });
       }
 
-      const root = await assertRegistryDirectory(configuredRoot);
+      let root;
+      try {
+        root = await assertRegistryDirectory(configuredRoot);
+      } catch (error) {
+        if (error?.code === "ENOENT") {
+          fail("QX_TERMUX_PROJECT_NOT_FOUND", "No approved-project registry exists yet");
+        }
+        throw error;
+      }
       const project = await readRecord(root, recordName(projectId), { signal });
       if (project.projectId !== projectId) {
         fail("QX_TERMUX_PROJECT_MISMATCH", "Requested project does not match the registry record");
