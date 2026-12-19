@@ -1765,7 +1765,7 @@ class MainActivity : Activity() {
                         .put("providerId", "termux-local")
                         .put("projectId", projectId)
                         .put("diagnostic", diagnosticModel)
-                        .put("basis", repairBasis.take(2000))
+                        .put("basis", repairBasis.take(1500))
                         .put("risk", risk)
                         .put("changes", proposalChanges)
                         .put("tests", tests)
