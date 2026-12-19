@@ -24,7 +24,7 @@
 - After execution, a `phase=finish` record must be persisted before a successful result is returned.
 - If finalization fails after the tool ran, the caller receives `QX_MCP_AUDIT_UNAVAILABLE` with `operationMayHaveCompleted=true`; the caller must not blindly retry a potentially non-idempotent operation.
 - Rate-limit and concurrency rejections are also finalized in the audit stream.
-- Standard `stdio.js` and Android `mobile-stdio.js` initialize the durable sink and set `requireAudit=true`.
+- Standard `stdio.js` initializes the durable sink at process startup and sets `requireAudit=true`. Android `mobile-stdio.js` sets `requireAudit=true` but lazily initializes the durable sink on the first `tools/call` audit event; `server/discover` and `tools/list` do not create audit storage.
 - Direct users of `createQXStdioTransport` retain the prior best-effort behavior unless they explicitly set `requireAudit=true`.
 
 ## 3. Integrity model and limitations
