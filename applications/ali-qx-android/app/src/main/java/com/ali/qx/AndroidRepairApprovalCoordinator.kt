@@ -351,18 +351,29 @@ internal class AndroidRepairApprovalCoordinator(
         map[key] as? String ?: fail(400, "repair_payload_invalid", "$key must be a string")
 
     private fun isSafeRelativePath(value: String): Boolean {
-        if (value.isBlank() || value.length > 255 || value.startsWith("/") ||
-            value.contains('\\') || value.split('/').any { it.isBlank() || it == "." || it == ".." }) return false
-        val segments = value.split('/').map { it.lowercase() }
-        val blocked = setOf(".git", ".qx-workspace", ".qx-project.json", ".ssh", ".aws", ".azure",
-            ".kube", ".docker", "secrets", "secret", "credentials", "credential")
-        if (segments.any { it in blocked }) return false
+        if (value.isBlank() || value.length > 255 || value != value.trim() ||
+            value.startsWith("/") || value.startsWith("\\\\") ||
+            Regex("^[A-Za-z]:").containsMatchIn(value) || value.contains('\\\\')) return false
+        val segments = value.split('/')
+        if (segments.any { it.isBlank() || it == "." || it == ".." }) return false
+        val lower = segments.map { it.lowercase() }
+        val blocked = setOf(
+            ".git", ".qx-workspace", ".qx-project.json", ".ssh", ".aws", ".azure",
+            ".kube", ".docker", "secrets", "secret", "credentials", "credential"
+        )
+        if (lower.any { it in blocked }) return false
+        val name = lower.last()
+        if (name.matches(Regex("^\\.env(?:\\..*)?$")) ||
+            name in setOf(".npmrc", ".pypirc", ".netrc", ".git-credentials",
+                "id_rsa", "id_ed25519", "authorized_keys", "known_hosts") ||
+            name.matches(Regex("^(?:credentials|service-account)(?:[-_.].*)?\\.json$")) ||
+            name.matches(Regex("^(?:key|keystore|signing)(?:[-_].*)?\\.properties$")) ||
+            name == "gradle.properties" ||
+            name.matches(Regex(".*\\.(?:pem|key|p12|pfx|jks|keystore|p8|p7b|p7c|der)$"))) {
+            return false
+        }
         val sensitive = Regex("(?i)(?:^|[-_.])(?:secret|token|password|credential|private[-_]key)(?:[-_.]|$)")
-        val name = segments.last()
-        return segments.none { sensitive.containsMatchIn(it) } &&
-            !name.startsWith(".env") && !name.endsWith(".keystore") &&
-            !name.endsWith(".jks") && !name.endsWith(".pem") &&
-            !name.endsWith(".key") && !name.endsWith(".properties")
+        return segments.none { sensitive.containsMatchIn(it) }
     }
 
     private fun cleanupExpired() {
