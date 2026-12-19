@@ -32,7 +32,7 @@ test("AI assistant facade exposes build-job status only when the provider suppor
     providerId: "test-local", projectId: "demo"
   });
   assert.equal(latest.isError, false);
-  assert.equal(latest.structuredContent.status, "succeeded");
+  assert.equal(latest.structuredContent.job.status, "succeeded");
 });
 
 test("AI assistant facade exposes read, draft, review, and repair preparation tools only", () => {
