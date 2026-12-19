@@ -1503,7 +1503,7 @@ class MainActivity : Activity() {
         listOf(
             "التشخيص" to message,
             "أساس الإصلاح" to basis,
-            "مسار الملف" to filePath,
+            "مسارات الملفات" to filePath,
             "نطاق التغيير" to scope,
             "المبرر" to rationale,
             "الاختبار" to testName,
@@ -1672,8 +1672,8 @@ class MainActivity : Activity() {
                             }
                             val bytes = newContent.toByteArray(Charsets.UTF_8).size
                             totalBytes += bytes
-                            if (bytes > 60 * 1024 || totalBytes > 60 * 1024) {
-                                toast("مجموع محتوى التغييرات يتجاوز حد النقل الآمن البالغ 60 كيلوبايت")
+                            if (bytes > 60 * 1024 || originalTotalBytes + totalBytes > 60 * 1024) {
+                                toast("مجموع المحتوى الأصلي والجديد يتجاوز حد المراجعة الآمن البالغ 60 كيلوبايت")
                                 return@setOnClickListener
                             }
                             changes.put(JSONObject()
