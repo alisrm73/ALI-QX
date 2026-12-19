@@ -806,3 +806,20 @@ These results verify source compilation and isolated tests, not a live Android/T
 - Android Workbench used `:app:compileDebugKotlin` and `:app:testDebugUnitTest`; it did **not** run APK packaging, signing, zipalign, or installation.
 - **Source/CI acceptance:** the merged read-only discovery and lazy-registry change passes the post-merge source and CI checks. This does not establish a live Android/Termux connection or device-level permission behavior.
 - **Next gate:** device-side enablement and live handshake remain separate owner-approved steps. No Termux setting, Android permission, APK build/sign/install, or device test was performed.
+
+
+## Phase B — Termux MCP transport guards and test isolation — 2026-12-19
+
+**Owner authorization:** the owner approved the pure-Java guard extraction and JUnit coverage, then separately approved merging PR #271. This entry records the completed source/CI work only.
+
+- PR [#271](https://github.com/alisrm73/ALI-QX/pull/271) was marked Ready for Review (it was a draft) and squash-merged into `main`.
+- Merge commit: `6cdad706a7633f558024f8e93e37a462aa5eea94`; tested PR head: `7114a3324c227e5d4b64c5591bff74d9b1a0531e`.
+- Extracted UTF-8 request/response size validation and bounded CompletableFuture waiting into `TermuxMcpTransportGuards.java`; the Android client delegates to this helper. Existing limits remain 128 KiB request, 64 KiB response, and 120-second production timeout.
+- Added `TermuxMcpTransportGuardsTest.java` with seven JUnit cases covering UTF-8 request byte counting, accepted response, truncation, oversized response, empty response, completed future, and timeout.
+- No dependency was added. The PR changed only `TermuxMcpClient.kt`, the new helper, and its test.
+
+**Verification on PR head:** Android Workbench run **50472560732** succeeded, including Android host compilation without APK packaging and the complete Android JVM test suite. The report artifact **17302949311** was uploaded. The 42 existing ProjectStore tests plus seven transport-guard tests passed: **49 total, 0 failures, 0 errors, 0 skipped**. Web Persistence **50472560772**, QIR **50472560764**, Browser **50472560705**, and VM **50472560736** also completed successfully.
+
+**Device / APK state:** no APK/AAB packaging, signing, download, installation, or device test was performed. No Android RUN_COMMAND permission was granted. The Termux external-app setting was enabled earlier with owner approval; no further Termux configuration change was made in this slice. Live Android-to-Termux handshake remains unverified. Discovery and tools/list remain the only Android MCP operations; no tools/call or write capability was added.
+
+**Decision / next gate:** PR #271 is merged. Continue with the next source-level integration work only after reviewing the remaining connection/handshake requirements. APK build/install and device-side permission grant remain separate approval gates; do not treat CI success as proof of a live device connection.
