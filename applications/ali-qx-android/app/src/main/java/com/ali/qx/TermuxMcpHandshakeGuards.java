@@ -55,6 +55,7 @@ final class TermuxMcpHandshakeGuards {
     static final String BUILD_ARTIFACT_TRANSFER_TOOL_NAME = "qx_android_build_debug_artifact_transfer";
     static final List<String> FULL_ASSISTANT_WITH_SMART_TEST_AND_BUILD_START_TOOL_NAMES;
     static final List<String> FULL_ASSISTANT_WITH_SMART_TEST_AND_BUILD_START_AND_ARTIFACT_TRANSFER_TOOL_NAMES;
+    static final List<String> WORKSPACE_WITH_SMART_TEST_AND_BUILD_START_AND_ARTIFACT_TRANSFER_TOOL_NAMES;
     static final List<String> BASE_WITH_SMART_TEST_TOOL_NAMES;
     static final List<String> BASE_WITH_BUILD_STATUS_TOOL_NAMES;
     static final List<String> BASE_WITH_SMART_AND_BUILD_STATUS_TOOL_NAMES;
@@ -110,6 +111,12 @@ final class TermuxMcpHandshakeGuards {
         fullWithSmartAndBuildStartAndTransfer.add(BUILD_ARTIFACT_TRANSFER_TOOL_NAME);
         FULL_ASSISTANT_WITH_SMART_TEST_AND_BUILD_START_AND_ARTIFACT_TRANSFER_TOOL_NAMES =
                 Collections.unmodifiableList(fullWithSmartAndBuildStartAndTransfer);
+        java.util.ArrayList<String> workspaceWithSmartAndBuildStartAndTransfer =
+                new java.util.ArrayList<>(workspaceWithSmartAndBuild);
+        workspaceWithSmartAndBuildStartAndTransfer.add(BUILD_START_TOOL_NAME);
+        workspaceWithSmartAndBuildStartAndTransfer.add(BUILD_ARTIFACT_TRANSFER_TOOL_NAME);
+        WORKSPACE_WITH_SMART_TEST_AND_BUILD_START_AND_ARTIFACT_TRANSFER_TOOL_NAMES =
+                Collections.unmodifiableList(workspaceWithSmartAndBuildStartAndTransfer);
     }
 
     private TermuxMcpHandshakeGuards() { }
@@ -252,7 +259,9 @@ final class TermuxMcpHandshakeGuards {
                 break;
             }
         }
-        if (!acceptedBuildStartProfile && !acceptedArtifactTransferProfile && !actual.equals(base) && !actual.equals(baseWithSmart) &&
+        if (!acceptedBuildStartProfile && !acceptedArtifactTransferProfile &&
+                !actual.equals(new HashSet<>(WORKSPACE_WITH_SMART_TEST_AND_BUILD_START_AND_ARTIFACT_TRANSFER_TOOL_NAMES)) &&
+                !actual.equals(base) && !actual.equals(baseWithSmart) &&
                 !actual.equals(baseWithBuild) && !actual.equals(baseWithSmartAndBuild) &&
                 !actual.equals(workspace) && !actual.equals(workspaceWithSmart) &&
                 !actual.equals(workspaceWithBuild) && !actual.equals(workspaceWithSmartAndBuild) &&
