@@ -185,7 +185,10 @@ async function writeMobileAudit(record) {
 mobileTransport = createQXStdioTransport(server, {
   input: Readable.from([mcpInput.endsWith("\n") ? mcpInput : mcpInput + "\n"]),
   onAudit: writeMobileAudit,
-  requireAudit: true
+  requireAudit: true,
+  toolExecutionMsByName: {
+    qx_android_build_debug_artifact_transfer: 300000
+  }
 });
 
 if (mobileTerminationRequested) mobileTransport.close();
