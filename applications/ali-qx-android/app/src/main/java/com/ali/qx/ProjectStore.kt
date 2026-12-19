@@ -381,8 +381,14 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
             "نموذج المشروع المستورد كبير جداً"
         }
         val model = ManifestJsonParser(rawJson).readObject().toMutableMap()
-        require(model["schemaVersion"] == "1.0.0" &&
-            model["projectId"] is String) { "نموذج المشروع المستورد غير صالح" }
+        val allowedFields = setOf(
+            "schemaVersion", "target", "projectId", "revision", "title", "description",
+            "requirements", "pages", "dataRequirements", "integrationRequirements",
+            "openQuestions", "status", "digest", "approval"
+        )
+        require(model.keys.all { it in allowedFields } &&
+            model["schemaVersion"] == "1.0.0" &&
+            model["projectId"] is String) { "نموذج المشروع المستورد غير صالح أو يحتوي حقولاً غير مدعومة" }
         model["projectId"] = projectId
         model["status"] = "draft"
         model["approval"] = null
