@@ -75,8 +75,13 @@ class MainActivity : Activity() {
     private var completionSuggestions: LinearLayout? = null
     private val highlightHandler = Handler(Looper.getMainLooper())
     private var highlightTask: Runnable? = null
+    private var activityResumed = false
     private val termuxMcpClient by lazy(LazyThreadSafetyMode.NONE) {
-        TermuxMcpClient(applicationContext) { request -> requestNativeRepairApproval(request) }
+        TermuxMcpClient(
+            context = this,
+            approvalHandler = { request -> requestNativeRepairApproval(request) },
+            serviceStarter = { intent -> startTermuxServiceFromForeground(intent) }
+        )
     }
     private var mcpConnectionInProgress = false
     private var mcpConnectionStatus = "لم يتم اختبار الاتصال بعد"
@@ -114,6 +119,50 @@ class MainActivity : Activity() {
         frame.addView(engineView, FrameLayout.LayoutParams(dp(1), dp(1), Gravity.BOTTOM or Gravity.END))
         setContentView(frame)
         engineView.loadUrl(RUNTIME_URL)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        activityResumed = true
+    }
+
+    override fun onPause() {
+        activityResumed = false
+        super.onPause()
+    }
+
+    /**
+     * Termux RUN_COMMAND must be started while the caller activity is foreground.
+     * MCP work stays on its worker thread; only the one-shot service launch is
+     * marshalled to the resumed Activity's main thread.
+     */
+    private fun startTermuxServiceFromForeground(intent: Intent) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            check(activityResumed && !isFinishing && !isDestroyed) {
+                "افتح ALI-QX واتركه في الواجهة قبل تشغيل اتصال Termux"
+            }
+            startService(intent)
+            return
+        }
+
+        val latch = CountDownLatch(1)
+        var startError: Throwable? = null
+        val posted = runOnUiThread {
+            try {
+                check(activityResumed && !isFinishing && !isDestroyed) {
+                    "افتح ALI-QX واتركه في الواجهة قبل تشغيل اتصال Termux"
+                }
+                startService(intent)
+            } catch (error: Throwable) {
+                startError = error
+            } finally {
+                latch.countDown()
+            }
+        }
+        check(latch.await(5, TimeUnit.SECONDS)) {
+            "تعذر جدولة تشغيل خدمة Termux على الواجهة"
+        }
+        startError?.let { throw it }
     }
 
     @Deprecated("Deprecated in Android API; retained for compatibility with the Activity SAF flow")
