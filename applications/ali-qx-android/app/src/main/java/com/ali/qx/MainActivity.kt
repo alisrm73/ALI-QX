@@ -1332,7 +1332,7 @@ class MainActivity : Activity() {
         statusCard("Android Backend", "مصدره موجود", "يولّد مشروع Android من مواصفات QX المعتمدة.", green)
         statusCard("Android Build Host", "مربوط عبر Termux / MCP", "بدء مهمة Debug APK متاح بعد تأكيد صريح للمشروع وبصمته؛ لم يبدأ أي بناء من هذا التوصيل.", green)
         statusCard("Web Build Host", "غير موصول بالتطبيق", "خدمة Node المحلية مؤجلة عن نسخة الهاتف الحالية.", amber)
-        statusCard("APK artifacts", "الاستلام إلى التطبيق غير موصول بعد", "عامل البناء يعيد مسار الملف وبصمته ونتيجة التوقيع والمحاذاة؛ نقل الملف إلى مساحة التطبيق والتحقق منه ما زالا قيد الربط.", amber)
+        statusCard("APK artifacts", "الاستلام الموثّق متصل", "استلام الملف إلى مساحة التطبيق الخاصة متاح بعد نجاح المهمة ومطابقة بصمة المشروع وSHA-256 وتأكيد مستقل؛ لا يتم تثبيت APK تلقائياً.", green)
     }
 
     private fun showQuality() {
