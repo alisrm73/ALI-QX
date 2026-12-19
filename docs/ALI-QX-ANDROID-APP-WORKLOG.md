@@ -1500,3 +1500,19 @@ The entries above are historical records and must not be read as the current sta
 - Corrected the test to select the second snapshot by a filename distinct from the first selected snapshot, rather than relying on unstable ordering. No production behavior, data format, permissions, dependencies, or app settings changed.
 - Change is isolated on branch `fix/android-revision-comparison-test-order-2026-12-19`, based on the exact current `main` head. Exact-head CI is pending; no merge, APK packaging, installation, or device test was performed.
 - The 12 language groups and 72 symbols remain deferred by owner direction; this correction is limited to the current Android app integration test.
+
+
+
+## Phase B24 — Termux RUN_COMMAND foreground dispatch correction — 2026-12-19
+
+- Triggering device evidence: ALI-QX displayed Android's error `Not allowed to start service Intent ... com.termux/.app.RunCommandService ... app is in background uid null`. The Termux provider therefore remained unverified in the field; the request did not reach the MCP script.
+- Source audit confirmed `TermuxMcpClient.executeMcpRequest` started Termux's exported `RunCommandService` from its worker thread using the application context. The MCP payload, fixed Node executable/script, work directory, allowlists, permission check, and one-shot result PendingIntent were otherwise already present.
+- The Termux RUN_COMMAND guide demonstrates starting the explicit service from an Activity and documents the required RUN_COMMAND permission and `allow-external-apps=true`. Android's Context API documents that `startService()` is restricted when the caller app is backgrounded. References: Termux RUN_COMMAND guide and Android Context/startService documentation.
+- Prepared a narrow candidate on `fix/termux-run-command-foreground-dispatch`, based on main `d6df304781bdf23276ca700a0c26772450f66fc1`. The MCP worker still performs discovery/tool work; only the service-start call is marshalled onto the resumed MainActivity's main thread. The dispatch fails closed with a clear message if the Activity is no longer resumed.
+- Files changed: `TermuxMcpClient.kt`, `MainActivity.kt`, and this worklog. No new permissions, services, dependencies, shell access, command paths, MCP protocol changes, or Termux settings were added.
+- Draft PR #295: https://github.com/alisrm73/ALI-QX/pull/295. It is open, mergeable, draft, and unmerged. Main was not changed.
+- CI: Android Workbench run `50541636161` is in progress; at the last check it had completed checkout, Node 24, and Java 21 setup, and was still setting up Gradle 9.9.4. QIR, VM, browser, and Web Persistence workflows were also triggered for the PR and had not all completed at the last check. Netlify's existing GitHub integration automatically produced a Deploy Preview status; no Netlify configuration was changed by this work.
+- No APK was built or installed, and no physical-device retest has occurred. The proposed lifecycle dispatch is not yet proven to resolve the device error; exact-head CI and then owner-approved device validation are required.
+- Decision: keep PR #295 draft and unmerged pending CI and review. Do not start an APK build or install anything until the owner reviews the CI result and explicitly approves that next step.
+
+**Next gate:** confirm exact-head Android compilation and unit tests, inspect all PR workflow results, then request owner review before any APK build or device retest.
