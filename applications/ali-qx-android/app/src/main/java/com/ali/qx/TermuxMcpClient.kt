@@ -294,7 +294,7 @@ internal class TermuxMcpClient(
         }
 
         try {
-            appContext.startService(commandIntent)
+            appContext.startForegroundService(commandIntent)
             val bundle = TermuxMcpTransportGuards.await(resultFuture, timeoutSeconds, TimeUnit.SECONDS)
             val commandResult = parseCommandResult(bundle)
             check(commandResult.internalErrorCode == Activity.RESULT_OK) {
