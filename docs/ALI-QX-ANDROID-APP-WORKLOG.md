@@ -1456,3 +1456,24 @@ The entries above are historical records and must not be read as the current sta
 - Source line now uses a valid escaped single backslash character for path rejection.
 - GitHub Actions did not create a new Android Workbench or MCP workflow run for this commit at the time of inspection. Only the Netlify deploy-preview checks were observed; therefore the compile correction is **not yet CI-verified** and the earlier Android compile failure remains the last Android test evidence.
 - PR #275 remains draft, unmerged, and subject to separate Phase F approval and full source/security review.
+
+
+## Current Android capability connection inventory — 2026-12-19
+
+**Source reviewed on merged `main` commit `6693678bd7a1084221b4fa2d6841b02d1af16c50`:**
+
+| Capability | Source connection | Actual status / remaining proof |
+|---|---|---|
+| Termux MCP discovery and handshake | `TermuxMcpClient` + `TermuxMcpHandshakeGuards` | Implemented in source: fixed Termux RUN_COMMAND service, protocol discovery, exact server identity, tools/list and fixed allowlists. Physical app-to-Termux invocation remains unverified. |
+| MCP read-only profile | Core project/toolchain/diagnostic tools plus four Workspace read tools | Implemented in source; bounded Android abstract socket bridge and project/path checks. Device cross-UID and lifecycle acceptance remain outstanding. |
+| Assistant profile | Draft/review/diagnose/repair-propose/preview, smart tests, build status/start and artifact transfer according to provider capabilities | Implemented in source with a separate allowlist. Exact device-discovered catalogue has not been confirmed on the phone. |
+| Android Build Host | Android backend + Termux provider start/status/latest | Connected in source; no current APK build is authorized. Termux build execution on the physical phone is not yet accepted. |
+| APK artifact receive and Delivery | Private app storage, receipt/hash/ZIP checks, non-exported ContentProvider, open/share and signer gate | Implemented and CI-tested; real transfer, PackageManager signer extraction, URI handoff and installer/share flows remain device-only tests. |
+| Smart Test Runner | `qx_smart_test` uses the QX Core project test suite through trusted Termux executors | Partially connected: the mobile Termux context supplies four deterministic checks (component tree, QX parse/semantic contract, QIR/VM, approved-project manifest binding). It does not provide user-flow or Android-device test executors. |
+| Standalone Project Test Suite | `engine/qx-core/src/project-test-suite.js` exists and is used by the smart runner | Core engine exists; a separate full Project Test Suite package/UI is not connected. Do not claim full user-flow/device coverage. |
+| Web Build Host | QX web backend/adapters exist in Core | Not connected to the Android app/provider; current Build Center explicitly labels it unconnected/deferred. |
+| Native repair apply | Main has repair proposal/preview/execute path with native approval and a per-invocation Android Keystore Ed25519 signer | Source path exists, but signer availability and the end-to-end approval/write flow are not proven on device. PR #275 proposes a compatibility fallback with an encrypted persistent Ed25519 identity; it remains draft and unverified. Phase F remains separately gated by owner approval in the MCP Android specification. |
+
+**Scope note:** W1–W6 remain deferred by the owner's prior direction and were not reopened. No new external service, paid dependency, permission, Android/Termux setting, APK build, or installation was used for this inventory.
+
+**Next integration order:** finish exact-head CI/source review for the repair bridge only after the Phase F approval gate is resolved; separately design and test the missing Project Test Suite/user-flow coverage and the Web Build Host connection, each on a feature branch with bounded permissions and no packaging. Keep physical-device acceptance as a separate final gate before APK packaging.
