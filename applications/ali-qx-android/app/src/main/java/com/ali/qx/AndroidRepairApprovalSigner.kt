@@ -87,9 +87,17 @@ internal class AndroidRepairApprovalSigner(
         }.getOrDefault(false)
     }
 
-    @Synchronized
-    private fun loadOrCreate(): KeyPair {
-        cached?.let { return it }
+    private fun loadOrCreate(): KeyPair = synchronized(GLOBAL_LOCK) {
+        cached?.let { return@synchronized it }
+        val parent = keyFile.parentFile
+            ?: throw IllegalStateException("Repair approval key directory is unavailable")
+        if (!parent.exists() && !parent.mkdirs()) {
+            throw IllegalStateException("Repair approval key directory could not be created")
+        }
+        val temporary = File(parent, keyFile.name + ".tmp")
+        if (temporary.exists() && !temporary.delete()) {
+            throw IllegalStateException("Stale repair approval temporary file could not be cleared")
+        }
         if (keyFile.exists()) {
             if (!wrappingKeys.hasKey()) {
                 throw IllegalStateException(
@@ -97,17 +105,11 @@ internal class AndroidRepairApprovalSigner(
                 )
             }
             cached = decryptKeyPair(wrappingKeys.getOrCreateKey(), keyFile.readBytes())
-            return cached!!
+            return@synchronized cached!!
         }
 
-        val parent = keyFile.parentFile
-            ?: throw IllegalStateException("Repair approval key directory is unavailable")
-        if (!parent.exists() && !parent.mkdirs()) {
-            throw IllegalStateException("Repair approval key directory could not be created")
-        }
         val keyPair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
         val encrypted = encryptKeyPair(wrappingKeys.getOrCreateKey(), keyPair)
-        val temporary = File(parent, keyFile.name + ".tmp")
         try {
             FileOutputStream(temporary).use { output ->
                 output.write(encrypted)
@@ -120,7 +122,7 @@ internal class AndroidRepairApprovalSigner(
             if (temporary.exists()) temporary.delete()
         }
         cached = keyPair
-        return keyPair
+        keyPair
     }
 
     private fun encryptKeyPair(wrappingKey: SecretKey, keyPair: KeyPair): ByteArray {
@@ -185,6 +187,7 @@ internal class AndroidRepairApprovalSigner(
     }
 
     companion object {
+        private val GLOBAL_LOCK = Any()
         private val MAGIC = byteArrayOf(0x51, 0x58, 0x45, 0x44, 0x31)
         private val KEY_FILE_AAD = "ALI-QX-Repair-Approval-v1".toByteArray(StandardCharsets.UTF_8)
         private const val GCM_IV_BYTES = 12
