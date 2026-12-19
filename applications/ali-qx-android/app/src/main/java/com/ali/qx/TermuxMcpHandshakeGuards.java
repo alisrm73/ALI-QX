@@ -44,6 +44,14 @@ final class TermuxMcpHandshakeGuards {
         }
     }
 
+    static void requireMatchingServerIdentity(
+            String name, String version, String expectedName, String expectedVersion) {
+        if (name == null || version == null ||
+                !name.equals(expectedName) || !version.equals(expectedVersion)) {
+            throw new IllegalStateException("MCP server identity changed during the handshake");
+        }
+    }
+
     static void requireCompleteResultType(String resultType) {
         if (!"complete".equals(resultType)) {
             throw new IllegalStateException("MCP response is not a complete result");
