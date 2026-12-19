@@ -41,7 +41,7 @@ class Scope {
   lookup(name) { for (let s = this; s; s = s.parent) if (s.symbols.has(name)) return { symbol: s.symbols.get(name), scope: s }; return null; }
 }
 
-export function analyze(program) {
+export function analyze(program, options = {}) {
   const semanticProgram = adaptGeometricAst(program);
   const creationAnalysis = analyzeCreationDefinitions(semanticProgram);
   const integrationAnalysis = analyzeIntegrationDefinitions(semanticProgram);
@@ -1262,6 +1262,6 @@ export function analyze(program) {
       ? { phases: projectLifecycleAnalysis.phases, locations: projectLifecycleAnalysis.locations }
       : null,
     symbols: [...moduleScope.symbols.values()].map(({ name, cell, kind, location }) => ({ name, type: typeOf(cell), kind, location })),
-    functions: [...functions.values()].map(fn => ({ name: fn.node.name, parameters: fn.params.map(p => ({ name: p.node.name, type: typeOf(p.cell) })), symbols: [...(fn.scope?.symbols.values() ?? [])].map(({ name, cell, kind, location }) => ({ name, type: typeOf(cell), kind, location })), returnType: typeOf(fn.result), kind: typeOf(fn.result) === "NULL" ? "procedure" : "function" }))
+    functions: [...functions.values()].map(fn => ({ name: fn.node.name, parameters: fn.params.map(p => ({ name: p.node.name, type: typeOf(p.cell) })), ...(options.includeFunctionSymbols === true ? { symbols: [...(fn.scope?.symbols.values() ?? [])].map(({ name, cell, kind, location }) => ({ name, type: typeOf(cell), kind, location })) } : {}), returnType: typeOf(fn.result), kind: typeOf(fn.result) === "NULL" ? "procedure" : "function" }))
   };
 }
