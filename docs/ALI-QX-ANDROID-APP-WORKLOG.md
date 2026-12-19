@@ -797,3 +797,12 @@ These results verify source compilation and isolated tests, not a live Android/T
 - The earlier statement above that PR #270 remains open/unmerged records the pre-merge review state only; it is superseded by this post-merge entry.
 - No Termux settings or Android permissions were changed; no helper/dependency was installed; no APK was built, signed, downloaded, or installed; no live Android/Termux connection was tested.
 - **Decision / next step:** wait for Android Workbench run **50471570869** to finish, inspect its final test report, then record the final acceptance decision. No device-side enablement or APK action is authorized by this documentation update.
+
+
+**Final post-merge verification update — 2026-12-19:**
+- Android Workbench run **50471570869** completed successfully. QX Core synchronization, browser runtime smoke, embedded JavaScript syntax, and Kotlin host compilation all passed.
+- Android local unit tests: **42 passed, 0 failures, 0 errors, 0 skipped**. Gradle reported `BUILD SUCCESSFUL`; the XML report was published as artifact **17302239671**.
+- Web Persistence run **50471570930** completed successfully.
+- Android Workbench used `:app:compileDebugKotlin` and `:app:testDebugUnitTest`; it did **not** run APK packaging, signing, zipalign, or installation.
+- **Source/CI acceptance:** the merged read-only discovery and lazy-registry change passes the post-merge source and CI checks. This does not establish a live Android/Termux connection or device-level permission behavior.
+- **Next gate:** device-side enablement and live handshake remain separate owner-approved steps. No Termux setting, Android permission, APK build/sign/install, or device test was performed.
