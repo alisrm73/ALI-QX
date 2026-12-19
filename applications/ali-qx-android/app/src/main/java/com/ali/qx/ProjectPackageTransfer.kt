@@ -189,6 +189,10 @@ class ProjectPackageTransfer(private val store: ProjectStore) {
     private fun addPayload(records: MutableList<Record>, payloads: MutableMap<String, ByteArray>,
                            record: Record, name: String, bytes: ByteArray) {
         require(bytes.size <= MAX_FILE_BYTES) { "ملف المشروع يتجاوز الحد المحلي" }
+        require(records.size < MAX_ENTRIES) { "عدد عناصر المشروع يتجاوز حد الحزمة" }
+        require(payloads.values.sumOf { it.size.toLong() } + bytes.size <= MAX_PACKAGE_BYTES) {
+            "حجم المشروع يتجاوز حد الحزمة البالغ 50 ميغابايت"
+        }
         records += record
         payloads[name] = bytes
     }
