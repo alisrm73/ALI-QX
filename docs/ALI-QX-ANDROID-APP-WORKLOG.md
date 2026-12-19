@@ -785,3 +785,15 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 These results verify source compilation and isolated tests, not a live Android/Termux connection. No APK, device permission, Termux setting, or install operation was performed. The work-log verification append is documentation-only and is not part of the tested source head.
 
 **Current review state:** PR #270 remains open and unmerged; `main` remains at `008ea9962165681b715205301787d53d8874edbf`. Await owner review and separate merge approval.
+
+
+## Post-merge verification — Android MCP read-only discovery and lazy registry — 2026-12-19
+
+- PR #270 was approved and squash-merged into `main`. Merge commit: `0793f8593ea5c591863800845f8368be097871e0`.
+- The source review confirmed that the Android client sends `aiReadOnly: true`; the mobile server selects the fixed six-tool read-only MCP facade; the discovery startup path does not create the approved-project registry; and registration creates the registry only after the trusted approval callback accepts the reviewed digest.
+- The isolated regression test verifies that discovery and `tools/list` leave both audit and approved-project directories absent, advertise exactly the six allowlisted tools, reject `qx_repair_execute`, and preserve the valid audit chain for an allowed read-only tool call.
+- Post-merge Web Persistence run **50471570930** completed successfully.
+- Post-merge Android Workbench run **50471570869**: QX Core synchronization, browser runtime verification, embedded JavaScript syntax, and Android host compilation (without APK packaging) completed successfully. The Android local unit-test step was still running at the time of this entry; final Android workflow status and test totals remain pending and are not claimed here.
+- The earlier statement above that PR #270 remains open/unmerged records the pre-merge review state only; it is superseded by this post-merge entry.
+- No Termux settings or Android permissions were changed; no helper/dependency was installed; no APK was built, signed, downloaded, or installed; no live Android/Termux connection was tested.
+- **Decision / next step:** wait for Android Workbench run **50471570869** to finish, inspect its final test report, then record the final acceptance decision. No device-side enablement or APK action is authorized by this documentation update.
