@@ -204,7 +204,9 @@ final class TermuxMcpHandshakeGuards {
         Set<String> workspaceWithSmart = new HashSet<>(WORKSPACE_WITH_SMART_TEST_TOOL_NAMES);
         Set<String> workspaceWithBuild = new HashSet<>(WORKSPACE_WITH_BUILD_STATUS_TOOL_NAMES);
         Set<String> workspaceWithSmartAndBuild = new HashSet<>(WORKSPACE_WITH_SMART_AND_BUILD_STATUS_TOOL_NAMES);
+        Set<String> fullLegacy = new HashSet<>(FULL_ASSISTANT_LEGACY_TOOL_NAMES);
         Set<String> fullLegacyWithSmart = new HashSet<>(FULL_ASSISTANT_LEGACY_WITH_SMART_TEST_TOOL_NAMES);
+        Set<String> full = new HashSet<>(FULL_ASSISTANT_TOOL_NAMES);
         Set<String> fullWithSmart = new HashSet<>(FULL_ASSISTANT_WITH_SMART_TEST_TOOL_NAMES);
         Set<String> fullWithSmartAndBuildStart =
                 new HashSet<>(FULL_ASSISTANT_WITH_SMART_TEST_AND_BUILD_START_TOOL_NAMES);
@@ -217,8 +219,6 @@ final class TermuxMcpHandshakeGuards {
                 break;
             }
         }
-        Set<String> fullLegacy = new HashSet<>(FULL_ASSISTANT_LEGACY_TOOL_NAMES);
-        Set<String> full = new HashSet<>(FULL_ASSISTANT_TOOL_NAMES);
         if (!actual.equals(base) && !actual.equals(baseWithSmart) &&
                 !actual.equals(baseWithBuild) && !actual.equals(baseWithSmartAndBuild) &&
                 !actual.equals(workspace) && !actual.equals(workspaceWithSmart) &&
