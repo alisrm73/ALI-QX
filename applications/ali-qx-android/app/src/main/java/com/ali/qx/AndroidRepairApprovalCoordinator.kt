@@ -349,7 +349,7 @@ internal class AndroidRepairApprovalCoordinator(
         if (value.isBlank() || value.length > 255 || value.startsWith("/") ||
             value.contains('\\') || value.split('/').any { it.isBlank() || it == "." || it == ".." }) return false
         val segments = value.split('/').map { it.lowercase() }
-        val blocked = setOf(".git", ".qx-workspace", ".ssh", ".aws", ".azure",
+        val blocked = setOf(".git", ".qx-workspace", ".qx-project.json", ".ssh", ".aws", ".azure",
             ".kube", ".docker", "secrets", "secret", "credentials", "credential")
         if (segments.any { it in blocked }) return false
         val sensitive = Regex("(?i)(?:^|[-_.])(?:secret|token|password|credential|private[-_]key)(?:[-_.]|$)")
