@@ -105,13 +105,25 @@ public final class TermuxMcpHandshakeGuardsTest {
                 TermuxMcpHandshakeGuards.ALL_ASSISTANT_TOOL_NAMES);
     }
 
-    @Test public void acceptsTheFifteenToolRepairAssistantProfile() {
+    @Test public void acceptsTheTwelveToolBuildStatusProfile() {
+        TermuxMcpHandshakeGuards.requireToolCatalogue(
+                TermuxMcpHandshakeGuards.BASE_WITH_BUILD_STATUS_TOOL_NAMES);
+    }
+
+    @Test public void acceptsTheSixteenToolWorkspaceBuildStatusProfile() {
+        TermuxMcpHandshakeGuards.requireToolCatalogue(
+                TermuxMcpHandshakeGuards.WORKSPACE_WITH_BUILD_STATUS_TOOL_NAMES);
+    }
+
+    @Test public void acceptsTheSeventeenToolRepairAssistantProfile() {
         TermuxMcpHandshakeGuards.requireToolCatalogue(
                 TermuxMcpHandshakeGuards.FULL_ASSISTANT_TOOL_NAMES);
     }
 
     @Test public void allowsRepairOnlyInTheAssistantCatalogue() {
         TermuxMcpHandshakeGuards.requireAssistantToolName("qx_repair_execute");
+        TermuxMcpHandshakeGuards.requireAssistantToolName("qx_android_build_debug_latest");
+        TermuxMcpHandshakeGuards.requireAssistantToolName("qx_android_build_debug_status");
         assertThrows(IllegalArgumentException.class,
                 () -> TermuxMcpHandshakeGuards.requireReadOnlyToolName("qx_repair_execute"));
         assertThrows(IllegalArgumentException.class,
