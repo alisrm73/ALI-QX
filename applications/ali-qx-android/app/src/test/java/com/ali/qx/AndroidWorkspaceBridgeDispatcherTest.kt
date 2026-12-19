@@ -1,6 +1,5 @@
 package com.ali.qx
 
-import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -28,41 +27,43 @@ class AndroidWorkspaceBridgeDispatcherTest {
 
     @Test
     fun rejectsRequestsWithoutTheSessionToken() {
-        val response = dispatcher.handle(
-            JSONObject().put("method", "GET").put("path", "/v1/projects")
-                .put("token", "b".repeat(43)).toString()
-        )
-        assertEquals(401, response.getInt("status"))
-        assertEquals("workspace_unauthorized", response.getJSONObject("body").getString("error"))
+        val response = dispatcher.dispatch(request("/v1/projects", token = "b".repeat(43)))
+        assertEquals(401, response.status)
+        assertEquals("workspace_unauthorized", response.body["error"])
     }
 
     @Test
     fun listsOnlyProjectsWithAValidApprovedManifest() {
         store.createProject("Unapproved project")
-        val response = dispatcher.handle(request("/v1/projects"))
-        assertEquals(200, response.getInt("status"))
-        assertEquals(0, response.getJSONObject("body").getJSONArray("projects").length())
+        val response = dispatcher.dispatch(request("/v1/projects"))
+        assertEquals(200, response.status)
+        assertTrue((response.body["projects"] as List<*>).isEmpty())
     }
 
     @Test
     fun refusesToReadFilesFromAnUnapprovedProject() {
         val project = store.createProject("Unapproved project")
-        val response = dispatcher.handle(request("/v1/projects/${project.id}/file?path=main.qx"))
-        assertEquals(403, response.getInt("status"))
-        assertEquals("workspace_project_not_approved", response.getJSONObject("body").getString("error"))
+        val response = dispatcher.dispatch(
+            request("/v1/projects/${project.id}/file?path=main.qx")
+        )
+        assertEquals(403, response.status)
+        assertEquals("workspace_project_not_approved", response.body["error"])
     }
 
     @Test
     fun rejectsWriteMethodsAndPathTraversal() {
-        val write = dispatcher.handle(
-            JSONObject().put("token", token).put("method", "POST")
-                .put("path", "/v1/projects").put("body", JSONObject()).toString()
+        val write = dispatcher.dispatch(
+            request("/v1/projects", method = "POST", bodyPresent = true)
         )
-        assertEquals(405, write.getInt("status"))
-        val traversal = dispatcher.handle(request("/v1/projects/../../etc/passwd"))
-        assertTrue(traversal.getInt("status") in 400..404)
+        assertEquals(405, write.status)
+        val traversal = dispatcher.dispatch(request("/v1/projects/../../etc/passwd"))
+        assertTrue(traversal.status in 400..404)
     }
 
-    private fun request(path: String): String =
-        JSONObject().put("token", token).put("method", "GET").put("path", path).toString()
+    private fun request(
+        path: String,
+        token: String = this.token,
+        method: String = "GET",
+        bodyPresent: Boolean = false
+    ) = AndroidWorkspaceBridgeRequest(token, method, path, bodyPresent)
 }
