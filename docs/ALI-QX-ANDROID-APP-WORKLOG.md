@@ -1190,3 +1190,15 @@ The entries above are historical records and must not be read as the current sta
 - Existing dispatcher regression test `createsOnlyAnAbsentFileAndDoesNotInventABackup` already covers the native create boundary; exact-head Android Workbench/JUnit and repository workflows still need to run.
 - No APK/AAB build, signing, download, installation, device permission change, dependency addition, paid service or merge was performed.
 - **Next:** inspect the exact feature-branch diff, run CI, fix any findings, then present the PR for owner review. APK gate remains closed.
+
+
+### Phase B14 — verification and review addendum — 2026-12-19
+
+- Exact reviewed PR head: `78f8208e9149bacf1af94e84e0eeb1518101bab5`.
+- Android Workbench run `50506089012`: **success**. Native Android host compile succeeded without APK packaging; local unit tests and XML report publication succeeded.
+- JUnit artifact `17316189988` inspected directly: ProjectStore 50, Workspace Bridge 5, Workspace Repair 6, MCP Handshake 23, MCP Transport 7 = **91 tests, 0 failures, 0 errors, 0 skipped**. The existing `createsOnlyAnAbsentFileAndDoesNotInventABackup` dispatcher test passed.
+- Other exact-head workflows: QIR `50506089019`, QX VM `50506089185`, Browser `50506089064`, Web Persistence `50506089035` — all **success**. Netlify deploy preview succeeded; no production deployment.
+- Reviewed all three PR file patches (`MainActivity.kt`, Android README, worklog). No additional code correction was identified after the nested active-file path default was corrected. GitHub PR review submissions and inline review threads are empty.
+- PR #283 remains **open and draft**. This verification does not authorize merging; `main` remains at the B13 merge base. Physical-device UI/approval/create flow and Termux cross-app operation remain unverified.
+- No APK/AAB build, signing, download, installation, device permission change, dependency addition, paid service, or production deployment.
+- **Next decision:** owner reviews PR #283 and explicitly approves or declines merge. APK gate remains closed.
