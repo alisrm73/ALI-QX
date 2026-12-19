@@ -15,6 +15,11 @@ internal data class RepairApprovalChangePrompt(
     val proposedContentDigest: String
 )
 
+internal data class RepairApprovalTestPrompt(
+    val name: String,
+    val purpose: String
+)
+
 internal data class RepairApprovalPrompt(
     val projectId: String,
     val projectTitle: String,
@@ -22,6 +27,7 @@ internal data class RepairApprovalPrompt(
     val proposalId: String,
     val basis: String,
     val risk: String,
+    val tests: List<RepairApprovalTestPrompt>,
     val changes: List<RepairApprovalChangePrompt>
 )
 
@@ -110,6 +116,16 @@ internal class AndroidRepairApprovalCoordinator(
             )
         }
 
+        val tests = listValue(proposal["tests"], "proposal.tests").map { item ->
+            val test = objectMap(item, "proposal test")
+            RepairApprovalTestPrompt(
+                name = string(test, "name").take(160),
+                purpose = string(test, "purpose").take(1000)
+            )
+        }
+        if (tests.isEmpty() || tests.size > 30) {
+            fail(400, "repair_tests_invalid", "Repair proposal must include 1 to 30 test descriptions")
+        }
         val prompt = RepairApprovalPrompt(
             projectId = projectId,
             projectTitle = projectTitle,
@@ -117,6 +133,7 @@ internal class AndroidRepairApprovalCoordinator(
             proposalId = proposalId,
             basis = (proposal["basis"] as? String ?: "").take(2000),
             risk = (proposal["risk"] as? String ?: "").take(2000),
+            tests = tests,
             changes = promptChanges
         )
         val approvedByOwner = try {
