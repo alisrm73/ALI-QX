@@ -1163,3 +1163,42 @@ The entries above are historical records and must not be read as the current sta
 - This snapshot-revalidation change is newer than the 91-test run and is not yet verified by CI. Exact-head CI is pending. The extra verification narrows races but is not a cross-process filesystem lock.
 - SAF provider replacement remains provider-dependent; the UI warns the user, but universal no-overwrite cannot be guaranteed by ACTION_CREATE_DOCUMENT.
 - PR #282 remains open and unmerged; `main` is unchanged. No APK/AAB built, signed, downloaded, installed or dispatched; no permissions or dependencies added.
+
+
+## Phase B13 — merge and exact-head verification reconciliation — 2026-12-19
+
+**Status:** merged to `main`; physical-device SAF acceptance remains pending.
+
+- PR #282 is closed with `merged=true`; squash merge commit: `2e9b5f25d2dd85cd01bc728d7af5db43b2bbaf6b`.
+- Exact PR head: `6fb23239251f286c95025d197b4f93468a7fe5c5`. All five PR workflows completed successfully: Android Workbench `50505019701`, QIR `50505019720`, Web Persistence `50505019713`, QX VM `50505019718`, Browser `50505019715`.
+- Android Workbench compiled the native host without packaging an APK. The inspected JUnit artifact `17316900725` reports 91 tests, 0 failures, 0 errors, 0 skipped.
+- The export snapshot revalidation change is included in the tested exact PR head. SAF provider behavior remains provider-dependent: the UI warns before export, but ACTION_CREATE_DOCUMENT cannot promise universal no-overwrite.
+- The earlier B13 paragraphs describing PR #282 as open/unmerged or exact-head CI as pending are historical checkpoints and are superseded by this final merge/verification record.
+- No APK/AAB was built, signed, downloaded, installed or dispatched. No new permission, dependency, paid service or production deployment. Physical-device SAF interaction and live Termux cross-app acceptance remain unverified.
+
+## Phase B14 — Android create-file repair UI connection — 2026-12-19
+
+**Status:** implemented on feature branch; automated verification and review pending. Not merged to main.
+
+- Base: `main` at `2e9b5f25d2dd85cd01bc728d7af5db43b2bbaf6b`.
+- Branch: `feat/android-create-file-repair-ui`.
+- Inspected the existing native repair chain before editing: MCP proposal/preview already accepts exact paths and `create|replace` modes; the Android Workspace dispatcher and ProjectStore already implement approved exclusive creation, reject existing targets, validate safe relative `.qx` paths, and have a dispatcher test proving create occurs only after native approval with no invented backup.
+- Connected the proposal form to accept existing paths and optional new-file paths separately. New paths are validated against ProjectStore path rules, existing project entries, and parent-directory existence before proposal creation.
+- Connected preview to show an empty editor for each new file, require non-empty new content, and send `mode=create` with a null expected digest. Existing files continue to use `mode=replace` with their current SHA-256 digest.
+- Kept the existing one-use, digest-bound native approval and exclusive-create dispatcher unchanged. New files are visibly labeled in the approval details; no write occurs during proposal or preview.
+- Files changed: `MainActivity.kt`, Android README, this worklog.
+- Existing dispatcher regression test `createsOnlyAnAbsentFileAndDoesNotInventABackup` already covers the native create boundary; exact-head Android Workbench/JUnit and repository workflows still need to run.
+- No APK/AAB build, signing, download, installation, device permission change, dependency addition, paid service or merge was performed.
+- **Next:** inspect the exact feature-branch diff, run CI, fix any findings, then present the PR for owner review. APK gate remains closed.
+
+
+### Phase B14 — verification and review addendum — 2026-12-19
+
+- Exact reviewed PR head: `78f8208e9149bacf1af94e84e0eeb1518101bab5`.
+- Android Workbench run `50506089012`: **success**. Native Android host compile succeeded without APK packaging; local unit tests and XML report publication succeeded.
+- JUnit artifact `17316189988` inspected directly: ProjectStore 50, Workspace Bridge 5, Workspace Repair 6, MCP Handshake 23, MCP Transport 7 = **91 tests, 0 failures, 0 errors, 0 skipped**. The existing `createsOnlyAnAbsentFileAndDoesNotInventABackup` dispatcher test passed.
+- Other exact-head workflows: QIR `50506089019`, QX VM `50506089185`, Browser `50506089064`, Web Persistence `50506089035` — all **success**. Netlify deploy preview succeeded; no production deployment.
+- Reviewed all three PR file patches (`MainActivity.kt`, Android README, worklog). No additional code correction was identified after the nested active-file path default was corrected. GitHub PR review submissions and inline review threads are empty.
+- PR #283 remains **open and draft**. This verification does not authorize merging; `main` remains at the B13 merge base. Physical-device UI/approval/create flow and Termux cross-app operation remain unverified.
+- No APK/AAB build, signing, download, installation, device permission change, dependency addition, paid service, or production deployment.
+- **Next decision:** owner reviews PR #283 and explicitly approves or declines merge. APK gate remains closed.
