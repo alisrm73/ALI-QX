@@ -1418,3 +1418,11 @@ The entries above are historical records and must not be read as the current sta
 - Exact-head CI for the final branch head is pending. Earlier 103-test success predates these nine tests and is not evidence for them.
 - Remaining gap: PackageManager certificate extraction and ContentProvider handoff require Android runtime/device coverage; JVM tests cover only the pure trust policy.
 - No APK build, install, device setting change, paid service, or permission change was performed. Do not merge without explicit owner approval.
+
+
+### B19 CI correction — 2026-12-19
+
+- Latest Android Workbench run for head `18583cf3500e1f65b57b3fd5a0216fee63a4fe32` failed at Kotlin compilation because one caller in `AndroidBuildArtifactProvider.kt` still referenced the enum under the adapter class after the policy extraction.
+- Corrected the remaining caller in `AndroidBuildArtifactProvider.kt`; `MainActivity.kt` already updated. Source review confirms no remaining `AndroidApkSignerTrust.Status` references in the trust adapter, provider, activity, or policy test.
+- Fix commit: `152bcf25a8ed9097332300deec419dc0028b45b0`.
+- Validation for this fix head is pending; do not treat the prior failed run as passing or claim the new tests executed.
