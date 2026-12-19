@@ -1447,3 +1447,12 @@ The entries above are historical records and must not be read as the current sta
 - No stale PR was merged or closed, no branch was deleted, and no source implementation outside the already-approved #288 merge was changed.
 
 **Decision / next gate:** keep #275 in draft until the owner separately approves Phase F and the compile defect is corrected and fully retested; reconcile #237 against current `main`; do not use #218 as current package evidence. Continue read-only capability/compatibility reconciliation and device validation planning. APK build and installation remain deferred until the approved integration gates are complete.
+
+
+### Follow-up — PR #275 compile-source correction — 2026-12-19
+
+- Corrected the malformed Kotlin backslash character literal in `AndroidRepairApprovalCoordinator.kt` on the existing draft feature branch.
+- Fix commit: `f927d6e1dac87b06144bd0510dd1904d34e1758f`.
+- Source line now uses a valid escaped single backslash character for path rejection.
+- GitHub Actions did not create a new Android Workbench or MCP workflow run for this commit at the time of inspection. Only the Netlify deploy-preview checks were observed; therefore the compile correction is **not yet CI-verified** and the earlier Android compile failure remains the last Android test evidence.
+- PR #275 remains draft, unmerged, and subject to separate Phase F approval and full source/security review.
