@@ -915,3 +915,28 @@ These results verify source compilation and isolated tests, not a live Android/T
 - The native Workspace bridge uses a fresh 256-bit token and Android abstract UNIX socket per MCP call. It exposes only approved project models, read-only entries/analysis, and bounded 20 KiB file reads. No TCP listener, INTERNET permission, shared-storage copy, exported component, dependency, or package installation was added.
 - No APK/AAB packaging, signing, download, installation, or physical phone verification occurred. Termux RUN_COMMAND permission and cross-UID Android abstract-socket operation remain pending final phone acceptance.
 - **Next step:** connect the repair proposal/preview and explicit Android Keystore Ed25519 approval/apply flow, followed by build-job controls and test/delivery workflows. Preserve the explicit in-app approval gate for every file-changing repair. APK remains deferred until all source connections and CI checks are accepted.
+
+
+## Phase B5 — native repair proposal, preview, approval signing, and guarded apply — 2026-12-19
+
+**Status:** implementation slice in progress on PR [#276](https://github.com/alisrm73/ALI-QX/pull/276); not merged and not yet accepted by CI.
+
+- Working branch: `feat/android-repair-approval-flow`, created from `main` at `5b01989fa5acffc77fdad1542e50a61217007118`.
+- Added `AndroidRepairApprovalSigner.kt`: creates a per-invocation Ed25519 signing key through Android Keystore, returns only the public SPKI PEM, signs the canonical short-lived challenge after native confirmation, and deletes the alias when the bridge session closes. The feature fails closed if the platform signer is unavailable. It does not claim that this device's key is hardware-backed until device attestation/inspection is performed.
+- Added `AndroidWorkspaceRepairDispatcher.kt`: validates the approved project and digest, recomputes the repair proposal ID and exact change-set digest, validates the canonical challenge, checks file paths and stale-content digests, obtains native confirmation, and stores a one-session, exact-content, one-use approval record. A repair write must match the approved project, signature, path, mode, content, and expected digest.
+- Extended `AndroidWorkspaceBridgeServer.kt` with authenticated approval-public-key, approval-request, and repair-file routes over the existing abstract UNIX socket. Request bounds increased to 112 KiB to accommodate the existing MCP 96 KiB repair request ceiling. No TCP listener or INTERNET permission was added.
+- Extended `ProjectStore.kt` and `AndroidProjectWorkspaceAdapter.kt`: replacements preserve the previous revision and return its UUID; new QX files use exclusive creation; all repair writes recheck the approved project digest and current file digest.
+- Changed `TermuxMcpClient.kt` and `TermuxMcpHandshakeGuards.java` to discover the exact native assistant catalogue (10 base tools, 4 Workspace read tools, and repair execution only when the signer is available). Direct read-only calls retain their narrower allowlist. Updated `mobile-stdio.js` so missing signer capability disables repair execution without disabling Workspace reads.
+- Added a native confirmation dialog in `MainActivity.kt` that displays the project, proposal, risk, basis, every target path, scope, rationale, expected digest, and full replacement contents before the signer is called. Added UI controls for diagnostic normalization, proposal creation, exact replacement preview, and repair execution. The first UI slice currently previews one existing `.qx` file at a time; it does not yet provide multi-file editing or create-file UI.
+- Added `AndroidWorkspaceRepairDispatcherTest.kt` for one-time exact approval, replay rejection, changed-content rejection, stale-digest rejection, replacement backup preservation, and exclusive file creation. Updated assistant catalogue tests.
+
+**Initial CI result (not acceptance):**
+- MCP package run **50483723934**: success.
+- QX Core run **50483723901**: success.
+- QIR run **50483723860**: success.
+- Initial Android Workbench run **50483723935**: failed at Android host compilation before unit tests. It reported three compile errors: JSON body conversion scope, a two-character newline literal in the approval dialog, and the TextView selection setter. These were corrected in subsequent commits on the same PR. The first failed run is retained in the record and is not counted as a pass.
+- Latest source changes after those corrections added the repair proposal/preview/execute UI and tightened the bridge path bound and approval display. A complete CI rerun for the latest PR head is pending.
+
+**Not verified:** live Ed25519 key generation/signing on the user's phone, Android Keystore hardware security level, Termux abstract-socket operation across app UIDs, user interaction/decline flow on device, actual repair application on device, or full app build/install. No APK/AAB was packaged, signed, downloaded, installed, or tested.
+
+**Next step:** obtain successful Android host compilation and JUnit for the latest PR head; inspect the complete test report and all workflow results; correct any failure before merging. Then continue connecting smart tests, build-job lifecycle, and delivery/import/export workflows. APK packaging remains deferred until the full approved integration scope is connected.
