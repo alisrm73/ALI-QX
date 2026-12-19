@@ -103,6 +103,60 @@ class AndroidWorkspaceRepairDispatcherTest {
     }
 
     @Test
+    fun approvesAndAppliesMultipleFilesAsOneExactChangeSet() {
+        store.createProjectFile(project.id, "first.qx")
+        store.saveProjectFile(project.id, "first.qx", "first original")
+        store.createProjectFile(project.id, "second.qx")
+        store.saveProjectFile(project.id, "second.qx", "second original")
+        val changes = listOf(
+            repairChange("first.qx", "replace", "first repaired", sha256("first original")),
+            repairChange("second.qx", "replace", "second repaired", sha256("second original"))
+        )
+        val packet = approvalPacket(changes)
+        val approval = dispatcher.dispatch(request("/v1/approval/request", packet.body))
+        assertEquals(200, approval?.status)
+        assertEquals(true, approval?.body?.get("approved"))
+        assertEquals(2, lastApprovalRequest?.changes?.size)
+
+        for ((path, content, original) in listOf(
+            Triple("first.qx", "first repaired", "first original"),
+            Triple("second.qx", "second repaired", "second original")
+        )) {
+            val applied = dispatcher.dispatch(request(
+                "/v1/projects/${project.id}/repair-file",
+                mapOf(
+                    "challengeId" to packet.challengeId,
+                    "signature" to signature,
+                    "projectDigest" to projectDigest,
+                    "relativePath" to path,
+                    "mode" to "replace",
+                    "content" to content,
+                    "expectedContentDigest" to sha256(original)
+                )
+            ))
+            assertEquals(200, applied?.status)
+        }
+
+        assertEquals("first repaired", store.readProjectFile(project.id, "first.qx"))
+        assertEquals("second repaired", store.readProjectFile(project.id, "second.qx"))
+        assertEquals(2, store.listRevisions(project.id, "first.qx").size)
+        assertEquals(2, store.listRevisions(project.id, "second.qx").size)
+        val replay = dispatcher.dispatch(request(
+            "/v1/projects/${project.id}/repair-file",
+            mapOf(
+                "challengeId" to packet.challengeId,
+                "signature" to signature,
+                "projectDigest" to projectDigest,
+                "relativePath" to "first.qx",
+                "mode" to "replace",
+                "content" to "first repaired",
+                "expectedContentDigest" to sha256("first original")
+            )
+        ))
+        assertEquals(403, replay?.status)
+    }
+
+    @Test
     fun refusesContentDifferentFromTheApprovedChange() {
         store.createProjectFile(project.id, "source.qx")
         store.saveProjectFile(project.id, "source.qx", "original")
