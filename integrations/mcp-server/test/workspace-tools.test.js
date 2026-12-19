@@ -82,6 +82,7 @@ test("workspace tools use authenticated loopback GET requests only", async () =>
     assert.deepEqual(projects.structuredContent.projects, [{ id: "p1", name: "Test" }]);
     const entries = await server.callTool("qx_workspace_entries", { projectId: "p1" });
     assert.equal(entries.structuredContent.entries[0].path, "index.html");
+    assert.match(entries.content[0].text, /"entryCount":1/);
     const file = await server.callTool("qx_workspace_read", {
       projectId: "p1", path: "index.html"
     });
