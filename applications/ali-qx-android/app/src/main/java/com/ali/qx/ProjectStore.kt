@@ -19,6 +19,12 @@ data class LocalRevisionComparison(
 )
 data class LocalProjectFile(val name: String, val sizeBytes: Long, val updatedAt: Long)
 data class LocalProjectEntry(val name: String, val isDirectory: Boolean, val sizeBytes: Long)
+data class ApprovedProjectModel(
+    val projectId: String,
+    val title: String,
+    val digest: String,
+    val rawJson: String
+)
 data class LocalTrashEntry(val id: String, val originalPath: String, val isDirectory: Boolean, val deletedAt: Long)
 
 /** Private app-sandbox storage. No network or shared-storage access is used. */
@@ -332,6 +338,17 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
             approval?.get("digest") == digest) {
             "مساحة العمل محجوبة حتى اعتماد نسخة المواصفات الحالية"
         }
+    }
+
+    /** Returns a validated approved model snapshot, or null when the project is not approved. */
+    fun readApprovedProjectModel(projectId: String): ApprovedProjectModel? {
+        val raw = readProjectModel(projectId) ?: return null
+        val model = ManifestJsonParser(raw).readObject()
+        if (model["status"] != "approved" || model["projectId"] != projectId) return null
+        val digest = model["digest"] as? String ?: return null
+        val title = model["title"] as? String ?: return null
+        assertProjectModelApproved(projectId, digest)
+        return ApprovedProjectModel(projectId, title, digest, raw)
     }
 
     /**
