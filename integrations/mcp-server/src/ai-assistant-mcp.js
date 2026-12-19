@@ -19,6 +19,7 @@ const WORKSPACE_READ_TOOL_NAMES = Object.freeze([
   "qx_workspace_read",
   "qx_workspace_analyze"
 ]);
+const SMART_TEST_TOOL_NAMES = Object.freeze(["qx_smart_test"]);
 const BUILD_STATUS_TOOL_NAMES = Object.freeze([
   "qx_android_build_debug_latest",
   "qx_android_build_debug_status"
@@ -129,6 +130,8 @@ export function createAIAssistantMCPServer({
   }
 
   const definitionsByName = new Map(definitions.map(tool => [tool?.name, tool]));
+  const canRunSmartTests = providers.some(provider =>
+    Array.isArray(provider?.capabilities) && provider.capabilities.includes("test.run"));
   const canReadBuildStatus = providers.some(provider =>
     Array.isArray(provider?.capabilities) &&
     provider.capabilities.includes("android.build.debug.status"));
@@ -138,6 +141,7 @@ export function createAIAssistantMCPServer({
       provider.capabilities.includes("workspace.write"));
   const allowedNames = [
     ...BASE_ALLOWED_TOOL_NAMES,
+    ...(canRunSmartTests ? SMART_TEST_TOOL_NAMES : []),
     ...(canReadBuildStatus ? BUILD_STATUS_TOOL_NAMES : []),
     ...(workspaceConfig ? WORKSPACE_READ_TOOL_NAMES : []),
     ...(canExecuteRepair ? [REPAIR_EXECUTE] : [])
