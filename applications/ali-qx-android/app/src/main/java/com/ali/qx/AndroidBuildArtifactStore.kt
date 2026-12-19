@@ -131,11 +131,53 @@ internal class AndroidBuildArtifactStore(
 
     private fun verifyApkArchive(file: File) {
         ZipFile(file).use { archive ->
-            require(archive.getEntry("AndroidManifest.xml") != null) {
-                "الملف المستلم ليس حزمة APK صالحة: AndroidManifest.xml مفقود"
+            val names = HashSet<String>()
+            var entryCount = 0
+            var totalExpandedBytes = 0L
+            var hasManifest = false
+            val entries = archive.entries()
+            val buffer = ByteArray(64 * 1024)
+            while (entries.hasMoreElements()) {
+                val entry = entries.nextElement()
+                entryCount += 1
+                require(entryCount <= MAX_APK_ENTRIES) {
+                    "حزمة APK تحتوي عدداً غير متوقع من الإدخالات"
+                }
+                val name = entry.name
+                require(name.isNotBlank() && !name.startsWith("/") && !name.contains('\\\\') &&
+                    name.split('/').none { it == "." || it == ".." }) {
+                    "حزمة APK تحتوي مسار إدخال غير آمن"
+                }
+                require(names.add(name)) { "حزمة APK تحتوي إدخالات مكررة" }
+                if (name == "AndroidManifest.xml") hasManifest = true
+                require(entry.size >= 0L && entry.compressedSize >= 0L) {
+                    "حزمة APK تحتوي إدخالاً بحجم غير معروف"
+                }
+                require(entry.size <= MAX_APK_BYTES) {
+                    "أحد إدخالات APK يتجاوز الحد المحلي المسموح"
+                }
+                totalExpandedBytes += entry.size
+                require(totalExpandedBytes <= MAX_APK_UNCOMPRESSED_BYTES) {
+                    "الحجم المفكوك لحزمة APK يتجاوز الحد المحلي المسموح"
+                }
+                var actualEntryBytes = 0L
+                archive.getInputStream(entry).use { input ->
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        if (count == 0) continue
+                        actualEntryBytes += count
+                        require(actualEntryBytes <= entry.size) {
+                            "إدخال APK تجاوز حجمه المعلن"
+                        }
+                    }
+                }
+                require(actualEntryBytes == entry.size) {
+                    "محتوى أحد إدخالات APK لا يطابق حجمه المعلن"
+                }
             }
-            require(archive.entries().asSequence().count() <= MAX_APK_ENTRIES) {
-                "حزمة APK تحتوي عدداً غير متوقع من الإدخالات"
+            require(hasManifest) {
+                "الملف المستلم ليس حزمة APK صالحة: AndroidManifest.xml مفقود"
             }
         }
     }
@@ -144,6 +186,7 @@ internal class AndroidBuildArtifactStore(
         const val MAX_APK_BYTES = 150L * 1024L * 1024L
         private const val ARTIFACT_DIRECTORY = "android-build-artifacts"
         private const val MAX_APK_ENTRIES = 100_000
+        private const val MAX_APK_UNCOMPRESSED_BYTES = 512L * 1024L * 1024L
         private val JOB_ID_PATTERN = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", RegexOption.IGNORE_CASE)
         private val PROJECT_DIGEST_PATTERN = Regex("^sha256:[0-9a-f]{64}$")
         private val SHA256_PATTERN = Regex("^[0-9a-f]{64}$")
