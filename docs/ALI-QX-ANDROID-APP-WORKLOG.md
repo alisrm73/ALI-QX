@@ -1015,7 +1015,9 @@ The entries above are historical records and must not be read as the current sta
 - Clarified that the separate Project Test Suite is not connected as a standalone package; it is not conflated with the four smart checks.
 - Files changed: `applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt`, this worklog.
 - No MCP tool, executor, permission, dependency, build-start capability, or backend behavior was added or changed. No APK workflow was dispatched.
-- **Tests:** pending exact-branch Android Workbench compile/JUnit and repository CI.
+- **First validation:** QIR, VM, Browser and Web Persistence passed. Android host compilation passed, but JUnit initially reported 1 failure in the pre-existing `ProjectStoreTest.restoringNestedRevisionPreservesCurrentContentAsAnotherRevision`; the new multi-file dispatcher test passed. The failing test assumed `listRevisions().get(0)` was always the `version one` snapshot, although two rapid saves can share the same filesystem-millisecond timestamp and leave ordering tied.
+- **Correction:** changed only that test to locate the snapshot by its exact stored content before restoring it. No production `ProjectStore` behavior was changed. Exact-head CI is rerunning to confirm.
+- **Tests:** first Android report had 82 total tests with 1 failure (ProjectStore 41/42; other groups all passed). Awaiting rerun on corrected head.
 - **Next:** review CI results and the PR diff; merge only after checks pass. Continue the next slice strictly by exposing existing, tested capabilities in the native app—do not invent or expand functionality.
 
 ## Phase B9 — connect multi-file repair UI to the existing approval dispatcher — 2026-12-19
