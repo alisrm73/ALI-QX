@@ -69,6 +69,17 @@ class AndroidBuildArtifactStoreTest {
         assertTrue(store.listVerifiedArtifacts().isEmpty())
     }
 
+    @Test fun inspectionRejectsDifferentButStructurallyValidApkBytes() {
+        val original = apkBytes()
+        store.receive(ByteArrayInputStream(original), request(original))
+        val differentValidZip = zipBytes("AndroidManifest.xml", byteArrayOf(0x04, 0x00, 0x08, 0x00))
+        assertTrue(differentValidZip.isNotEmpty())
+        File(root, "android-build-artifacts/$jobId.apk").writeBytes(differentValidZip)
+
+        assertThrows(IllegalArgumentException::class.java) { store.inspect(jobId) }
+        assertTrue(store.listVerifiedArtifacts().isEmpty())
+    }
+
     @Test fun inspectionRejectsUnknownJobIdsAndUnsafeNames() {
         assertThrows(IllegalArgumentException::class.java) { store.inspect("../outside") }
         assertThrows(IllegalArgumentException::class.java) { store.inspect("not-a-job-id") }
