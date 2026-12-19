@@ -2,6 +2,7 @@ package com.ali.qx
 
 import android.net.LocalServerSocket
 import android.net.LocalSocket
+import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -12,7 +13,6 @@ import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.util.Base64
 import java.util.UUID
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
@@ -94,7 +94,9 @@ internal class AndroidWorkspaceBridgeServer(store: ProjectStore) : Closeable {
         private fun newSessionToken(): String {
             val bytes = ByteArray(32)
             SecureRandom().nextBytes(bytes)
-            return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+            return Base64.encodeToString(
+                bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
+            )
         }
 
         private fun readBoundedLine(input: java.io.InputStream, limit: Int): String {
