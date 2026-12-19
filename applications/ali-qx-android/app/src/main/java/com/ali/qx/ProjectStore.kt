@@ -342,12 +342,12 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
 
     /** Returns a validated approved model snapshot, or null when the project is not approved. */
     fun readApprovedProjectModel(projectId: String): ApprovedProjectModel? {
-        val raw = readProjectModel(projectId) ?: return null
-        val model = ManifestJsonParser(raw).readObject()
+        val raw = runCatching { readProjectModel(projectId) }.getOrNull() ?: return null
+        val model = runCatching { ManifestJsonParser(raw).readObject() }.getOrNull() ?: return null
         if (model["status"] != "approved" || model["projectId"] != projectId) return null
         val digest = model["digest"] as? String ?: return null
         val title = model["title"] as? String ?: return null
-        assertProjectModelApproved(projectId, digest)
+        if (runCatching { assertProjectModelApproved(projectId, digest) }.isFailure) return null
         return ApprovedProjectModel(projectId, title, digest, raw)
     }
 
