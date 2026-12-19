@@ -166,10 +166,22 @@ if (aiReadOnly) {
 // Each Android invocation handles one request, so feed only the MCP line to
 // the transport after the envelope has been parsed. Credentials never enter
 // command arguments, environment variables, logs, or MCP request metadata.
-const auditSink = await createDurableAuditSink();
+//
+// Discovery and tools/list are read-only protocol operations. Delay durable
+// audit storage until the transport requests its first tools/call audit event.
+// The start event is still persisted before the tool is allowed to execute.
+let auditSinkPromise = null;
+async function writeMobileAudit(record) {
+  if (auditSinkPromise === null) {
+    auditSinkPromise = createDurableAuditSink();
+  }
+  const auditSink = await auditSinkPromise;
+  return auditSink(record);
+}
+
 mobileTransport = createQXStdioTransport(server, {
   input: Readable.from([mcpInput.endsWith("\n") ? mcpInput : mcpInput + "\n"]),
-  onAudit: auditSink,
+  onAudit: writeMobileAudit,
   requireAudit: true
 });
 
