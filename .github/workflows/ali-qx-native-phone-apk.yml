@@ -16,20 +16,25 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - name: Require main branch for APK packaging
+      - name: Allow only approved APK source branches
         env:
           WORKFLOW_REF: ${{ github.ref }}
         run: |
           set -euo pipefail
-          if [ "$WORKFLOW_REF" != "refs/heads/main" ]; then
-            echo "::error::APK packaging is permitted only from the main branch."
-            exit 1
-          fi
+          case "$WORKFLOW_REF" in
+            refs/heads/main|refs/heads/diagnostic/termux-mcp-response-identity)
+              echo "Approved APK source: $WORKFLOW_REF"
+              ;;
+            *)
+              echo "::error::APK packaging is restricted to main or the approved diagnostic branch."
+              exit 1
+              ;;
+          esac
 
-      - name: Checkout main
+      - name: Checkout selected source branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ github.ref }}
 
       - name: Set up Java 21
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880b1 # v6.3.0
@@ -52,7 +57,7 @@ jobs:
           sdkmanager --install "platforms;android-37.1" "build-tools;36.0.0"
           sdkmanager --list_installed
 
-      - name: Build native debug APK from main
+      - name: Build native debug APK from selected source
         run: |
           set -euo pipefail
           gradle -p applications/ali-qx-android :app:assembleDebug --no-daemon
@@ -74,6 +79,7 @@ jobs:
           HASH="$(sha256sum "$APK" | awk '{print $1}')"
           {
             echo "Artifact: ALI-QX native Android debug APK"
+            echo "Source ref: $GITHUB_REF"
             echo "Source SHA: $GITHUB_SHA"
             echo "APK size: $SIZE bytes"
             echo "SHA-256: $HASH"
