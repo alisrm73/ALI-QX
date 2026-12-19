@@ -698,3 +698,21 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 **Safety / repository state:** changes are isolated to ProjectStore.kt, ProjectStoreTest.java, and this work-log entry on feat/android-project-model-workspace-adapter-phase-5. main remains at 4c3e40c70c21157bb38e919b3a129cd6d39d8b0c; PR #268 remains Draft and unmerged. No workflow was manually dispatched, and no APK operation was performed.
 
 **Decision / next step:** review the final diff and obtain fresh Android Workbench compile/JVM test evidence when the owner authorizes the CI run. Keep PR #268 in Draft; do not merge or build an APK without separate approval.
+
+
+## Phase A implementation — Android Termux MCP discovery channel — 2026-12-19
+
+**Owner authorization:** approved source-code implementation only. APK/AAB packaging, signing, download, installation, device-side permission grants, and Termux configuration changes remain out of scope.
+
+**Source changes prepared:**
+- Add a Kotlin Termux RUN_COMMAND client using an explicit service component, fixed Node executable, fixed repository script path, and fixed working directory. No arbitrary shell command or caller-supplied executable path is accepted.
+- Add a private one-shot broadcast receiver for Termux's result bundle. Request IDs are unique per invocation; pending results are bounded by a 120-second wait.
+- Add MCP `server/discover` and `tools/list` requests using the server's declared protocol version. The client does not call `tools/call`; discovery cannot modify project data.
+- Add Android manifest declarations for the specific Termux permission and package visibility. No INTERNET permission, network endpoint, dependency, helper app, or paid service is added.
+- Update the Integrations screen to display discovery status and the server-advertised tool names. The action runs only when the user explicitly taps the discovery button.
+
+**Limits:** request 128 KiB; response 64 KiB (below Termux's documented combined result cap); one in-flight request; timeout 120 seconds. Truncated responses and non-zero Termux/MCP outcomes are rejected.
+
+**Verification status at entry:** GitHub source inspection only. No device invocation, Termux settings change, permission grant, APK build, or installation has been performed. Android compile/JVM tests must be inspected after the source commit; a successful CI compile will still not prove the real device channel.
+
+**Next gate:** inspect the exact source diff and Android Workbench workflow. Only after source review and a separate owner decision may the device-side Termux setting/permission be enabled and the real handshake be tested. MCP tool execution, Workspace read/write, repair, and delete remain separate gates.

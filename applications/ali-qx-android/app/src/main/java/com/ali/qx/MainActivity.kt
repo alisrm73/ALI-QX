@@ -70,6 +70,11 @@ class MainActivity : Activity() {
     private var completionSuggestions: LinearLayout? = null
     private val highlightHandler = Handler(Looper.getMainLooper())
     private var highlightTask: Runnable? = null
+    private val termuxMcpClient by lazy(LazyThreadSafetyMode.NONE) { TermuxMcpClient(applicationContext) }
+    private var mcpConnectionInProgress = false
+    private var mcpConnectionStatus = "لم يتم اختبار الاتصال بعد"
+    private var mcpServerLabel = "غير مكتشف"
+    private var mcpDiscoveredTools: List<McpToolDescriptor> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -1358,10 +1363,59 @@ class MainActivity : Activity() {
     }
 
     private fun showIntegrations() {
-        heading("التكاملات وMCP", "اكتشاف الموفّرات والصلاحيات والاتصال المحلي.")
-        statusCard("MCP Server", "المصدر موجود — غير موصول", "STDIO يحتاج إلى عميل محلي وجلسة عملية موثوقة.", amber)
-        statusCard("Termux Provider", "غير متصل", "لم يتم تشغيل عملية أو مصافحة محلية من التطبيق.", red)
-        statusCard("الخدمات الخارجية", "غير مفعّلة", "لا حسابات ولا خدمات مدفوعة ولا مستمعات عامة.", green)
+        heading("التكاملات وMCP", "قناة محلية اختيارية عبر Termux، دون اتصال شبكي.")
+        statusCard(
+            "MCP Server",
+            if (mcpDiscoveredTools.isNotEmpty()) "تم اكتشاف: " + mcpServerLabel else "المصدر موجود — بانتظار الفحص",
+            mcpConnectionStatus,
+            if (mcpDiscoveredTools.isNotEmpty()) green else amber
+        )
+        statusCard(
+            "Termux Provider",
+            if (mcpDiscoveredTools.isNotEmpty()) "استجاب لطلبات MCP" else "غير متحقق ميدانياً",
+            "التشغيل محصور في Node وملف mobile-stdio.js المحدد؛ لا يوجد shell عام.",
+            if (mcpDiscoveredTools.isNotEmpty()) green else red
+        )
+        if (mcpDiscoveredTools.isNotEmpty()) {
+            val toolNames = mcpDiscoveredTools.joinToString("\n") { "• " + it.name }
+            body.addView(infoCard("الأدوات التي أعلنها الخادم (" + mcpDiscoveredTools.size + ")", toolNames))
+            gap(body, 4)
+        }
+        body.addView(button(
+            if (mcpConnectionInProgress) "جارٍ فحص قناة الاتصال..." else "فحص الاتصال واكتشاف الأدوات",
+            false
+        ) {
+            startMcpDiscovery()
+        })
+        gap(body, 8)
+        statusCard("تنفيذ الأدوات", "غير مفعّل في هذه المرحلة",
+            "هذه النسخة تنفّذ المصافحة واكتشاف الأدوات فقط؛ لا تستدعي أي أداة ولا تغيّر ملفات المشاريع.",
+            amber)
+        statusCard("الخدمات الخارجية", "غير مفعّلة",
+            "لا حسابات ولا خدمات مدفوعة ولا مستمعات عامة ولا صلاحية إنترنت.",
+            green)
+    }
+
+    private fun startMcpDiscovery() {
+        if (mcpConnectionInProgress) return
+        mcpConnectionInProgress = true
+        mcpConnectionStatus = "جارٍ التحقق من واجهة Termux وإجراء MCP discovery..."
+        render("integrations")
+        termuxMcpClient.discoverTools { result ->
+            runOnUiThread {
+                mcpConnectionInProgress = false
+                result.onSuccess { snapshot ->
+                    mcpServerLabel = snapshot.serverName + " · " + snapshot.serverVersion
+                    mcpDiscoveredTools = snapshot.tools
+                    mcpConnectionStatus = "نجحت المصافحة واكتشاف الأدوات؛ لم يُنفّذ أي استدعاء أداة."
+                    toast("نجح اكتشاف " + snapshot.tools.size + " أداة MCP")
+                }.onFailure { error ->
+                    mcpConnectionStatus = error.message?.take(500) ?: "تعذر إتمام فحص MCP"
+                    toast(mcpConnectionStatus)
+                }
+                if (!isFinishing) render("integrations")
+            }
+        }
     }
 
     private fun showSecurity() {
