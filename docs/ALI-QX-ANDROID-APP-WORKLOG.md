@@ -1331,3 +1331,12 @@ The entries above are historical records and must not be read as the current sta
 
 - Hardened retry behavior for a completed transfer whose MCP response/audit receipt might be lost: if the job-named APK already exists, the native receiver recomputes its SHA-256, verifies its ZIP structure/CRC again, and returns the same receipt only when the bytes and declared size match exactly. A different file with the same job ID is rejected and never overwritten.
 - Added tests for exact-repeat idempotency and rejection/preservation of a different artifact. The five-minute per-tool MCP deadline is also covered by a dedicated transport test; all other tools keep the 120-second default.
+
+
+### Phase B17 — intermediate CI evidence — 2026-12-19
+
+- MCP package run `50514305667` passed **170/170** tests, 0 failures, 0 skipped. This includes the new per-tool five-minute transfer-deadline regression.
+- QIR run `50514305721` and QX VM validation run `50514305775` passed.
+- Browser run `50514305638` was still running at the time of this note. Web Persistence run `50514305670` was cancelled by concurrency after a newer PR update; it is queued again on the latest head.
+- Android Workbench run `50514305657` was compiling the Android host without APK packaging; its unit tests had not started at the time of this note. A newer run is queued for the idempotent receiver update.
+- These are intermediate results only. The latest head still requires its own Android and repository workflow conclusions before PR review/merge.
