@@ -11,7 +11,19 @@ import org.junit.Before;
 import org.junit.Test;
 
 import java.io.File;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.io.IOException;
+import java.io.InputStream;
+import java.util.Arrays;
 import java.nio.file.Files;
 import java.util.Comparator;
 
@@ -744,6 +756,260 @@ public final class ProjectStoreTest {
         return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"")
                 .replace("\b", "\\b").replace("\f", "\\f").replace("\n", "\\n")
                 .replace("\r", "\\r").replace("\t", "\\t") + "\"";
+    }
+
+    @Test
+    public void projectPackageRejectsTraversalPathBeforeCreatingProject() throws Exception {
+        LocalProject original = store.createProject("path traversal");
+        byte[] archive = exportPackage(original.getId());
+        Map<String, byte[]> entries = readZipEntries(archive);
+        String manifest = new String(entries.get("qx-package/manifest.tsv"), StandardCharsets.UTF_8);
+        String safePath = base64Url("main.qx");
+        String traversalPath = base64Url("../escape.qx");
+        manifest = manifest.replace(safePath, traversalPath);
+        entries.remove("files/main.qx");
+        entries.put("files/../escape.qx", store.readSource(original.getId())
+                .getBytes(StandardCharsets.UTF_8));
+        entries.put("qx-package/manifest.tsv", manifest.getBytes(StandardCharsets.UTF_8));
+        int before = store.listProjects().size();
+
+        assertThrows(IllegalArgumentException.class, () -> new ProjectPackageTransfer(store)
+                .importProject(new ByteArrayInputStream(writeZipEntries(entries))));
+        assertEquals(before, store.listProjects().size());
+        assertFalse(new File(filesDirectory, "escape.qx").exists());
+    }
+
+    @Test
+    public void projectPackageRejectsDuplicateManifestRecordsBeforeCreatingProject() throws Exception {
+        LocalProject original = store.createProject("duplicate manifest record");
+        Map<String, byte[]> entries = readZipEntries(exportPackage(original.getId()));
+        String manifest = new String(entries.get("qx-package/manifest.tsv"), StandardCharsets.UTF_8);
+        String[] lines = manifest.split("\\n");
+        String duplicate = null;
+        for (String line : lines) if (line.startsWith("ENTRY\t")) { duplicate = line; break; }
+        assertTrue(duplicate != null);
+        entries.put("qx-package/manifest.tsv",
+                (manifest + duplicate + "\n").getBytes(StandardCharsets.UTF_8));
+        int before = store.listProjects().size();
+
+        assertThrows(IllegalArgumentException.class, () -> new ProjectPackageTransfer(store)
+                .importProject(new ByteArrayInputStream(writeZipEntries(entries))));
+        assertEquals(before, store.listProjects().size());
+    }
+
+    @Test
+    public void projectPackageRejectsMissingDeclaredPayloadBeforeCreatingProject() throws Exception {
+        LocalProject original = store.createProject("missing payload");
+        Map<String, byte[]> entries = readZipEntries(exportPackage(original.getId()));
+        entries.remove("files/main.qx");
+        int before = store.listProjects().size();
+
+        assertThrows(IllegalArgumentException.class, () -> new ProjectPackageTransfer(store)
+                .importProject(new ByteArrayInputStream(writeZipEntries(entries))));
+        assertEquals(before, store.listProjects().size());
+    }
+
+    @Test
+    public void projectPackageRejectsDeclaredOversizedFileBeforeCreatingProject() throws Exception {
+        LocalProject original = store.createProject("oversized declared file");
+        Map<String, byte[]> entries = readZipEntries(exportPackage(original.getId()));
+        String manifest = new String(entries.get("qx-package/manifest.tsv"), StandardCharsets.UTF_8);
+        String[] lines = manifest.split("\\n");
+        StringBuilder changed = new StringBuilder();
+        for (String line : lines) {
+            if (line.startsWith("ENTRY\tF\t")) {
+                String[] fields = line.split("\t");
+                line = "ENTRY\tF\t" + fields[2] + "\t" + fields[3] +
+                        "\t2000001\t" + fields[5];
+            }
+            if (!line.isEmpty()) changed.append(line).append('\n');
+        }
+        entries.put("qx-package/manifest.tsv", changed.toString().getBytes(StandardCharsets.UTF_8));
+        int before = store.listProjects().size();
+
+        assertThrows(IllegalArgumentException.class, () -> new ProjectPackageTransfer(store)
+                .importProject(new ByteArrayInputStream(writeZipEntries(entries))));
+        assertEquals(before, store.listProjects().size());
+    }
+
+    @Test
+    public void projectPackageRejectsOversizedRawArchiveIncludingTrailingBytes() throws Exception {
+        LocalProject original = store.createProject("oversized raw archive");
+        byte[] archive = exportPackage(original.getId());
+        int before = store.listProjects().size();
+        InputStream oversized = new TrailingBytesInputStream(archive, 52L * 1024L * 1024L + 1L);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> new ProjectPackageTransfer(store).importProject(oversized));
+        assertEquals(before, store.listProjects().size());
+    }
+
+    private static final class TrailingBytesInputStream extends InputStream {
+        private final ByteArrayInputStream prefix;
+        private long remaining;
+
+        private TrailingBytesInputStream(byte[] prefix, long trailingBytes) {
+            this.prefix = new ByteArrayInputStream(prefix);
+            this.remaining = trailingBytes;
+        }
+
+        @Override
+        public int read() {
+            int value = prefix.read();
+            if (value >= 0) return value;
+            if (remaining <= 0) return -1;
+            remaining--;
+            return 0;
+        }
+
+        @Override
+        public int read(byte[] buffer, int offset, int length) {
+            int count = prefix.read(buffer, offset, length);
+            if (count > 0) return count;
+            if (remaining <= 0) return -1;
+            int fill = (int) Math.min((long) length, remaining);
+            Arrays.fill(buffer, offset, offset + fill, (byte) 0);
+            remaining -= fill;
+            return fill;
+        }
+    }
+
+    @Test
+    public void projectPackageRollsBackNewProjectWhenModelValidationFailsAfterFileWrites() throws Exception {
+        LocalProject original = store.createProject("rollback import");
+        String digest = projectModelDigest(original.getId(), 1, "Rollback model", "android");
+        store.saveProjectModel(original.getId(),
+                projectModelJson(original.getId(), digest.substring(7), 1, "draft", null,
+                        "Rollback model", "android"), null);
+        Map<String, byte[]> entries = readZipEntries(exportPackage(original.getId()));
+        byte[] invalidModel = "{".getBytes(StandardCharsets.UTF_8);
+        String manifest = new String(entries.get("qx-package/manifest.tsv"), StandardCharsets.UTF_8);
+        String[] lines = manifest.split("\\n");
+        StringBuilder changed = new StringBuilder();
+        for (String line : lines) {
+            if (line.startsWith("ENTRY\tM\t")) {
+                String[] fields = line.split("\t");
+                line = "ENTRY\tM\t\t\t" + invalidModel.length + "\t" + sha256Hex(invalidModel);
+            }
+            if (!line.isEmpty()) changed.append(line).append('\n');
+        }
+        entries.put("project-model.json", invalidModel);
+        entries.put("qx-package/manifest.tsv", changed.toString().getBytes(StandardCharsets.UTF_8));
+        int before = store.listProjects().size();
+
+        assertThrows(RuntimeException.class, () -> new ProjectPackageTransfer(store)
+                .importProject(new ByteArrayInputStream(writeZipEntries(entries))));
+        assertEquals(before, store.listProjects().size());
+    }
+
+    private byte[] exportPackage(String projectId) throws Exception {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        new ProjectPackageTransfer(store).exportProject(projectId, output);
+        return output.toByteArray();
+    }
+
+    private static Map<String, byte[]> readZipEntries(byte[] archive) throws IOException {
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        try (ZipInputStream input = new ZipInputStream(new ByteArrayInputStream(archive))) {
+            ZipEntry entry;
+            while ((entry = input.getNextEntry()) != null) {
+                entries.put(entry.getName(), input.readAllBytes());
+                input.closeEntry();
+            }
+        }
+        return entries;
+    }
+
+    private static byte[] writeZipEntries(Map<String, byte[]> entries) throws IOException {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(output)) {
+            for (Map.Entry<String, byte[]> entry : entries.entrySet()) {
+                zip.putNextEntry(new ZipEntry(entry.getKey()));
+                zip.write(entry.getValue());
+                zip.closeEntry();
+            }
+        }
+        return output.toByteArray();
+    }
+
+    private static String base64Url(String value) {
+        return Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(value.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String sha256Hex(byte[] value) throws Exception {
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(value);
+        StringBuilder result = new StringBuilder();
+        for (byte item : digest) result.append(String.format("%02x", item & 0xff));
+        return result.toString();
+    }
+
+    @Test
+    public void projectPackageRoundTripPreservesFilesDirectoriesHistoryAndRebindsModel() throws Exception {
+        LocalProject original = store.createProject("حزمة QX");
+        store.createProjectDirectory(original.getId(), "src");
+        store.createProjectDirectory(original.getId(), "empty");
+        store.createProjectFile(original.getId(), "src/app.qx");
+        store.saveProjectFile(original.getId(), "src/app.qx", "نسخة أولى");
+        store.saveProjectFile(original.getId(), "src/app.qx", "نسخة حالية");
+        store.saveSource(original.getId(), "# main source\n");
+        String modelDigest = projectModelDigest(original.getId(), 1, "Model test", "android");
+        store.saveProjectModel(original.getId(),
+                projectModelJson(original.getId(), modelDigest.substring(7), 1, "approved",
+                        modelDigest.substring(7)), null);
+
+        ByteArrayOutputStream archive = new ByteArrayOutputStream();
+        ProjectPackageResult exported = new ProjectPackageTransfer(store)
+                .exportProject(original.getId(), archive);
+        assertEquals(2, exported.getFileCount());
+        assertTrue(exported.getDirectoryCount() >= 2);
+        assertTrue(exported.getRevisionCount() >= 2);
+
+        ProjectPackageResult imported = new ProjectPackageTransfer(store)
+                .importProject(new ByteArrayInputStream(archive.toByteArray()));
+        assertFalse(original.getId().equals(imported.getProjectId()));
+        assertEquals("حزمة QX", imported.getTitle());
+        assertEquals("# main source\n", store.readSource(imported.getProjectId()));
+        assertEquals("نسخة حالية", store.readProjectFile(imported.getProjectId(), "src/app.qx"));
+        assertTrue(store.listRevisions(imported.getProjectId(), "src/app.qx").stream()
+                .anyMatch(revision -> store.readRevision(imported.getProjectId(), "src/app.qx",
+                        revision.getFileName()).equals("نسخة أولى")));
+        assertTrue(store.listProjectEntries(imported.getProjectId()).stream()
+                .anyMatch(entry -> entry.getName().equals("empty") && entry.isDirectory()));
+
+        String importedModel = store.readProjectModel(imported.getProjectId());
+        assertTrue(importedModel.contains("\"projectId\":\"" + imported.getProjectId() + "\""));
+        assertTrue(importedModel.contains("\"status\":\"draft\""));
+        assertTrue(importedModel.contains("\"approval\":null"));
+        assertTrue(store.readApprovedProjectModel(imported.getProjectId()) == null);
+    }
+
+    @Test
+    public void projectPackageRejectsTamperedPayloadBeforeCreatingAnyProject() throws Exception {
+        LocalProject original = store.createProject("tamper source");
+        ByteArrayOutputStream archive = new ByteArrayOutputStream();
+        new ProjectPackageTransfer(store).exportProject(original.getId(), archive);
+
+        ByteArrayOutputStream tampered = new ByteArrayOutputStream();
+        try (ZipInputStream input = new ZipInputStream(new ByteArrayInputStream(archive.toByteArray()));
+             ZipOutputStream output = new ZipOutputStream(tampered)) {
+            ZipEntry entry;
+            while ((entry = input.getNextEntry()) != null) {
+                byte[] bytes = input.readAllBytes();
+                output.putNextEntry(new ZipEntry(entry.getName()));
+                if (entry.getName().equals("files/main.qx")) {
+                    bytes = "# tampered".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                }
+                output.write(bytes);
+                output.closeEntry();
+                input.closeEntry();
+            }
+        }
+        int before = store.listProjects().size();
+        assertThrows(IllegalArgumentException.class, () ->
+                new ProjectPackageTransfer(store).importProject(
+                        new ByteArrayInputStream(tampered.toByteArray())));
+        assertEquals(before, store.listProjects().size());
     }
 
     static String projectModelJson(String projectId, String digest, long revision,

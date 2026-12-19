@@ -24,6 +24,7 @@ render the interface and does not wrap or reuse the postponed Web edition.
 - Private app-sandbox project creation/listing and safe project renaming.
 - Native nested RTL project tree with file/folder rename and in-project move operations; revision history moves with each item.
 - Recoverable project-item trash and restore; `main.qx` is protected, collisions never overwrite, and no permanent-delete action is exposed.
+- Native Storage Access Framework project-package transfer: create a ZIP export or select a ZIP import without broad storage permissions. The bounded archive includes QX files, empty/nested directories, per-file revision snapshots, and the project model; every payload is SHA-256 checked before import. Import always creates a fresh project UUID, rebinds the model digest, and resets approval to `draft`; it never overwrites an existing project.
 - File-management actions require successful saving of the active editor content or cancel; there is no discard option in these operations.
 - Native multi-file QX workspace: list/create/open/save root-level `.qx` files in a horizontal tab strip, with unsaved-change confirmation before switching.
 - Timestamped read-only revision previews for `main.qx` and per-file snapshots for additional QX files.
@@ -61,7 +62,7 @@ render the interface and does not wrap or reuse the postponed Web edition.
 - The optional native Workspace bridge uses a per-call Android abstract UNIX socket with a fresh 256-bit bearer token. It exposes approved projects and bounded read-only file operations, plus the narrow exact repair route only after the native approval callback signs the approved challenge. It adds no TCP listener, shared-storage copy, exported component, or INTERNET permission.
 - The optional native Workspace bridge uses a per-call Android abstract UNIX socket with a fresh 256-bit bearer token. It is active only during the matching MCP request, exposes only approved projects and read-only file operations, limits each mobile file/manifest read to 20 KiB, and adds no TCP listener, shared-storage copy, exported component, or INTERNET permission.
 - The transport is not device-verified. The Android manifest declares `com.termux.permission.RUN_COMMAND`; successful operation still requires the Termux external-app policy and the Android runtime permission to be enabled/granted on the phone. Source declaration and CI tests do not prove that the cross-app connection works on the owner's device.
-- Full import/export and verified delivery packages. QX Core has a host-side delivery-package generator, but the Android screen is still a placeholder and the Node filesystem-backed delivery path is not yet adapted to the native private workspace.
+- Verified APK artifact retrieval/open/install remains pending; project source-package import/export is connected in Android source but still requires exact-head CI and physical-device SAF acceptance testing.
 
 The app shows these capabilities as pending until their real provider and
 permission boundaries are connected and tested. The HTML/CSS workbench preview

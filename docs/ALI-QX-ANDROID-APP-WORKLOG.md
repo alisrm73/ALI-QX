@@ -1123,3 +1123,43 @@ The entries above are historical records and must not be read as the current sta
 - Current README correctly documents multi-file repair and the read-only build-status limitation. No changes were made to Android code, permissions, dependencies, build configuration, or APK workflows.
 
 **Recommended next implementation slice:** native SAF-based project package export/import and verified delivery handoff, built as a feature branch with bounded package size, canonical digest validation, create-only export/no overwrite, safe import into a new project UUID, and round-trip tests. Keep APK build and install gates closed until the integration work is complete and separately reviewed.
+
+
+## Phase B13 — native project package SAF transfer — 2026-12-19
+
+**Status:** implementation added on feature branch; automated verification and device acceptance pending. No merge to main.
+
+- Created feature branch `feat/android-project-package-saf-transfer` from main commit `360f2b43210f65d7540597e4c0edd5b73e830dd5`.
+- Added `ProjectPackageTransfer.kt`: bounded ZIP archive with first-entry manifest, strict record parsing, SHA-256 verification, duplicate/unlisted/missing entry rejection, 50 MiB aggregate payload limit, 2 MiB per QX file, 256 KiB project model, 100 QX file cap and 2,000 total record cap. ZIP entry names are never used directly as filesystem destinations.
+- Export includes QX source files, nested and empty directories, revision snapshots, and optional project model. Import validates the complete archive before creating a new UUID-scoped project; file creation is create-only, and failures roll back only the newly created import directory.
+- Imported project models are rebound to the new UUID and canonical digest, set to `draft`, and have prior approval cleared. Existing projects and approvals are not modified.
+- Connected native Delivery screen to Android Storage Access Framework `ACTION_CREATE_DOCUMENT` and `ACTION_OPEN_DOCUMENT`; no broad storage permission, network access, new dependency or paid service added.
+- Added round-trip test for nested/empty directories, source, revision history and model approval reset; added tampered-payload rejection test asserting no project is created.
+- Files changed: `ProjectPackageTransfer.kt`, `ProjectStore.kt`, `MainActivity.kt`, `ProjectStoreTest.java`, Android README.
+- Commits on feature branch include: `c229ae7`, `af5bde1`, `f9764c5`, `71f4fd6`, `43e58c4`, `f83b36e`, `21106c7`, `493d6fd` (plus README and this log update).
+- Tests: not yet executed at the time of this entry; exact-head Android Workbench CI is required. No physical SAF interaction has been tested.
+- APK state: no APK/AAB built, signed, downloaded, installed or dispatched. No production deployment or device permission changes.
+
+**Verification update:** PR #282 was opened and marked ready for review to trigger CI. The first Android Workbench run on intermediate head `f1431d0` compiled successfully but reported one round-trip test failure: the import guard compared a literal backslash-n instead of the actual initial main.qx template. Corrected the guard in commit `dc70cac`. The test must be rerun on the corrected head before this slice is considered verified. PR #282 remains open and unmerged. Physical-device import/export acceptance remains after the separately approved APK stage.
+
+
+**Security follow-up — 2026-12-19 (branch head `a2e258784bcec114cae42edfb0ca47c592eb86e7`):**
+- Added a 52 MiB cap on the raw compressed ZIP input stream. The importer also drains and counts bytes after the final ZIP entry so oversized central-directory/trailing data cannot bypass the bound.
+- This change is on the feature branch only; it does not alter `main`.
+- The prior 85-test result belongs to earlier head `db265797`; it does not verify this follow-up commit. No workflow run was returned for the new head yet, so compilation and tests for this change remain pending.
+- Remaining review items: hostile archive tests (path traversal, duplicate/missing entries, oversized payload/archive and rollback after partial project creation); export snapshot consistency under concurrent project edits; clarify SAF provider behavior because `ACTION_CREATE_DOCUMENT` cannot guarantee universal no-overwrite semantics. Do not describe export as universally create-only.
+- No APK/AAB build, signing, download or installation; no permission or dependency changes; PR #282 remains open and unmerged.
+
+
+- Follow-up commit `ed85b1dc40c6dfcdd702a00757f60670e8eede08`: SAF export now shows an explicit warning that a document provider may offer replacement of an existing file; users are told to choose a new name or cancel rather than approve replacement when preserving the old file. This is a UX safeguard, not a universal no-overwrite guarantee.
+- Current PR head is `ed85b1dc40c6dfcdd702a00757f60670e8eede08`; PR #282 remains open and unmerged. No workflow run or status check is currently reported for this exact head. The earlier 85 passing tests apply only to `db265797`, not these follow-up changes.
+
+
+**Security test and export-snapshot update — 2026-12-19:**
+- Added six hostile-package tests: traversal path, duplicate manifest record, missing declared payload, declared per-file oversize, raw ZIP archive oversize including trailing bytes, and rollback after file creation when the imported model fails validation.
+- Exact test commit `26ae6217cc80b1b1f5a103b657635f3bf8e4e91b` passed all five PR workflows: Android Workbench, Web Persistence, QIR, VM and Browser.
+- Android Workbench run `50504757503` compiled the Android host without packaging an APK and passed **91 JUnit tests, 0 failures, 0 errors, 0 skipped**. ProjectStore suite: 50 tests; the eight project-package tests all passed. Artifact `17316448180` was downloaded and its five XML reports were inspected directly.
+- Follow-up commit `65334b90450d6c055ddf670abccce8b93f70556c` adds export snapshot revalidation: project metadata, directory/file listings, source contents, revision listings/content and project model are re-read before ZIP output; if any change is detected during collection, export fails closed rather than emitting a mixed snapshot.
+- This snapshot-revalidation change is newer than the 91-test run and is not yet verified by CI. Exact-head CI is pending. The extra verification narrows races but is not a cross-process filesystem lock.
+- SAF provider replacement remains provider-dependent; the UI warns the user, but universal no-overwrite cannot be guaranteed by ACTION_CREATE_DOCUMENT.
+- PR #282 remains open and unmerged; `main` is unchanged. No APK/AAB built, signed, downloaded, installed or dispatched; no permissions or dependencies added.
