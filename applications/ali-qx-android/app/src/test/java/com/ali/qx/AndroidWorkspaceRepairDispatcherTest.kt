@@ -17,12 +17,17 @@ class AndroidWorkspaceRepairDispatcherTest {
     private lateinit var project: LocalProject
     private lateinit var projectDigest: String
     private lateinit var dispatcher: AndroidWorkspaceRepairDispatcher
+    private var lastApprovalRequest: AndroidWorkspaceRepairApprovalRequest? = null
     private val token = "t".repeat(43)
     private val signature = "A".repeat(86)
+    private var signCount = 0
 
     private val signer = object : AndroidWorkspaceRepairSigner {
         override fun publicKeyPem() = "test-public-key"
-        override fun sign(serializedChallenge: String) = signature
+        override fun sign(serializedChallenge: String): String {
+            signCount++
+            return signature
+        }
     }
 
     @Before
@@ -41,7 +46,10 @@ class AndroidWorkspaceRepairDispatcherTest {
             ),
             null
         )
-        dispatcher = AndroidWorkspaceRepairDispatcher(store, signer) { true }
+        dispatcher = AndroidWorkspaceRepairDispatcher(store, signer) { request ->
+            lastApprovalRequest = request
+            true
+        }
     }
 
     @After
@@ -59,6 +67,7 @@ class AndroidWorkspaceRepairDispatcherTest {
         assertEquals(200, approval?.status)
         assertEquals(true, approval?.body?.get("approved"))
         assertEquals(signature, approval?.body?.get("signature"))
+        assertEquals("original", lastApprovalRequest?.changes?.single()?.originalContent)
 
         val apply = dispatcher.dispatch(request(
             "/v1/projects/${project.id}/repair-file",
@@ -129,6 +138,38 @@ class AndroidWorkspaceRepairDispatcherTest {
         val response = dispatcher.dispatch(request("/v1/approval/request", packet.body))
         assertEquals(400, response?.status)
         assertEquals("current", store.readProjectFile(project.id, "source.qx"))
+    }
+
+    @Test
+    fun decliningNativeApprovalNeverSignsOrCreatesAWriteTicket() {
+        store.createProjectFile(project.id, "source.qx")
+        store.saveProjectFile(project.id, "source.qx", "original")
+        val packet = approvalPacket(listOf(
+            repairChange("source.qx", "replace", "new content", sha256("original"))
+        ))
+        val rejectingDispatcher = AndroidWorkspaceRepairDispatcher(store, signer) { false }
+        val approval = rejectingDispatcher.dispatch(
+            request("/v1/approval/request", packet.body)
+        )
+        assertEquals(200, approval?.status)
+        assertEquals(false, approval?.body?.get("approved"))
+        assertFalse(approval?.body?.containsKey("signature") == true)
+        assertEquals(0, signCount)
+
+        val apply = rejectingDispatcher.dispatch(request(
+            "/v1/projects/${project.id}/repair-file",
+            mapOf(
+                "challengeId" to packet.challengeId,
+                "signature" to signature,
+                "projectDigest" to projectDigest,
+                "relativePath" to "source.qx",
+                "mode" to "replace",
+                "content" to "new content",
+                "expectedContentDigest" to sha256("original")
+            )
+        ))
+        assertEquals(403, apply?.status)
+        assertEquals("original", store.readProjectFile(project.id, "source.qx"))
     }
 
     @Test
