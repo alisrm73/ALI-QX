@@ -1,6 +1,5 @@
 package com.ali.qx
 
-import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
@@ -33,6 +32,7 @@ class ProjectPackageTransfer(private val store: ProjectStore) {
 
         store.listProjectEntries(projectId).forEach { entry ->
             if (entry.isDirectory) {
+                require(records.size < MAX_ENTRIES) { "عدد عناصر المشروع يتجاوز حد الحزمة" }
                 records += Record("D", entry.name, "", 0L, sha256(ByteArray(0)))
             } else {
                 val bytes = store.readProjectFile(projectId, entry.name).toByteArray(Charsets.UTF_8)
@@ -230,6 +230,7 @@ class ProjectPackageTransfer(private val store: ProjectStore) {
         require(title.isNotBlank() && title.length <= 80) { "اسم المشروع في الحزمة غير صالح" }
         val createdAt = createdFields[1].toLongOrNull()
             ?: throw IllegalArgumentException("تاريخ إنشاء المشروع في الحزمة غير صالح")
+        require(createdAt > 0L) { "تاريخ إنشاء المشروع في الحزمة غير صالح" }
         val records = lines.drop(3).map { line ->
             val fields = line.split('\t')
             require(fields.size == 6 && fields[0] == "ENTRY") { "سجل عنصر في الحزمة غير صالح" }
