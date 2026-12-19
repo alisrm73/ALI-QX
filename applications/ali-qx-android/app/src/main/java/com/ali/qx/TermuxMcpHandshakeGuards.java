@@ -20,6 +20,20 @@ final class TermuxMcpHandshakeGuards {
             "qx_project_diagnose"
     ));
 
+    static final List<String> WORKSPACE_READ_TOOL_NAMES = Collections.unmodifiableList(Arrays.asList(
+            "qx_workspace_project_list",
+            "qx_workspace_entries",
+            "qx_workspace_read",
+            "qx_workspace_analyze"
+    ));
+    static final List<String> ALL_READ_ONLY_TOOL_NAMES;
+
+    static {
+        java.util.ArrayList<String> names = new java.util.ArrayList<>(REQUIRED_TOOL_NAMES);
+        names.addAll(WORKSPACE_READ_TOOL_NAMES);
+        ALL_READ_ONLY_TOOL_NAMES = Collections.unmodifiableList(names);
+    }
+
     private TermuxMcpHandshakeGuards() { }
 
     static void requireResponseIdentity(String jsonrpc, Object responseId, int expectedId) {
@@ -77,14 +91,16 @@ final class TermuxMcpHandshakeGuards {
     }
 
     static void requireReadOnlyToolName(String name) {
-        if (name == null || !REQUIRED_TOOL_NAMES.contains(name)) {
+        if (name == null || !ALL_READ_ONLY_TOOL_NAMES.contains(name)) {
             throw new IllegalArgumentException("MCP tool is not in the fixed read-only allowlist");
         }
     }
 
     static void requireToolCatalogue(List<String> names) {
-        if (names == null || names.size() != REQUIRED_TOOL_NAMES.size()) {
-            throw new IllegalStateException("MCP tool catalogue does not contain exactly the approved six tools");
+        if (names == null ||
+                (names.size() != REQUIRED_TOOL_NAMES.size() &&
+                 names.size() != ALL_READ_ONLY_TOOL_NAMES.size())) {
+            throw new IllegalStateException("MCP tool catalogue does not match an approved read-only profile");
         }
         Set<String> actual = new HashSet<>();
         for (String name : names) {
@@ -92,8 +108,10 @@ final class TermuxMcpHandshakeGuards {
                 throw new IllegalStateException("MCP tool catalogue contains an invalid or duplicate tool name");
             }
         }
-        if (!actual.equals(new HashSet<>(REQUIRED_TOOL_NAMES))) {
-            throw new IllegalStateException("MCP tool catalogue differs from the approved read-only allowlist");
+        Set<String> readOnly = new HashSet<>(REQUIRED_TOOL_NAMES);
+        Set<String> workspace = new HashSet<>(ALL_READ_ONLY_TOOL_NAMES);
+        if (!actual.equals(readOnly) && !actual.equals(workspace)) {
+            throw new IllegalStateException("MCP tool catalogue differs from the approved read-only profiles");
         }
     }
 }

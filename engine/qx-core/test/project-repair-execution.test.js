@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
+import { createServer as createNetServer } from "node:net";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -21,6 +22,7 @@ import { executeProjectRepair } from "../src/project-repair-execution.js";
 import {
   openProjectWorkspace,
   openProjectWorkspaceBridge,
+  readProjectFile,
   setProjectWorkspaceApproval
 } from "../src/project-workspace.js";
 
@@ -110,6 +112,48 @@ function authorize(project, proposal, changes, options = {}) {
     approval
   });
 }
+
+
+test("reads an approved workspace file through an authenticated abstract UNIX socket", async t => {
+  const { project } = await fixture(t);
+  const socketPath = "\0ali-qx-ws-" + "d".repeat(32);
+  const token = "e".repeat(43);
+  const seen = [];
+  const socketServer = createNetServer(socket => {
+    let buffer = "";
+    socket.on("data", chunk => {
+      buffer += chunk.toString("utf8");
+      const delimiter = buffer.indexOf("\n");
+      if (delimiter < 0) return;
+      const request = JSON.parse(buffer.slice(0, delimiter));
+      seen.push(request);
+      socket.end(JSON.stringify({
+        status: 200,
+        body: { path: "src/app.js", content: "before" }
+      }) + "\n");
+    });
+  });
+  await new Promise(resolve => socketServer.listen(socketPath, resolve));
+  t.after(() => new Promise(resolve => socketServer.close(resolve)));
+
+  const workspace = await openProjectWorkspaceBridge({
+    transport: "abstract-unix",
+    socketPath,
+    token,
+    projectId: project.projectId
+  });
+  const file = await readProjectFile(workspace, {
+    project,
+    expectedProjectDigest: project.digest,
+    relativePath: "src/app.js"
+  });
+  assert.equal(file.content.toString("utf8"), "before");
+  assert.equal(file.contentDigest, sha("before"));
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].token, token);
+  assert.equal(seen[0].method, "GET");
+  assert.equal(seen[0].path, "/v1/projects/" + encodeURIComponent(project.projectId) + "/file?path=src%2Fapp.js");
+});
 
 test("requires a trusted host callback to return an explicit human approval and exact challenge signature", async t => {
   const { project } = await fixture(t);

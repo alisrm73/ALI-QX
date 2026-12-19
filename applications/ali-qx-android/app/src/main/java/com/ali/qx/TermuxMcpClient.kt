@@ -206,8 +206,18 @@ internal class TermuxMcpClient(context: Context) {
             .put("method", method)
             .put("params", params)
             .toString() + "\n"
-        val stdin = JSONObject().put("aiReadOnly", true).toString() + "\n" + request
-        TermuxMcpTransportGuards.requireRequestWithinLimit(stdin, MAX_REQUEST_BYTES)
+        val workspaceBridge = runCatching {
+            AndroidWorkspaceBridgeServer(ProjectStore(appContext))
+        }.getOrNull()
+        val envelope = JSONObject().put("aiReadOnly", true)
+        workspaceBridge?.let { envelope.put("workspaceBridge", it.config) }
+        val stdin = envelope.toString() + "\n" + request
+        try {
+            TermuxMcpTransportGuards.requireRequestWithinLimit(stdin, MAX_REQUEST_BYTES)
+        } catch (error: Exception) {
+            workspaceBridge?.close()
+            throw error
+        }
 
         val executionId = nextExecutionId()
         val resultFuture = CompletableFuture<Bundle>()
@@ -216,9 +226,13 @@ internal class TermuxMcpClient(context: Context) {
             .putExtra(TermuxMcpResultReceiver.EXTRA_EXECUTION_ID, executionId)
         val pendingFlags = PendingIntent.FLAG_ONE_SHOT or
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
-        val resultPendingIntent = PendingIntent.getBroadcast(
-            appContext, executionId, callbackIntent, pendingFlags
-        )
+        val resultPendingIntent = try {
+            PendingIntent.getBroadcast(appContext, executionId, callbackIntent, pendingFlags)
+        } catch (error: Exception) {
+            TermuxMcpPendingResults.remove(executionId)
+            workspaceBridge?.close()
+            throw error
+        }
 
         val commandIntent = Intent(TERMUX_RUN_COMMAND_ACTION).setClassName(
             TERMUX_PACKAGE, TERMUX_RUN_COMMAND_SERVICE
@@ -279,6 +293,7 @@ internal class TermuxMcpClient(context: Context) {
             }
         } finally {
             TermuxMcpPendingResults.remove(executionId)
+            workspaceBridge?.close()
         }
     }
 

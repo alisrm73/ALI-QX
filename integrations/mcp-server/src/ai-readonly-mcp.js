@@ -1,4 +1,9 @@
 import { createQXMCPServer } from "./index.js";
+import { withQXWorkspaceTools } from "./workspace-tools.js";
+import {
+  filterSensitiveWorkspaceEntries,
+  isSensitiveWorkspacePath
+} from "./ai-assistant-mcp.js";
 
 const ALLOWED_TOOL_NAMES = Object.freeze([
   "qx_environment_list",
@@ -8,7 +13,12 @@ const ALLOWED_TOOL_NAMES = Object.freeze([
   "qx_project_manifest_validate",
   "qx_project_diagnose"
 ]);
-const ALLOWED_TOOL_SET = new Set(ALLOWED_TOOL_NAMES);
+const WORKSPACE_READ_TOOL_NAMES = Object.freeze([
+  "qx_workspace_project_list",
+  "qx_workspace_entries",
+  "qx_workspace_read",
+  "qx_workspace_analyze"
+]);
 
 function fail(message) {
   throw Object.assign(new Error(message), { code: "QX_AI_MCP_CONFIG_INVALID" });
@@ -45,23 +55,27 @@ function deniedTool(name) {
 /**
  * Creates a deliberately narrow MCP facade for AI-assisted read-only context.
  *
- * The factory constructs its own core server without integration bindings,
- * approval callbacks, or workspace capabilities. The returned object never
- * exposes the underlying server, and every call is checked against the fixed
- * allowlist before delegation.
+ * The factory constructs its own core server without integration bindings or
+ * approval callbacks. An optional authenticated local Workspace bridge adds
+ * only four read-only workspace tools; no write or repair tool is exposed.
  */
-export function createAIReadOnlyMCPServer({ providers = [] } = {}) {
+export function createAIReadOnlyMCPServer({ providers = [], workspaceConfig = null } = {}) {
   const core = createQXMCPServer({ providers });
-  const definitions = core.listTools();
+  const scoped = withQXWorkspaceTools(core, workspaceConfig);
+  const allowedNames = [
+    ...ALLOWED_TOOL_NAMES,
+    ...(workspaceConfig ? WORKSPACE_READ_TOOL_NAMES : [])
+  ];
+  const definitions = scoped.listTools();
   if (!Array.isArray(definitions)) fail("The core MCP server did not return tool definitions");
 
   const definitionsByName = new Map(definitions.map(tool => [tool?.name, tool]));
-  const missing = ALLOWED_TOOL_NAMES.filter(name => !definitionsByName.has(name));
+  const missing = allowedNames.filter(name => !definitionsByName.has(name));
   if (missing.length > 0) {
     fail("The core MCP server is missing required read-only tools: " + missing.join(", "));
   }
 
-  const tools = Object.freeze(ALLOWED_TOOL_NAMES.map(name =>
+  const tools = Object.freeze(allowedNames.map(name =>
     cloneAndFreeze(definitionsByName.get(name))
   ));
 
@@ -76,12 +90,26 @@ export function createAIReadOnlyMCPServer({ providers = [] } = {}) {
       return core.listEnvironments();
     },
     async callTool(name, args, options) {
-      if (typeof name !== "string" || !ALLOWED_TOOL_SET.has(name)) {
+      if (typeof name !== "string" ||
+          !(ALLOWED_TOOL_NAMES.includes(name) ||
+            (workspaceConfig && WORKSPACE_READ_TOOL_NAMES.includes(name)))) {
         return deniedTool(name);
       }
-      return core.callTool(name, args, options);
+      if (name === "qx_workspace_read" && isSensitiveWorkspacePath(args?.path)) {
+        return {
+          content: [{ type: "text", text: JSON.stringify({
+            code: "QX_AI_MCP_SENSITIVE_PATH_BLOCKED",
+            message: "The AI read-only facade cannot read credential, secret, key, or internal metadata paths"
+          }) }],
+          isError: true
+        };
+      }
+      const result = await scoped.callTool(name, args, options);
+      return name === "qx_workspace_entries"
+        ? filterSensitiveWorkspaceEntries(result)
+        : result;
     }
   });
 }
 
-export { ALLOWED_TOOL_NAMES };
+export { ALLOWED_TOOL_NAMES, WORKSPACE_READ_TOOL_NAMES };
