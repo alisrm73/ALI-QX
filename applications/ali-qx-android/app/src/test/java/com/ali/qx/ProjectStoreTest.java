@@ -460,7 +460,10 @@ public final class ProjectStoreTest {
         store.saveProjectFile(project.getId(), "src.qx", "first version");
         LocalRevision first = store.listRevisions(project.getId(), "src.qx").get(0);
         store.saveProjectFile(project.getId(), "src.qx", "second version");
-        LocalRevision second = store.listRevisions(project.getId(), "src.qx").get(0);
+        LocalRevision second = store.listRevisions(project.getId(), "src.qx").stream()
+                .filter(revision -> !revision.getFileName().equals(first.getFileName()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("expected a second distinct snapshot"));
 
         LocalRevisionComparison comparison = store.compareRevisions(
                 project.getId(), "src.qx", first.getFileName(), second.getFileName());
