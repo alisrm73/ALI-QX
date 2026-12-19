@@ -101,29 +101,46 @@ internal class TermuxMcpClient(context: Context) {
 
         val discovery = executeMcpRequest("server/discover", 1)
         val discoveryResult = requireJsonRpcResult(discovery, 1)
+        val supportedVersions = discoveryResult.optJSONArray("supportedVersions")
+            ?: throw IllegalStateException("MCP discovery returned no supported protocol versions")
+        val versions = (0 until supportedVersions.length()).map { index ->
+            supportedVersions.opt(index)
+        }
+        TermuxMcpHandshakeGuards.requireSupportedProtocolVersion(versions)
+
         val serverInfo = discoveryResult.optJSONObject("_meta")
             ?.optJSONObject("io.modelcontextprotocol/serverInfo")
-        val serverName = serverInfo?.optString("name")?.takeIf { it.isNotBlank() } ?: "ALI-QX MCP"
-        val serverVersion = serverInfo?.optString("version")?.takeIf { it.isNotBlank() } ?: "unknown"
+            ?: throw IllegalStateException("MCP discovery returned no server identity")
+        val serverName = serverInfo.opt("name") as? String
+            ?: throw IllegalStateException("MCP discovery returned an invalid server name")
+        val serverVersion = serverInfo.opt("version") as? String
+            ?: throw IllegalStateException("MCP discovery returned an invalid server version")
+        TermuxMcpHandshakeGuards.requireServerIdentity(serverName, serverVersion)
 
         val listing = executeMcpRequest("tools/list", 2)
         val listingResult = requireJsonRpcResult(listing, 2)
         val toolArray = listingResult.optJSONArray("tools")
             ?: throw IllegalStateException("MCP tools/list returned no tools array")
-        require(toolArray.length() in 1..128) { "MCP returned an empty or oversized tool catalogue" }
-
         val tools = (0 until toolArray.length()).map { index ->
             val tool = toolArray.optJSONObject(index)
                 ?: throw IllegalStateException("MCP returned an invalid tool definition")
-            val name = tool.optString("name").trim()
-            require(name.isNotEmpty() && name.length <= 120) { "MCP returned an invalid tool name" }
+            val name = tool.opt("name") as? String
+                ?: throw IllegalStateException("MCP returned a tool without a valid name")
+            require(name.isNotBlank() && name.length <= 120) { "MCP returned an invalid tool name" }
+            val description = when (val rawDescription = tool.opt("description")) {
+                null, JSONObject.NULL -> ""
+                is String -> rawDescription.take(600)
+                else -> throw IllegalStateException("MCP returned an invalid tool description")
+            }
+            val inputSchema = tool.optJSONObject("inputSchema")
+                ?: throw IllegalStateException("MCP returned a tool without an input schema")
             McpToolDescriptor(
                 name = name,
-                description = tool.optString("description").take(600),
-                inputSchemaJson = tool.optJSONObject("inputSchema")?.toString()
+                description = description,
+                inputSchemaJson = inputSchema.toString()
             )
-        }.distinctBy { it.name }
-        require(tools.isNotEmpty()) { "MCP did not advertise any usable tools" }
+        }
+        TermuxMcpHandshakeGuards.requireToolCatalogue(tools.map { it.name })
         return McpConnectionSnapshot(serverName, serverVersion, tools)
     }
 
@@ -244,17 +261,30 @@ internal class TermuxMcpClient(context: Context) {
     }
 
     private fun requireJsonRpcResult(response: JSONObject, expectedId: Int): JSONObject {
-        require(response.optString("jsonrpc") == "2.0" && response.optInt("id", -1) == expectedId) {
-            "MCP returned a response with an unexpected JSON-RPC identity"
-        }
-        val error = response.optJSONObject("error")
-        if (error != null) {
+        TermuxMcpHandshakeGuards.requireResponseIdentity(
+            response.opt("jsonrpc") as? String,
+            response.opt("id"),
+            expectedId
+        )
+        val hasError = response.has("error") && !response.isNull("error")
+        val hasResult = response.has("result") && !response.isNull("result")
+        TermuxMcpHandshakeGuards.requireExclusiveResponsePayload(hasResult, hasError)
+        if (hasError) {
+            val error = response.optJSONObject("error")
+                ?: throw IllegalStateException("MCP returned a malformed JSON-RPC error object")
+            val code = error.opt("code")
+            val message = error.opt("message")
+            TermuxMcpHandshakeGuards.requireRpcError(code, message)
             throw IllegalStateException(
-                "MCP " + error.optInt("code") + ": " + error.optString("message").take(400)
+                "MCP " + (code as Number).toLong() + ": " + (message as String).take(400)
             )
         }
-        return response.optJSONObject("result")
+        val result = response.optJSONObject("result")
             ?: throw IllegalStateException("MCP response did not contain a result object")
+        TermuxMcpHandshakeGuards.requireCompleteResultType(
+            result.opt("resultType") as? String
+        )
+        return result
     }
 
     private fun nextExecutionId(): Int {
@@ -274,7 +304,7 @@ internal class TermuxMcpClient(context: Context) {
             "/data/data/com.termux/files/home/ALI-QX/integrations/mcp-server/src/mobile-stdio.js"
         private const val TERMUX_MCP_WORKDIR =
             "/data/data/com.termux/files/home/ALI-QX/integrations/mcp-server"
-        private const val MCP_PROTOCOL_VERSION = "2026-07-28"
+        private const val MCP_PROTOCOL_VERSION = TermuxMcpHandshakeGuards.PROTOCOL_VERSION
         private const val MAX_REQUEST_BYTES = 128 * 1024
         private const val MAX_RESPONSE_BYTES = 64 * 1024
         private const val COMMAND_TIMEOUT_SECONDS = 120L
