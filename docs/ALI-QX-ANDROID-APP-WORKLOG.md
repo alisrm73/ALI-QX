@@ -1065,3 +1065,20 @@ The entries above are historical records and must not be read as the current sta
 - Reconciled the Android README's stale single-file statement to reflect the merged multi-file UI. No production code changed in this documentation correction.
 - No APK/AAB was built, signed, downloaded, or installed. Live phone/Termux connection and physical-device acceptance remain unverified.
 - **Next audit focus:** inspect the remaining source-level gaps on current `main`: native delivery/import-export, parameter/value and variable/geometric completion, browser/device user-flow tests, create-file repair UI, and live Termux transport. Do not start APK packaging until the integration inventory is closed and the owner separately approves the build gate.
+
+
+## Phase B10 — current-main integration gap audit — 2026-12-19
+
+**Status:** read-only source audit completed; no application code or device settings changed.
+
+- Confirmed PR #281 multi-file repair is merged. The Android README was reconciled to 1–20 existing files, ordered change set, one native approval and 60 KiB combined review-content limit. Create-file repair UI remains pending.
+- Inspected `MainActivity.kt`, `ProjectStore.kt`, `AndroidProjectWorkspaceAdapter.kt`, `app/build.gradle.kts`, QX Core `completion.js`, `project-delivery.js`, `project-export.js`, and `project-workspace.js` on `main`.
+- Delivery: `showDelivery()` remains informational placeholder. The Android Gradle asset allowlist excludes delivery/export/workspace modules. Core delivery reads through the host Node filesystem Workspace; export writes via Node filesystem APIs and requires a create-only explicit permission bound to an absolute destination path. Android currently has no SAF `ACTION_CREATE_DOCUMENT` / `ACTION_OPEN_DOCUMENT` integration found in source search. Therefore no ready native delivery/export/import function was found to simply connect.
+- Import: no Android document-picker flow or project-package import API was found in the searched Android/Core source. Safe import/round-trip remains unimplemented, not merely hidden behind a UI button.
+- Completion: current Android runtime sync includes `completion.js`, but its implemented contexts are statement, domain, command, keyword and expression suppression. It displays command parameter names as detail only; it does not suggest parameter values, variables in scope, or geometric symbols. The latter are genuine engine/editor capability gaps, not an unconnected screen action.
+- Smart tests: existing four checks are local source/semantic/QIR/VM/project-integrity checks. Browser/device `user_flow` remains absent; no native browser/device executor was found in this audit.
+- Build: mobile assistant still exposes read-only latest/status only; no build-start action was added or invoked. Verified artifact retrieval into Android remains pending.
+- Verification after documentation updates: Web Persistence push run **50501473510** on commit `9424ca416a126341a684b6df4164847ee3f78eb4` completed successfully. This is a docs-change workflow only; it does not replace the PR #281 exact-head Android evidence (83/83 unit tests and successful Android Workbench) and does not establish device acceptance.
+- No APK/AAB was built, signed, downloaded, installed, or tested. No paid service/dependency or permission was added.
+
+**Decision / next step:** source-only connection work remaining is not just wiring. The next substantive integration slice requires an Android-native delivery adapter over the private ProjectStore plus Storage Access Framework create/open flows, with package digest verification and non-overwrite semantics; then round-trip tests. This requires implementation and tests rather than a direct UI hookup. Completion expansion and browser/device user-flow are separate engine/executor work. Keep APK build gate closed.
