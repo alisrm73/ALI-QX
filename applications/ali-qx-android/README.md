@@ -116,6 +116,6 @@ The Android app now has a source-level repair path that is designed to remain fa
 - The Android Keystore Ed25519 signer signs only after the explicit positive confirmation action. Repair writes must match that one-session signature and exact approved content.
 - Replacements preserve the prior file revision; new `.qx` files use exclusive creation.
 - The optional repair-execution tool is advertised only when the device signer is available. If it is unavailable, Workspace read tools remain available and repair execution stays disabled.
-- The current repair UI slice previews one existing `.qx` file at a time. Multi-file editing and create-file UI remain pending.
+- The repair UI now supports proposals and previews for 1–20 existing `.qx` files in the exact proposal order, with a combined 60 KiB original-plus-new review-content bound. One native approval covers the exact change set; each file is still applied only against its approved digest and preserves its prior revision. Create-file proposal UI remains pending.
 
 Ed25519 support is gated to Android 13+ and still requires live device verification. Source/CI success alone does not establish that RUN_COMMAND permission is granted or that the phone can complete the cross-app socket flow. No APK packaging or installation is part of this source integration step.
