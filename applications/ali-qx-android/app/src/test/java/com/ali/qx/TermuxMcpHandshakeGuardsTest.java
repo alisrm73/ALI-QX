@@ -83,6 +83,18 @@ public final class TermuxMcpHandshakeGuardsTest {
                 () -> TermuxMcpHandshakeGuards.requireRpcError(-32600, ""));
     }
 
+    @Test public void allowsOnlyTheSixReadOnlyToolNamesForExecution() {
+        for (String name : TermuxMcpHandshakeGuards.REQUIRED_TOOL_NAMES) {
+            TermuxMcpHandshakeGuards.requireReadOnlyToolName(name);
+        }
+        assertThrows(IllegalArgumentException.class,
+                () -> TermuxMcpHandshakeGuards.requireReadOnlyToolName("qx_repair_execute"));
+        assertThrows(IllegalArgumentException.class,
+                () -> TermuxMcpHandshakeGuards.requireReadOnlyToolName("qx_android_build_debug_start"));
+        assertThrows(IllegalArgumentException.class,
+                () -> TermuxMcpHandshakeGuards.requireReadOnlyToolName(null));
+    }
+
     @Test public void acceptsExactlyTheSixApprovedTools() {
         TermuxMcpHandshakeGuards.requireToolCatalogue(
                 TermuxMcpHandshakeGuards.REQUIRED_TOOL_NAMES);
