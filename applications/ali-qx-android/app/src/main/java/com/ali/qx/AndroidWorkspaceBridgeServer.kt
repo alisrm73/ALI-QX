@@ -60,8 +60,17 @@ internal class AndroidWorkspaceBridgeServer(store: ProjectStore) : Closeable {
             runCatching {
                 client.soTimeout = CLIENT_TIMEOUT_MS
                 val requestLine = readBoundedLine(client.inputStream, MAX_REQUEST_BYTES)
-                val response = dispatcher.handle(requestLine)
-                val bytes = (response.toString() + "\n").toByteArray(StandardCharsets.UTF_8)
+                val request = JSONObject(requestLine)
+                val response = dispatcher.dispatch(AndroidWorkspaceBridgeRequest(
+                    token = request.optString("token"),
+                    method = request.optString("method"),
+                    path = request.optString("path"),
+                    bodyPresent = request.has("body") && !request.isNull("body")
+                ))
+                val payload = JSONObject()
+                    .put("status", response.status)
+                    .put("body", JSONObject(response.body))
+                val bytes = (payload.toString() + "\n").toByteArray(StandardCharsets.UTF_8)
                 require(bytes.size <= MAX_RESPONSE_BYTES) { "Workspace bridge response exceeds its limit" }
                 client.outputStream.write(bytes)
                 client.outputStream.flush()
@@ -113,6 +122,19 @@ internal class AndroidWorkspaceBridgeServer(store: ProjectStore) : Closeable {
     }
 }
 
+/** Pure request/response values keep the security policy testable without Android JSON stubs. */
+internal data class AndroidWorkspaceBridgeRequest(
+    val token: String,
+    val method: String,
+    val path: String,
+    val bodyPresent: Boolean
+)
+
+internal data class AndroidWorkspaceBridgeResponse(
+    val status: Int,
+    val body: Map<String, Any?>
+)
+
 /** Android-independent request dispatcher; every operation is read-only. */
 internal class AndroidWorkspaceBridgeDispatcher(
     private val store: ProjectStore,
@@ -120,21 +142,14 @@ internal class AndroidWorkspaceBridgeDispatcher(
 ) {
     private val workspaceAdapter = AndroidProjectWorkspaceAdapter(store)
 
-    fun handle(requestLine: String): JSONObject {
-        val request = try {
-            JSONObject(requestLine)
-        } catch (_: Exception) {
-            return response(400, error("workspace_request_invalid", "Request JSON is invalid"))
-        }
-        val suppliedToken = request.optString("token")
-        if (!constantTimeEquals(sessionToken, suppliedToken)) {
+    fun dispatch(request: AndroidWorkspaceBridgeRequest): AndroidWorkspaceBridgeResponse {
+        if (!constantTimeEquals(sessionToken, request.token)) {
             return response(401, error("workspace_unauthorized", "Workspace session token is invalid"))
         }
-        if (request.optString("method") != "GET" ||
-            (request.has("body") && !request.isNull("body"))) {
+        if (request.method != "GET" || request.bodyPresent) {
             return response(405, error("workspace_method_not_allowed", "Only read-only GET operations are available"))
         }
-        val rawPath = request.optString("path")
+        val rawPath = request.path
         if (rawPath.isBlank() || rawPath.length > 2048 || !rawPath.startsWith("/v1/")) {
             return response(400, error("workspace_path_invalid", "Workspace path is invalid"))
         }
@@ -166,53 +181,56 @@ internal class AndroidWorkspaceBridgeDispatcher(
         }
     }
 
-    private fun listProjects(): JSONObject {
-        val projects = JSONArray()
-        for (project in store.listProjects()) {
-            val model = approvedModel(project.id) ?: continue
-            if (model.optString("title") != project.title) continue
-            projects.put(JSONObject().put("id", project.id).put("name", project.title))
-            if (projects.length() >= MAX_PROJECTS) break
-        }
-        return JSONObject().put("projects", projects)
+    private fun listProjects(): Map<String, Any?> {
+        val projects = store.listProjects().mapNotNull { project ->
+            val model = store.readApprovedProjectModel(project.id) ?: return@mapNotNull null
+            if (model.title != project.title) return@mapNotNull null
+            mapOf("id" to project.id, "name" to project.title)
+        }.take(MAX_PROJECTS)
+        return mapOf("projects" to projects)
     }
 
-    private fun listEntries(projectId: String): JSONObject {
+    private fun listEntries(projectId: String): Map<String, Any?> {
         val project = requireApprovedProject(projectId)
-        val entries = JSONArray()
-        for (entry in store.listProjectEntries(projectId)) {
-            if (!isSafeRelativePath(entry.name)) continue
-            entries.put(JSONObject()
-                .put("path", entry.name)
-                .put("directory", entry.isDirectory)
-                .put("sizeBytes", entry.sizeBytes))
-            if (entries.length() >= MAX_ENTRIES) break
-        }
-        return JSONObject()
-            .put("project", JSONObject().put("id", projectId).put("name", project.optString("title")))
-            .put("entries", entries)
+        val entries = store.listProjectEntries(projectId)
+            .asSequence()
+            .filter { isSafeRelativePath(it.name) }
+            .take(MAX_ENTRIES)
+            .map { entry ->
+                mapOf(
+                    "path" to entry.name,
+                    "directory" to entry.isDirectory,
+                    "sizeBytes" to entry.sizeBytes
+                )
+            }.toList()
+        return mapOf(
+            "project" to mapOf("id" to projectId, "name" to project.title),
+            "entries" to entries
+        )
     }
 
-    private fun readFile(projectId: String, relativePath: String): JSONObject {
+    private fun readFile(projectId: String, relativePath: String): Map<String, Any?> {
         val project = requireApprovedProject(projectId)
         if (relativePath == ".qx-project.json") {
-            val raw = store.readProjectModel(projectId)
-                ?: throw WorkspaceBridgeException(404, "file_not_found_or_unreadable", "Project model was not found")
-            if (raw.toByteArray(Charsets.UTF_8).size > MAX_READ_BYTES) {
+            val raw = project.rawJson
+            val size = raw.toByteArray(Charsets.UTF_8).size
+            if (size > MAX_READ_BYTES) {
                 throw WorkspaceBridgeException(413, "workspace_manifest_too_large",
                     "Mobile MCP project manifests are limited to $MAX_READ_BYTES UTF-8 bytes")
             }
-            return JSONObject()
-                .put("path", relativePath)
-                .put("content", raw)
-                .put("contentDigest", digest(raw))
-                .put("sizeBytes", raw.toByteArray(Charsets.UTF_8).size)
+            return mapOf(
+                "path" to relativePath,
+                "content" to raw,
+                "contentDigest" to digest(raw),
+                "sizeBytes" to size
+            )
         }
         if (!isSafeRelativePath(relativePath)) {
-            throw WorkspaceBridgeException(403, "workspace_sensitive_path_blocked", "Sensitive or unsafe project path is blocked")
+            throw WorkspaceBridgeException(403, "workspace_sensitive_path_blocked",
+                "Sensitive or unsafe project path is blocked")
         }
         val file = try {
-            workspaceAdapter.readFile(projectId, project.optString("digest"), relativePath)
+            workspaceAdapter.readFile(projectId, project.digest, relativePath)
         } catch (error: Exception) {
             throw WorkspaceBridgeException(404, "file_not_found_or_unreadable",
                 (error.message ?: "Project file is not readable").take(250))
@@ -221,50 +239,42 @@ internal class AndroidWorkspaceBridgeDispatcher(
             throw WorkspaceBridgeException(413, "workspace_file_too_large",
                 "Mobile MCP file reads are limited to $MAX_READ_BYTES UTF-8 bytes")
         }
-        return JSONObject()
-            .put("path", file.relativePath)
-            .put("content", file.content)
-            .put("contentDigest", file.contentDigest)
-            .put("sizeBytes", file.sizeBytes)
+        return mapOf(
+            "path" to file.relativePath,
+            "content" to file.content,
+            "contentDigest" to file.contentDigest,
+            "sizeBytes" to file.sizeBytes
+        )
     }
 
-    private fun analyzeProject(projectId: String): JSONObject {
+    private fun analyzeProject(projectId: String): Map<String, Any?> {
         val project = requireApprovedProject(projectId)
         val entries = store.listProjectEntries(projectId).filter { isSafeRelativePath(it.name) }
         val files = entries.filterNot { it.isDirectory }
-        val extensions = JSONObject()
+        val extensions = mutableMapOf<String, Int>()
         files.forEach { file ->
             val extension = file.name.substringAfterLast('.', "").lowercase()
-            if (extension.isNotBlank()) extensions.put(extension, extensions.optInt(extension) + 1)
+            if (extension.isNotBlank()) extensions[extension] = (extensions[extension] ?: 0) + 1
         }
-        val analysis = JSONObject()
-            .put("fileCount", files.size)
-            .put("directoryCount", entries.count { it.isDirectory })
-            .put("entryCount", entries.size)
-            .put("totalBytes", files.sumOf { it.sizeBytes })
-            .put("extensions", extensions)
-            .put("hasMainQx", files.any { it.name == "main.qx" })
-        return JSONObject()
-            .put("project", JSONObject().put("id", projectId).put("name", project.optString("title")))
-            .put("analysis", analysis)
+        val analysis = mapOf(
+            "fileCount" to files.size,
+            "directoryCount" to entries.count { it.isDirectory },
+            "entryCount" to entries.size,
+            "totalBytes" to files.sumOf { it.sizeBytes },
+            "extensions" to extensions,
+            "hasMainQx" to files.any { it.name == "main.qx" }
+        )
+        return mapOf(
+            "project" to mapOf("id" to projectId, "name" to project.title),
+            "analysis" to analysis
+        )
     }
 
-    private fun requireApprovedProject(projectId: String): JSONObject =
-        approvedModel(projectId) ?: throw WorkspaceBridgeException(
+    private fun requireApprovedProject(projectId: String): ApprovedProjectModel =
+        store.readApprovedProjectModel(projectId) ?: throw WorkspaceBridgeException(
             403, "workspace_project_not_approved",
             "The selected project has no valid, currently approved QX manifest"
         )
-
-    private fun approvedModel(projectId: String): JSONObject? {
-        val raw = runCatching { store.readProjectModel(projectId) }.getOrNull() ?: return null
-        val model = runCatching { JSONObject(raw) }.getOrNull() ?: return null
-        if (model.optString("status") != "approved" ||
-            model.optString("projectId") != projectId) return null
-        return runCatching {
-            store.assertProjectModelApproved(projectId, model.optString("digest"))
-            model
-        }.getOrNull()
-    }
 
     private fun isSafeRelativePath(value: String): Boolean {
         if (value.isBlank() || value.length > 255 || value.startsWith("/") ||
@@ -293,11 +303,11 @@ internal class AndroidWorkspaceBridgeDispatcher(
 
     private fun decode(value: String): String = URLDecoder.decode(value, "UTF-8")
 
-    private fun response(status: Int, body: JSONObject): JSONObject =
-        JSONObject().put("status", status).put("body", body)
+    private fun response(status: Int, body: Map<String, Any?>) =
+        AndroidWorkspaceBridgeResponse(status, body)
 
-    private fun error(code: String, message: String): JSONObject =
-        JSONObject().put("error", code).put("message", message)
+    private fun error(code: String, message: String): Map<String, Any?> =
+        mapOf("error" to code, "message" to message)
 
     private fun digest(value: String): String {
         val bytes = MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
