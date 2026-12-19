@@ -1,6 +1,7 @@
 package com.ali.qx
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.ClipData
@@ -10,6 +11,7 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
 import android.text.Editable
@@ -75,7 +77,7 @@ class MainActivity : Activity() {
     private var completionSuggestions: LinearLayout? = null
     private val highlightHandler = Handler(Looper.getMainLooper())
     private var highlightTask: Runnable? = null
-    private var activityResumed = false
+    @Volatile private var activityResumed = false
     private val termuxMcpClient by lazy(LazyThreadSafetyMode.NONE) {
         TermuxMcpClient(
             context = this,
@@ -132,25 +134,50 @@ class MainActivity : Activity() {
     }
 
     /**
-     * Termux RUN_COMMAND must be started while the caller activity is foreground.
-     * MCP work stays on its worker thread; only the one-shot service launch is
-     * marshalled to the resumed Activity's main thread.
+     * Android may briefly keep the process in the background after Activity.onResume().
+     * Wait for the process importance reported by ActivityManager, then re-check it
+     * on the main thread immediately before starting Termux's one-shot service.
      */
-    private fun startTermuxServiceFromForeground(intent: Intent) {
-        if (Looper.myLooper() == Looper.getMainLooper()) {
+    private fun isProcessForegroundOrVisible(): Boolean {
+        val processInfo = ActivityManager.RunningAppProcessInfo()
+        ActivityManager.getMyMemoryState(processInfo)
+        return processInfo.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND ||
+            processInfo.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE
+    }
+
+    private fun awaitForegroundProcessState() {
+        val deadline = SystemClock.elapsedRealtime() + FOREGROUND_STATE_TIMEOUT_MS
+        while (true) {
             check(activityResumed && !isFinishing && !isDestroyed) {
                 "افتح ALI-QX واتركه في الواجهة قبل تشغيل اتصال Termux"
             }
-            startService(intent)
-            return
+            if (isProcessForegroundOrVisible()) return
+            check(SystemClock.elapsedRealtime() < deadline) {
+                "لم يؤكد Android أن ALI-QX في الواجهة. اترك التطبيق مفتوحاً ثم أعد الاتصال."
+            }
+            try {
+                Thread.sleep(FOREGROUND_STATE_POLL_MS)
+            } catch (interrupted: InterruptedException) {
+                Thread.currentThread().interrupt()
+                throw IllegalStateException("تم إيقاف انتظار حالة ALI-QX", interrupted)
+            }
         }
+    }
+
+    /**
+     * Termux RUN_COMMAND is dispatched only after Android reports this process as
+     * foreground/visible. MCP work remains on its worker thread; only the service
+     * start is marshalled to the resumed Activity's main thread.
+     */
+    private fun startTermuxServiceFromForeground(intent: Intent) {
+        awaitForegroundProcessState()
 
         val latch = CountDownLatch(1)
         var startError: Throwable? = null
         val posted = highlightHandler.post {
             try {
-                check(activityResumed && !isFinishing && !isDestroyed) {
-                    "افتح ALI-QX واتركه في الواجهة قبل تشغيل اتصال Termux"
+                check(activityResumed && !isFinishing && !isDestroyed && isProcessForegroundOrVisible()) {
+                    "تغيّرت حالة ALI-QX أثناء الاتصال. اترك التطبيق في الواجهة ثم أعد المحاولة."
                 }
                 startService(intent)
             } catch (error: Exception) {
@@ -3276,6 +3303,8 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        private const val FOREGROUND_STATE_TIMEOUT_MS = 3_000L
+        private const val FOREGROUND_STATE_POLL_MS = 100L
         private const val REQUEST_EXPORT_PROJECT_PACKAGE = 7301
         private const val REQUEST_IMPORT_PROJECT_PACKAGE = 7302
         private const val ASSET_HOST = "appassets.androidplatform.net"
