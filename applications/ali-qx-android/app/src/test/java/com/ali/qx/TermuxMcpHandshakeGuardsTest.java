@@ -95,6 +95,47 @@ public final class TermuxMcpHandshakeGuardsTest {
                 () -> TermuxMcpHandshakeGuards.requireReadOnlyToolName(null));
     }
 
+    @Test public void acceptsTheAssistantServerIdentityOnlyWhenExact() {
+        TermuxMcpHandshakeGuards.requireAssistantServerIdentity(
+                TermuxMcpHandshakeGuards.ASSISTANT_SERVER_NAME,
+                TermuxMcpHandshakeGuards.SERVER_VERSION);
+        assertThrows(IllegalStateException.class, () ->
+                TermuxMcpHandshakeGuards.requireAssistantServerIdentity(
+                        TermuxMcpHandshakeGuards.SERVER_NAME,
+                        TermuxMcpHandshakeGuards.SERVER_VERSION));
+    }
+
+    @Test public void acceptsExactAssistantToolProfilesWithOptionalRepairExecution() {
+        TermuxMcpHandshakeGuards.requireAssistantToolCatalogue(
+                TermuxMcpHandshakeGuards.BASE_ASSISTANT_TOOL_NAMES);
+        TermuxMcpHandshakeGuards.requireAssistantToolCatalogue(
+                TermuxMcpHandshakeGuards.ALL_ASSISTANT_READ_TOOL_NAMES);
+        TermuxMcpHandshakeGuards.requireAssistantToolCatalogue(
+                TermuxMcpHandshakeGuards.ALL_ASSISTANT_TOOL_NAMES);
+    }
+
+    @Test public void rejectsUnexpectedOrDuplicateAssistantTools() {
+        java.util.ArrayList<String> duplicate =
+                new java.util.ArrayList<>(TermuxMcpHandshakeGuards.ALL_ASSISTANT_READ_TOOL_NAMES);
+        duplicate.add(duplicate.get(0));
+        assertThrows(IllegalStateException.class, () ->
+                TermuxMcpHandshakeGuards.requireAssistantToolCatalogue(duplicate));
+        java.util.ArrayList<String> unexpected =
+                new java.util.ArrayList<>(TermuxMcpHandshakeGuards.ALL_ASSISTANT_READ_TOOL_NAMES);
+        unexpected.set(0, "qx_android_build_debug_start");
+        assertThrows(IllegalStateException.class, () ->
+                TermuxMcpHandshakeGuards.requireAssistantToolCatalogue(unexpected));
+    }
+
+    @Test public void assistantToolNameGuardExcludesBuildAndShellTools() {
+        TermuxMcpHandshakeGuards.requireAssistantToolName("qx_repair_execute");
+        TermuxMcpHandshakeGuards.requireAssistantToolName("qx_repair_preview");
+        assertThrows(IllegalArgumentException.class, () ->
+                TermuxMcpHandshakeGuards.requireAssistantToolName("qx_android_build_debug_start"));
+        assertThrows(IllegalArgumentException.class, () ->
+                TermuxMcpHandshakeGuards.requireAssistantToolName("qx_shell_execute"));
+    }
+
     @Test public void acceptsExactlyTheSixApprovedTools() {
         TermuxMcpHandshakeGuards.requireToolCatalogue(
                 TermuxMcpHandshakeGuards.REQUIRED_TOOL_NAMES);
