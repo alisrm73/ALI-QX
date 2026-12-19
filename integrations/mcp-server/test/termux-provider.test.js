@@ -138,7 +138,7 @@ test("Termux provider lists and opens only registered QX-approved projects", asy
     assert.equal(provider.id, "termux-local");
     assert.deepEqual(provider.capabilities, [
       "project.list", "project.open", "android.toolchain.inspect",
-      "android.build.debug.start", "android.build.debug.status"
+      "android.build.debug.start", "android.build.debug.status", "test.run"
     ]);
   } finally {
     await rm(root, { recursive: true, force: true });
