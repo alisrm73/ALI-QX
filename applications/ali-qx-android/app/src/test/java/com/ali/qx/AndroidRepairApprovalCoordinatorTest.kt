@@ -82,6 +82,27 @@ class AndroidRepairApprovalCoordinatorTest {
     }
 
     @Test
+    fun createsNewFilesExclusivelyOnlyAfterApproval() {
+        val coordinator = coordinator { true }
+        val request = repairRequest("repair.qx", "print('new file')", "create")
+        val decision = coordinator.requestApproval(request.body)
+        val receipt = coordinator.applyRepairFile(project.id, applyBody(request, decision))
+
+        assertEquals(null, receipt["backupId"])
+        assertEquals("exclusive-create", receipt["publicationMode"])
+        assertEquals(
+            "print('new file')",
+            AndroidProjectWorkspaceAdapter(store).readFile(
+                project.id, approvedDigest, "repair.qx"
+            ).content
+        )
+        val replay = runCatching {
+            coordinator.applyRepairFile(project.id, applyBody(request, decision))
+        }.exceptionOrNull()
+        assertTrue(replay is AndroidWorkspaceBridgeException)
+    }
+
+    @Test
     fun refusesChangedContentAndLeavesTheOriginalFileUntouched() {
         val coordinator = coordinator { true }
         val request = repairRequest("main.qx", "print('approved repair')", "replace")
