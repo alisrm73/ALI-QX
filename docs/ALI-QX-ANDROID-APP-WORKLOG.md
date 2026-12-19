@@ -858,3 +858,14 @@ These results verify source compilation and isolated tests, not a live Android/T
 **Not included:** AI model selection/chat, Workspace bridge to the native ProjectStore, project draft/review/repair UI, build-job lifecycle UI, project test runner, delivery/import/export, APK packaging/signing/install, and device testing. These remain in the approved integration backlog and must be connected in later slices.
 
 **Next step:** review the PR diff and run Android Workbench plus the relevant MCP checks. Fix any failures before merging. Continue the remaining integration slices on source/CI evidence; defer APK packaging and phone acceptance until the approved connection scope is complete.
+
+
+**B3 merge and CI acceptance update — 2026-12-19:**
+- PR [#273](https://github.com/alisrm73/ALI-QX/pull/273) was reviewed and squash-merged into `main`.
+- Merge commit: `196e9cdd1a3c33fc80ca80e00e51166e1142469b`; tested PR head: `62e234040890aaf8152398eab1cdd49163887aa3`.
+- Android Workbench run **50478026057** completed successfully. QX Core asset sync, browser runtime smoke, embedded JavaScript syntax, and Android host compilation passed; APK packaging was not run.
+- Android unit-test artifact **17305812085** was downloaded and its XML files inspected: ProjectStore **42**, MCP handshake guards **16**, transport guards **7** — **65 tests total, 0 failures, 0 errors, 0 skipped**.
+- Web Persistence **50478025967**, QIR **50478025966**, VM **50478025976**, and Browser **50478025936** completed successfully. Netlify status was Deploy Preview success only; no production deployment occurred.
+- Android client now invokes only the six fixed read-only MCP tools. The three native UI actions are environment listing, Android toolchain inspection, and approved Termux project listing. Repair, build, writes, deletion, and arbitrary shell remain blocked.
+- No dependency or permission was added. No APK/AAB was packaged, signed, downloaded, installed, or tested on the phone. The device-side RUN_COMMAND permission and live channel remain unverified.
+- **Decision / next step:** continue connecting the native app's local ProjectStore to the MCP Workspace contract, then connect diagnostics, repair-preview/approval, test-runner, build-job, and delivery workflows. Keep APK packaging and final phone acceptance until those source integrations and CI checks are complete.
