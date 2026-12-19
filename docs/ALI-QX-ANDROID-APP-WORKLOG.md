@@ -1437,3 +1437,12 @@ The entries above are historical records and must not be read as the current sta
 - Coverage remains the four deterministic Termux checks only (component, contract, integration, project). User-flow/browser/device execution is explicitly reported as not included; no false pass is generated for unavailable levels.
 - W1–W6 remain deferred. This change does not add tools, capabilities, permissions, external services, dependencies, filesystem writes, build execution, or APK packaging.
 - Validation: pending exact-head Android Workbench compile and unit tests, plus repository CI. No physical-device test has yet been performed.
+
+
+### Phase B20 validation result — 2026-12-19
+
+- Functional Android UI source commit: `a285df03032e3d181f4a15040f78dd6988403e73`; PR head after worklog update will be recorded separately.
+- Android Workbench run `50520096352` completed successfully: browser-compatible runtime verification, embedded JavaScript syntax check, Android host Kotlin compilation without APK packaging, and local unit tests all passed.
+- Android unit-test report: **112 tests, 0 failures, 0 errors, 0 skipped**. Build log reported `BUILD SUCCESSFUL`.
+- Repository validations on functional PR head `766c208c12cdf3e63d3f8b4bf06939edbeebb51c`: QIR run `50520096264`, VM run `50520096283`, browser run `50520096303`, and Web Persistence run `50520096290` all completed successfully.
+- These are CI results only. No Android APK was packaged, no APK was installed, and no physical-device MCP/Termux workflow was exercised. PR #290 remains open and unmerged pending owner review.
