@@ -1480,3 +1480,12 @@ The entries above are historical records and must not be read as the current sta
 - No APK was built, transferred, opened, or installed. No Termux settings, Android permissions, external services, paid dependencies, or release settings were changed.
 
 **Next actions:** validate PR #292 exact-head CI; then continue source-level gap audit. Physical Termux/MCP and Workspace acceptance must wait until a later owner-approved APK build/install step. Keep W1–W6 deferred. Do not enable or merge repair execution without exact-head validation and a complete security review.
+
+
+## Phase B23 — Exact-head validation correction — 2026-12-19
+
+- Corrects the pending-CI statement in Phase B22 using the completed GitHub Actions evidence for PR #292 head `40eb66f5db3cc51d02d2693562e4d02139c7f100`.
+- Android Workbench run `50522085839` completed successfully. All steps succeeded: Node 24, Java 21, Gradle 9.9.4, Android SDK setup, embedded QX Core synchronization, browser-compatible runtime verification, UI JavaScript syntax check, Android host compilation without APK packaging, Android local unit tests, detailed test report publication, and XML report upload.
+- The exact-head QIR run `50522085762`, VM run `50522085764`, Web Persistence run `50522085832`, and browser run `50522085898` also completed successfully.
+- This is CI/source validation only. No APK was packaged, no physical Android/Termux permission was granted, and no device-level Termux MCP or Workspace invocation was tested.
+- PR #292 remains open and unmerged; main remains unchanged. The next source-only task is to complete the current-main integration inventory without importing code from stale branches. Device acceptance remains gated on a later owner-approved APK build/install.
