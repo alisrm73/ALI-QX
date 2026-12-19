@@ -1446,3 +1446,17 @@ The entries above are historical records and must not be read as the current sta
 - Android unit-test report: **112 tests, 0 failures, 0 errors, 0 skipped**. Build log reported `BUILD SUCCESSFUL`.
 - Repository validations on functional PR head `766c208c12cdf3e63d3f8b4bf06939edbeebb51c`: QIR run `50520096264`, VM run `50520096283`, browser run `50520096303`, and Web Persistence run `50520096290` all completed successfully.
 - These are CI results only. No Android APK was packaged, no APK was installed, and no physical-device MCP/Termux workflow was exercised. PR #290 remains open and unmerged pending owner review.
+
+
+## Phase B21 — Android build-job status UI connection — 2026-12-19
+
+- Added on feature branch `feat/android-build-job-status-ui-2026-12-19`, based on main after PR #290 merge.
+- The Integrations page previously exposed an action labelled “عرض آخر حالة بناء Android” but discarded the `qx_android_build_debug_latest` result, so the user received no status details.
+- The action now reads the latest job, validates its UUID, then calls the already-advertised `qx_android_build_debug_status` with the exact project ID and job ID.
+- The response is accepted only when job ID and project ID match and, when present, the project digest matches the latest-job record. The UI displays the job state, completed phases, APK size/hash prefix when available, and bounded failure details.
+- This is read-only status retrieval. It does not start a build, transfer an artifact, open an installer, or install an APK.
+- No MCP schema, Termux provider capability, permission, dependency, external service, or device setting changed.
+- Validation is pending exact-head Android Workbench compilation/unit tests and repository CI. No APK packaging or physical-device test was run.
+- PR #290 was merged to main as `0888475540de7b374ee9db68dfbeb56a8f2e8f93`; its Project Test Suite UI is now part of main. Its CI report was 112 Android unit tests passed, with no failures, errors, or skipped tests; this does not replace physical-device validation.
+
+**Next gate:** validate this focused status-UI change on its exact PR head. Keep Web Build Host deferred, and keep Phase F repair execution behind its separate owner-approval gate.
