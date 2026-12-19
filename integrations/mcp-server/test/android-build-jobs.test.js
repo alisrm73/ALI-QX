@@ -163,7 +163,10 @@ test("APK artifact path is restricted to the matching generated Android build wo
       path: artifactPath,
       size: bytes.length,
       sha256: (await import("node:crypto")).createHash("sha256").update(bytes).digest("hex"),
-      packageDigest: "c".repeat(64),
+      packageDigest: (await import("node:crypto")).createHash("sha256").update(JSON.stringify({
+        projectDigest: state.project.digest,
+        apkSha256: (await import("node:crypto")).createHash("sha256").update(bytes).digest("hex")
+      })).digest("hex"),
       signatureVerified: true,
       zipalignVerified: true
     }
