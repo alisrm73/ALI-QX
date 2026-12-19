@@ -976,3 +976,30 @@ These results verify source compilation and isolated tests, not a live Android/T
 - QIR `50493029051`, VM `50493029052`, browser `50493029056`, and Web Persistence `50493029045` all succeeded on the same PR head.
 - APK/AAB build, signing, download, installation, Android RUN_COMMAND permission, live Termux connection, and physical-device test remain not performed.
 - **Next:** final PR review and owner decision. Do not merge or dispatch APK build without the required review/approval gate.
+
+
+## Integration status correction — 2026-12-19 (after PR #278)
+
+The entries above are historical records and must not be read as the current state where later merged work supersedes them. The current `main` baseline includes PR #278 (merge commit `89bf539ad3a88744facd4bee1d36694577d0df66`).
+
+**Verified on current main:**
+- Android native app has local multi-file QX workspace, project tree operations, recoverable trash/restore, revision preview/compare/restore, QX lexer highlighting and local command/domain/keyword completion.
+- Native approved workspace read/write boundary and explicit Android Keystore-gated repair flow are present in source. The repair UI remains limited to one existing `.qx` file per proposal; multi-file UI remains pending.
+- MCP/Termux discovery, fixed tool catalogues, read-only calls, trusted workspace bridge, repair proposal/preview/approved apply, build-job status lookup, and QX smart-test entry point are present in source.
+- PR #278 added trusted Termux smart-test context for four local checks: component registry/lifecycle, source contract/semantic analysis, QIR plus bounded VM execution, and project identity/revision/digest consistency. Browser/device user-flow execution is not included.
+- PR #278 CI evidence: MCP suite 164/164; Android JUnit artifact 82/82 with zero failures/errors/skips; QIR, VM, Browser and Web Persistence checks passed on the reviewed PR head. Post-merge push workflows on the merge commit: Android Workbench and Web Persistence both completed successfully.
+
+**Still pending for the Android app:**
+- Build-start is implemented in the lower-level Termux provider/core MCP server, but is intentionally absent from the fixed mobile-assistant catalogue and Android UI. The UI currently exposes read-only latest build status only. No APK build is authorized by this status update.
+- Android-side verified artifact retrieval/delivery is not connected. `showDelivery()` remains a placeholder. The QX Core delivery package generator is host-side and depends on the Node filesystem workspace; it is not yet adapted to the native Android workspace.
+- Safe project import/export via Android document picker, package validation and round-trip tests are not connected.
+- Multi-file repair/create-file proposal UI remains pending; current repair UI is one existing `.qx` file at a time.
+- Parameter/value, variable-name and full geometric-symbol completion remain pending; current completion is command/domain prefixes and lexer keywords.
+- Browser/device user-flow smart tests remain pending.
+- Live Termux RUN_COMMAND cross-app handshake, permission grant and private socket flow remain unverified on the physical phone. The Android manifest declares the RUN_COMMAND permission; this is not proof it has been granted or that the service works.
+
+**Build gate:** no APK/AAB build, signing, download or installation was performed as part of this audit. Keep the manual APK workflow and mobile build-start tool gated until the remaining integrations, documentation, CI and owner-approved integration review are complete.
+
+**Audit files inspected:** `applications/ali-qx-android/README.md`, `MainActivity.kt`, `AndroidProjectWorkspaceAdapter.kt`, `ProjectStore.kt`, `AndroidManifest.xml`, `integrations/mcp-server/src/android-build-jobs.js`, `android-build-worker.js`, `termux-provider.js`, `index.js`, `ai-assistant-mcp.js`, and `engine/qx-core/src/project-delivery.js`.
+
+**Decision / next slice:** implement native delivery and verified export first (using the Android private workspace and SAF, with bounded package validation); then safe import/round-trip; then multi-file repair UI; then completion expansion and browser/device test coverage. Only after these are integrated and verified should the build-start gate be reconsidered. No destructive cleanup or permanent deletion is part of this plan.
