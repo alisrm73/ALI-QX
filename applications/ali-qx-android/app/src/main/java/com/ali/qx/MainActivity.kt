@@ -82,6 +82,9 @@ class MainActivity : Activity() {
     private var mcpWorkspaceProjects = JSONArray()
     private var mcpWorkspaceEntries = JSONArray()
     private var mcpWorkspaceProjectId: String? = null
+    private var mcpAssistantTools: List<McpToolDescriptor> = emptyList()
+    private var mcpAssistantStatus = "لم يتم فحص قناة الإصلاح المحمية بعد"
+    private var mcpAssistantResult: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -1521,6 +1524,33 @@ class MainActivity : Activity() {
                 }.onFailure { error ->
                     mcpConnectionStatus = error.message?.take(500) ?: "تعذر إتمام فحص MCP"
                     toast(mcpConnectionStatus)
+                }
+                if (!isFinishing) render("integrations")
+            }
+        }
+    }
+
+    private fun discoverAssistantTools() {
+        if (mcpConnectionInProgress) return
+        mcpConnectionInProgress = true
+        mcpAssistantStatus = "جارٍ فحص أدوات المساعد وتجهيز مفتاح الموافقة المحلي عند توفر الدعم"
+        mcpAssistantResult = null
+        render("integrations")
+        termuxMcpClient.discoverAssistantTools { result ->
+            runOnUiThread {
+                mcpConnectionInProgress = false
+                result.onSuccess { snapshot ->
+                    mcpAssistantTools = snapshot.tools
+                    val canExecute = snapshot.tools.any { it.name == "qx_repair_execute" }
+                    mcpAssistantStatus = if (canExecute) {
+                        "نجحت المصافحة. مفتاح Ed25519 متاح، والتنفيذ سيطلب موافقتك الصريحة داخل التطبيق."
+                    } else {
+                        "نجحت المصافحة وأدوات القراءة والمراجعة متاحة، لكن توقيع الإصلاح غير متاح على هذه البيئة."
+                    }
+                    mcpAssistantResult = snapshot.tools.joinToString("\n") { it.name }
+                }.onFailure { error ->
+                    mcpAssistantTools = emptyList()
+                    mcpAssistantStatus = "تعذر تجهيز أدوات الإصلاح: ${error.message ?: "خطأ غير معروف"}"
                 }
                 if (!isFinishing) render("integrations")
             }
