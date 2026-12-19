@@ -772,3 +772,16 @@ Web Persistence Tests run **50064143268** also completed successfully. These wor
 **Device / APK state:** no Termux settings or Android permissions changed; no helper or dependency installed; no APK built, signed, downloaded or installed; no live device connection attempted.
 
 **Decision / next step:** inspect the complete diff and run the relevant MCP and Android verification workflows. Keep `main` unchanged and do not merge until the owner reviews the evidence and separately approves.
+
+
+**Verification update — 2026-12-19:** all six PR-triggered workflow runs completed successfully on exact source/test head `136a385fc6257df8af1c706beff41cede43d4071`:
+- MCP package run **50471308296** — **154 tests passed, 0 failed**; the mobile discovery/read-only regression is test **71** and passed; independent STDIO smoke and durable-audit verification passed.
+- Android Workbench run **50471308255** — Kotlin compilation succeeded; Android JVM suite **42 tests, 0 failures, 0 errors, 0 skipped**. The workflow compiled the host and ran unit tests only; it did not package an APK.
+- Web Persistence run **50471308158** — success.
+- QX browser run **50471308176** — success.
+- QIR run **50471308241** — success.
+- VM run **50471308290** — success.
+
+These results verify source compilation and isolated tests, not a live Android/Termux connection. No APK, device permission, Termux setting, or install operation was performed. The work-log verification append is documentation-only and is not part of the tested source head.
+
+**Current review state:** PR #270 remains open and unmerged; `main` remains at `008ea9962165681b715205301787d53d8874edbf`. Await owner review and separate merge approval.
