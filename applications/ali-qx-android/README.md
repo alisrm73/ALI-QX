@@ -124,7 +124,7 @@ Ed25519 support is gated to Android 13+ and still requires live device verificat
 
 ### Phase B17 — verified Android APK artifact handoff — 2026-12-19
 
-- Implementation branch: `feat/android-apk-artifact-handoff`, based on main commit `0d499b5f66c3071e57af6936874ff7b61b54fdc4`. This work has not been merged.
+- Merged to `main` by PR #286 at commit `04294a73f4fe2224c2c7b1f62cb8b6492f97e360`.
 - Added a native `AndroidBuildArtifactStore` that rechecks the currently approved project digest, enforces a 150 MiB limit, receives bytes into a temporary file under the app-private `filesDir/android-build-artifacts`, recomputes SHA-256, validates ZIP entry names/count/expanded-size/CRC by reading entries, requires `AndroidManifest.xml`, and publishes create-only without replacing an earlier artifact.
 - Extended the per-invocation authenticated abstract UNIX bridge with one exact binary receive route. APK bytes do not pass through MCP JSON or Termux stdout; the bridge token remains session-scoped. The transfer socket has a bounded five-minute timeout.
 - Added a Termux workspace-client stream operation. It requires a regular non-symlink file, checks the declared size and inode before streaming, hashes the streamed bytes, and validates the native receipt. The provider additionally requires a successful job, exact project/job identity, exact expected SHA-256 and size, and successful host signature/zipalign checks.
@@ -132,6 +132,19 @@ Ed25519 support is gated to Android 13+ and still requires live device verificat
 - Added an Integrations action that revalidates the project and latest successful job, displays the job ID, size, digest and host verification results, and asks for a separate native confirmation before transfer. The app verifies the exact receipt and reports that the APK is stored privately; it does not install or automatically open the APK.
 - Tests added: native artifact store tests for successful receive, digest mismatch, unverified metadata, create-only/no-overwrite, truncated/trailing streams, and invalid ZIP payload; Node abstract-socket streaming test; MCP tool capability and project-digest tests; exact native catalogue tests; mobile assistant conditional exposure test.
 - Files changed: `AndroidBuildArtifactStore.kt`, `AndroidBuildArtifactStoreTest.kt`, `AndroidWorkspaceBridgeServer.kt`, `TermuxMcpClient.kt`, `TermuxMcpHandshakeGuards.java`, `TermuxMcpHandshakeGuardsTest.java`, `MainActivity.kt`, `workspace-tools.js`, `workspace-tools.test.js`, `termux-provider.js`, `index.js`, `server.test.js`, `ai-assistant-mcp.js`, `ai-assistant-mcp.test.js`, `mobile-stdio-ai-assistant.test.js`, Android README, and this worklog.
-- Verification status: implementation is on the feature branch; CI has not yet run on the final branch head. No physical-device cross-UID transfer test has been performed. No APK was built or transferred during implementation.
+- Verification: exact-head CI passed; Android JUnit reported 99 tests with 0 failures/errors/skips, and MCP package tests passed 170/170. No physical-device cross-UID transfer test has been performed. No APK was built or transferred during implementation.
 - No new Android permission, shared-storage location, network listener, paid service, or dependency was added. No build workflow was dispatched, no build job was started, and no APK was signed/downloaded/installed.
-- Remaining follow-up after CI/review: inspect the exact PR and test reports; after owner-approved merge, add the separate explicit open/share/install handoff only if required. Device acceptance remains a later owner-approved step.
+- Follow-up: PR #286 is merged. B18 adds the local Delivery listing and explicit Android open/share handoff; actual phone acceptance and any install-source permission remain separate and are not performed here.
+
+
+### Phase B18 — Delivery page APK open/share handoff — 2026-12-19
+
+- Branch: `feat/android-delivery-apk-open`, based on `main` at `04294a73f4fe2224c2c7b1f62cb8b6492f97e360`.
+- Added bounded listing of up to ten recent APKs in app-private storage. Each item is re-inspected before display: UUID-only filename, private-directory confinement, size bound, full SHA-256 recomputation, ZIP entry/path/CRC checks, and required AndroidManifest.xml.
+- Added a read-only, non-exported Android ContentProvider. It exposes only a validated job UUID URI, grants temporary read access only when an explicit Android intent is launched, rejects all write modes and arbitrary paths, and rechecks the APK immediately before opening.
+- Connected the Delivery page to display verified local APKs, file size and SHA-256, with separate explicit actions to open through Android or share through the Android chooser. The open flow asks for confirmation in ALI-QX first; Android's own installer/system UI remains the final authority and requires its own user confirmation. The app does not install silently.
+- After artifact transfer, the app now re-inspects the actual file in private storage and checks local size/SHA-256 against the transfer receipt before reporting success; the UI returns to Delivery.
+- Added unit tests for local inspection, bounded listing, rejection of changed bytes, and rejection of unsafe job IDs.
+- Manifest change: registers only the private read-only content provider with URI grants. No new Android permission, dependency, network listener, external service, or paid component was added.
+- Limitations: no physical-device acceptance test yet. Android may block the package-installer intent because this slice deliberately does not declare `REQUEST_INSTALL_PACKAGES`; no permission or system setting is changed. The share action remains available through the system chooser. Host-reported signing/zipalign flags are not a substitute for a physical-device installer signature acceptance test.
+- No APK build, job start, APK transfer, opening, or installation was performed during this implementation.
