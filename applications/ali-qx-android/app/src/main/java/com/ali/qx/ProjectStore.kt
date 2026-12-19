@@ -215,6 +215,90 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
     }
 
     /**
+     * Applies a single owner-approved repair replacement and returns the UUID
+     * of the preserved revision. The expected digest is checked by the caller
+     * immediately before this method is invoked.
+     */
+    fun saveProjectFileForRepair(projectId: String, relativePath: String, content: String): String {
+        validateRelativeFilePath(relativePath)
+        val bytes = content.toByteArray(Charsets.UTF_8)
+        require(bytes.size <= MAX_PROJECT_FILE_BYTES) {
+            "حجم الملف يتجاوز الحد المحلي المسموح"
+        }
+        val directory = projectDirectory(projectId)
+        val target = resolveProjectFile(projectId, relativePath)
+        require(target.isFile && !target.isSymbolicLinkCompat()) {
+            "ملف المشروع غير موجود أو غير صالح"
+        }
+        require(target.length() <= MAX_PROJECT_FILE_BYTES) {
+            "الملف الحالي يتجاوز الحد المحلي؛ لن يتم إنشاء نسخة غير قابلة للاستعادة"
+        }
+        val revisions = if (relativePath == "main.qx") {
+            File(directory, "revisions").apply {
+                if (!exists() && !mkdirs()) error("تعذر إنشاء سجل الإصدارات")
+                require(isDirectory && !isSymbolicLinkCompat()) { "سجل النسخ غير صالح" }
+            }
+        } else {
+            revisionDirectory(projectId, relativePath, create = true)
+        }
+        val backupId = UUID.randomUUID().toString()
+        val revision = File(revisions, System.currentTimeMillis().toString() + "-" + backupId + ".qx")
+        target.copyTo(revision, overwrite = false)
+
+        val temporary = File(target.parentFile, target.name + ".tmp-" + UUID.randomUUID().toString())
+        try {
+            FileOutputStream(temporary).use { output ->
+                output.write(bytes)
+                output.fd.sync()
+            }
+            try {
+                Files.move(temporary.toPath(), target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+        } finally {
+            if (temporary.exists()) temporary.delete()
+        }
+        writeManifest(directory, readManifest(directory).copy(updatedAt = System.currentTimeMillis()))
+        return backupId
+    }
+
+    /** Creates a new approved repair file without replacing an existing target. */
+    fun createProjectFileForRepair(projectId: String, relativePath: String, content: String): LocalProjectFile {
+        validateRelativeFilePath(relativePath)
+        val bytes = content.toByteArray(Charsets.UTF_8)
+        require(bytes.size <= MAX_PROJECT_FILE_BYTES) {
+            "حجم الملف يتجاوز الحد المحلي المسموح"
+        }
+        val directory = projectDirectory(projectId)
+        require(listProjectFiles(projectId).size < MAX_PROJECT_FILES) {
+            "وصل المشروع إلى الحد الأقصى لعدد الملفات"
+        }
+        val target = resolveProjectFile(projectId, relativePath)
+        require(target.parentFile.isDirectory && !target.exists() && !target.isSymbolicLinkCompat()) {
+            "الملف موجود مسبقاً أو أن مجلده غير صالح"
+        }
+        val temporary = File(target.parentFile, target.name + ".tmp-" + UUID.randomUUID().toString())
+        try {
+            FileOutputStream(temporary).use { output ->
+                output.write(bytes)
+                output.fd.sync()
+            }
+            try {
+                Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(temporary.toPath(), target.toPath())
+            }
+            val now = System.currentTimeMillis()
+            writeManifest(directory, readManifest(directory).copy(updatedAt = now))
+            return LocalProjectFile(relativePath, bytes.size.toLong(), now)
+        } finally {
+            if (temporary.exists()) temporary.delete()
+        }
+    }
+
+    /**
      * Recomputes the exact QX Core projectContent digest. QX Core canonicalJSON
      * sorts object keys by JavaScript UTF-16 order, preserves array order and
      * nulls, and uses JSON.stringify-compatible string/number representations.
