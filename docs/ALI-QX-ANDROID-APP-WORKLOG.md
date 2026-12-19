@@ -1309,3 +1309,11 @@ The entries above are historical records and must not be read as the current sta
 - **Errors/risks:** no live Android/Termux cross-UID socket test; no real APK transfer test; Android validates host-reported signature/zipalign success and independently recomputes APK bytes/ZIP integrity, but no physical-device package-installer signature check has been performed. No APK open/install UI is included in this slice.
 - **Install/build state:** no APK/AAB built, signed, downloaded, transferred, opened, or installed. No workflow dispatch, build-job start, device permission grant, Termux setting change, paid dependency/service, or external network listener.
 - **Decision:** keep all build/install gates closed. Run exact-head MCP, Android Workbench and repository CI; inspect logs and JUnit artifact; correct only concrete failures; then present PR for owner review. Do not merge without explicit approval.
+
+
+### Phase B17 — artifact source-path hardening addendum — 2026-12-19
+
+- Follow-up source review found that trusting an artifact path from the job status alone could allow a modified local status record to point at an unrelated Termux file. The transfer provider now calls `androidBuildJobs.getArtifactPath`, which rechecks the job/status project digests, recomputes the package digest from the project digest and APK SHA-256, rejects symlinked build roots/files, and confines the source to the exact generated `android-{projectDigest-prefix}-{UUID}/app/build/outputs/apk/debug/app-debug.apk` location under the private `android-builds` workspace.
+- Added a regression test that accepts the exact generated output path and rejects an APK path outside the build workspace.
+- The private Android receive route now requires exactly seven typed metadata fields; no extra/missing fields, numeric-string sizes, or string-coerced verification flags are accepted. The Termux client requires an exact eight-field receipt and rejects trailing response bytes.
+- Latest source changes are included in PR #286. CI must be rechecked against the latest PR head after these changes; no CI success is inferred from earlier commits.
