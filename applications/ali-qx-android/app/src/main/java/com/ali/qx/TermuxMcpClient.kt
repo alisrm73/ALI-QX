@@ -86,7 +86,8 @@ private object TermuxMcpPendingResults {
  */
 internal class TermuxMcpClient(
     context: Context,
-    private val approvalHandler: ((AndroidWorkspaceRepairApprovalRequest) -> Boolean)? = null
+    private val approvalHandler: ((AndroidWorkspaceRepairApprovalRequest) -> Boolean)? = null,
+    private val serviceStarter: (Intent) -> Unit
 ) {
     private val appContext = context.applicationContext
     private val executor = Executors.newSingleThreadExecutor { task ->
@@ -294,7 +295,7 @@ internal class TermuxMcpClient(
         }
 
         try {
-            appContext.startService(commandIntent)
+            serviceStarter(commandIntent)
             val bundle = TermuxMcpTransportGuards.await(resultFuture, timeoutSeconds, TimeUnit.SECONDS)
             val commandResult = parseCommandResult(bundle)
             check(commandResult.internalErrorCode == Activity.RESULT_OK) {
