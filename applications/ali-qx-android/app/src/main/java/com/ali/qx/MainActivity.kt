@@ -1685,6 +1685,7 @@ class MainActivity : Activity() {
     private fun runMcpAssistantTool(
         name: String,
         arguments: JSONObject,
+        destination: String = "repair",
         onSuccess: (JSONObject) -> Unit
     ) {
         if (mcpToolCallInProgress) return
@@ -1695,7 +1696,7 @@ class MainActivity : Activity() {
         mcpToolCallInProgress = true
         mcpToolResult = null
         mcpConnectionStatus = "جارٍ تنفيذ أداة QX: $name"
-        render("repair")
+        render(destination)
         termuxMcpClient.callAssistantTool(name, arguments) { result ->
             runOnUiThread {
                 mcpToolCallInProgress = false
@@ -1711,7 +1712,7 @@ class MainActivity : Activity() {
                     mcpConnectionStatus = error.message?.take(500) ?: "فشل استدعاء أداة MCP"
                     toast(mcpConnectionStatus)
                 }
-                if (!isFinishing && !mcpToolCallInProgress) render("repair")
+                if (!isFinishing && !mcpToolCallInProgress) render(destination)
             }
         }
     }
@@ -1782,6 +1783,16 @@ class MainActivity : Activity() {
                         )
                     })
                     gap(body, 4)
+                    if (mcpDiscoveredTools.any { it.name == "qx_android_build_debug_latest" }) {
+                        body.addView(button("عرض آخر حالة بناء Android", false) {
+                            runMcpAssistantTool(
+                                "qx_android_build_debug_latest",
+                                JSONObject().put("providerId", "termux-local").put("projectId", projectId),
+                                "integrations"
+                            ) { }
+                        })
+                        gap(body, 4)
+                    }
                     body.addView(button("فحص نموذج QX المعتمد", false) {
                         mcpWorkspaceProjectId = projectId
                         runMcpReadOnlyTool(

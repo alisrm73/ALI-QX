@@ -302,6 +302,24 @@ export function createAndroidBuildJobStore({
     return rootPromise;
   }
 
+  async function getExistingRoot() {
+    let info;
+    try {
+      info = await fs.lstat(jobRoot);
+    } catch (error) {
+      if (error.code === "ENOENT") return null;
+      throw error;
+    }
+    if (!info.isDirectory() || info.isSymbolicLink()) {
+      fail("QX_ANDROID_JOB_STORE_UNSAFE", "Android build job storage must be a real directory");
+    }
+    const canonical = await fs.realpath(jobRoot);
+    if (canonical !== path.resolve(jobRoot)) {
+      fail("QX_ANDROID_JOB_STORE_UNSAFE", "Android build job storage must not resolve through a symbolic link");
+    }
+    return canonical;
+  }
+
   return Object.freeze({
     async start({ project, expectedProjectDigest } = {}) {
       assertProjectApproved(project, { expectedDigest: expectedProjectDigest });
@@ -398,7 +416,8 @@ export function createAndroidBuildJobStore({
           typeof projectId !== "string" || !projectId.trim() || projectId.length > 128) {
         fail("QX_ANDROID_JOB_ID_INVALID", "A valid job ID and project ID are required");
       }
-      const root = await getRoot();
+      const root = await getExistingRoot();
+      if (!root) fail("QX_ANDROID_JOB_NOT_FOUND", "Android build job storage does not exist");
       const jobDirectory = path.join(root, jobId);
       let directory;
       try { directory = await fs.lstat(jobDirectory); }
@@ -425,7 +444,8 @@ export function createAndroidBuildJobStore({
       if (typeof projectId !== "string" || !projectId.trim() || projectId.length > 128) {
         fail("QX_ANDROID_JOB_ID_INVALID", "A valid project ID is required");
       }
-      const root = await getRoot();
+      const root = await getExistingRoot();
+      if (!root) return null;
       const entries = await fs.readdir(root, { withFileTypes: true });
       if (entries.length > 1000) {
         fail("QX_ANDROID_JOB_STORE_LIMIT", "Android build job history exceeds the scan limit");

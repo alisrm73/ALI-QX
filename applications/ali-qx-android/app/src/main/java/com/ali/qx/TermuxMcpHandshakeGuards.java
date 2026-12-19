@@ -46,16 +46,32 @@ final class TermuxMcpHandshakeGuards {
             "qx_repair_propose",
             "qx_repair_preview"
     ));
+    static final List<String> BUILD_STATUS_TOOL_NAMES = Collections.unmodifiableList(Arrays.asList(
+            "qx_android_build_debug_latest",
+            "qx_android_build_debug_status"
+    ));
+    static final List<String> BASE_WITH_BUILD_STATUS_TOOL_NAMES;
+    static final List<String> WORKSPACE_WITH_BUILD_STATUS_TOOL_NAMES;
     static final List<String> ALL_ASSISTANT_TOOL_NAMES;
+    static final List<String> FULL_ASSISTANT_LEGACY_TOOL_NAMES;
     static final List<String> FULL_ASSISTANT_TOOL_NAMES;
 
     static {
         java.util.ArrayList<String> base = new java.util.ArrayList<>(ASSISTANT_BASE_TOOL_NAMES);
         base.addAll(WORKSPACE_READ_TOOL_NAMES);
         ALL_ASSISTANT_TOOL_NAMES = Collections.unmodifiableList(base);
-        java.util.ArrayList<String> full = new java.util.ArrayList<>(base);
-        full.add("qx_repair_execute");
-        FULL_ASSISTANT_TOOL_NAMES = Collections.unmodifiableList(full);
+        java.util.ArrayList<String> legacyFull = new java.util.ArrayList<>(base);
+        legacyFull.add("qx_repair_execute");
+        FULL_ASSISTANT_LEGACY_TOOL_NAMES = Collections.unmodifiableList(legacyFull);
+        java.util.ArrayList<String> baseWithBuild = new java.util.ArrayList<>(ASSISTANT_BASE_TOOL_NAMES);
+        baseWithBuild.addAll(BUILD_STATUS_TOOL_NAMES);
+        BASE_WITH_BUILD_STATUS_TOOL_NAMES = Collections.unmodifiableList(baseWithBuild);
+        java.util.ArrayList<String> workspaceWithBuild = new java.util.ArrayList<>(base);
+        workspaceWithBuild.addAll(BUILD_STATUS_TOOL_NAMES);
+        WORKSPACE_WITH_BUILD_STATUS_TOOL_NAMES = Collections.unmodifiableList(workspaceWithBuild);
+        java.util.ArrayList<String> fullWithBuild = new java.util.ArrayList<>(workspaceWithBuild);
+        fullWithBuild.add("qx_repair_execute");
+        FULL_ASSISTANT_TOOL_NAMES = Collections.unmodifiableList(fullWithBuild);
     }
 
     private TermuxMcpHandshakeGuards() { }
@@ -121,7 +137,11 @@ final class TermuxMcpHandshakeGuards {
     }
 
     static void requireAssistantToolName(String name) {
-        if (name == null || !FULL_ASSISTANT_TOOL_NAMES.contains(name)) {
+        if (name == null || !(FULL_ASSISTANT_TOOL_NAMES.contains(name) ||
+                FULL_ASSISTANT_LEGACY_TOOL_NAMES.contains(name) ||
+                BASE_WITH_BUILD_STATUS_TOOL_NAMES.contains(name) ||
+                WORKSPACE_WITH_BUILD_STATUS_TOOL_NAMES.contains(name) ||
+                ALL_ASSISTANT_TOOL_NAMES.contains(name))) {
             throw new IllegalArgumentException("MCP tool is not in the fixed native assistant allowlist");
         }
     }
@@ -138,8 +158,13 @@ final class TermuxMcpHandshakeGuards {
         }
         Set<String> base = new HashSet<>(ASSISTANT_BASE_TOOL_NAMES);
         Set<String> workspace = new HashSet<>(ALL_ASSISTANT_TOOL_NAMES);
+        Set<String> baseWithBuild = new HashSet<>(BASE_WITH_BUILD_STATUS_TOOL_NAMES);
+        Set<String> workspaceWithBuild = new HashSet<>(WORKSPACE_WITH_BUILD_STATUS_TOOL_NAMES);
+        Set<String> fullLegacy = new HashSet<>(FULL_ASSISTANT_LEGACY_TOOL_NAMES);
         Set<String> full = new HashSet<>(FULL_ASSISTANT_TOOL_NAMES);
-        if (!actual.equals(base) && !actual.equals(workspace) && !actual.equals(full)) {
+        if (!actual.equals(base) && !actual.equals(baseWithBuild) &&
+                !actual.equals(workspace) && !actual.equals(workspaceWithBuild) &&
+                !actual.equals(fullLegacy) && !actual.equals(full)) {
             throw new IllegalStateException("MCP tool catalogue differs from the approved native assistant profiles");
         }
     }

@@ -19,6 +19,10 @@ const WORKSPACE_READ_TOOL_NAMES = Object.freeze([
   "qx_workspace_read",
   "qx_workspace_analyze"
 ]);
+const BUILD_STATUS_TOOL_NAMES = Object.freeze([
+  "qx_android_build_debug_latest",
+  "qx_android_build_debug_status"
+]);
 const REPAIR_EXECUTE = "qx_repair_execute";
 
 function cloneAndFreeze(value) {
@@ -125,12 +129,16 @@ export function createAIAssistantMCPServer({
   }
 
   const definitionsByName = new Map(definitions.map(tool => [tool?.name, tool]));
+  const canReadBuildStatus = providers.some(provider =>
+    Array.isArray(provider?.capabilities) &&
+    provider.capabilities.includes("android.build.debug.status"));
   const canExecuteRepair = Boolean(workspaceConfig) && typeof approvalHost === "function" &&
     providers.some(provider =>
       Array.isArray(provider?.capabilities) &&
       provider.capabilities.includes("workspace.write"));
   const allowedNames = [
     ...BASE_ALLOWED_TOOL_NAMES,
+    ...(canReadBuildStatus ? BUILD_STATUS_TOOL_NAMES : []),
     ...(workspaceConfig ? WORKSPACE_READ_TOOL_NAMES : []),
     ...(canExecuteRepair ? [REPAIR_EXECUTE] : [])
   ];
@@ -170,4 +178,4 @@ export function createAIAssistantMCPServer({
   });
 }
 
-export { BASE_ALLOWED_TOOL_NAMES };
+export { BASE_ALLOWED_TOOL_NAMES, BUILD_STATUS_TOOL_NAMES };

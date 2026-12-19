@@ -8,9 +8,32 @@ function provider(capabilities = ["project.list", "project.open"]) {
     name: "Test local provider",
     capabilities,
     async listProjects() { return []; },
-    async openProject() { throw new Error("not used"); }
+    async openProject() { throw new Error("not used"); },
+    async getAndroidBuildJob({ jobId, projectId }) {
+      return { jobId, projectId, status: "succeeded" };
+    },
+    async getLatestAndroidBuildJob({ projectId }) {
+      return { jobId: "12345678-1234-4234-8234-123456789012", projectId, status: "succeeded" };
+    }
   };
 }
+
+test("AI assistant facade exposes build-job status only when the provider supports it", async () => {
+  const withoutBuild = createAIAssistantMCPServer({ providers: [provider()] });
+  assert.equal(withoutBuild.listTools().some(tool => tool.name === "qx_android_build_debug_latest"), false);
+  const withBuild = createAIAssistantMCPServer({
+    providers: [provider(["project.list", "project.open", "android.build.debug.status"])]
+  });
+  const names = withBuild.listTools().map(tool => tool.name);
+  assert.ok(names.includes("qx_android_build_debug_latest"));
+  assert.ok(names.includes("qx_android_build_debug_status"));
+  assert.equal(names.includes("qx_android_build_debug_start"), false);
+  const latest = await withBuild.callTool("qx_android_build_debug_latest", {
+    providerId: "test-local", projectId: "demo"
+  });
+  assert.equal(latest.isError, false);
+  assert.equal(latest.structuredContent.job.status, "succeeded");
+});
 
 test("AI assistant facade exposes read, draft, review, and repair preparation tools only", () => {
   const server = createAIAssistantMCPServer({ providers: [provider()] });
@@ -31,6 +54,7 @@ test("AI assistant facade exposes read, draft, review, and repair preparation to
     "qx_project_approve",
     "qx_repair_execute",
     "qx_smart_test",
+    "qx_android_build_debug_start",
     "qx_language_execute",
     "qx_workspace_read",
     "shell_exec"
