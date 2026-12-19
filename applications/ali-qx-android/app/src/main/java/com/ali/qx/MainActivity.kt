@@ -1716,10 +1716,14 @@ class MainActivity : Activity() {
                 val newContent = content.text?.toString()?.orEmpty() ?: ""
                 val selectedTestName = testName.text?.toString()?.trim().orEmpty()
                 val selectedTestPurpose = testPurpose.text?.toString()?.trim().orEmpty()
-                if (message.isBlank() || relativePath.isBlank() || reason.isBlank() ||
-                    repairBasis.isBlank() || newContent.isBlank() ||
+                if (message.isBlank() || relativePath.isBlank() || relativePath.length > 255 ||
+                    reason.isBlank() || repairBasis.isBlank() || newContent.isBlank() ||
                     selectedTestName.isBlank() || selectedTestPurpose.isBlank()) {
-                    toast("أكمل جميع الحقول قبل إنشاء المعاينة")
+                    toast("أكمل الحقول وتأكد من صحة مسار الملف")
+                    return@setOnClickListener
+                }
+                if (newContent.toByteArray(Charsets.UTF_8).size > 16 * 1024) {
+                    toast("حد المحتوى الجديد 16 كيلوبايت للملف الواحد")
                     return@setOnClickListener
                 }
                 val mode = if (modeGroup.checkedRadioButtonId == createId) "create" else "replace"
