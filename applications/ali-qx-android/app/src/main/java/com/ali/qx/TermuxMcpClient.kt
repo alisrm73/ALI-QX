@@ -104,6 +104,7 @@ internal class TermuxMcpClient(context: Context) {
     ) {
         executor.execute {
             val result = runCatching {
+                requireTermuxReadyForInvocation()
                 TermuxMcpHandshakeGuards.requireReadOnlyToolName(name)
                 val requestId = 3
                 val params = JSONObject()
