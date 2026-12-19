@@ -1,7 +1,6 @@
 package com.ali.qx
 
 import java.net.URI
-import java.net.URLDecoder
 import java.security.MessageDigest
 import java.util.UUID
 
@@ -14,7 +13,8 @@ internal data class AndroidWorkspaceRepairChange(
     val relativePath: String,
     val mode: String,
     val content: String,
-    val expectedContentDigest: String?
+    val expectedContentDigest: String?,
+    val originalContent: String? = null
 )
 
 internal data class AndroidWorkspaceRepairApprovalRequest(
@@ -69,8 +69,7 @@ internal class AndroidWorkspaceRepairDispatcher(
                 if (request.method != "POST" || !request.bodyPresent || request.body == null) {
                     response(405, error("workspace_method_not_allowed", "This route requires a bounded POST body"))
                 } else {
-                    val projectId = runCatching { URLDecoder.decode(match.groupValues[1], "UTF-8") }
-                        .getOrElse { return response(400, error("workspace_path_invalid", "Project ID is invalid")) }
+                    val projectId = match.groupValues[1]
                     runCatching { applyApprovedFile(projectId, request.body) }.fold(
                         onSuccess = { response(200, it) },
                         onFailure = { response(403, error("workspace_repair_denied", safeMessage(it))) }
@@ -85,6 +84,9 @@ internal class AndroidWorkspaceRepairDispatcher(
             "طلب الموافقة يحتوي على حقول غير متوقعة"
         }
         val project = body["project"] as? Map<*, *> ?: error("بيانات المشروع غير صالحة")
+        require(project.keys == setOf("projectId", "title", "digest")) {
+            "بيانات المشروع تحتوي على حقول غير متوقعة"
+        }
         val projectId = project["projectId"] as? String ?: error("معرّف المشروع غير صالح")
         val projectTitle = project["title"] as? String ?: error("اسم المشروع غير صالح")
         val projectDigest = project["digest"] as? String ?: error("بصمة المشروع غير صالحة")
@@ -101,7 +103,7 @@ internal class AndroidWorkspaceRepairDispatcher(
         require(rawChanges.isNotEmpty() && rawChanges.size <= MAX_CHANGES) {
             "يجب أن يحتوي الإصلاح على تغيير واحد إلى 20 تغييراً"
         }
-        var totalBytes = 0
+        var totalReviewBytes = 0
         val changes = rawChanges.map { raw ->
             val item = raw as? Map<*, *> ?: error("أحد تغييرات الإصلاح غير صالح")
             require(item.keys == setOf("relativePath", "mode", "content", "expectedContentDigest")) {
@@ -119,19 +121,24 @@ internal class AndroidWorkspaceRepairDispatcher(
                 (mode == "replace" && expected != null && DIGEST.matches(expected))) {
                 "شرط بصمة الملف لا يطابق نوع الإصلاح"
             }
-            val bytes = content.toByteArray(Charsets.UTF_8).size
-            require(bytes <= MAX_FILE_BYTES) { "ملف الإصلاح يتجاوز الحد المسموح" }
-            totalBytes += bytes
-            require(totalBytes <= MAX_APPROVAL_BYTES) { "طلب الموافقة يتجاوز حد النقل المحلي" }
+            val newBytes = content.toByteArray(Charsets.UTF_8).size
+            require(newBytes <= MAX_FILE_BYTES) { "ملف الإصلاح يتجاوز الحد المسموح" }
+            totalReviewBytes += newBytes
+            var originalContent: String? = null
             if (mode == "replace") {
                 val current = store.readProjectFile(projectId, path)
                 require(digest(current) == expected) { "تغير الملف منذ المعاينة: $path" }
+                originalContent = current
+                totalReviewBytes += current.toByteArray(Charsets.UTF_8).size
             } else {
                 require(store.listProjectFiles(projectId).none { it.name == path }) {
                     "ملف الإنشاء موجود مسبقاً: $path"
                 }
             }
-            AndroidWorkspaceRepairChange(path, mode, content, expected)
+            require(totalReviewBytes <= MAX_APPROVAL_BYTES) {
+                "مجموع المحتوى السابق والجديد يتجاوز حد المراجعة الآمنة داخل التطبيق"
+            }
+            AndroidWorkspaceRepairChange(path, mode, content, expected, originalContent)
         }
         require(changes.map { it.relativePath }.distinct().size == changes.size) {
             "مسارات تغييرات الإصلاح يجب أن تكون فريدة"
