@@ -25,6 +25,7 @@ data class ApprovedProjectModel(
     val digest: String,
     val rawJson: String
 )
+data class ProjectFileSaveReceipt(val project: LocalProject, val backupId: String)
 data class LocalTrashEntry(val id: String, val originalPath: String, val isDirectory: Boolean, val deletedAt: Long)
 
 /** Private app-sandbox storage. No network or shared-storage access is used. */
@@ -170,9 +171,26 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         return target.readText(Charsets.UTF_8)
     }
 
-    fun saveProjectFile(projectId: String, relativePath: String, content: String): LocalProject {
+    fun saveProjectFile(projectId: String, relativePath: String, content: String): LocalProject =
+        saveProjectFileInternal(projectId, relativePath, content, requireAtomicMove = false).project
+
+    internal fun saveProjectFileWithReceipt(
+        projectId: String,
+        relativePath: String,
+        content: String
+    ): ProjectFileSaveReceipt =
+        saveProjectFileInternal(projectId, relativePath, content, requireAtomicMove = true)
+
+    private fun saveProjectFileInternal(
+        projectId: String,
+        relativePath: String,
+        content: String,
+        requireAtomicMove: Boolean
+    ): ProjectFileSaveReceipt {
         validateRelativeFilePath(relativePath)
-        if (relativePath == "main.qx") return saveSource(projectId, content)
+        if (relativePath == "main.qx") {
+            return saveSourceInternal(projectId, content, requireAtomicMove)
+        }
         val bytes = content.toByteArray(Charsets.UTF_8)
         require(bytes.size <= MAX_PROJECT_FILE_BYTES) {
             "حجم الملف يتجاوز الحد المحلي المسموح"
@@ -187,9 +205,10 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         }
 
         val fileRevisions = revisionDirectory(projectId, relativePath, create = true)
+        val backupId = UUID.randomUUID().toString()
         val revision = File(
             fileRevisions,
-            System.currentTimeMillis().toString() + "-" + UUID.randomUUID().toString() + ".qx"
+            System.currentTimeMillis().toString() + "-" + backupId + ".qx"
         )
         target.copyTo(revision, overwrite = false)
 
@@ -202,7 +221,8 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
             try {
                 Files.move(temporary.toPath(), target.toPath(),
                     StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-            } catch (_: AtomicMoveNotSupportedException) {
+            } catch (error: AtomicMoveNotSupportedException) {
+                if (requireAtomicMove) throw error
                 Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
             }
         } finally {
@@ -211,7 +231,50 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
 
         val updated = readManifest(directory).copy(updatedAt = System.currentTimeMillis())
         writeManifest(directory, updated)
-        return updated
+        return ProjectFileSaveReceipt(updated, backupId)
+    }
+
+    internal fun createProjectFileWithContent(
+        projectId: String,
+        relativePath: String,
+        content: String
+    ): LocalProjectFile {
+        validateRelativeFilePath(relativePath)
+        require(relativePath != "main.qx") { "ملف التشغيل الرئيسي موجود مسبقاً" }
+        val bytes = content.toByteArray(Charsets.UTF_8)
+        require(bytes.size <= MAX_PROJECT_FILE_BYTES) {
+            "حجم الملف يتجاوز الحد المحلي المسموح"
+        }
+        val directory = projectDirectory(projectId)
+        require(listProjectFiles(projectId).size < MAX_PROJECT_FILES) {
+            "وصل المشروع إلى الحد الأقصى لعدد الملفات"
+        }
+        val target = resolveProjectFile(projectId, relativePath)
+        require(target.parentFile.isDirectory && !target.parentFile.isSymbolicLinkCompat()) {
+            "مجلد الملف غير موجود أو غير صالح"
+        }
+        require(!target.exists() && !target.isSymbolicLinkCompat()) {
+            "يوجد ملف بهذا الاسم مسبقاً"
+        }
+        val temporary = File(target.parentFile, target.name + ".tmp-" + UUID.randomUUID().toString())
+        var published = false
+        try {
+            FileOutputStream(temporary).use { output ->
+                output.write(bytes)
+                output.fd.sync()
+            }
+            // Same-directory move without REPLACE_EXISTING: an existing target is never overwritten.
+            Files.move(temporary.toPath(), target.toPath())
+            published = true
+            val now = System.currentTimeMillis()
+            writeManifest(directory, readManifest(directory).copy(updatedAt = now))
+            return LocalProjectFile(relativePath, bytes.size.toLong(), now)
+        } catch (error: Exception) {
+            if (published) target.delete()
+            throw error
+        } finally {
+            if (temporary.exists()) temporary.delete()
+        }
     }
 
     /**
@@ -479,7 +542,17 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         return source.readText(Charsets.UTF_8)
     }
 
-    fun saveSource(projectId: String, content: String): LocalProject {
+    fun saveSource(projectId: String, content: String): LocalProject =
+        saveSourceInternal(projectId, content, requireAtomicMove = false).project
+
+    internal fun saveSourceWithReceipt(projectId: String, content: String): ProjectFileSaveReceipt =
+        saveSourceInternal(projectId, content, requireAtomicMove = true)
+
+    private fun saveSourceInternal(
+        projectId: String,
+        content: String,
+        requireAtomicMove: Boolean
+    ): ProjectFileSaveReceipt {
         val bytes = content.toByteArray(Charsets.UTF_8)
         require(bytes.size <= MAX_PROJECT_FILE_BYTES) { "حجم الملف يتجاوز الحد المحلي المسموح" }
         val directory = projectDirectory(projectId)
@@ -492,9 +565,10 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
         val revisions = File(directory, "revisions")
         if (!revisions.exists() && !revisions.mkdirs()) error("تعذر إنشاء سجل الإصدارات")
         require(revisions.isDirectory && !revisions.isSymbolicLinkCompat()) { "سجل النسخ غير صالح" }
+        val backupId = UUID.randomUUID().toString()
         val revision = File(
             revisions,
-            System.currentTimeMillis().toString() + "-" + UUID.randomUUID().toString() + ".qx"
+            System.currentTimeMillis().toString() + "-" + backupId + ".qx"
         )
         source.copyTo(revision, overwrite = false)
 
@@ -507,7 +581,8 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
             try {
                 Files.move(temporary.toPath(), source.toPath(),
                     StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-            } catch (_: AtomicMoveNotSupportedException) {
+            } catch (error: AtomicMoveNotSupportedException) {
+                if (requireAtomicMove) throw error
                 Files.move(temporary.toPath(), source.toPath(), StandardCopyOption.REPLACE_EXISTING)
             }
         } finally {
@@ -516,9 +591,8 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
 
         val updated = readManifest(directory).copy(updatedAt = System.currentTimeMillis())
         writeManifest(directory, updated)
-        return updated
+        return ProjectFileSaveReceipt(updated, backupId)
     }
-
 
     /** Renames or moves a file/directory inside the same project, preserving its revision tree. */
     fun moveProjectEntry(projectId: String, sourcePath: String, targetPath: String, isDirectory: Boolean) {
