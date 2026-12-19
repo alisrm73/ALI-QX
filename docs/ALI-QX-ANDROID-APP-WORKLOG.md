@@ -936,3 +936,17 @@ These results verify source compilation and isolated tests, not a live Android/T
 - The smart-test engine requires a trusted build plan, explicit test cases, capability declarations, and real local executors. The current Termux provider does not supply that test context; exposing the tool without implementing those adapters would only return `QX_MCP_TEST_CONTEXT_UNAVAILABLE`.
 - Delivery packaging/reporting and full import/export still need a verified Android-native workflow.
 - **Next step:** connect the trusted local smart-test context and safe build-job lifecycle to the Android app. Keep APK build execution gated until all source integrations are complete; do not dispatch a build or install an APK during this phase.
+
+
+## Phase B6 — read-only Android build-job status connection — 2026-12-19
+
+**Status:** implemented on `feat/android-mobile-build-test-integration`; CI and review pending.
+
+- Added conditional exposure of `qx_android_build_debug_latest` and `qx_android_build_debug_status` only when the selected provider declares `android.build.debug.status`.
+- Deliberately did not expose `qx_android_build_debug_start`; no build can be started from this slice, preserving the no-APK-before-integration-completion gate.
+- Extended the exact Android assistant catalogue profiles for 12-tool base+build-status, 16-tool Workspace+build-status, and 17-tool Workspace+build-status+repair configurations. Existing 10/14/15 profiles remain supported for providers without build-status capability.
+- Added a per-project Android UI action to read the latest local build-job status. It is a read-only lookup; it does not start a build or change job state.
+- Added MCP tests for conditional capability exposure and a successful latest-job lookup, plus Android catalogue tests for the new exact profiles.
+- Files changed: `integrations/mcp-server/src/ai-assistant-mcp.js`, `integrations/mcp-server/test/ai-assistant-mcp.test.js`, `applications/ali-qx-android/app/src/main/java/com/ali/qx/TermuxMcpHandshakeGuards.java`, `applications/ali-qx-android/app/src/test/java/com/ali/qx/TermuxMcpHandshakeGuardsTest.java`, `applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt`, and this worklog.
+- **Pending:** MCP package tests, Android host compilation/JUnit, review of the exact tool catalogue at runtime, and PR merge. No APK build was dispatched.
+- **Next:** complete trusted local smart-test context/adapters, then add guarded build-job start only in the final integration gate, followed by delivery and import/export workflows.
