@@ -36,28 +36,28 @@ public final class TermuxMcpHandshakeGuardsTest {
     }
 
     @Test public void requiresExpectedServerIdentity() {
-        TermuxMcpHandshakeGuards.requireServerIdentity("ali-qx-ai-readonly-mcp", "0.1.0");
+        TermuxMcpHandshakeGuards.requireServerIdentity("ali-qx-ai-assistant-mcp", "0.1.0");
         assertThrows(IllegalStateException.class,
                 () -> TermuxMcpHandshakeGuards.requireServerIdentity("other-server", "0.1.0"));
         assertThrows(IllegalStateException.class,
-                () -> TermuxMcpHandshakeGuards.requireServerIdentity("ali-qx-ai-readonly-mcp", ""));
+                () -> TermuxMcpHandshakeGuards.requireServerIdentity("ali-qx-ai-assistant-mcp", ""));
     }
 
     @Test public void requiresDiscoverAndToolsListServerIdentityToMatch() {
         TermuxMcpHandshakeGuards.requireMatchingServerIdentity(
-                "ali-qx-ai-readonly-mcp", "0.1.0",
-                "ali-qx-ai-readonly-mcp", "0.1.0");
+                "ali-qx-ai-assistant-mcp", "0.1.0",
+                "ali-qx-ai-assistant-mcp", "0.1.0");
         assertThrows(IllegalStateException.class, () ->
                 TermuxMcpHandshakeGuards.requireMatchingServerIdentity(
                         "other-server", "0.1.0",
-                        "ali-qx-ai-readonly-mcp", "0.1.0"));
+                        "ali-qx-ai-assistant-mcp", "0.1.0"));
         assertThrows(IllegalStateException.class, () ->
                 TermuxMcpHandshakeGuards.requireMatchingServerIdentity(
-                        "ali-qx-ai-readonly-mcp", "0.2.0",
-                        "ali-qx-ai-readonly-mcp", "0.1.0"));
+                        "ali-qx-ai-assistant-mcp", "0.2.0",
+                        "ali-qx-ai-assistant-mcp", "0.1.0"));
         assertThrows(IllegalStateException.class, () ->
                 TermuxMcpHandshakeGuards.requireMatchingServerIdentity(
-                        null, "0.1.0", "ali-qx-ai-readonly-mcp", "0.1.0"));
+                        null, "0.1.0", "ali-qx-ai-assistant-mcp", "0.1.0"));
     }
 
     @Test public void requiresCompleteResultType() {
@@ -95,25 +95,38 @@ public final class TermuxMcpHandshakeGuardsTest {
                 () -> TermuxMcpHandshakeGuards.requireReadOnlyToolName(null));
     }
 
-    @Test public void acceptsExactlyTheSixApprovedTools() {
+    @Test public void acceptsTheTenToolNativeAssistantProfile() {
         TermuxMcpHandshakeGuards.requireToolCatalogue(
-                TermuxMcpHandshakeGuards.REQUIRED_TOOL_NAMES);
+                TermuxMcpHandshakeGuards.ASSISTANT_BASE_TOOL_NAMES);
     }
 
-    @Test public void acceptsTheTenToolWorkspaceReadOnlyProfile() {
+    @Test public void acceptsTheFourteenToolWorkspaceAssistantProfile() {
         TermuxMcpHandshakeGuards.requireToolCatalogue(
-                TermuxMcpHandshakeGuards.ALL_READ_ONLY_TOOL_NAMES);
+                TermuxMcpHandshakeGuards.ALL_ASSISTANT_TOOL_NAMES);
+    }
+
+    @Test public void acceptsTheFifteenToolRepairAssistantProfile() {
+        TermuxMcpHandshakeGuards.requireToolCatalogue(
+                TermuxMcpHandshakeGuards.FULL_ASSISTANT_TOOL_NAMES);
+    }
+
+    @Test public void allowsRepairOnlyInTheAssistantCatalogue() {
+        TermuxMcpHandshakeGuards.requireAssistantToolName("qx_repair_execute");
+        assertThrows(IllegalArgumentException.class,
+                () -> TermuxMcpHandshakeGuards.requireReadOnlyToolName("qx_repair_execute"));
+        assertThrows(IllegalArgumentException.class,
+                () -> TermuxMcpHandshakeGuards.requireAssistantToolName("qx_android_build_debug_start"));
     }
 
     @Test public void rejectsMissingTool() {
         assertThrows(IllegalStateException.class,
                 () -> TermuxMcpHandshakeGuards.requireToolCatalogue(
-                        TermuxMcpHandshakeGuards.REQUIRED_TOOL_NAMES.subList(0, 5)));
+                        TermuxMcpHandshakeGuards.ASSISTANT_BASE_TOOL_NAMES.subList(0, 9)));
     }
 
     @Test public void rejectsUnexpectedTool() {
         java.util.List<String> names = new java.util.ArrayList<>(
-                TermuxMcpHandshakeGuards.REQUIRED_TOOL_NAMES);
+                TermuxMcpHandshakeGuards.ASSISTANT_BASE_TOOL_NAMES);
         names.set(5, "qx_repair_execute");
         assertThrows(IllegalStateException.class,
                 () -> TermuxMcpHandshakeGuards.requireToolCatalogue(names));
@@ -121,7 +134,7 @@ public final class TermuxMcpHandshakeGuardsTest {
 
     @Test public void rejectsDuplicateTool() {
         java.util.List<String> names = new java.util.ArrayList<>(
-                TermuxMcpHandshakeGuards.REQUIRED_TOOL_NAMES);
+                TermuxMcpHandshakeGuards.ASSISTANT_BASE_TOOL_NAMES);
         names.set(5, names.get(0));
         assertThrows(IllegalStateException.class,
                 () -> TermuxMcpHandshakeGuards.requireToolCatalogue(names));
