@@ -263,8 +263,10 @@ function parameterSuggestions(frame, tokens, source, cursor) {
       parameter?.type && !["Identifier", "Expression"].includes(parameter.type) ? [parameter.type] : []);
   if (!allowed.length && parameter?.sameTypeAsTarget && frame.firstArgumentTokens?.length === 1 &&
       frame.firstArgumentTokens[0]?.type === "IDENTIFIER") {
+    const targetScope = frame.command?.id === "DATA.SET_GLOBAL"
+      ? "module" : (visibleContext.inFunction ? "function" : "module");
     const target = visible.find(symbol => symbol.name === frame.firstArgumentTokens[0].value &&
-      symbol.scope === (visibleContext.inFunction ? "function" : "module"));
+      symbol.scope === targetScope);
     if (target && ["NUM", "TXT", "BOOL", "LIST"].includes(target.type)) allowed = [target.type];
   }
   if (!allowed.length) return [];
