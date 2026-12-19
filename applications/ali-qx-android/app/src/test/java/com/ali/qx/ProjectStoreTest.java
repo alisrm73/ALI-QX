@@ -747,7 +747,7 @@ public final class ProjectStoreTest {
         return projectModelJson(projectId, digest, revision, status, approvalDigest, "Model test", "android");
     }
 
-    private static String projectModelJson(String projectId, String digest, long revision,
+    static String projectModelJson(String projectId, String digest, long revision,
                                            String status, String approvalDigest, String title, String target) {
         String approval = approvalDigest == null ? "null" :
                 "{\"digest\":\"sha256:" + approvalDigest + "\"}";
