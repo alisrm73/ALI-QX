@@ -20,6 +20,14 @@ internal data class AndroidBuildArtifactTransferRequest(
     val zipalignVerified: Boolean
 )
 
+internal data class AndroidBuildArtifactInfo(
+    val jobId: String,
+    val fileName: String,
+    val sizeBytes: Long,
+    val sha256: String,
+    val lastModified: Long
+)
+
 internal data class AndroidBuildArtifactReceipt(
     val jobId: String,
     val projectId: String,
@@ -113,6 +121,60 @@ internal class AndroidBuildArtifactStore(
             throw error
         } finally {
             temporary.delete()
+        }
+    }
+
+    /**
+     * Re-inspects a previously received artifact before it is displayed or
+     * handed to another Android app. The directory is app-private and the
+     * file name is derived only from a validated build-job UUID.
+     */
+    fun inspect(jobId: String): AndroidBuildArtifactInfo {
+        require(JOB_ID_PATTERN.matches(jobId)) { "معرّف مهمة البناء غير صالح" }
+        val root = File(filesDirectory, ARTIFACT_DIRECTORY)
+        require(root.isDirectory && !Files.isSymbolicLink(root.toPath())) {
+            "مساحة ملفات البناء غير متاحة أو غير آمنة"
+        }
+        val canonicalRoot = root.canonicalFile
+        require(canonicalRoot.parentFile == filesDirectory.canonicalFile) {
+            "مسار ملفات البناء خرج من مساحة التطبيق الخاصة"
+        }
+        val file = File(canonicalRoot, "$jobId.apk")
+        require(!Files.isSymbolicLink(file.toPath()) && file.isFile) {
+            "ملف APK المطلوب غير موجود أو مساره غير آمن"
+        }
+        require(file.canonicalFile.parentFile == canonicalRoot && file.length() in 1..MAX_APK_BYTES) {
+            "ملف APK خارج المساحة الخاصة أو حجمه غير صالح"
+        }
+        verifyApkArchive(file)
+        return AndroidBuildArtifactInfo(
+            jobId = jobId,
+            fileName = file.name,
+            sizeBytes = file.length(),
+            sha256 = sha256(file),
+            lastModified = file.lastModified()
+        )
+    }
+
+    /** Returns only locally re-verified APKs; malformed or modified entries are omitted. */
+    fun listVerifiedArtifacts(): List<AndroidBuildArtifactInfo> {
+        val root = File(filesDirectory, ARTIFACT_DIRECTORY)
+        if (!root.exists()) return emptyList()
+        require(root.isDirectory && !Files.isSymbolicLink(root.toPath())) {
+            "مساحة ملفات البناء غير متاحة أو غير آمنة"
+        }
+        val candidates = root.listFiles().orEmpty()
+            .asSequence()
+            .filter { file ->
+                file.name.endsWith(".apk") &&
+                    JOB_ID_PATTERN.matches(file.name.removeSuffix(".apk")) &&
+                    file.isFile && !Files.isSymbolicLink(file.toPath())
+            }
+            .sortedByDescending { it.lastModified() }
+            .take(MAX_LISTED_ARTIFACTS)
+            .toList()
+        return candidates.mapNotNull { file ->
+            runCatching { inspect(file.name.removeSuffix(".apk")) }.getOrNull()
         }
     }
 
@@ -221,6 +283,7 @@ internal class AndroidBuildArtifactStore(
     companion object {
         const val MAX_APK_BYTES = 150L * 1024L * 1024L
         private const val ARTIFACT_DIRECTORY = "android-build-artifacts"
+        private const val MAX_LISTED_ARTIFACTS = 50
         private const val MAX_APK_ENTRIES = 100_000
         private const val MAX_APK_UNCOMPRESSED_BYTES = 512L * 1024L * 1024L
         private val JOB_ID_PATTERN = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", RegexOption.IGNORE_CASE)
