@@ -823,3 +823,20 @@ These results verify source compilation and isolated tests, not a live Android/T
 **Device / APK state:** no APK/AAB packaging, signing, download, installation, or device test was performed. No Android RUN_COMMAND permission was granted. The Termux external-app setting was enabled earlier with owner approval; no further Termux configuration change was made in this slice. Live Android-to-Termux handshake remains unverified. Discovery and tools/list remain the only Android MCP operations; no tools/call or write capability was added.
 
 **Decision / next gate:** PR #271 is merged. Continue with the next source-level integration work only after reviewing the remaining connection/handshake requirements. APK build/install and device-side permission grant remain separate approval gates; do not treat CI success as proof of a live device connection.
+
+
+## Phase B2 — strict Android MCP handshake validation — 2026-12-19
+
+**Owner authorization:** the owner requested review and merge. During independent review, a consistency gap was identified: the Android client validated the server identity from `server/discover` but did not compare the identity returned with `tools/list`. This was corrected on the PR branch before merge.
+
+- PR [#272](https://github.com/alisrm73/ALI-QX/pull/272) was marked Ready for Review and squash-merged into `main`.
+- Merge commit: `ec3d178bffab4599920117205eaeb079676ce413`; tested PR head: `39bc6ddb26308dfba15d42da91bd2b25e4219009`.
+- Android now requires `tools/list` to return the same exact server name and version accepted from `server/discover`. Missing or mismatched identity is rejected.
+- The client validates strict numeric JSON-RPC IDs, response envelope exclusivity and error shape, required protocol version, exact server identity, and the exact six approved read-only tool names; duplicates, missing, unexpected, or malformed tool entries are rejected.
+- Added Android-independent handshake guard tests, including matching/mismatching discover-versus-list identity. No dependency was added.
+
+**Verification on exact PR head:** Android Workbench run **50476863026** completed successfully. Its artifact **17305033661** was downloaded and the XML reports were inspected directly: ProjectStore **42 passed**, Termux MCP handshake guards **15 passed**, transport guards **7 passed** — **64 tests total, 0 failures, 0 errors, 0 skipped**. Android host compilation passed without APK packaging. Web Persistence **50476863025**, VM **50476863043**, QIR **50476863055**, and Browser **50476863034** all completed successfully. Netlify produced a Deploy Preview only; no production deployment was requested or performed.
+
+**Scope / device state:** source, tests, and this work-log entry only. The Android client still performs discovery and tools/list only; no `tools/call`, write, repair, or delete operation was added. No APK/AAB packaging, signing, download, installation, or live Android-to-Termux handshake test was performed. The previously enabled Termux `allow-external-apps=true` setting remains as recorded; no new device setting or Android permission was changed in this phase.
+
+**Decision:** PR #272 merged after the identity-consistency gap was closed and all required CI passed. Source/CI acceptance is established; device-level connectivity and RUN_COMMAND permission behavior remain unverified and are separate owner-approved gates.
