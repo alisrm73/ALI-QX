@@ -30,8 +30,14 @@ class ProjectPackageTransfer(private val store: ProjectStore) {
             ?: throw IllegalArgumentException("المشروع غير موجود")
         val records = mutableListOf<Record>()
         val payloads = linkedMapOf<String, ByteArray>()
+        val entrySnapshot = store.listProjectEntries(projectId)
+        val fileSnapshot = store.listProjectFiles(projectId)
+        val revisionSnapshot = fileSnapshot.associate { file ->
+            file.name to store.listRevisions(projectId, file.name)
+        }
+        val modelSnapshot = store.readProjectModel(projectId)
 
-        store.listProjectEntries(projectId).forEach { entry ->
+        entrySnapshot.forEach { entry ->
             if (entry.isDirectory) {
                 require(records.size < MAX_ENTRIES) { "عدد عناصر المشروع يتجاوز حد الحزمة" }
                 records += Record("D", entry.name, "", 0L, sha256(ByteArray(0)))
@@ -42,8 +48,8 @@ class ProjectPackageTransfer(private val store: ProjectStore) {
         }
 
         var revisionCount = 0
-        store.listProjectFiles(projectId).forEach { file ->
-            store.listRevisions(projectId, file.name).forEach { revision ->
+        fileSnapshot.forEach { file ->
+            revisionSnapshot.getValue(file.name).forEach { revision ->
                 val bytes = store.readRevision(projectId, file.name, revision.fileName).toByteArray(Charsets.UTF_8)
                 val record = Record("R", file.name, revision.fileName, bytes.size.toLong(), sha256(bytes))
                 addPayload(records, payloads, record, "history/" + file.name + "/" + revision.fileName, bytes)
@@ -51,11 +57,43 @@ class ProjectPackageTransfer(private val store: ProjectStore) {
             }
         }
 
-        store.readProjectModel(projectId)?.let { raw ->
+        modelSnapshot?.let { raw ->
             val bytes = raw.toByteArray(Charsets.UTF_8)
             require(bytes.size <= MAX_MODEL_BYTES) { "نموذج المشروع يتجاوز الحد المسموح للحزمة" }
             val record = Record("M", "", "", bytes.size.toLong(), sha256(bytes))
             addPayload(records, payloads, record, MODEL_ENTRY, bytes)
+        }
+
+        // Re-read the source after collecting the in-memory package snapshot. If a
+        // project edit races with export, fail before emitting a mixed-state archive.
+        require(store.listProjects().firstOrNull { it.id == projectId } == project) {
+            "تغيرت بيانات المشروع أثناء التصدير؛ أعد المحاولة"
+        }
+        require(store.listProjectEntries(projectId) == entrySnapshot &&
+            store.listProjectFiles(projectId) == fileSnapshot) {
+            "تغيرت ملفات المشروع أثناء التصدير؛ أعد المحاولة"
+        }
+        fileSnapshot.forEach { file ->
+            val captured = payloads["files/" + file.name] ?: error("لقطة ملف المشروع غير مكتملة")
+            require(store.readProjectFile(projectId, file.name).toByteArray(Charsets.UTF_8)
+                .contentEquals(captured)) {
+                "تغير محتوى ملف المشروع أثناء التصدير؛ أعد المحاولة"
+            }
+            val revisions = revisionSnapshot.getValue(file.name)
+            require(store.listRevisions(projectId, file.name) == revisions) {
+                "تغير سجل النسخ أثناء التصدير؛ أعد المحاولة"
+            }
+            revisions.forEach { revision ->
+                val revisionBytes = payloads["history/" + file.name + "/" + revision.fileName]
+                    ?: error("لقطة النسخة المحفوظة غير مكتملة")
+                require(store.readRevision(projectId, file.name, revision.fileName)
+                    .toByteArray(Charsets.UTF_8).contentEquals(revisionBytes)) {
+                    "تغيرت نسخة محفوظة أثناء التصدير؛ أعد المحاولة"
+                }
+            }
+        }
+        require(store.readProjectModel(projectId) == modelSnapshot) {
+            "تغير نموذج المشروع أثناء التصدير؛ أعد المحاولة"
         }
 
         require(records.size <= MAX_ENTRIES) { "عدد عناصر المشروع يتجاوز حد الحزمة" }
