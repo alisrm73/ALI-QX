@@ -117,6 +117,7 @@ if (workspaceConfig) {
         project: packet.project,
         proposal: packet.proposal,
         changes: packet.changes,
+        challenge: packet.challenge,
         serializedChallenge: packet.serializedChallenge
       }, { signal: packet.signal });
     }
