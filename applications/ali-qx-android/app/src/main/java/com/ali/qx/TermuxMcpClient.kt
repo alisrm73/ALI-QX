@@ -131,11 +131,35 @@ internal class TermuxMcpClient(
             val result = runCatching {
                 requireTermuxReadyForInvocation()
                 TermuxMcpHandshakeGuards.requireAssistantToolName(name)
+                check(name in SAFE_ASSISTANT_READ_TOOLS) {
+                    "This client method only permits non-mutating assistant tools"
+                }
                 check(name in assistantAllowedTools) {
                     "MCP assistant tool was not present in the last verified catalogue"
                 }
                 val params = JSONObject()
                     .put("name", name)
+                    .put("arguments", JSONObject(arguments.toString()))
+                val response = executeMcpRequest("tools/call", 3, params, assistantMode = true)
+                requireJsonRpcResult(response, 3)
+            }
+            runCatching { callback(result) }
+        }
+    }
+
+    /** Executes repair only after the caller has presented the exact preview and the server confirms native approval. */
+    fun executeApprovedRepair(
+        arguments: JSONObject,
+        callback: (Result<JSONObject>) -> Unit
+    ) {
+        executor.execute {
+            val result = runCatching {
+                requireTermuxReadyForInvocation()
+                check("qx_repair_execute" in assistantAllowedTools) {
+                    "Repair execution is unavailable until the signed assistant profile is verified"
+                }
+                val params = JSONObject()
+                    .put("name", "qx_repair_execute")
                     .put("arguments", JSONObject(arguments.toString()))
                 val response = executeMcpRequest("tools/call", 3, params, assistantMode = true)
                 requireJsonRpcResult(response, 3)
@@ -423,6 +447,20 @@ internal class TermuxMcpClient(
     }
 
     companion object {
+        private val SAFE_ASSISTANT_READ_TOOLS = setOf(
+            "qx_environment_list",
+            "qx_android_toolchain_probe",
+            "qx_project_list",
+            "qx_project_select",
+            "qx_project_manifest_validate",
+            "qx_project_diagnose",
+            "qx_repair_propose",
+            "qx_repair_preview",
+            "qx_workspace_project_list",
+            "qx_workspace_entries",
+            "qx_workspace_read",
+            "qx_workspace_analyze"
+        )
         private const val TERMUX_PACKAGE = "com.termux"
         private const val TERMUX_RUN_COMMAND_SERVICE = "com.termux.app.RunCommandService"
         private const val TERMUX_RUN_COMMAND_ACTION = "com.termux.RUN_COMMAND"
