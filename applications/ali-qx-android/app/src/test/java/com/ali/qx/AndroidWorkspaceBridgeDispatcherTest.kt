@@ -41,6 +41,37 @@ class AndroidWorkspaceBridgeDispatcherTest {
     }
 
     @Test
+    fun exposesApprovedProjectsAndReadsTheirWorkspaceFiles() {
+        val project = store.createProject("Approved project")
+        val digest = ProjectStoreTest.projectModelDigest(
+            project.id, 1L, "Approved project", "android"
+        )
+        val manifest = ProjectStoreTest.projectModelJson(
+            project.id, digest.substring(7), 1L, "approved", digest.substring(7),
+            "Approved project", "android"
+        )
+        store.saveProjectModel(project.id, manifest, null)
+
+        val projects = dispatcher.dispatch(request("/v1/projects"))
+        assertEquals(200, projects.status)
+        val projectItems = projects.body["projects"] as List<*>
+        assertEquals(1, projectItems.size)
+        assertEquals(project.id, (projectItems[0] as Map<*, *>)["id"])
+
+        val entries = dispatcher.dispatch(request("/v1/projects/${project.id}/entries"))
+        assertEquals(200, entries.status)
+        assertTrue((entries.body["entries"] as List<*>).any {
+            (it as Map<*, *>)["path"] == "main.qx"
+        })
+
+        val file = dispatcher.dispatch(
+            request("/v1/projects/${project.id}/file?path=main.qx")
+        )
+        assertEquals(200, file.status)
+        assertTrue((file.body["content"] as String).contains("مشروع ALI-QX"))
+    }
+
+    @Test
     fun refusesToReadFilesFromAnUnapprovedProject() {
         val project = store.createProject("Unapproved project")
         val response = dispatcher.dispatch(
