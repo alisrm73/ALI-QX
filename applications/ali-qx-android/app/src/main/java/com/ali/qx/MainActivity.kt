@@ -1490,6 +1490,30 @@ class MainActivity : Activity() {
                 gap(body, 6)
             }
         }
+        sectionLabel("الإصلاحات والمراجعات المحمية")
+        body.addView(button(
+            if (mcpConnectionInProgress) "جارٍ فحص أدوات الإصلاح..." else "فحص أدوات الإصلاح والتوقيع المحلي",
+            false
+        ) {
+            discoverAssistantTools()
+        })
+        gap(body, 5)
+        body.addView(infoCard("حالة قناة الإصلاح", mcpAssistantStatus))
+        if (mcpAssistantTools.isNotEmpty()) {
+            val canExecuteRepair = mcpAssistantTools.any { it.name == "qx_repair_execute" }
+            body.addView(infoCard(
+                "ملف أدوات المساعد",
+                "${mcpAssistantTools.size} أداة. " +
+                    if (canExecuteRepair) "التوقيع متاح؛ كل تنفيذ سيعرض التغييرات وينتظر موافقتك."
+                    else "القراءة والاقتراح متاحان؛ تنفيذ الإصلاح غير متاح دون مفتاح توقيع صالح."
+            ))
+            body.addView(caption(mcpAssistantTools.joinToString("\n") { it.name }))
+        }
+        mcpAssistantResult?.let {
+            body.addView(infoCard("نتيجة آخر فحص مساعد", it.take(12000)))
+        }
+        gap(body, 8)
+
         body.addView(button(
             if (mcpConnectionInProgress) "جارٍ فحص قناة الاتصال..." else "فحص الاتصال واكتشاف الأدوات",
             false
@@ -1500,7 +1524,7 @@ class MainActivity : Activity() {
         statusCard(
             "تنفيذ الأدوات",
             if (mcpToolCallInProgress) "جارٍ تنفيذ فحص قراءة فقط" else if (mcpToolResult != null) "اكتمل آخر استدعاء" else "جاهز بعد نجاح الاتصال",
-            "التطبيق يسمح بست أدوات أساسية وأربع أدوات Workspace اختيارية للقراءة فقط. لا توجد كتابة أو إصلاح أو بناء عبر هذه القناة.",
+            "قناة القراءة الأساسية منفصلة. الإصلاحات متاحة عبر قناة المساعد فقط، مع عرض كامل للتغييرات وموافقة صريحة داخل التطبيق.",
             if (mcpToolResult != null) green else amber
         )
         statusCard("الخدمات الخارجية", "غير مفعّلة",
