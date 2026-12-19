@@ -380,7 +380,9 @@ function normalizeProvider(provider) {
         typeof provider.startAndroidBuild !== "function") ||
       (provider.capabilities.includes("android.build.debug.status") &&
         (typeof provider.getAndroidBuildJob !== "function" ||
-          typeof provider.getLatestAndroidBuildJob !== "function"))) {
+          typeof provider.getLatestAndroidBuildJob !== "function")) ||
+      (provider.capabilities.includes("test.run") &&
+        typeof provider.createSmartTestContext !== "function")) {
     fail("QX_MCP_PROVIDER_INVALID", "Each environment provider must declare an id, name, capabilities, listProjects, and openProject");
   }
   return Object.freeze({
@@ -397,7 +399,9 @@ function normalizeProvider(provider) {
       ? {
           getAndroidBuildJob: provider.getAndroidBuildJob,
           getLatestAndroidBuildJob: provider.getLatestAndroidBuildJob
-        } : {})
+        } : {}),
+    ...(provider.capabilities.includes("test.run")
+      ? { createSmartTestContext: provider.createSmartTestContext } : {})
   });
 }
 
@@ -881,16 +885,20 @@ export function createQXMCPServer({
     if (name === "qx_smart_test") {
       const { provider, context } = await resolveProjectContext(args.providerId, args.projectId, { signal });
       requireCapability(provider, "test.run");
-      if (!context.buildPlan || !Array.isArray(context.testCases) ||
-          !Array.isArray(context.testCapabilities) || !isPlainObject(context.testExecutors)) {
+      const testContext = typeof provider.createSmartTestContext === "function"
+        ? await provider.createSmartTestContext(context.project, { signal })
+        : context;
+      throwIfAborted(signal);
+      if (!testContext?.buildPlan || !Array.isArray(testContext.testCases) ||
+          !Array.isArray(testContext.testCapabilities) || !isPlainObject(testContext.testExecutors)) {
         fail("QX_MCP_TEST_CONTEXT_UNAVAILABLE",
           "Selected environment has not supplied a trusted build plan, test cases, capabilities, and executors");
       }
-      const report = await runProjectSmartTestRunner(context.project, context.buildPlan, {
+      const report = await runProjectSmartTestRunner(context.project, testContext.buildPlan, {
         expectedProjectDigest: context.project.digest,
-        testCases: context.testCases,
-        capabilities: context.testCapabilities,
-        executors: context.testExecutors,
+        testCases: testContext.testCases,
+        capabilities: testContext.testCapabilities,
+        executors: testContext.testExecutors,
         fileDigests: args.fileDigests ?? {},
         scope: args.scope ?? "all",
         timeoutMs: args.timeoutMs ?? 30000,
