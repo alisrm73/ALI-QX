@@ -323,8 +323,12 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
             val temporary = File(target.parentFile, target.name + ".import-" + UUID.randomUUID())
             try {
                 FileOutputStream(temporary).use { output -> output.write(bytes); output.fd.sync() }
-                Files.move(temporary.toPath(), target.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                try {
+                    Files.move(temporary.toPath(), target.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                } catch (_: AtomicMoveNotSupportedException) {
+                    Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                }
             } finally {
                 if (temporary.exists()) temporary.delete()
             }
