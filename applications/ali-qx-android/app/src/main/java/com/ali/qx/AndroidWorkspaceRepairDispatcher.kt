@@ -32,6 +32,7 @@ internal class AndroidWorkspaceRepairDispatcher(
     private val approvalHost: ((AndroidWorkspaceRepairApprovalRequest) -> Boolean)?
 ) {
     private data class PendingApproval(
+        val projectId: String,
         val signature: String,
         val projectDigest: String,
         val changes: MutableMap<String, AndroidWorkspaceRepairChange>
@@ -169,6 +170,7 @@ internal class AndroidWorkspaceRepairDispatcher(
         require(SIGNATURE.matches(signature)) { "توقيع الموافقة الناتج غير صالح" }
         synchronized(pending) {
             pending[challengeId] = PendingApproval(
+                projectId,
                 signature,
                 projectDigest,
                 changes.associateByTo(mutableMapOf()) { it.relativePath }
@@ -191,7 +193,8 @@ internal class AndroidWorkspaceRepairDispatcher(
         val expectedDigest = body["expectedContentDigest"] as? String
         val approval = synchronized(pending) { pending[challengeId] }
             ?: error("الموافقة غير موجودة أو استُخدمت مسبقاً")
-        require(constantTimeEquals(approval.signature, signature) &&
+        require(approval.projectId == projectId &&
+            constantTimeEquals(approval.signature, signature) &&
             approval.projectDigest == projectDigest) {
             "التوقيع أو بصمة المشروع لا يطابقان الموافقة"
         }
