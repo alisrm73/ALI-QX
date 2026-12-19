@@ -110,6 +110,8 @@ public final class TermuxMcpHandshakeGuardsTest {
                 TermuxMcpHandshakeGuards.FULL_ASSISTANT_WITH_SMART_TEST_AND_BUILD_START_TOOL_NAMES);
         TermuxMcpHandshakeGuards.requireToolCatalogue(
                 TermuxMcpHandshakeGuards.FULL_ASSISTANT_WITH_SMART_TEST_AND_BUILD_START_AND_ARTIFACT_TRANSFER_TOOL_NAMES);
+        TermuxMcpHandshakeGuards.requireToolCatalogue(
+                TermuxMcpHandshakeGuards.WORKSPACE_WITH_SMART_TEST_AND_BUILD_START_AND_ARTIFACT_TRANSFER_TOOL_NAMES);
         java.util.List<String> invalidBase = new java.util.ArrayList<>(
                 TermuxMcpHandshakeGuards.ASSISTANT_BASE_TOOL_NAMES);
         invalidBase.add(TermuxMcpHandshakeGuards.BUILD_ARTIFACT_TRANSFER_TOOL_NAME);
