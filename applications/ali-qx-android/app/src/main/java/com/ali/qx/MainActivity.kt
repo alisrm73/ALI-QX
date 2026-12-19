@@ -36,6 +36,8 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class MainActivity : Activity() {
     private val pageBackground = Color.rgb(248, 246, 242)
@@ -70,7 +72,9 @@ class MainActivity : Activity() {
     private var completionSuggestions: LinearLayout? = null
     private val highlightHandler = Handler(Looper.getMainLooper())
     private var highlightTask: Runnable? = null
-    private val termuxMcpClient by lazy(LazyThreadSafetyMode.NONE) { TermuxMcpClient(applicationContext) }
+    private val termuxMcpClient by lazy(LazyThreadSafetyMode.NONE) {
+        TermuxMcpClient(applicationContext) { request -> requestNativeRepairApproval(request) }
+    }
     private var mcpConnectionInProgress = false
     private var mcpConnectionStatus = "لم يتم اختبار الاتصال بعد"
     private var mcpServerLabel = "غير مكتشف"
@@ -1583,6 +1587,75 @@ class MainActivity : Activity() {
                 if (!isFinishing) render("integrations")
             }
         }
+    }
+
+    /**
+     * Displays every approved-project and exact file-change detail before the
+     * per-session Android Keystore signer is allowed to sign the challenge.
+     */
+    private fun requestNativeRepairApproval(request: AndroidWorkspaceRepairApprovalRequest): Boolean {
+        val latch = CountDownLatch(1)
+        val accepted = java.util.concurrent.atomic.AtomicBoolean(false)
+        var dialog: AlertDialog? = null
+        val details = buildString {
+            append("المشروع: ").append(request.projectTitle).append('\n')
+            append("المعرّف: ").append(request.projectId).append('\n')
+            append("بصمة المشروع: ").append(request.projectDigest).append('\n')
+            append("المقترح: ").append(request.proposal["id"] ?: "—").append('\n')
+            append("مستوى المخاطر: ").append(request.proposal["risk"] ?: "غير محدد").append('\n')
+            append("الأساس: ").append(request.proposal["basis"] ?: "—").append('\n\n')
+            append("التغييرات الدقيقة (").append(request.changes.size).append("):\n")
+            request.changes.forEachIndexed { index, change ->
+                append("\n--- ").append(index + 1).append(" ---\n")
+                append("الملف: ").append(change.relativePath).append('\n')
+                append("العملية: ").append(change.mode).append('\n')
+                append("البصمة المتوقعة: ").append(change.expectedContentDigest ?: "ملف غير موجود").append('\n')
+                append("المحتوى الكامل بعد التغيير:\n")
+                append(change.content).append('\n')
+            }
+            append("\nتوقيع هذه الموافقة يسمح بتطبيق هذه الملفات والمحتويات فقط، مرة واحدة.")
+        }
+        runOnUiThread {
+            if (isFinishing || isDestroyed) {
+                latch.countDown()
+                return@runOnUiThread
+            }
+            val content = TextView(this).apply {
+                text = details
+                textSize = 12f
+                typeface = Typeface.MONOSPACE
+                setTextColor(ink)
+                setPadding(dp(16), dp(12), dp(16), dp(12))
+                textIsSelectable = true
+            }
+            val scroll = ScrollView(this).apply {
+                addView(content)
+                isFillViewport = true
+            }
+            dialog = AlertDialog.Builder(this)
+                .setTitle("موافقة صريحة على تطبيق الإصلاح")
+                .setView(scroll)
+                .setPositiveButton("أوافق على التغييرات المعروضة") { _, _ ->
+                    accepted.set(true)
+                    latch.countDown()
+                }
+                .setNegativeButton("رفض الإصلاح") { _, _ ->
+                    accepted.set(false)
+                    latch.countDown()
+                }
+                .setOnCancelListener {
+                    accepted.set(false)
+                    latch.countDown()
+                }
+                .create()
+            dialog?.show()
+        }
+        val completed = runCatching { latch.await(110, TimeUnit.SECONDS) }.getOrDefault(false)
+        if (!completed) {
+            runOnUiThread { dialog?.dismiss() }
+            return false
+        }
+        return accepted.get()
     }
 
     private fun showMcpDiagnosticDialog() {
