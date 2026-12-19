@@ -280,12 +280,12 @@ internal class TermuxMcpClient(
             )
             putExtra(
                 "com.termux.RUN_COMMAND_COMMAND_LABEL",
-                if (method == "tools/call") "ALI-QX read-only MCP tool" else "ALI-QX MCP discovery"
+                if (method == "tools/call") "ALI-QX approved MCP tool" else "ALI-QX MCP discovery"
             )
             putExtra(
                 "com.termux.RUN_COMMAND_COMMAND_DESCRIPTION",
                 if (method == "tools/call") {
-                    "One explicitly allowlisted read-only MCP tool; no file writes or repair execution."
+                    "One exact allowlisted MCP tool; project repair, build start, and APK receive require separate native confirmation and digest-bound checks."
                 } else {
                     "Read-only MCP protocol discovery and tool catalogue."
                 }
