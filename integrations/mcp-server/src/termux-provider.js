@@ -345,7 +345,11 @@ export function createTermuxProjectProvider({ registryRoot, workspaceBridge = nu
         fail("QX_ANDROID_ARTIFACT_NOT_VERIFIED",
           "The build job has no verified APK matching the exact project, size, and SHA-256 supplied by the app");
       }
-      return workspaceBridge.sendBuildArtifact(artifact.path, {
+      const artifactPath = await androidBuildJobs.getArtifactPath({
+        jobId, projectId: project.projectId
+      });
+      throwIfAborted(signal);
+      return workspaceBridge.sendBuildArtifact(artifactPath, {
         jobId,
         projectId: project.projectId,
         projectDigest: expectedProjectDigest,
