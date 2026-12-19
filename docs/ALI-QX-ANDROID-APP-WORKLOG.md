@@ -1396,3 +1396,11 @@ The entries above are historical records and must not be read as the current sta
 - PR #287 has seven changed files, no review submissions or unresolved review threads, and GitHub reports it mergeable. It remains open and unmerged.
 - No APK packaging, build-job start, transfer, open/share launch, or installation occurred. No physical device was used. The installer permission remains intentionally undeclared.
 - The worklog update itself is documentation-only; exact source head above is the code that passed the tests.
+
+
+### Phase B18 — persistent receipt integrity hardening — 2026-12-19
+
+- Follow-up review identified that recomputing SHA-256 without retaining the original expected digest would detect random corruption but could not distinguish a replacement with another structurally valid ZIP. The receiver now persists a create-only `.receipt` sidecar containing the original job/project binding, project digest, size, SHA-256, and host signature/zipalign flags.
+- Every later Delivery listing, explicit open, share, and ContentProvider read compares the current bytes to that stored receipt before ZIP validation. A retry for an already received identical APK can reconstruct a missing receipt only after the exact size and SHA-256 match the retry metadata; a conflicting receipt is rejected.
+- Added a regression test replacing the APK with a different but valid ZIP and verifying inspection rejects it.
+- This hardening was added after the first B18 CI pass (102 tests). The latest branch head must rerun Android Workbench and repository CI; do not treat the earlier pass as evidence for this latest code.
