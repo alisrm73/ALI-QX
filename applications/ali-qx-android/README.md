@@ -56,8 +56,8 @@ render the interface and does not wrap or reuse the postponed Web edition.
 - The Node filesystem-backed Project Workspace API remains host-only; the Android-native adapter covers the approved local file read/write boundary without importing Node filesystem modules.
 - Project test runner, diagnostics engine, constrained repair and delivery.
 - Android Build Host / Termux local-process lifecycle.
-- MCP tool execution and provider operations remain disabled pending a separate owner-approved allowlist and approval design.
-- The Android source now contains a bounded Termux RUN_COMMAND transport for MCP server discovery and tools/list only. It uses a fixed Node executable and fixed mobile-stdio.js path, a private one-shot result receiver, 128 KiB request cap, 64 KiB response cap, and a 120-second timeout. It does not execute MCP tools.
+- MCP write, repair, and build operations remain unavailable through the Android mobile channel. The first mobile execution slice adds only the six exact read-only tools already enforced by the AI read-only MCP facade.
+- The Android source now contains a bounded Termux RUN_COMMAND transport for discovery, tools/list, and one allowlisted read-only tools/call per invocation. The client rejects names outside the exact six-tool allowlist, uses a fixed Node executable and fixed mobile-stdio.js path, a private one-shot result receiver, 128 KiB request cap, 64 KiB response cap, and a 120-second timeout. The Integrations screen exposes environment listing, Android toolchain inspection, and approved Termux project listing.
 - The transport is not device-verified. It requires the owner to enable Termux allow-external-apps and grant ALI-QX the RUN_COMMAND permission separately; neither device setting was changed by this source update.
 - Full import/export and verified delivery packages.
 
