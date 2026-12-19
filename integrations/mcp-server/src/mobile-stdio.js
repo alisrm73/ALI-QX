@@ -133,15 +133,19 @@ const termuxProvider = createTermuxProjectProvider({
 });
 let server;
 if (aiReadOnly) {
-  // The AI path receives only provider read methods and never constructs the
-  // unrestricted server, approval host, or workspace-tool wrapper.
+  // The AI path receives only provider read methods. The optional native
+  // workspace bridge adds read-only workspace tools; no signer or approval
+  // callback is constructed in this mode.
   const readOnlyProvider = Object.freeze({
     ...termuxProvider,
     capabilities: Object.freeze(
       termuxProvider.capabilities.filter(capability => capability !== "workspace.write")
     )
   });
-  server = createAIReadOnlyMCPServer({ providers: [readOnlyProvider] });
+  server = createAIReadOnlyMCPServer({
+    providers: [readOnlyProvider],
+    workspaceConfig: repairWorkspaceBridge ? workspaceConfig : null
+  });
 } else if (aiAssistant) {
   // AI receives only the reviewed assistant allowlist. Repair execution is
   // exposed only when the local Workspace signer and write-capable provider exist.
