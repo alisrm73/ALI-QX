@@ -1959,7 +1959,8 @@ class MainActivity : Activity() {
                                 receipt.optString("fileName") == "$jobId.apk" &&
                                 receipt.optBoolean("signatureVerified") &&
                                 receipt.optBoolean("zipalignVerified") &&
-                                localArtifact?.sha256 == sha256 &&
+                                localArtifact != null &&
+                                localArtifact.sha256 == sha256 &&
                                 localArtifact.sizeBytes == sizeBytes) {
                                 toast("تم استلام APK وإعادة فحص SHA-256 وبنية ZIP محلياً. لم يتم فتحه أو تثبيته.")
                             } else {
