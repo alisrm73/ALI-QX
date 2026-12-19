@@ -285,11 +285,8 @@ class ProjectStore private constructor(filesDirectory: File, @Suppress("UNUSED_P
                 output.write(bytes)
                 output.fd.sync()
             }
-            try {
-                Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
-            } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(temporary.toPath(), target.toPath())
-            }
+            // Deliberately omit REPLACE_EXISTING: a concurrent file creation must fail closed.
+            Files.move(temporary.toPath(), target.toPath())
             val now = System.currentTimeMillis()
             writeManifest(directory, readManifest(directory).copy(updatedAt = now))
             return LocalProjectFile(relativePath, bytes.size.toLong(), now)
