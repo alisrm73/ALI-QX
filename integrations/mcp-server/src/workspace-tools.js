@@ -204,9 +204,18 @@ async function sendBuildArtifactOverAbstractSocket(socketPath, token, artifactPa
       const delimiter = received.indexOf(10);
       if (delimiter < 0) return;
       try {
+        if (delimiter !== received.length - 1) {
+          throw Object.assign(new Error("Android app returned trailing bytes after the APK receipt"), {
+            code: "QX_ANDROID_ARTIFACT_RECEIPT_INVALID"
+          });
+        }
         const response = JSON.parse(received.subarray(0, delimiter).toString("utf8"));
         const body = response?.body;
-        if (response?.status !== 200 || !body || body.jobId !== metadata.jobId ||
+        const expectedReceiptKeys = ["jobId", "projectId", "projectDigest", "fileName",
+          "sizeBytes", "sha256", "signatureVerified", "zipalignVerified"];
+        if (response?.status !== 200 || !body ||
+            Object.keys(body).sort().join(",") !== expectedReceiptKeys.sort().join(",") ||
+            body.jobId !== metadata.jobId ||
             body.projectId !== metadata.projectId || body.projectDigest !== metadata.projectDigest ||
             body.sizeBytes !== metadata.sizeBytes || body.sha256 !== metadata.sha256 ||
             body.signatureVerified !== true || body.zipalignVerified !== true ||
