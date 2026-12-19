@@ -62,8 +62,16 @@ internal class AndroidBuildArtifactStore(
         }
 
         val target = File(canonicalRoot, request.jobId + ".apk")
-        require(!target.exists() && !Files.isSymbolicLink(target.toPath())) {
-            "يوجد ملف APK لهذا المعرّف مسبقاً؛ لن يتم استبداله"
+        if (Files.isSymbolicLink(target.toPath())) {
+            throw IllegalArgumentException("ملف APK موجود بمسار غير آمن")
+        }
+        if (target.exists()) {
+            require(target.isFile && target.length() == request.sizeBytes &&
+                sha256(target) == request.sha256) {
+                "يوجد ملف APK مختلف لهذا المعرّف؛ لن يتم استبداله"
+            }
+            verifyApkArchive(target)
+            return receiptFor(target, request)
         }
         val temporary = File(canonicalRoot, "." + request.jobId + "." + UUID.randomUUID() + ".part")
         require(temporary.createNewFile()) { "تعذر إنشاء ملف استقبال مؤقت حصري" }
@@ -99,21 +107,42 @@ internal class AndroidBuildArtifactStore(
             require(target.isFile && target.length() == request.sizeBytes) {
                 "تعذر التحقق من ملف APK بعد نشره في مساحة التطبيق"
             }
-            return AndroidBuildArtifactReceipt(
-                jobId = request.jobId,
-                projectId = request.projectId,
-                projectDigest = request.projectDigest,
-                fileName = target.name,
-                sizeBytes = target.length(),
-                sha256 = request.sha256,
-                signatureVerified = request.signatureVerified,
-                zipalignVerified = request.zipalignVerified
-            )
+            return receiptFor(target, request)
         } catch (error: Exception) {
             if (published) target.delete()
             throw error
         } finally {
             temporary.delete()
+        }
+    }
+
+    private fun receiptFor(
+        file: File,
+        request: AndroidBuildArtifactTransferRequest
+    ) = AndroidBuildArtifactReceipt(
+        jobId = request.jobId,
+        projectId = request.projectId,
+        projectDigest = request.projectDigest,
+        fileName = file.name,
+        sizeBytes = file.length(),
+        sha256 = request.sha256,
+        signatureVerified = request.signatureVerified,
+        zipalignVerified = request.zipalignVerified
+    )
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                if (count == 0) continue
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { byte ->
+            (byte.toInt() and 0xff).toString(16).padStart(2, '0')
         }
     }
 
