@@ -64,11 +64,20 @@ class AndroidBuildArtifactStoreTest {
         assertFalse(File(root, "android-build-artifacts/$jobId.apk").exists())
     }
 
-    @Test fun refusesToOverwriteAnExistingArtifact() {
+    @Test fun returnsTheSameReceiptForAnExactAlreadyReceivedArtifact() {
+        val bytes = apkBytes()
+        val first = store.receive(ByteArrayInputStream(bytes), request(bytes))
+        val second = store.receive(ByteArrayInputStream(bytes), request(bytes))
+        assertEquals(first, second)
+        assertTrue(File(root, "android-build-artifacts/$jobId.apk").readBytes().contentEquals(bytes))
+    }
+
+    @Test fun refusesToReplaceAnExistingArtifactWithDifferentBytes() {
         val bytes = apkBytes()
         store.receive(ByteArrayInputStream(bytes), request(bytes))
+        val different = bytes.copyOf().also { it[it.lastIndex - 4] = (it[it.lastIndex - 4].toInt() xor 1).toByte() }
         assertThrows(IllegalArgumentException::class.java) {
-            store.receive(ByteArrayInputStream(bytes), request(bytes))
+            store.receive(ByteArrayInputStream(different), request(different))
         }
         assertTrue(File(root, "android-build-artifacts/$jobId.apk").readBytes().contentEquals(bytes))
     }
