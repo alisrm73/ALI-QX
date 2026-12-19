@@ -65,9 +65,6 @@ final class TermuxMcpHandshakeGuards {
         java.util.ArrayList<String> workspaceWithBuild = new java.util.ArrayList<>(base);
         workspaceWithBuild.addAll(BUILD_STATUS_TOOL_NAMES);
         WORKSPACE_WITH_BUILD_STATUS_TOOL_NAMES = Collections.unmodifiableList(workspaceWithBuild);
-        java.util.ArrayList<String> full = new java.util.ArrayList<>(base);
-        full.add("qx_repair_execute");
-        FULL_ASSISTANT_TOOL_NAMES = Collections.unmodifiableList(full);
         java.util.ArrayList<String> fullWithBuild = new java.util.ArrayList<>(workspaceWithBuild);
         fullWithBuild.add("qx_repair_execute");
         FULL_ASSISTANT_TOOL_NAMES = Collections.unmodifiableList(fullWithBuild);
