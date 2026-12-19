@@ -1082,3 +1082,18 @@ The entries above are historical records and must not be read as the current sta
 - No APK/AAB was built, signed, downloaded, installed, or tested. No paid service/dependency or permission was added.
 
 **Decision / next step:** source-only connection work remaining is not just wiring. The next substantive integration slice requires an Android-native delivery adapter over the private ProjectStore plus Storage Access Framework create/open flows, with package digest verification and non-overwrite semantics; then round-trip tests. This requires implementation and tests rather than a direct UI hookup. Completion expansion and browser/device user-flow are separate engine/executor work. Keep APK build gate closed.
+
+
+## Phase B11 — editor completion and build-gate reconciliation — 2026-12-19
+
+**Status:** source audit completed; documentation corrected; no application implementation changed.
+
+- Follow-up source trace corrected an earlier preliminary interpretation: local completion IS wired into the native editor. `MainActivity.refreshCompletionSuggestions()` calls `window.QXEngine.complete` through the WebView, renders suggestion chips, and `applyCompletion()` inserts the selected suggestion at the validated replacement range. Editor text/cursor changes refresh suggestions.
+- Actual completion coverage remains limited to enabled command/domain/keyword suggestions. Command parameter names are shown as detail text only; no contextual parameter-value suggestions, in-scope variable suggestions, or geometric-symbol suggestions were found in `completion.js`. Do not report completion as disconnected; report it as connected with capability gaps.
+- Generic smart-test runner supports a `user_flow` executor contract, but `termux-smart-test-context.js` advertises only component/contract/integration/project and supplies no browser/device executor. Therefore Android browser/device user-flow is not implemented in this provider.
+- Reconfirmed Android app has a read-only latest build-status UI action. The MCP server/provider backend contains build-job start functionality, but Android assistant tool catalogue deliberately exposes only latest/status read tools; there is no app-side start action. Updated `integrations/mcp-server/README.md` to remove its stale statement that the Android UI has a build-start button. Build gate remains closed.
+- Build worker stores verified APK under Termux private `android-builds` and returns path/size/SHA-256/signature/zipalign status. No app-side artifact transfer/open/install flow is present; do not confuse successful backend packaging with APK delivery to the Android app.
+- Documentation correction commit: `7eda576df823b24d9cf6c30b3babb004969e2287`.
+- No APK build, signing, download, installation, device permission change, new dependency, or paid service was performed.
+
+**Next audit/decision:** the remaining work divides into genuine new Android integration (SAF-based delivery/import/export and verified APK handoff), QX engine capability expansion (parameter values, variables, geometric symbols), and a trusted browser/device user-flow executor. These are not all simple wiring tasks. Continue read-only inventory unless the owner explicitly authorizes the implementation slices; never open the APK build gate as part of this audit.
