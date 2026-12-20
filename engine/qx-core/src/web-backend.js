@@ -66,6 +66,7 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
   const outputs=[];
   const diagnostics=[];
   const localStore=new Map();
+  const ioValueType=value=>value===null?"NULL":typeof value==="string"?"TXT":typeof value==="number"&&Number.isFinite(value)?"NUM":typeof value==="boolean"?"BOOL":Array.isArray(value)?"LIST":value&&typeof value==="object"&&(Object.getPrototypeOf(value)===Object.prototype||Object.getPrototypeOf(value)===null)?"RECORD":"INVALID";
   const grantedActionPermissions = Array.isArray(grantedPermissions) ? grantedPermissions : [];
   function validateUITree(treeJson, inst, ctx) {
     if (new TextEncoder().encode(treeJson).length > 65536) fail("QX_UI_TREE_INVALID", "UI component tree exceeds the byte limit", inst, ctx);
@@ -262,7 +263,7 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
               const field=document.getElementById("qx-input-"+o.target);
               if(!field)fail("QX_WEB_INPUT_UNAVAILABLE","Input field is unavailable",i,ctx);
               let value;
-              if(o.target_type==="TXT")value=field.value;
+              if(o.target_type==="TXT"){value=field.value;if(value.length>LIMITS.maxStringLength)fail("QX_VM_INVALID_TEXT","Input exceeds the text limit",i,ctx);}
               else if(o.target_type==="NUM"){
                 if(field.value.trim()==="")fail("QX_WEB_INPUT_INVALID","A numeric input value is required",i,ctx);
                 value=Number(field.value);
@@ -280,7 +281,10 @@ function browserRun(module, combiningClassEntries, uiLock, uiRegistry, grantedPe
               const source=read(args[0],i);
               if(typeof source!=="string")fail("QX_VM_INVALID_TEXT","READ source must be TXT",i,ctx);
               if(!localStore.has(source))fail("QX_VM_IO_SOURCE_NOT_FOUND","No value exists at the requested local source",i,ctx);
-              write(o.target,clone(localStore.get(source)),i,globalsById.has(o.target));break;
+              const value=clone(localStore.get(source));
+              if(ioValueType(value)!==o.target_type)fail("QX_VM_IO_VALUE_TYPE","read returned a value that does not match the target type",i,ctx);
+              if(typeof value==="string"&&value.length>LIMITS.maxStringLength)fail("QX_VM_INVALID_TEXT","READ value exceeds the text limit",i,ctx);
+              write(o.target,value,i,globalsById.has(o.target));break;
             }
             if(o.operation==="RECEIVE")fail("QX_WEB_RECEIVE_UNSUPPORTED","RECEIVE requires a trusted host runtime",i,ctx);
             fail("QX_VM_IO_OPERATION","Unsupported I/O operation",i,ctx);break;
