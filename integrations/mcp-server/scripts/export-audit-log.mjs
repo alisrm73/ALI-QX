@@ -7,7 +7,7 @@ import {
   unlink
 } from "node:fs/promises";
 import { constants as fsConstants } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 import { withDurableAuditSnapshot } from "../src/audit-store.js";
 
@@ -35,10 +35,22 @@ async function openDirectoryNoFollow(path) {
 
   const absolute = resolve(path);
   const root = parse(absolute).root;
+  const candidates = [...new Set([homedir(), tmpdir()]
+    .filter(value => typeof value === "string" && value.length > 0)
+    .map(value => resolve(value)))]
+    .filter(candidate => candidate !== root)
+    .sort((left, right) => right.length - left.length);
+  const anchor = candidates.find(candidate =>
+    absolute === candidate || absolute.startsWith(candidate + sep)
+  );
+  if (!anchor) {
+    fail("Export directories must be under the private home or runtime temp directory");
+  }
+
   const flags = fsConstants.O_RDONLY | fsConstants.O_DIRECTORY | fsConstants.O_NOFOLLOW;
-  let handle = await open(root, flags);
+  let handle = await open(anchor, flags);
   try {
-    for (const segment of absolute.slice(root.length).split(sep).filter(Boolean)) {
+    for (const segment of absolute.slice(anchor.length).split(sep).filter(Boolean)) {
       const next = await open(join("/proc/self/fd", String(handle.fd), segment), flags);
       await handle.close();
       handle = next;
