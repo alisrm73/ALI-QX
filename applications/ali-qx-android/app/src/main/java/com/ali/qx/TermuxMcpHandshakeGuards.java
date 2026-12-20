@@ -53,6 +53,7 @@ final class TermuxMcpHandshakeGuards {
     ));
     static final String BUILD_START_TOOL_NAME = "qx_android_build_debug_start";
     static final String BUILD_ARTIFACT_TRANSFER_TOOL_NAME = "qx_android_build_debug_artifact_transfer";
+    static final String WEB_SEARCH_TOOL_NAME = "qx_web_search";
     static final List<String> FULL_ASSISTANT_WITH_SMART_TEST_AND_BUILD_START_TOOL_NAMES;
     static final List<String> FULL_ASSISTANT_WITH_SMART_TEST_AND_BUILD_START_AND_ARTIFACT_TRANSFER_TOOL_NAMES;
     static final List<String> WORKSPACE_WITH_SMART_TEST_AND_BUILD_START_AND_ARTIFACT_TRANSFER_TOOL_NAMES;
@@ -275,7 +276,8 @@ final class TermuxMcpHandshakeGuards {
                 WORKSPACE_WITH_BUILD_STATUS_TOOL_NAMES.contains(name) ||
                 ALL_ASSISTANT_TOOL_NAMES.contains(name) ||
                 BUILD_START_TOOL_NAME.equals(name) ||
-                BUILD_ARTIFACT_TRANSFER_TOOL_NAME.equals(name))) {
+                BUILD_ARTIFACT_TRANSFER_TOOL_NAME.equals(name) ||
+                WEB_SEARCH_TOOL_NAME.equals(name))) {
             throw new IllegalArgumentException("MCP tool is not in the fixed native assistant allowlist");
         }
     }
@@ -307,6 +309,13 @@ final class TermuxMcpHandshakeGuards {
             if (name == null || name.trim().isEmpty() || !actual.add(name)) {
                 throw new IllegalStateException("MCP tool catalogue contains an invalid or duplicate tool name");
             }
+        }
+        // Web search is an optional, fixed assistant capability. Validate the
+        // remaining catalogue against the existing exact profiles so it cannot
+        // become a route for admitting any other unexpected tool.
+        if (actual.remove(WEB_SEARCH_TOOL_NAME)) {
+            requireToolCatalogue(new java.util.ArrayList<>(actual));
+            return;
         }
         Set<String> base = new HashSet<>(ASSISTANT_BASE_TOOL_NAMES);
         Set<String> workspace = new HashSet<>(ALL_ASSISTANT_TOOL_NAMES);
