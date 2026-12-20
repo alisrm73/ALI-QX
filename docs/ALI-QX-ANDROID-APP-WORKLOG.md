@@ -1500,3 +1500,90 @@ The entries above are historical records and must not be read as the current sta
 - Corrected the test to select the second snapshot by a filename distinct from the first selected snapshot, rather than relying on unstable ordering. No production behavior, data format, permissions, dependencies, or app settings changed.
 - Change is isolated on branch `fix/android-revision-comparison-test-order-2026-12-19`, based on the exact current `main` head. Exact-head CI is pending; no merge, APK packaging, installation, or device test was performed.
 - The 12 language groups and 72 symbols remain deferred by owner direction; this correction is limited to the current Android app integration test.
+
+
+## Phase B26 — Termux RUN_COMMAND foreground-service launch — 2026-12-20
+
+- Owner approved a focused correction after the installed foreground-dispatch APK continued to receive Android's `Not allowed to start service ... app is in background uid null` rejection.
+- Reviewed the current Termux RUN_COMMAND implementation and official Android foreground-service launch guidance. Termux's `RunCommandService` calls `startForeground()` from `onCreate()` and again in `onStartCommand()`, then forwards the command to its own `TermuxService`; this satisfies the service-side promotion contract for `startForegroundService()`.
+- Changed the existing explicit, fixed Termux service invocation in `TermuxMcpClient.executeMcpRequest` from `appContext.startService(commandIntent)` to `appContext.startForegroundService(commandIntent)`. The request still targets only `com.termux/.app.RunCommandService` with the same fixed Node executable, MCP script, work directory, bounded stdin, result PendingIntent, permission check, and allowlisted MCP tool catalogue.
+- New branch: `fix/termux-run-command-foreground-service`, created directly from main commit `d6df304781bdf23276ca700a0c26772450f66fc1`. Source commit: `3f06080e2b85d9500c742488b606b40db8921de2`.
+- Only `applications/ali-qx-android/app/src/main/java/com/ali/qx/TermuxMcpClient.kt` is changed in the code portion. No new permission, service, dependency, Termux setting, shell path, external endpoint, or paid component was added. Main and the existing draft PR #295 were not changed.
+- Android documentation notes that foreground-service starts remain restricted while an app is backgrounded on newer target SDKs, with an exemption for a user action on an app UI element. Therefore the call must be initiated by the user's visible in-app connection action; this source change is not a guarantee of device acceptance.
+- Validation state: source change committed only. Exact-head Android compilation/unit tests and repository CI are pending. No APK was built, installed, or tested on a device; no merge was performed.
+- Decision: keep this branch isolated and validate exact-head CI before requesting a one-time owner-approved device retest. Do not merge automatically.
+
+
+### Phase B26 — exact Termux 0.118.3 / Android API compatibility review — 2026-12-20
+
+- Rechecked the exact installed Termux release tag `v0.118.3`, not only current upstream: `RunCommandService.onCreate()` calls `runStartForeground()`; `onStartCommand()` repeats it; `runStartForeground()` calls Android `startForeground()` with Termux's notification. The service then forwards execution to TermuxService.
+- Exact Termux v0.118.3 Gradle configuration sets `targetSdkVersion=28`; ALI-QX sets `targetSdk=35`. Android's cross-app background-FGS restriction applies only when both the caller and target app target Android 12/API 31 or later. Termux 0.118.3 does not, so the specific cross-app restriction does not block ALI-QX from using `startForegroundService()` to invoke this Termux service on Android 13.
+- Android's `Context.startForegroundService()` contract requires the target service to promote itself promptly. The exact Termux 0.118.3 implementation promotes in `onCreate()`, before command processing in `onStartCommand()`. This matches that contract.
+- Therefore the one-line API replacement is technically aligned with the actual Termux 0.118.3 implementation and the Android target-SDK compatibility rules; it is not merely an unverified guess. It directly removes the normal-background-service start path that produced the observed `Not allowed to start service` rejection.
+- Remaining evidence gap: GitHub Actions produced no workflow runs for this PR head. The only commit status returned is Netlify deploy-preview success, which is not an Android build/test. No Android compile, JUnit, APK package, or device acceptance result exists for this head. Do not describe the patch as CI-verified or device-proven, and do not merge until those checks are available and pass.
+- The previous sentence in Phase B26 saying the call must be initiated from a visible UI action is conservative but not required for this exact cross-target combination; the decisive compatibility fact is Termux target SDK 28. Keep the patch isolated pending Android validation.
+
+
+### Phase B27 — missing caller permission found and corrected — 2026-12-20
+
+- Deeper Android API review found a concrete omission in the initial B26 patch: ALI-QX calls `Context.startForegroundService()` but its manifest did not declare `android.permission.FOREGROUND_SERVICE`. Android documents that callers targeting API 28+ must declare this permission; without it the call can fail with `SecurityException`. This was a real defect in the earlier patch, so B26 alone was not a complete fix.
+- Added only the normal (non-runtime) `android.permission.FOREGROUND_SERVICE` permission to the ALI-QX manifest. Existing `com.termux.permission.RUN_COMMAND` remains unchanged and is still required to access Termux's exported service.
+- Confirmed the cross-app background-start rule from Android documentation: when one app starts a foreground service owned by another app, the API 31+ background-start restriction applies only if both apps target API 31+. ALI-QX targets API 35, while the exact installed Termux v0.118.3 targets API 28; therefore that specific cross-app restriction does not apply to this pairing. This is distinct from ALI-QX starting its own foreground service.
+- Confirmed exact Termux v0.118.3 `RunCommandService` calls `startForeground()` in `onCreate()` and `onStartCommand()`, then forwards the command to `TermuxService`.
+- Branch now contains the foreground-service API change plus the required caller permission. No new runtime permission prompt, new service, dependency, shell access, Termux configuration, external endpoint, or paid component was added.
+- Exact-head Android CI and physical device acceptance remain pending. A Netlify status is not Android validation. No APK has been built or installed from this branch; no merge performed.
+- Decision: treat the missing permission as a confirmed correction to B26; keep PR #296 draft and isolated until Android build/tests are green. Do not ask the owner to install an unverified APK.
+
+### Phase B28 — JSON-RPC response diagnostics and mobile tools/call coverage — 2026-12-20
+
+- Owner explicitly approved safe diagnostics and an integration test on PR #296, with the explicit restriction: do not build an APK.
+- Updated `applications/ali-qx-android/app/src/main/java/com/ali/qx/TermuxMcpHandshakeGuards.java` so identity failures report the JSON-RPC version value, response ID type/value (strings capped at 32 characters), and expected numeric ID. No response-identity rule was relaxed; non-`2.0` versions and non-numeric/mismatched IDs remain rejected.
+- Updated `applications/ali-qx-android/app/src/test/java/com/ali/qx/TermuxMcpHandshakeGuardsTest.java` with an assertion that the diagnostic identifies the failed fields safely.
+- Updated `integrations/mcp-server/test/mobile-stdio-ai-assistant.test.js` with an end-to-end mobile-envelope `tools/call` test. It sends a deliberately non-allowlisted tool name so the assistant facade returns a safe denial without executing a project operation, then checks the exact JSON-RPC version, numeric request ID, and denial result.
+- Commits on the existing PR branch: `89333d2cc6590615a9303d49cf130a2fc7663dc0` (diagnostic), `3fdd9f56b38337aa119de54fa2d2273019b21850` (Android unit test), `67f6eaedc6dcfadd0115b74d91022d4902573a6f` (MCP integration test), `e08b725584b4c3242ee292323163afb173eda88d` (test newline correction).
+- Exact-head PR checks were automatically queued: MCP package tests run #549 (`50585857893`) and Android Workbench Verification run #348 (`50585857907`). At log time both were queued/pending; results are not yet established. Android Workbench workflow compiles Kotlin and runs unit tests; it does not assemble/package an APK. MCP workflow runs the MCP package test suite.
+- No APK workflow was dispatched; no APK was built, uploaded, installed, or tested. No local tests were run. PR #296 remains draft/open; main remains unchanged; no merge or device retest occurred.
+- Decision: wait for exact-head MCP and Android test results before interpreting the diagnostic. The runtime root cause and physical-device behavior remain unconfirmed.
+
+### Phase B29 — exact-head test outcome review — 2026-12-20
+
+- MCP package workflow run #549 (`50585857893`) completed successfully on code head `e08b725584b4c3242ee292323163afb173eda88d`. Its test output explicitly includes the new mobile assistant `tools/call` response-identity integration test: PASS. Full Node test suite: 171 passed, 0 failed; independent STDIO smoke test and durable-audit verification also passed.
+- Android Workbench Verification run #348 (`50585857907`) was cancelled before any job was created. Therefore Kotlin compilation and Android JUnit results remain unverified; cancellation is not a test pass or failure.
+- The later commit `3e0866ee1edbf23921b719bfe4c2d4f098b526a0` only appends this work-log record; it does not change tested source or tests.
+- No APK build workflow was started. No APK was produced or installed. No device retest occurred.
+- PR #296 remains open and draft, unmerged, based on main `d6df304781bdf23276ca700a0c26772450f66fc1`; comparison reports 11 commits ahead and 0 behind. Main remains unchanged.
+- Decision: MCP-side transport/facade identity coverage is green. Android guard diagnostic unit test still needs Android test execution; root cause remains undetermined until the next real response exposes the diagnostic fields. Keep PR draft; do not merge or build APK.
+
+
+### Phase B30 — Android test-only workflow exact-head verification — 2026-12-20
+
+- Owner approved adding an Android verification trigger for the existing fix branch, with no APK build. Updated only the push branch filter in `.github/workflows/ali-qx-android-workbench-checks.yml`; the workflow's build steps remain limited to runtime checks, Kotlin compilation, and local unit tests. No assemble/package/sign/upload APK step exists in this workflow.
+- The workflow ran as GitHub Actions run #352 (ID `50586327465`) on exact branch head `580a8620337c97c51f69c822f253ebe74451e84f`; final run conclusion: success. Job `verify-phone-workbench` completed successfully.
+- Logs confirm QX Core synchronization and browser-runtime checks passed; Android host Kotlin compilation completed with `BUILD SUCCESSFUL`; `:app:testDebugUnitTest` completed with `BUILD SUCCESSFUL`; published JUnit summary reports 113 tests, 0 failures, 0 errors, 0 skipped. The new `TermuxMcpHandshakeGuardsTest.identityFailureIncludesSafeFieldDiagnostics` test is explicitly PASS.
+- This is CI compile/unit-test evidence only. It does not prove Termux RUN_COMMAND works on a physical phone or that the original JSON-RPC response-identity error is resolved. No APK was built, uploaded, installed, or tested; no device retest occurred.
+- PR #296 remains open and draft, unmerged. Comparison against `main` reports 14 commits ahead and 0 behind, with merge base/main `d6df304781bdf23276ca700a0c26772450f66fc1`; no change was made to main. Netlify deploy-preview success is not counted as Android validation.
+- Decision: record Android source compilation and 113/113 JUnit tests as green; retain PR as draft. Do not merge or build an APK without separate owner approval. Physical-device validation remains outstanding.
+
+
+### Phase B31 — distinguish missing versus explicit-null JSON-RPC response ID — 2026-12-20
+
+- Owner approved a narrowly scoped safe diagnostic on PR #296, with no APK build.
+- Updated the Android MCP response-validation call to pass only structural metadata to the guard: whether the top-level response contains `id`, whether its value is explicit JSON null, and the top-level key names.
+- Updated `TermuxMcpHandshakeGuards` to include those flags and a bounded, sanitized list of at most 12 response keys (40 characters per key) in identity-failure diagnostics. No response body values, project data, tool arguments, stdout contents, or credentials are recorded.
+- Kept the strict protocol checks unchanged: JSON-RPC must remain `2.0`, and the response ID must remain numeric and equal to the expected ID. No fallback ID or relaxed validation was introduced.
+- Added Android unit tests for both a missing `id` key and an explicitly-null `id` value, including sanitization of unexpected key names.
+- Commits on the existing PR branch: `5565399b367f4d3c90762af7869cfcd586dadd5e` (Kotlin response metadata), `42ff10d36c187001803740cae50869cea34248ab` (guard diagnostics), `95a7ae60b1b7a5d44dac8d90b3ee06d60e228d8e` (unit tests).
+- Exact-head CI has not yet been inspected in this entry. No APK workflow was dispatched; no APK was built, installed, or tested. No merge was performed; main remains untouched.
+- Decision: inspect exact-head Android compile/unit-test and MCP package workflow results before any further action. Device-side root cause remains unconfirmed.
+
+
+### Phase B32 — safe JSON-RPC error and request-shape diagnostics — 2026-12-20
+
+- Owner approved a focused diagnostic follow-up after the phone reported a JSON-RPC 2.0 error response with top-level keys `jsonrpc,error` and no response `id`.
+- On the existing `fix/termux-run-command-foreground-service` branch, extended the Android identity-failure diagnostic to include only the request method, whether the locally generated request ID is present, whether the locally generated protocol metadata is valid, and the JSON-RPC error code/message when present.
+- Error messages are restricted to a conservative ASCII character set and capped at 160 characters. No request arguments, project paths, stdout, response payload, credentials, or file contents are logged.
+- Strict JSON-RPC identity validation remains unchanged: version must be `2.0`, response ID must be numeric and match the expected ID. No fallback ID or bypass is introduced.
+- Added an Android unit test for a missing-ID error response, checking safe request-shape fields, error code/message sanitization, and exclusion of unsafe characters.
+- Files changed: `TermuxMcpHandshakeGuards.java`, `TermuxMcpClient.kt`, `TermuxMcpHandshakeGuardsTest.java`, and this work log.
+- Validation: source/test changes committed on the existing PR branch; exact-head Android compile/unit-test and MCP CI results are pending. No APK build, install, device test, merge, or main-branch change.
+- Decision: wait for exact-head CI before asking for another phone-side diagnostic result.

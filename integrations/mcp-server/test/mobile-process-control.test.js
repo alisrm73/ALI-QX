@@ -102,7 +102,12 @@ test("cancellation arriving before process startup prevents late execution", asy
 test("cancellation can stop the runner before it execs Node", async () => {
   const f = await fixture();
   const runnerPath = new URL("../scripts/mobile-process-runner.sh", import.meta.url).pathname;
-  const child = spawn("/bin/bash", ["-c", 'exec -a "$0" sleep 30', runnerPath], {
+  const child = spawn("/bin/bash", [
+    "-c",
+    'exec -a "$0" "$1" -e \'setInterval(() => {}, 1000)\'',
+    runnerPath,
+    process.execPath
+  ], {
     env: envFor(f),
     stdio: "ignore"
   });

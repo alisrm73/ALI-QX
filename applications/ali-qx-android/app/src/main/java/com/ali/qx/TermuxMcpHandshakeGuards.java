@@ -122,13 +122,86 @@ final class TermuxMcpHandshakeGuards {
     private TermuxMcpHandshakeGuards() { }
 
     static void requireResponseIdentity(String jsonrpc, Object responseId, int expectedId) {
+        requireResponseIdentity(jsonrpc, responseId, expectedId,
+                responseId != null, responseId == null, Collections.emptyList());
+    }
+
+    static void requireResponseIdentity(
+            String jsonrpc, Object responseId, int expectedId,
+            boolean responseIdPresent, boolean responseIdNull, List<String> responseKeys) {
+        requireResponseIdentity(jsonrpc, responseId, expectedId,
+                responseIdPresent, responseIdNull, responseKeys,
+                null, false, false, null, null);
+    }
+
+    static void requireResponseIdentity(
+            String jsonrpc, Object responseId, int expectedId,
+            boolean responseIdPresent, boolean responseIdNull, List<String> responseKeys,
+            String requestMethod, boolean requestIdPresent, boolean requestMetaValid,
+            Object errorCode, Object errorMessage) {
         if (!"2.0".equals(jsonrpc) || !(responseId instanceof Number)) {
-            throw new IllegalStateException("MCP returned an invalid JSON-RPC response identity");
+            throw new IllegalStateException(
+                    "MCP returned an invalid JSON-RPC response identity"
+                            + " (jsonrpc=" + diagnosticValue(jsonrpc)
+                            + ", responseId=" + diagnosticValue(responseId)
+                            + ", responseIdPresent=" + responseIdPresent
+                            + ", responseIdNull=" + responseIdNull
+                            + ", responseKeys=" + diagnosticKeys(responseKeys)
+                            + ", requestMethod=" + diagnosticMethod(requestMethod, 40)
+                            + ", requestIdPresent=" + requestIdPresent
+                            + ", requestMetaValid=" + requestMetaValid
+                            + ", errorCode=" + diagnosticValue(errorCode)
+                            + ", errorMessage=" + diagnosticText(errorMessage, 160)
+                            + ", expectedId=" + expectedId + ")"
+            );
         }
         Number number = (Number) responseId;
         if (number.doubleValue() != expectedId || number.longValue() != expectedId) {
-            throw new IllegalStateException("MCP returned a response with an unexpected JSON-RPC id");
+            throw new IllegalStateException(
+                    "MCP returned a response with an unexpected JSON-RPC id"
+                            + " (responseId=" + diagnosticValue(responseId)
+                            + ", expectedId=" + expectedId + ")"
+            );
         }
+    }
+
+    private static String diagnosticKeys(List<String> keys) {
+        if (keys == null || keys.isEmpty()) return "[]";
+        StringBuilder result = new StringBuilder("[");
+        int count = 0;
+        for (String key : keys) {
+            if (count >= 12) {
+                result.append(",...");
+                break;
+            }
+            if (count > 0) result.append(",");
+            String safe = key == null ? "" : key.replaceAll("[^A-Za-z0-9_.-]", "_");
+            result.append(safe.substring(0, Math.min(safe.length(), 40)));
+            count++;
+        }
+        return result.append("]").toString();
+    }
+
+    private static String diagnosticMethod(Object value, int maxLength) {
+        if (!(value instanceof String)) return "unavailable";
+        String text = ((String) value).replaceAll("[^A-Za-z0-9 _.,:;()/()-]", "_").trim();
+        return text.substring(0, Math.min(text.length(), maxLength));
+    }
+
+    private static String diagnosticText(Object value, int maxLength) {
+        if (!(value instanceof String)) return "unavailable";
+        String text = ((String) value).replaceAll("[^A-Za-z0-9 _.,:;()-]", "_").trim();
+        return text.substring(0, Math.min(text.length(), maxLength));
+    }
+
+    private static String diagnosticValue(Object value) {
+        if (value == null) return "null";
+        if (value instanceof Number || value instanceof Boolean) return value.toString();
+        if (value instanceof String) {
+            String text = (String) value;
+            return "string:" + text.substring(0, Math.min(text.length(), 32));
+        }
+        return value.getClass().getSimpleName();
     }
 
     static void requireSupportedProtocolVersion(List<?> supportedVersions) {

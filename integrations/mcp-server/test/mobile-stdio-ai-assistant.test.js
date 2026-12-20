@@ -84,3 +84,42 @@ test("mobile STDIO advertises APK transfer only when the authenticated native br
     await rm(home, { recursive: true, force: true });
   }
 });
+
+test("mobile STDIO aiAssistant tools/call returns the original JSON-RPC identity", async () => {
+  const home = await mkdtemp(join(tmpdir(), "ali-qx-ai-call-"));
+  try {
+    const script = fileURLToPath(new URL("../src/mobile-stdio.js", import.meta.url));
+    const request = {
+      jsonrpc: "2.0",
+      id: 3,
+      method: "tools/call",
+      params: {
+        name: "qx_language_execute",
+        arguments: {},
+        _meta: {
+          "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+          "io.modelcontextprotocol/clientCapabilities": {}
+        }
+      }
+    };
+    const result = spawnSync(process.execPath, [script], {
+      input: JSON.stringify({ aiAssistant: true }) + "\n" +
+        JSON.stringify(request) + "\n",
+      encoding: "utf8",
+      env: { ...process.env, HOME: home },
+      timeout: 10000
+    });
+    assert.equal(result.error, undefined, result.error?.message);
+    assert.equal(result.status, 0, result.stderr);
+    const lines = result.stdout.trim().split("\n");
+    assert.equal(lines.length, 1, result.stdout);
+    const response = JSON.parse(lines[0]);
+    assert.equal(response.jsonrpc, "2.0");
+    assert.equal(response.id, request.id);
+    assert.equal(typeof response.id, "number");
+    assert.equal(response.result.isError, true);
+    assert.match(response.result.content[0].text, /QX_AI_MCP_TOOL_NOT_ALLOWED/);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
