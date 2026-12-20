@@ -153,6 +153,48 @@ test("BUTTON rejects invalid signatures, non-SCREEN placement, bodies, and dupli
 });
 
 
+
+test("Web BUTTON from a previous run cannot dispatch into a newer runtime session", () => {
+  const project = buildWebProject(source, { uiLock: createDefaultUILock() });
+  const makeNode = () => ({
+    children: [], listeners: {}, textContent: "", className: "",
+    append(...items) { this.children.push(...items); },
+    replaceChildren(...items) { this.children = [...items]; },
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+  });
+  const nodes = new Map([
+    ["qx-output", makeNode()],
+    ["qx-status", makeNode()],
+    ["qx-inputs", makeNode()],
+    ["qx-run-button", makeNode()]
+  ]);
+  const document = {
+    getElementById: id => nodes.get(id) ?? null,
+    createElement: () => makeNode(),
+    createTextNode: value => ({ kind: "text", textContent: value })
+  };
+  const context = vm.createContext({ document, TextEncoder });
+  vm.runInContext(project.files["app.js"], context);
+
+  const runButton = nodes.get("qx-run-button");
+  assert.equal(typeof runButton.listeners.click, "function");
+  runButton.listeners.click();
+  const previousButton = nodes.get("qx-output").children.find(node => node.className === "qx-ui-button");
+  assert.ok(previousButton, "the first run should render its native QX button");
+
+  runButton.listeners.click();
+  const currentButton = nodes.get("qx-output").children.find(node => node.className === "qx-ui-button");
+  assert.ok(currentButton, "the second run should render a fresh native QX button");
+  assert.notEqual(currentButton, previousButton);
+
+  previousButton.listeners.click();
+  assert.match(nodes.get("qx-status").textContent, /^QX_EVENT_HOST_UNTRUSTED:/);
+  assert.doesNotMatch(nodes.get("qx-status").textContent, /Event SaveClicked completed/);
+
+  currentButton.listeners.click();
+  assert.equal(nodes.get("qx-status").textContent, "Event SaveClicked completed");
+});
+
 test("Web BUTTON fails closed when the trusted host dispatch API is unavailable", () => {
   const project = buildWebProject(source, { uiLock: createDefaultUILock() });
   const makeNode = () => ({
