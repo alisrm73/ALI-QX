@@ -653,6 +653,40 @@ test("browser runtime executes geometric condition chains and FINISH inside IF",
 });
 
 
+
+test("browser runtime executes ACTION_CALL on QIR 2.2 with creation definitions", () => {
+  const source = [
+    "⬡(Application) {",
+    '  ⬢(User, {name: "TXT", age: "NUM", active: "BOOL"})',
+    "  ◈(UserCore, User)",
+    "  ⬣(UserCard, UserCore)",
+    '  ⟐(UserCore, "user-core")',
+    "  ⟐(UserCard, 1001)",
+    "  ⬠(UserCard)",
+    "}",
+    '⧮("UI.DISPLAY", "action-marker")'
+  ].join("\n");
+  const project = buildWebProject(source, { grantedPermissions: ["ui.display"] });
+  const makeNode = tag => ({
+    tag, children: [], textContent: "", className: "",
+    append(...items) { this.children.push(...items); }
+  });
+  const nodes = new Map([
+    ["qx-output", makeNode("root")],
+    ["qx-status", makeNode("status")]
+  ]);
+  const document = {
+    getElementById: id => nodes.get(id),
+    createElement: tag => makeNode(tag),
+    createTextNode: value => ({ nodeType: 3, textContent: value })
+  };
+  vm.runInNewContext(project.files["app.js"], { document, TextEncoder });
+  assert.equal(nodes.get("qx-status").textContent, "Execution completed");
+  const output = nodes.get("qx-output").children.find(node => node.className === "qx-ui-show");
+  assert.ok(output);
+  assert.equal(output.children[0].textContent, "action-marker");
+});
+
 test("browser runtime executes UI commands and ACTION_CALL on QIR 2.6", () => {
   const tree = JSON.stringify({
     schema: "QX.UI.TREE",
