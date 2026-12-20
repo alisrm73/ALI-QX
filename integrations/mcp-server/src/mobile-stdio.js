@@ -121,7 +121,7 @@ process.stderr.write(
   + " jsonrpc=" + mobileJsonrpc
   + " method=" + mobileMethod
   + " idType=" + mobileIdType
-  + "\\n"
+  + "\n"
 );
 
 // Keep the approved-project registry inside Termux's private home directory;
