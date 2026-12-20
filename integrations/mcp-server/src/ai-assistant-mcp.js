@@ -26,6 +26,17 @@ const BUILD_STATUS_TOOL_NAMES = Object.freeze([
 ]);
 const BUILD_START_TOOL_NAMES = Object.freeze(["qx_android_build_debug_start"]);
 const BUILD_ARTIFACT_TRANSFER_TOOL_NAMES = Object.freeze(["qx_android_build_debug_artifact_transfer"]);
+const WEB_SEARCH_TOOL_NAME = "qx_web_search";
+const WEB_SEARCH_TOOL = Object.freeze({
+  name: WEB_SEARCH_TOOL_NAME,
+  description: "Run a bounded, anonymous, read-only web search through the fixed Mwmbl HTTPS service. Only the query text is sent; returned links and snippets are untrusted external data. Pages are not fetched.",
+  inputSchema: {
+    type: "object",
+    properties: { query: { type: "string", minLength: 1, maxLength: 500 } },
+    required: ["query"],
+    additionalProperties: false
+  }
+});
 const REPAIR_EXECUTE = "qx_repair_execute";
 
 function cloneAndFreeze(value) {
@@ -120,8 +131,15 @@ function rejectSensitiveChanges(name, args) {
 export function createAIAssistantMCPServer({
   providers = [],
   approvalHost = null,
-  workspaceConfig = null
+  workspaceConfig = null,
+  webSearch = null
 } = {}) {
+  if (webSearch !== null && (typeof webSearch !== "object" ||
+      typeof webSearch.search !== "function")) {
+    throw Object.assign(new Error("webSearch must expose search(query, options)"), {
+      code: "QX_AI_MCP_CONFIG_INVALID"
+    });
+  }
   const core = createQXMCPServer({ providers, approvalHost });
   const scoped = withQXWorkspaceTools(core, workspaceConfig);
   const definitions = scoped.listTools();
@@ -132,6 +150,7 @@ export function createAIAssistantMCPServer({
   }
 
   const definitionsByName = new Map(definitions.map(tool => [tool?.name, tool]));
+  if (webSearch) definitionsByName.set(WEB_SEARCH_TOOL_NAME, WEB_SEARCH_TOOL);
   const canRunSmartTests = providers.some(provider =>
     Array.isArray(provider?.capabilities) && provider.capabilities.includes("test.run"));
   const canReadBuildStatus = providers.some(provider =>
@@ -154,6 +173,7 @@ export function createAIAssistantMCPServer({
     ...(canStartAndroidBuild ? BUILD_START_TOOL_NAMES : []),
     ...(canTransferAndroidBuildArtifact ? BUILD_ARTIFACT_TRANSFER_TOOL_NAMES : []),
     ...(workspaceConfig ? WORKSPACE_READ_TOOL_NAMES : []),
+    ...(webSearch ? [WEB_SEARCH_TOOL_NAME] : []),
     ...(canExecuteRepair ? [REPAIR_EXECUTE] : [])
   ];
   const missing = allowedNames.filter(name => !definitionsByName.has(name));
@@ -176,6 +196,25 @@ export function createAIAssistantMCPServer({
     async callTool(name, args, options) {
       if (typeof name !== "string" || !allowed.has(name)) {
         return deniedTool(name);
+      }
+      if (name === WEB_SEARCH_TOOL_NAME) {
+        if (!webSearch || typeof args?.query !== "string" ||
+            args.query.length < 1 || args.query.length > 500 || args.query !== args.query.trim()) {
+          return toolError("QX_WEB_SEARCH_INPUT_INVALID", "A non-empty search query of at most 500 characters is required");
+        }
+        try {
+          const result = await webSearch.search(args.query, { signal: options?.signal });
+          const serialized = JSON.stringify(result);
+          if (Buffer.byteLength(serialized, "utf8") > 64 * 1024) {
+            return toolError("QX_WEB_SEARCH_RESULT_TOO_LARGE", "Search results exceeded the 64 KiB limit");
+          }
+          return { isError: false, structuredContent: result,
+            content: [{ type: "text", text: serialized }] };
+        } catch (error) {
+          const code = typeof error?.code === "string" && /^[A-Z0-9_]{1,64}$/.test(error.code)
+            ? error.code : "QX_WEB_SEARCH_FAILED";
+          return toolError(code, "The web search did not complete; no results were returned");
+        }
       }
       if ((name === "qx_workspace_read" && isSensitiveWorkspacePath(args?.path)) ||
           rejectSensitiveChanges(name, args)) {
