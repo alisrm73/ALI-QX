@@ -103,15 +103,15 @@ test("mobile STDIO aiAssistant tools/call returns the original JSON-RPC identity
       }
     };
     const result = spawnSync(process.execPath, [script], {
-      input: JSON.stringify({ aiAssistant: true }) + "\\n" +
-        JSON.stringify(request) + "\\n",
+      input: JSON.stringify({ aiAssistant: true }) + "\n" +
+        JSON.stringify(request) + "\n",
       encoding: "utf8",
       env: { ...process.env, HOME: home },
       timeout: 10000
     });
     assert.equal(result.error, undefined, result.error?.message);
     assert.equal(result.status, 0, result.stderr);
-    const lines = result.stdout.trim().split("\\n");
+    const lines = result.stdout.trim().split("\n");
     assert.equal(lines.length, 1, result.stdout);
     const response = JSON.parse(lines[0]);
     assert.equal(response.jsonrpc, "2.0");
