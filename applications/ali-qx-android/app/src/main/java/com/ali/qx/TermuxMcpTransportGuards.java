@@ -33,6 +33,19 @@ final class TermuxMcpTransportGuards {
         return stdout;
     }
 
+    static String safeTransportDiagnostics(
+            int stdoutBytes, int stderrBytes, int exitCode,
+            boolean stdoutTruncated, boolean stderrTruncated) {
+        if (stdoutBytes < 0 || stderrBytes < 0) {
+            throw new IllegalArgumentException("Transport byte counts must not be negative");
+        }
+        return "transportStdoutBytes=" + stdoutBytes
+                + ", transportStderrBytes=" + stderrBytes
+                + ", transportExitCode=" + exitCode
+                + ", transportStdoutTruncated=" + stdoutTruncated
+                + ", transportStderrTruncated=" + stderrTruncated;
+    }
+
     static <T> T await(CompletableFuture<T> future, long timeout, TimeUnit unit)
             throws java.util.concurrent.ExecutionException,
                    InterruptedException,
