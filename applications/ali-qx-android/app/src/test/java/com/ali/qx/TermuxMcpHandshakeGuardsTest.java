@@ -50,6 +50,22 @@ public final class TermuxMcpHandshakeGuardsTest {
         assertTrue(!error.getMessage().contains("private/value"));
     }
 
+    @Test public void allowsOnlyIdlessJsonRpcParseErrorToReachErrorHandler() {
+        TermuxMcpHandshakeGuards.requireResponseIdentity(
+                "2.0", null, 3, false, false,
+                Arrays.asList("jsonrpc", "error"), "tools/call", true, true,
+                -32700, "Parse error");
+        TermuxMcpHandshakeGuards.requireRpcError(-32700, "Parse error");
+    }
+
+    @Test public void rejectsIdlessNonParseJsonRpcErrors() {
+        assertThrows(IllegalStateException.class, () ->
+                TermuxMcpHandshakeGuards.requireResponseIdentity(
+                        "2.0", null, 3, false, false,
+                        Arrays.asList("jsonrpc", "error"), "tools/call", true, true,
+                        -32600, "Invalid request"));
+    }
+
     @Test public void rejectsStringJsonRpcId() {
         assertThrows(IllegalStateException.class,
                 () -> TermuxMcpHandshakeGuards.requireResponseIdentity("2.0", "1", 1));
