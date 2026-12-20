@@ -176,6 +176,47 @@ public final class TermuxMcpHandshakeGuardsTest {
                 TermuxMcpHandshakeGuards.BUILD_ARTIFACT_TRANSFER_TOOL_NAME);
     }
 
+    @Test public void acceptsOptionalWebSearchOnlyInExactAssistantProfiles() {
+        java.util.List<String> baseWithSearch = new java.util.ArrayList<>(
+                TermuxMcpHandshakeGuards.ASSISTANT_BASE_TOOL_NAMES);
+        baseWithSearch.add(TermuxMcpHandshakeGuards.WEB_SEARCH_TOOL_NAME);
+        TermuxMcpHandshakeGuards.requireToolCatalogue(baseWithSearch);
+
+        java.util.List<String> workspaceWithSearch = new java.util.ArrayList<>(
+                TermuxMcpHandshakeGuards.ALL_ASSISTANT_TOOL_NAMES);
+        workspaceWithSearch.add(TermuxMcpHandshakeGuards.WEB_SEARCH_TOOL_NAME);
+        TermuxMcpHandshakeGuards.requireToolCatalogue(workspaceWithSearch);
+
+        java.util.List<String> buildAndTransferWithSearch = new java.util.ArrayList<>(
+                TermuxMcpHandshakeGuards.WORKSPACE_WITH_SMART_TEST_AND_BUILD_START_AND_ARTIFACT_TRANSFER_TOOL_NAMES);
+        buildAndTransferWithSearch.add(TermuxMcpHandshakeGuards.WEB_SEARCH_TOOL_NAME);
+        TermuxMcpHandshakeGuards.requireToolCatalogue(buildAndTransferWithSearch);
+    }
+
+    @Test public void allowsOnlyTheExactWebSearchAssistantToolName() {
+        TermuxMcpHandshakeGuards.requireAssistantToolName(
+                TermuxMcpHandshakeGuards.WEB_SEARCH_TOOL_NAME);
+        assertThrows(IllegalArgumentException.class,
+                () -> TermuxMcpHandshakeGuards.requireAssistantToolName("qx_web_search_any_url"));
+        assertThrows(IllegalArgumentException.class,
+                () -> TermuxMcpHandshakeGuards.requireAssistantToolName("qx_shell"));
+    }
+
+    @Test public void webSearchDoesNotExpandTheSeparateReadOnlyToolProfile() {
+        assertThrows(IllegalArgumentException.class,
+                () -> TermuxMcpHandshakeGuards.requireReadOnlyToolName(
+                        TermuxMcpHandshakeGuards.WEB_SEARCH_TOOL_NAME));
+    }
+
+    @Test public void rejectsUnexpectedToolEvenWhenWebSearchIsPresent() {
+        java.util.List<String> names = new java.util.ArrayList<>(
+                TermuxMcpHandshakeGuards.ASSISTANT_BASE_TOOL_NAMES);
+        names.add(TermuxMcpHandshakeGuards.WEB_SEARCH_TOOL_NAME);
+        names.add("qx_unapproved_network_tool");
+        assertThrows(IllegalStateException.class,
+                () -> TermuxMcpHandshakeGuards.requireToolCatalogue(names));
+    }
+
     @Test public void acceptsTheTenToolNativeAssistantProfile() {
         TermuxMcpHandshakeGuards.requireToolCatalogue(
                 TermuxMcpHandshakeGuards.ASSISTANT_BASE_TOOL_NAMES);
