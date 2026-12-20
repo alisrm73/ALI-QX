@@ -47,15 +47,20 @@ public final class TermuxMcpTransportGuardsTest {
 
     @Test public void mobileInputDiagnosticsExposeOnlyValidatedMetadata() {
         String stderr = "QX_MCP_INPUT_DIAG inputBytes=120 mcpInputBytes=75 lineCount=1 "
-                + "invalidJsonLineCount=0 firstInvalidLine=-1 firstLineBytes=75 "
+                + "invalidJsonLineCount=0 firstInvalidLine=-1 firstInvalidLineBytes=0 firstInvalidByte=none firstLineBytes=75 "
                 + "jsonrpc=2.0 method=tools/call idType=number\nsecret-token=hidden";
         assertEquals("mobileInputDiag=inputBytes=120 mcpInputBytes=75 lineCount=1 "
-                + "invalidJsonLineCount=0 firstInvalidLine=-1 firstLineBytes=75 "
+                + "invalidJsonLineCount=0 firstInvalidLine=-1 firstInvalidLineBytes=0 firstInvalidByte=none firstLineBytes=75 "
                 + "jsonrpc=2.0 method=tools/call idType=number",
                 TermuxMcpTransportGuards.safeMobileInputDiagnostics(stderr));
         assertEquals("mobileInputDiag=invalid",
                 TermuxMcpTransportGuards.safeMobileInputDiagnostics(
                         "QX_MCP_INPUT_DIAG inputBytes=1 raw=secret"));
+        assertEquals("mobileInputDiag=invalid",
+                TermuxMcpTransportGuards.safeMobileInputDiagnostics(
+                        "QX_MCP_INPUT_DIAG inputBytes=1 mcpInputBytes=1 lineCount=1 "
+                                + "invalidJsonLineCount=1 firstInvalidLine=0 firstInvalidLineBytes=1 "
+                                + "firstInvalidByte=0xGG firstLineBytes=1 jsonrpc=2.0 method=tools/call idType=number"));
         assertEquals("mobileInputDiag=missing",
                 TermuxMcpTransportGuards.safeMobileInputDiagnostics("ordinary stderr"));
     }
