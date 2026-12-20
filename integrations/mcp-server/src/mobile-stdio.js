@@ -110,6 +110,11 @@ const mobileIdType = !firstMobileMessage || !Object.hasOwn(firstMobileMessage, "
 const mobileJsonrpc = firstMobileMessage?.jsonrpc === "2.0"
   ? "2.0" : firstMobileMessage?.jsonrpc == null ? "missing" : "other";
 const firstInvalidLine = mobileLineChecks.findIndex(line => !line.valid);
+const firstInvalidLineText = firstInvalidLine >= 0 ? mobileInputLines[firstInvalidLine] : "";
+const firstInvalidLineBuffer = Buffer.from(firstInvalidLineText, "utf8");
+const firstInvalidByte = firstInvalidLineBuffer.length > 0
+  ? "0x" + firstInvalidLineBuffer[0].toString(16).padStart(2, "0")
+  : "none";
 process.stderr.write(
   "QX_MCP_INPUT_DIAG"
   + " inputBytes=" + inputBytes
@@ -117,6 +122,8 @@ process.stderr.write(
   + " lineCount=" + mobileInputLines.length
   + " invalidJsonLineCount=" + mobileLineChecks.filter(line => !line.valid).length
   + " firstInvalidLine=" + firstInvalidLine
+  + " firstInvalidLineBytes=" + firstInvalidLineBuffer.length
+  + " firstInvalidByte=" + firstInvalidByte
   + " firstLineBytes=" + Buffer.byteLength(mobileInputLines[0] ?? "", "utf8")
   + " jsonrpc=" + mobileJsonrpc
   + " method=" + mobileMethod
