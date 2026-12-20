@@ -220,7 +220,7 @@ test("Web BUTTON fails closed when the trusted host dispatch API is unavailable"
   assert.ok(button, "the native QX button should be rendered");
   assert.equal(typeof context.qxRuntime?.dispatchEvent, "function");
 
-  delete context.qxRuntime;
+  vm.runInContext("delete globalThis.qxRuntime", context);
   button.listeners.click();
 
   assert.match(nodes.get("qx-status").textContent, /^QX_EVENT_HOST_UNTRUSTED:/);
