@@ -1723,3 +1723,19 @@ The entries above are historical records and must not be read as the current sta
 - JUnit remains pending because the required JUnit/Hamcrest artifacts are unavailable in the local offline cache. No dependency was downloaded or installed.
 - No APK was assembled, signed, installed, or device-tested. No provider, network permission, CSP, dependency, Termux client, or build-tool configuration was changed. The earlier B40 validation worktree was preserved; the B41 validation used a separate fresh worktree.
 - Decision: accept the B41 compile checkpoint and continue within the approved local assistant/MCP scope. Defer combined APK packaging and device interaction until the grouped development checkpoint; do not install without the owner's separate approval.
+
+
+## Android / MCP grouped closeout — 2026-12-21
+
+- Scope closed: previously completed Android assistant/conversation and bounded MCP handshake work. No new Android feature work is opened by this closeout.
+- Final corrective test commit on main: 862e1e2c66764132a9af1b9c0d93892bd91e9ff9 (test fixture now targets the binary conversation store file, conversation.bin). The bounded binary store implementation remains in  d2f09e50; the corresponding test-path update is 45d638db; this final fixture alignment is 862e1e2c.
+- Final GitHub Android Workbench Verification: run 50688750503, completed SUCCESS. All steps passed, including embedded QX Core synchronization (19 modules), browser-compatible QX runtime verification, embedded UI JavaScript syntax, Android host compilation, and Android local unit tests.
+- Downloaded and inspected the run's XML test reports: 129 tests total, 0 failures, 0 errors, 0 skipped. Suite counts: AndroidApkSignerTrustPolicy 9; AndroidWorkspaceBridgeDispatcher 5; AndroidBuildArtifactStore 12; AndroidWorkspaceRepairDispatcher 6; AssistantConversationStore 5; TermuxMcpHandshakeGuards 32; ProjectStore 50; TermuxMcpTransportGuards 10.
+- GitHub Web Persistence Tests: run 50688750551, completed SUCCESS.
+- Owner-run Termux APK validation: :app:assembleDebug completed BUILD SUCCESSFUL (36 actionable tasks); the build synchronized 19 QX Core modules from 45d638db2e0eacbea75a8e4ded7c387fc4a68ca9. Owner then reported apksigner verification successful and the explicit APK verification completion marker. ZIP alignment was included in the verification command; the owner reported the final verification marker. Build emitted existing Kotlin/Java/Gradle deprecation and nullable/unchecked warnings only; no build failure.
+- Device runtime: already tested by the owner in prior work. No repeat device test requested or performed in this closeout.
+- Installation: no new APK installation performed during this closeout.
+- Scope/cost protections: no new dependencies or tools installed, no paid services or quota, no provider activation, no Android INTERNET permission or WebView CSP change, no Netlify changes, and no unrelated app-builder work.
+- Git state: all implementation and correction commits were made directly on main; no merge commit is required. The closeout record itself is committed directly to main.
+- Decision: Android/MCP grouped work is closed based on the recorded prior device test, successful local APK build and verification, and final GitHub CI (129/129 Android unit tests plus Web Persistence success). Further Android changes are out of scope unless the owner explicitly reopens them.
+- Next stage: resume QX engine development only inside engine/qx-core/, starting with the B16 dedicated completion-engine test coverage. Do not modify Android, integrations, Netlify, or other paths during that stage.
