@@ -25,7 +25,7 @@ function withTimeout(promise, timeoutMs, message) {
   });
 }
 
-async function runMobileRequest(homeDirectory, requests, { aiReadOnly = true } = {}) {
+async function runMobileRequest(homeDirectory, requests, { aiReadOnly = true, trailingNewlines = 1 } = {}) {
   const child = spawn(process.execPath, [mobileEntry], {
     cwd: packageRoot,
     env: { ...process.env, HOME: homeDirectory },
@@ -55,7 +55,7 @@ async function runMobileRequest(homeDirectory, requests, { aiReadOnly = true } =
       params: { _meta: meta, ...request.params },
       ...request.message
     }))
-  ].join("\n") + "\n";
+  ].join("\n") + "\n".repeat(trailingNewlines);
   child.stdin.end(input);
 
   const result = await withTimeout(exited, 12000, "Mobile MCP child process did not exit");
@@ -123,6 +123,27 @@ test("mobile discovery and tools/list do not create durable audit storage; first
     assert.equal(audit.valid, true);
     assert.equal(audit.sequence, 2);
     assert.equal(audit.empty, false);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+
+test("mobile transport ignores extra trailing stdin blank lines", {
+  timeout: 30000
+}, async () => {
+  const home = await mkdtemp(join(tmpdir(), "qx-mobile-trailing-lines-"));
+  try {
+    const responses = await runMobileRequest(home, [
+      {
+        message: { id: 7, method: "tools/call" },
+        params: { name: "qx_environment_list", arguments: {} }
+      }
+    ], { trailingNewlines: 3 });
+    assert.equal(responses.length, 1);
+    assert.equal(responses[0].error, undefined);
+    assert.equal(responses[0].id, 7);
+    assert.equal(responses[0].result?.isError, false);
   } finally {
     await rm(home, { recursive: true, force: true });
   }

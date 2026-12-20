@@ -37,6 +37,34 @@ public final class TermuxMcpTransportGuardsTest {
                 () -> TermuxMcpTransportGuards.requireResponseWithinLimit("  ", null, 32));
     }
 
+    @Test public void transportDiagnosticsContainOnlyBoundedMetadata() {
+        String diagnostic = TermuxMcpTransportGuards.safeTransportDiagnostics(128, 12, 0, false, true);
+        assertEquals("transportStdoutBytes=128, transportStderrBytes=12, transportExitCode=0, "
+                + "transportStdoutTruncated=false, transportStderrTruncated=true", diagnostic);
+        org.junit.Assert.assertThrows(IllegalArgumentException.class,
+                () -> TermuxMcpTransportGuards.safeTransportDiagnostics(-1, 0, 0, false, false));
+    }
+
+    @Test public void mobileInputDiagnosticsExposeOnlyValidatedMetadata() {
+        String stderr = "QX_MCP_INPUT_DIAG inputBytes=120 mcpInputBytes=75 lineCount=1 "
+                + "invalidJsonLineCount=0 firstInvalidLine=-1 firstInvalidLineBytes=0 firstInvalidByte=none firstLineBytes=75 "
+                + "jsonrpc=2.0 method=tools/call idType=number\nsecret-token=hidden";
+        assertEquals("mobileInputDiag=inputBytes=120 mcpInputBytes=75 lineCount=1 "
+                + "invalidJsonLineCount=0 firstInvalidLine=-1 firstInvalidLineBytes=0 firstInvalidByte=none firstLineBytes=75 "
+                + "jsonrpc=2.0 method=tools/call idType=number",
+                TermuxMcpTransportGuards.safeMobileInputDiagnostics(stderr));
+        assertEquals("mobileInputDiag=invalid",
+                TermuxMcpTransportGuards.safeMobileInputDiagnostics(
+                        "QX_MCP_INPUT_DIAG inputBytes=1 raw=secret"));
+        assertEquals("mobileInputDiag=invalid",
+                TermuxMcpTransportGuards.safeMobileInputDiagnostics(
+                        "QX_MCP_INPUT_DIAG inputBytes=1 mcpInputBytes=1 lineCount=1 "
+                                + "invalidJsonLineCount=1 firstInvalidLine=0 firstInvalidLineBytes=1 "
+                                + "firstInvalidByte=0xGG firstLineBytes=1 jsonrpc=2.0 method=tools/call idType=number"));
+        assertEquals("mobileInputDiag=missing",
+                TermuxMcpTransportGuards.safeMobileInputDiagnostics("ordinary stderr"));
+    }
+
     @Test public void waitReturnsCompletedResult() throws Exception {
         assertEquals("ok", TermuxMcpTransportGuards.await(
                 CompletableFuture.completedFuture("ok"), 1, TimeUnit.SECONDS));
