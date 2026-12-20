@@ -1137,7 +1137,8 @@ class ModuleLowerer {
     this.usesHalt = containsAdaptedSymbol(program, "EXIT");
     this.usesGroup11 = ["WARNING", "ERROR", "EXCEPTION", "RECOVER", "DEBUG", "LOG"].some(symbol => containsAdaptedSymbol(program, symbol));
     this.usesStaticUI = containsSymbol(program, ["SCREEN"]);
-    this.usesImmutable = this.usesRecord || this.usesStaticUI || this.usesTransform || this.usesAction || this.usesRepeat || this.usesHalt || this.usesGroup9 || containsSymbol(program, ["VALUE"]);
+    // QIR 2.6 requires explicit mutability metadata for every global and DECLARE.
+    this.usesImmutable = this.usesRecord || this.usesStaticUI || this.usesTransform || this.usesAction || this.usesRepeat || this.usesHalt || this.usesGroup9 || containsSymbol(program, ["VALUE"]) || !!this.projectLifecycleV1;
     this.collectFunctions();
     this.collectGlobals();
   }
