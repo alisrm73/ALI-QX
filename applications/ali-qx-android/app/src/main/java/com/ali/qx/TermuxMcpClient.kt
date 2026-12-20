@@ -320,6 +320,7 @@ internal class TermuxMcpClient(
                 commandResult.stdoutOriginalLength?.let { it != stdoutBytes } ?: false,
                 commandResult.stderrOriginalLength?.let { it != stderrBytes } ?: false
             ) + ", " + TermuxMcpTransportGuards.safeMobileInputDiagnostics(commandResult.stderr) +
+                ", " + TermuxMcpTransportGuards.safeWorkspaceBridgeDiagnostics(commandResult.stderr) +
                 ", " + workspaceBridgeDiagnostic
             check(commandResult.internalErrorCode == Activity.RESULT_OK) {
                 commandResult.internalErrorMessage.ifBlank { "فشل Termux في بدء أمر MCP" } +
