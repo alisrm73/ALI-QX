@@ -928,6 +928,38 @@ test("Group 12 lifecycle plan lowers into validated QIR 2.6 metadata", () => {
   assert.deepEqual(validateQIR(roundTrip), []);
 });
 
+test("QIR 2.6 emits explicit mutability metadata for mutable and immutable globals", () => {
+  const qir = compile([
+    "⬢⃝()",
+    "⬟()",
+    "⬤()",
+    "⬣⃝()",
+    "⬦()",
+    "⬥()",
+    "DATA.CREATE(total, 7)",
+    "⊙(fixed, 11)",
+    "FUNCTION echo(value)",
+    "RETURN value",
+    "END",
+    "DATA.CREATE(result, echo(total))"
+  ].join("\n"));
+
+  assert.equal(qir.version, "2.6");
+  assert.deepEqual(
+    qir.globals.map(({ name, mutable }) => [name, mutable]),
+    [["total", true], ["fixed", false], ["result", true]]
+  );
+
+  const declarations = [qir.initializer, ...qir.functions]
+    .flatMap(fn => fn.blocks.flatMap(block => block.instructions))
+    .filter(item => item.opcode === "DECLARE");
+  assert.ok(declarations.length > 0);
+  assert.ok(declarations.every(item => typeof item.operands.mutable === "boolean"));
+  assert.ok(declarations.some(item => item.operands.name === "fixed" && item.operands.mutable === false));
+  assert.deepEqual(validateQIR(qir), []);
+  assert.deepEqual(validateQIR(parseQIR(serializeQIR(qir))), []);
+});
+
 test("QIR 2.6 rejects malformed project lifecycle metadata", () => {
   const qir = compile(["⬢⃝()", "⬟()", "⬤()"].join("\n"));
   const invalid = structuredClone(qir);
