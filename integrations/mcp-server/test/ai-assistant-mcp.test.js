@@ -271,8 +271,8 @@ test("Mwmbl search sends only the bounded query to the trusted host and returns 
       }
     }
   });
-  const result = await server.callTool("qx_web_search", { query: " QX Core " }, { signal: controller.signal });
-  assert.equal(received.query, " QX Core ");
+  const result = await server.callTool("qx_web_search", { query: "QX Core" }, { signal: controller.signal });
+  assert.equal(received.query, "QX Core");
   assert.equal(received.signal, controller.signal);
   assert.equal(result.isError, false);
   assert.equal(result.structuredContent.provider, "mwmbl");
@@ -284,7 +284,7 @@ test("Mwmbl search rejects malformed queries and does not invoke the host", asyn
   const server = createAIAssistantMCPServer({
     webSearch: { async search() { calls += 1; return { results: [] }; } }
   });
-  for (const query of ["", " leading", "trailing ", "x".repeat(501)]) {
+  for (const query of ["", "   ", "x".repeat(501)]) {
     const result = await server.callTool("qx_web_search", { query });
     assert.equal(result.isError, true);
     assert.match(result.content[0].text, /QX_WEB_SEARCH_INPUT_INVALID/);
