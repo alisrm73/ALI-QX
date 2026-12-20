@@ -16,7 +16,7 @@ public final class TermuxMcpHandshakeGuardsTest {
     @Test public void identityFailureIncludesSafeFieldDiagnostics() {
         IllegalStateException error = assertThrows(IllegalStateException.class,
                 () -> TermuxMcpHandshakeGuards.requireResponseIdentity("2.0", "unexpected-id", 3));
-        assertTrue(error.getMessage().contains("jsonrpc=2.0"));
+        assertTrue(error.getMessage().contains("jsonrpc=string:2.0"));
         assertTrue(error.getMessage().contains("responseId=string:unexpected-id"));
         assertTrue(error.getMessage().contains("expectedId=3"));
     }
