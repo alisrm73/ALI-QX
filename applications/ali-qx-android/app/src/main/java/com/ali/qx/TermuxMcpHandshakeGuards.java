@@ -147,7 +147,7 @@ final class TermuxMcpHandshakeGuards {
                             + ", responseIdPresent=" + responseIdPresent
                             + ", responseIdNull=" + responseIdNull
                             + ", responseKeys=" + diagnosticKeys(responseKeys)
-                            + ", requestMethod=" + diagnosticText(requestMethod, 40)
+                            + ", requestMethod=" + diagnosticMethod(requestMethod, 40)
                             + ", requestIdPresent=" + requestIdPresent
                             + ", requestMetaValid=" + requestMetaValid
                             + ", errorCode=" + diagnosticValue(errorCode)
@@ -180,6 +180,12 @@ final class TermuxMcpHandshakeGuards {
             count++;
         }
         return result.append("]").toString();
+    }
+
+    private static String diagnosticMethod(Object value, int maxLength) {
+        if (!(value instanceof String)) return "unavailable";
+        String text = ((String) value).replaceAll("[^A-Za-z0-9 _.,:;()/()-]", "_").trim();
+        return text.substring(0, Math.min(text.length(), maxLength));
     }
 
     private static String diagnosticText(Object value, int maxLength) {
