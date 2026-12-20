@@ -108,3 +108,11 @@ test("emits Group 11 QIR 2.5 diagnostic and handler instructions into Web assets
   assert.match(project.files["app.js"], /TRY_PUSH/);
   assert.match(project.files["app.js"], /RAISE/);
 });
+
+test("rejects static browser builds for QIR 2.6 project lifecycle plans without a trusted host", () => {
+  const source = ["⬢⃝()", "⬟()", "⬤()", "⬣⃝()", "⬦()", "⬥()"].join("\n");
+  assert.throws(() => buildWebProject(source), error =>
+    error instanceof QXWebBuildError &&
+    error.code === "QX_WEB_PROJECT_LIFECYCLE_UNSUPPORTED" &&
+    /trusted projectLifecycleHost/.test(error.message));
+});
