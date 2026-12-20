@@ -2568,8 +2568,12 @@ class MainActivity : Activity() {
                     gap(body, 4)
                 }
             }
-            mcpToolResult?.let {
-                body.addView(infoCard("نتيجة آخر أداة MCP", it.take(12000)))
+            mcpToolResult?.let { details ->
+                body.addView(infoCard("ملخص آخر فحص", summarizeMcpToolResult(details)))
+                gap(body, 6)
+                body.addView(button("عرض التفاصيل التقنية", false) {
+                    showMcpToolDetails(details)
+                })
                 gap(body, 6)
             }
         }
@@ -2589,6 +2593,54 @@ class MainActivity : Activity() {
         statusCard("الخدمات الخارجية", "غير مفعّلة",
             "لا حسابات ولا خدمات مدفوعة ولا مستمعات عامة ولا صلاحية إنترنت.",
             green)
+    }
+
+    private fun summarizeMcpToolResult(raw: String): String {
+        val response = runCatching { JSONObject(raw) }.getOrNull()
+            ?: return mcpConnectionStatus
+        if (response.optBoolean("isError")) {
+            return "لم ينجح تنفيذ الأداة عبر MCP.\n" + mcpConnectionStatus
+        }
+        val report = response.optJSONObject("structuredContent")
+        if (report?.optString("schemaVersion") == "QX_ANDROID_TOOLCHAIN_V1") {
+            val checks = report.optJSONArray("checks") ?: JSONArray()
+            val required = (0 until checks.length()).mapNotNull { checks.optJSONObject(it) }
+                .filter { it.optBoolean("required") }
+            val available = required.count { it.optString("status") == "available" }
+            val missing = required.filter { it.optString("status") != "available" }
+                .joinToString("، ") { it.optString("name") }
+            val ndk = (0 until checks.length()).mapNotNull { checks.optJSONObject(it) }
+                .firstOrNull { it.optString("name") == "android-ndk" }
+            return buildString {
+                append(if (report.optBoolean("ready")) "بيئة Termux جاهزة." else "بيئة Termux غير مكتملة.")
+                append("\nالمتطلبات الأساسية المتاحة: ").append(available).append(" من ").append(required.size).append('.')
+                if (missing.isNotBlank()) append("\nالمتطلبات غير المتاحة: ").append(missing).append('.')
+                if (ndk != null && ndk.optString("status") != "available" && !ndk.optBoolean("required")) {
+                    append("\nAndroid NDK غير مثبت، وهو اختياري لهذا الفحص.")
+                }
+            }
+        }
+        return "اكتمل تنفيذ الأداة عبر Termux وMCP.\n" + mcpConnectionStatus
+    }
+
+    private fun showMcpToolDetails(details: String) {
+        val content = TextView(this).apply {
+            text = details
+            textSize = 12f
+            typeface = Typeface.MONOSPACE
+            setTextColor(ink)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            setTextIsSelectable(true)
+        }
+        val scroll = ScrollView(this).apply {
+            addView(content)
+            isFillViewport = true
+        }
+        AlertDialog.Builder(this)
+            .setTitle("التفاصيل التقنية لآخر فحص")
+            .setView(scroll)
+            .setPositiveButton("إغلاق", null)
+            .show()
     }
 
     private fun startMcpDiscovery() {
