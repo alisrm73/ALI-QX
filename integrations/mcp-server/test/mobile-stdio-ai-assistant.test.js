@@ -36,6 +36,7 @@ test("mobile STDIO aiAssistant envelope selects only the assistant MCP facade", 
       "ali-qx-ai-assistant-mcp");
     assert.ok(names.includes("qx_project_draft_create"));
     assert.ok(names.includes("qx_repair_preview"));
+    assert.ok(names.includes("qx_web_search"));
     assert.equal(names.includes("qx_repair_execute"), false);
     assert.equal(names.includes("qx_project_approve"), false);
     assert.equal(names.includes("qx_smart_test"), true);
