@@ -84,7 +84,7 @@ class AssistantConversationStoreTest {
         try {
             val directory = root.resolve("assistant-conversations")
             assertTrue(directory.mkdir())
-            val conversation = directory.resolve("conversation.json")
+            val conversation = directory.resolve("conversation.bin")
             conversation.writeText("{broken", Charsets.UTF_8)
 
             assertThrows(IllegalStateException::class.java) {
