@@ -14,3 +14,5 @@
 - Cost/environment: no dependency installation, package upgrade, service activation, network request, CI workflow, or paid quota used.
 - APK/build/install status: not part of Phase 1; no APK build or installation.
 - Decision: retain the coordinator as an isolated Termux-side foundation. Next verification should run the focused test in the actual repository and separately exercise the default QX Core import before connecting Android UI.
+
+- Follow-up coverage added: a direct test now exercises the default dynamic import of the real QX Core analyzeProjectIdea() and asserts the resulting model is only ready_for_review, with no approval and no persistence. This additional test is committed but awaits execution in the actual repository checkout.

@@ -174,3 +174,30 @@ test("QX Core idea analysis rejects malformed model JSON and does not create a p
     idea: "A test"
   }), { code: "QX_AI_RUNTIME_IDEA_RESPONSE_INVALID" });
 });
+
+
+test("default runtime path delegates to the real QX Core analyzer without approving or persisting the draft", async () => {
+  const analysis = {
+    title: "QX Core integration check",
+    description: "A local analyzer integration test",
+    requirements: ["Inspect the QX project model"],
+    pages: [{ id: "home", title: "Home" }],
+    dataRequirements: [],
+    integrationRequirements: [],
+    openQuestions: []
+  };
+  const provider = makeProvider([JSON.stringify(analysis)]);
+  const runtime = createQXAssistantRuntime({ provider });
+  const result = await runtime.analyzeIdea({
+    projectId: "qx-core-integration-check",
+    target: "web",
+    idea: "Create a small local project inspection tool"
+  });
+  assert.equal(result.project.projectId, "qx-core-integration-check");
+  assert.equal(result.project.status, "ready_for_review");
+  assert.equal(result.project.approval, null);
+  assert.equal(result.project.revision, 1);
+  assert.equal(result.diagnostics.length, 0);
+  assert.equal(result.status, "ready_for_review");
+  assert.equal(provider.calls.length, 1);
+});
