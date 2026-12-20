@@ -247,11 +247,11 @@ internal class TermuxMcpClient(
         }.onFailure { error ->
             val errorType = error.javaClass.simpleName.take(48).ifBlank { "Exception" }
             val safeMessage = (error.message ?: "no-message")
-                .replace(Regex("""(?i)(?:/[^\\s,;]+)+"""), "<path>")
+                .replace(Regex("""(?i)(?:/[^\s,;]+)+"""), "<path>")
                 .replace(Regex("""[A-Za-z0-9_-]{40,64}"""), "<redacted>")
                 .replace(Regex("""[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}"""), "<redacted>")
                 .replace(Regex("""[^A-Za-z0-9 _.,:;()/<>=-]"""), "?")
-                .replace(Regex("""\\s+"""), " ")
+                .replace(Regex("""\s+"""), " ")
                 .take(120)
             workspaceBridgeDiagnostic =
                 "workspaceBridge=unavailable,errorType=$errorType,errorMessage=$safeMessage"
