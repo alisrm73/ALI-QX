@@ -598,7 +598,7 @@ test("executes INTEGRATION.REQUEST with a project lifecycle plan on QIR 2.6", as
     "⬣⃝()",
     "⬦()",
     "⬥()",
-    'DATA.CREATE(response, INTEGRATION.REQUEST("demo", "lookup", "{}"))'
+    'UI.TEXT(INTEGRATION.REQUEST("demo", "lookup", "{}"))'
   ].join("\n"));
   assert.equal(module.version, "2.6");
 
@@ -619,7 +619,7 @@ test("executes INTEGRATION.REQUEST with a project lifecycle plan on QIR 2.6", as
   });
 
   assert.equal(lifecycleCalls, 1);
-  assert.equal(result.globals.response, '{"received":{}}');
+  assert.deepEqual(result.outputs.map(item => item.value), ['{"received":{}}']);
   assert.deepEqual(result.projectLifecycle.completedPhases, [
     "compile", "build", "run", "package", "version", "deploy"
   ]);
