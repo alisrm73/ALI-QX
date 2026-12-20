@@ -128,6 +128,14 @@ final class TermuxMcpHandshakeGuards {
 
     static void requireResponseIdentity(
             String jsonrpc, Object responseId, int expectedId,
+            boolean responseIdPresent, boolean responseIdNull, List<String> responseKeys) {
+        requireResponseIdentity(jsonrpc, responseId, expectedId,
+                responseIdPresent, responseIdNull, responseKeys,
+                null, false, false, null, null);
+    }
+
+    static void requireResponseIdentity(
+            String jsonrpc, Object responseId, int expectedId,
             boolean responseIdPresent, boolean responseIdNull, List<String> responseKeys,
             String requestMethod, boolean requestIdPresent, boolean requestMetaValid,
             Object errorCode, Object errorMessage) {
