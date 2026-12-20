@@ -65,6 +65,19 @@ public final class TermuxMcpTransportGuardsTest {
                 TermuxMcpTransportGuards.safeMobileInputDiagnostics("ordinary stderr"));
     }
 
+    @Test public void workspaceBridgeDiagnosticsExposeOnlyValidatedMetadata() {
+        String stderr = "QX_WORKSPACE_BRIDGE_DIAG config=accepted configErrorType=none "
+                + "configErrorCode=none approvalKey=unavailable workspaceTools=4/4\\nsecret-token=hidden";
+        assertEquals("workspaceBridgeDiag=config=accepted configErrorType=none "
+                + "configErrorCode=none approvalKey=unavailable workspaceTools=4/4",
+                TermuxMcpTransportGuards.safeWorkspaceBridgeDiagnostics(stderr));
+        assertEquals("workspaceBridgeDiag=invalid",
+                TermuxMcpTransportGuards.safeWorkspaceBridgeDiagnostics(
+                        "QX_WORKSPACE_BRIDGE_DIAG config=accepted token=secret"));
+        assertEquals("workspaceBridgeDiag=missing",
+                TermuxMcpTransportGuards.safeWorkspaceBridgeDiagnostics("ordinary stderr"));
+    }
+
     @Test public void waitReturnsCompletedResult() throws Exception {
         assertEquals("ok", TermuxMcpTransportGuards.await(
                 CompletableFuture.completedFuture("ok"), 1, TimeUnit.SECONDS));
