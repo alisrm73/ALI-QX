@@ -590,6 +590,41 @@ test("executes a Group 12 lifecycle plan only through the trusted asynchronous V
   assert.equal(Object.isFrozen(result.projectLifecycle.completedPhases), true);
 });
 
+test("executes INTEGRATION.REQUEST with a project lifecycle plan on QIR 2.6", async () => {
+  const module = compile([
+    "⬢⃝()",
+    "⬟()",
+    "⬤()",
+    "⬣⃝()",
+    "⬦()",
+    "⬥()",
+    'DATA.CREATE(response, INTEGRATION.REQUEST("demo", "lookup", "{}"))'
+  ].join("\n"));
+  assert.equal(module.version, "2.6");
+
+  let lifecycleCalls = 0;
+  const projectLifecycleHost = {
+    async execute(request) {
+      lifecycleCalls++;
+      assert.deepEqual(request.phases, [
+        "compile", "build", "run", "package", "version", "deploy"
+      ]);
+      return { status: "completed", completedPhases: [...request.phases] };
+    }
+  };
+
+  const result = await runQIRAsync(module, {
+    projectLifecycleHost,
+    integrationBroker: demoIntegrationBroker()
+  });
+
+  assert.equal(lifecycleCalls, 1);
+  assert.equal(result.globals.response, '{"received":{}}');
+  assert.deepEqual(result.projectLifecycle.completedPhases, [
+    "compile", "build", "run", "package", "version", "deploy"
+  ]);
+});
+
 test("allows the trusted build adapter to run the already-planned QIR without recursive lifecycle dispatch", () => {
   const module = compile(["⬢⃝()", "⬟()", "⬤()", "⬣⃝()", "⬦()", "⬥()"].join("\n"));
   const result = runQIR(module, { skipProjectLifecycle: true });
