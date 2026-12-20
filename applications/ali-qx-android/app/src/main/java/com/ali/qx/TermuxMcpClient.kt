@@ -308,12 +308,19 @@ internal class TermuxMcpClient(
                 commandResult.stdoutOriginalLength,
                 MAX_RESPONSE_BYTES
             )
+            val stdoutBytes = boundedStdout.toByteArray(Charsets.UTF_8).size
+            val stderrBytes = commandResult.stderr.toByteArray(Charsets.UTF_8).size
+            val diagnostics = TermuxMcpTransportGuards.safeTransportDiagnostics(
+                stdoutBytes,
+                stderrBytes,
+                commandResult.exitCode,
+                commandResult.stdoutOriginalLength?.let { it != stdoutBytes } ?: false,
+                commandResult.stderrOriginalLength?.let { it != stderrBytes } ?: false
+            )
             return try {
-                JSONObject(boundedStdout.trim())
+                JSONObject(boundedStdout.trim()).put("_qx_transport_diagnostics", diagnostics)
             } catch (_: Exception) {
-                throw IllegalStateException(
-                    commandResult.stderr.take(500).ifBlank { "استجابة MCP ليست JSON صالحاً" }
-                )
+                throw IllegalStateException("استجابة MCP ليست JSON صالحاً (" + diagnostics + ")")
             }
         } catch (error: Exception) {
             resultPendingIntent.cancel()
@@ -356,21 +363,32 @@ internal class TermuxMcpClient(
         expectedId: Int,
         requestMethod: String
     ): JSONObject {
-        val responseKeys = response.keys().asSequence().map { it.toString() }.toList()
+        val transportDiagnostics = response.optString("_qx_transport_diagnostics", "transportDiagnostics=unavailable")
+        val responseKeys = response.keys().asSequence()
+            .map { it.toString() }
+            .filter { it != "_qx_transport_diagnostics" }
+            .toList()
         val rpcError = response.optJSONObject("error")
-        TermuxMcpHandshakeGuards.requireResponseIdentity(
-            response.opt("jsonrpc") as? String,
-            response.opt("id"),
-            expectedId,
-            response.has("id"),
-            response.has("id") && response.isNull("id"),
-            responseKeys,
-            requestMethod,
-            true,
-            true,
-            rpcError?.opt("code"),
-            rpcError?.opt("message")
-        )
+        try {
+            TermuxMcpHandshakeGuards.requireResponseIdentity(
+                response.opt("jsonrpc") as? String,
+                response.opt("id"),
+                expectedId,
+                response.has("id"),
+                response.has("id") && response.isNull("id"),
+                responseKeys,
+                requestMethod,
+                true,
+                true,
+                rpcError?.opt("code"),
+                rpcError?.opt("message")
+            )
+        } catch (error: IllegalStateException) {
+            throw IllegalStateException(
+                (error.message ?: "MCP response validation failed") + " (" + transportDiagnostics + ")",
+                error
+            )
+        }
         val hasError = response.has("error") && !response.isNull("error")
         val hasResult = response.has("result") && !response.isNull("result")
         TermuxMcpHandshakeGuards.requireExclusiveResponsePayload(hasResult, hasError)
@@ -382,6 +400,7 @@ internal class TermuxMcpClient(
             TermuxMcpHandshakeGuards.requireRpcError(code, message)
             throw IllegalStateException(
                 "MCP " + (code as Number).toLong() + ": " + (message as String).take(400)
+                        + " (" + transportDiagnostics + ")"
             )
         }
         val result = response.optJSONObject("result")
