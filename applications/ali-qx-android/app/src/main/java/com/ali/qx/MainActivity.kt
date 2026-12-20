@@ -3030,7 +3030,11 @@ class MainActivity : Activity() {
         gap(fields, 7)
         fields.addView(label("الصفحات", 11f, ink, true))
         fields.addView(pages)
-        val scroll = ScrollView(this).apply { addView(fields) }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = true
+            addView(fields)
+        }
         val dialog = AlertDialog.Builder(this)
             .setTitle("مواصفات مشروع QX")
             .setMessage("الهدف: Android · تُحفظ المواصفات كبصمة مستقلة مرتبطة بهذا المشروع.")
@@ -3040,6 +3044,15 @@ class MainActivity : Activity() {
             .setPositiveButton("إرسال للمراجعة", null)
             .create()
         dialog.setOnShowListener {
+            // Keep the dialog actions visible; only the specification fields scroll.
+            scroll.post {
+                val params = scroll.layoutParams
+                if (params != null) {
+                    params.height = minOf(dp(420),
+                        (resources.displayMetrics.heightPixels - dp(240)).coerceAtLeast(dp(120)))
+                    scroll.layoutParams = params
+                }
+            }
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
                 persistProjectModelChanges(project, raw, description.text.toString(),
                     requirements.text.toString(), pages.text.toString(), false)
