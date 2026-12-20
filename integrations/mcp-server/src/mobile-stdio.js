@@ -233,7 +233,7 @@ process.stderr.write(
   + " configErrorCode=" + workspaceConfigErrorCode
   + " approvalKey=" + workspaceApprovalKeyStatus
   + " workspaceTools=" + workspaceToolCount + "/4"
-  + "\\n"
+  + "\n"
 );
 
 // Each Android invocation handles one request, so feed only the MCP line to
