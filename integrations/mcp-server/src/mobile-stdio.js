@@ -222,8 +222,12 @@ async function writeMobileAudit(record) {
   return auditSink(record);
 }
 
+// Termux may append more than one trailing line terminator to the single-request
+// stdin payload. Keep exactly one terminator so readline never sees a blank JSON-RPC line.
+const normalizedMcpInput = mcpInput.replace(/(?:\r?\n)+$/, "") + "\n";
+
 mobileTransport = createQXStdioTransport(server, {
-  input: Readable.from([mcpInput.endsWith("\n") ? mcpInput : mcpInput + "\n"]),
+  input: Readable.from([normalizedMcpInput]),
   onAudit: writeMobileAudit,
   requireAudit: true,
   toolExecutionMsByName: {
