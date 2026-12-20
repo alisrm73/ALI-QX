@@ -548,6 +548,9 @@ export function generateWebAssets(qir, options = {}) {
       throw new QXWebBuildError("QX_WEB_UI_LOCK_INVALID","UI component lock validation failed", [{ code: error.code || "QX_UI_LOCK_INVALID", message: "The supplied UI lock does not match the host registry" }]);
     }
   }
+  if(qir.project_lifecycle_v1){
+    throw new QXWebBuildError("QX_WEB_PROJECT_LIFECYCLE_UNSUPPORTED","Project lifecycle plans require a trusted projectLifecycleHost and cannot run in static browser builds");
+  }
   const hasReceive=[qir.initializer,...qir.functions].some(fn=>
     fn.blocks.some(block=>block.instructions.some(inst=>inst.opcode==="IO_CALL"&&inst.operands?.operation==="RECEIVE")));
   if(hasReceive)throw new QXWebBuildError("QX_WEB_RECEIVE_UNSUPPORTED","RECEIVE requires a trusted host runtime and is not available in static browser builds");
