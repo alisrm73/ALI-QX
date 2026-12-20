@@ -122,11 +122,21 @@ final class TermuxMcpHandshakeGuards {
     private TermuxMcpHandshakeGuards() { }
 
     static void requireResponseIdentity(String jsonrpc, Object responseId, int expectedId) {
+        requireResponseIdentity(jsonrpc, responseId, expectedId,
+                responseId != null, responseId == null, Collections.emptyList());
+    }
+
+    static void requireResponseIdentity(
+            String jsonrpc, Object responseId, int expectedId,
+            boolean responseIdPresent, boolean responseIdNull, List<String> responseKeys) {
         if (!"2.0".equals(jsonrpc) || !(responseId instanceof Number)) {
             throw new IllegalStateException(
                     "MCP returned an invalid JSON-RPC response identity"
                             + " (jsonrpc=" + diagnosticValue(jsonrpc)
                             + ", responseId=" + diagnosticValue(responseId)
+                            + ", responseIdPresent=" + responseIdPresent
+                            + ", responseIdNull=" + responseIdNull
+                            + ", responseKeys=" + diagnosticKeys(responseKeys)
                             + ", expectedId=" + expectedId + ")"
             );
         }
@@ -138,6 +148,23 @@ final class TermuxMcpHandshakeGuards {
                             + ", expectedId=" + expectedId + ")"
             );
         }
+    }
+
+    private static String diagnosticKeys(List<String> keys) {
+        if (keys == null || keys.isEmpty()) return "[]";
+        StringBuilder result = new StringBuilder("[");
+        int count = 0;
+        for (String key : keys) {
+            if (count >= 12) {
+                result.append(",...");
+                break;
+            }
+            if (count > 0) result.append(",");
+            String safe = key == null ? "" : key.replaceAll("[^A-Za-z0-9_.-]", "_");
+            result.append(safe.substring(0, Math.min(safe.length(), 40)));
+            count++;
+        }
+        return result.append("]").toString();
     }
 
     private static String diagnosticValue(Object value) {
