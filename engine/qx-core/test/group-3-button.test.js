@@ -151,3 +151,36 @@ test("BUTTON rejects invalid signatures, non-SCREEN placement, bodies, and dupli
   ].join("\n");
   assert.equal(analyze(parse(outside)).valid, false);
 });
+
+
+test("Web BUTTON fails closed when the trusted host dispatch API is unavailable", () => {
+  const project = buildWebProject(source, { uiLock: createDefaultUILock() });
+  const makeNode = () => ({
+    children: [], listeners: {}, textContent: "", className: "",
+    append(...items) { this.children.push(...items); },
+    replaceChildren(...items) { this.children = [...items]; },
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+  });
+  const nodes = new Map([
+    ["qx-output", makeNode()],
+    ["qx-status", makeNode()],
+    ["qx-inputs", makeNode()]
+  ]);
+  const document = {
+    getElementById: id => nodes.get(id) ?? null,
+    createElement: () => makeNode(),
+    createTextNode: value => ({ kind: "text", textContent: value })
+  };
+  const context = vm.createContext({ document, TextEncoder });
+  vm.runInContext(project.files["app.js"], context);
+
+  const button = nodes.get("qx-output").children.find(node => node.className === "qx-ui-button");
+  assert.ok(button, "the native QX button should be rendered");
+  assert.equal(typeof context.qxRuntime?.dispatchEvent, "function");
+
+  delete context.qxRuntime;
+  button.listeners.click();
+
+  assert.match(nodes.get("qx-status").textContent, /^QX_EVENT_ERROR:/);
+  assert.doesNotMatch(nodes.get("qx-status").textContent, /Event SaveClicked completed/);
+});
