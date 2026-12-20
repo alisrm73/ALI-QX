@@ -1641,3 +1641,16 @@ The entries above are historical records and must not be read as the current sta
 - Source commit on main: 9ca73c0e04ebbe4007fd7d296213a6f4385b7c75 (fix(android): keep project specification actions visible).
 - Validation status at documentation time: source patch committed; Gradle build, APK signing/zipalign checks, installation, and device UI verification are pending. No GitHub Actions workflow or paid service was used.
 - Next step: build the updated Debug APK using the already verified offline Termux toolchain, then have the owner install and verify that the specification fields scroll while the save button remains visible. Do not submit or approve the project model without the owner's separate explicit confirmation.
+
+
+## Phase B37 — safe diagnostics for Android Workspace bridge creation — 2026-12-20
+
+- Owner approved a narrowly scoped diagnostic change after the installed app exposed the ten core MCP tools but not the four optional Workspace tools.
+- Source review found that `TermuxMcpClient.executeMcpRequest()` constructed `AndroidWorkspaceBridgeServer` inside `runCatching { ... }.getOrNull()`. Any constructor failure was silently converted to a null bridge, so the mobile MCP envelope omitted `workspaceBridge` and the Node server correctly advertised only its core catalogue.
+- Updated `applications/ali-qx-android/app/src/main/java/com/ali/qx/TermuxMcpClient.kt` to retain a bounded diagnostic status for the current MCP request: `workspaceBridge=created`, or `workspaceBridge=unavailable` with exception type and a short sanitized message. Absolute paths, UUIDs, and token-shaped strings are redacted; diagnostic text is bounded. The status is appended to the existing transport diagnostic metadata, available in the technical details view.
+- No credentials, bridge token, socket name, project identifiers, tool arguments, project contents, or file contents are intentionally recorded. No retry, permission change, network endpoint, or relaxed security behavior was added. Bridge creation, authenticated abstract UNIX socket transport, read-only Workspace routes, and approval gates are unchanged.
+- Files changed: `applications/ali-qx-android/app/src/main/java/com/ali/qx/TermuxMcpClient.kt` and this work log.
+- Source commits on `main`: `d852fe9177566a19a79d51bc47b8fb3b2d5a64b3` (diagnostic capture), `68cdb8b94cc4b224b75103205f75cbf72bac53fc` (sanitizer correction).
+- Validation status: source edits were applied through GitHub and require an offline Android compile/build plus owner-side installation and one MCP discovery retest. No build, APK, installation, or device test has yet been performed for this diagnostic change. No GitHub Actions workflow was triggered; no paid service or dependency was added.
+- Project boundary: `MCP-Test-01` remains a draft. No submission or approval was performed. Workspace project listing still intentionally exposes only projects with a valid approved QX manifest; this diagnostic change does not alter that policy.
+- Decision: build and install a diagnostic Debug APK only after the owner-side offline build step; inspect the technical transport details for the bridge status, then decide the next fix from the observed exception. Keep the project draft and all file contents unchanged.
