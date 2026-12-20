@@ -53,3 +53,16 @@
 - APK/build/install status: no APK built or installed.
 - Security/configuration status: no provider activation, Android INTERNET permission, WebView CSP, or other Android network configuration change.
 - Decision: record the standalone guard verification as passed. Continue Android integration only within the approved bounded search scope; any provider activation, network permission, or APK installation remains separate and requires explicit approval.
+
+
+## Android assistant-path read-only integration review
+
+- Date: 2026-12-21.
+- Review target: current `main` after `a734102d6c3fd08741d7225b625894b920240139`; review was read-only.
+- Files inspected: `applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt`, `TermuxMcpClient.kt`, `TermuxMcpHandshakeGuards.java`, `TermuxMcpTransportGuards.java`, and `app/src/main/AndroidManifest.xml`; recursive Android source tree also checked for assistant/chat/search implementation files.
+- Confirmed: `TermuxMcpClient.discoverToolsBlocking()` performs protocol discovery, validates server identity, reads `tools/list`, and validates the exact approved catalogue. `callAssistantTool()` applies the assistant-only native allowlist; `callReadOnlyTool()` applies the separate read-only allowlist.
+- Confirmed: the optional exact `qx_web_search` tool can pass the native assistant name/catalogue guards, while it remains excluded from the read-only allowlist.
+- Current UI gap: `MainActivity` has generic `runMcpAssistantTool()` dispatch and existing purpose-specific MCP controls, but no dedicated assistant/chat/search screen or direct `qx_web_search` UI entry was found. The Android source tree contains no separate assistant/chat/search implementation file.
+- Network boundary: Android manifest still has no `android.permission.INTERNET`; WebView runtime remains local-only by the existing design. No manifest, CSP, or network setting was changed.
+- No implementation, build, JUnit/Gradle test, APK build, or installation was performed during this review.
+- Decision: native handshake compatibility is complete, but user-facing assistant integration is not yet implemented. Before coding, prepare and review a detailed Android-to-Termux assistant flow that keeps QX Core local, sends only explicit search queries to the bounded Mwmbl tool, keeps provider activation disabled, preserves human approval boundaries, and makes no Android network-permission/CSP changes unless separately approved.
