@@ -632,6 +632,25 @@ test("allows the trusted build adapter to run the already-planned QIR without re
 });
 
 
+
+test("executes ACTION_CALL on QIR 2.2 when creation definitions are present", () => {
+  const source = [
+    "⬡(Application) {",
+    '  ⬢(User, {name: "TXT", age: "NUM", active: "BOOL"})',
+    "  ◈(UserCore, User)",
+    "  ⬣(UserCard, UserCore)",
+    '  ⟐(UserCore, "user-core")',
+    "  ⟐(UserCard, 1001)",
+    "  ⬠(UserCard)",
+    "}",
+    '⧮("UI.DISPLAY", "action-marker")'
+  ].join("\n");
+  const module = compile(source);
+  assert.equal(module.version, "2.2");
+  const result = runQIR(module, { grantedPermissions: ["ui.display"] });
+  assert.deepEqual(result.outputs.map(item => item.value), ["action-marker"]);
+});
+
 test("executes UI commands and ACTION_CALL on QIR 2.6", async () => {
   const tree = JSON.stringify({
     schema: "QX.UI.TREE",
