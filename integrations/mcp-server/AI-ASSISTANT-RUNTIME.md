@@ -22,8 +22,5 @@ The runtime tests use an injected mock provider and mock MCP server. They do not
 ## Deferred work
 
 - Connect the runtime to the Android-native conversation UI through the existing Termux transport.
-- Connect the runtime to the Android-native conversation UI through the existing Termux transport.
-- Select or activate a real provider only after free-use, privacy, and endpoint review and explicit owner approval.
-- Expand the tool allowlist only through separate security review and tests.
 - Select or activate a real provider only after free-use, privacy, and endpoint review and explicit owner approval.
 - Expand the tool allowlist only through separate security review and tests.
