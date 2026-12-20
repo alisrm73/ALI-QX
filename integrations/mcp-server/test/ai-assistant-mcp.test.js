@@ -241,3 +241,67 @@ test("assistant refuses secret-path reads and repairs before dispatch or approva
   }
   assert.equal(approvals, 0);
 });
+
+
+test("Mwmbl search is advertised only when a trusted search host is injected", () => {
+  const withoutSearch = createAIAssistantMCPServer();
+  assert.equal(withoutSearch.listTools().some(tool => tool.name === "qx_web_search"), false);
+  const withSearch = createAIAssistantMCPServer({
+    webSearch: { async search() { return { provider: "mwmbl", results: [] }; } }
+  });
+  const definition = withSearch.listTools().find(tool => tool.name === "qx_web_search");
+  assert.ok(definition);
+  assert.deepEqual(definition.inputSchema.required, ["query"]);
+  assert.equal(definition.inputSchema.properties.query.maxLength, 500);
+});
+
+test("Mwmbl search sends only the bounded query to the trusted host and returns bounded untrusted results", async () => {
+  let received;
+  const controller = new AbortController();
+  const server = createAIAssistantMCPServer({
+    webSearch: {
+      async search(query, options) {
+        received = { query, signal: options.signal };
+        return {
+          provider: "mwmbl",
+          query,
+          resultCount: 1,
+          results: [{ title: "QX docs", url: "https://example.org/qx", snippet: "External data" }]
+        };
+      }
+    }
+  });
+  const result = await server.callTool("qx_web_search", { query: " QX Core " }, { signal: controller.signal });
+  assert.equal(received.query, " QX Core ");
+  assert.equal(received.signal, controller.signal);
+  assert.equal(result.isError, false);
+  assert.equal(result.structuredContent.provider, "mwmbl");
+  assert.match(result.content[0].text, /External data/);
+});
+
+test("Mwmbl search rejects malformed queries and does not invoke the host", async () => {
+  let calls = 0;
+  const server = createAIAssistantMCPServer({
+    webSearch: { async search() { calls += 1; return { results: [] }; } }
+  });
+  for (const query of ["", " leading", "trailing ", "x".repeat(501)]) {
+    const result = await server.callTool("qx_web_search", { query });
+    assert.equal(result.isError, true);
+    assert.match(result.content[0].text, /QX_WEB_SEARCH_INPUT_INVALID/);
+  }
+  assert.equal(calls, 0);
+});
+
+test("Mwmbl search hides upstream error details and returns a stable error envelope", async () => {
+  const server = createAIAssistantMCPServer({
+    webSearch: {
+      async search() {
+        throw Object.assign(new Error("private upstream detail"), { code: "QX_WEB_SEARCH_HTTP_ERROR" });
+      }
+    }
+  });
+  const result = await server.callTool("qx_web_search", { query: "QX" });
+  assert.equal(result.isError, true);
+  assert.match(result.content[0].text, /QX_WEB_SEARCH_HTTP_ERROR/);
+  assert.doesNotMatch(result.content[0].text, /private upstream detail/);
+});
