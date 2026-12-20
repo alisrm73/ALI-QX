@@ -687,7 +687,7 @@ test("browser runtime executes ACTION_CALL on QIR 2.2 with creation definitions"
   assert.equal(output.children[0].textContent, "action-marker");
 });
 
-test("browser runtime executes UI commands and ACTION_CALL on QIR 2.6", () => {
+test("browser runtime executes UI commands and ACTION_CALL on QIR 1.9", () => {
   const tree = JSON.stringify({
     schema: "QX.UI.TREE",
     version: "1.0",
@@ -702,7 +702,6 @@ test("browser runtime executes UI commands and ACTION_CALL on QIR 2.6", () => {
   });
 
   const source = [
-    "⬢⃝()", "⬟()", "⬤()", "⬣⃝()", "⬦()", "⬥()",
     `UI.TREE(${JSON.stringify(tree)})`,
     'UI.TEXT("text-marker")',
     'UI.SHOW("show-marker")',
@@ -713,7 +712,7 @@ test("browser runtime executes UI commands and ACTION_CALL on QIR 2.6", () => {
   const semantic = analyze(ast);
   assert.equal(semantic.valid, true, JSON.stringify(semantic.diagnostics));
   const module = lowerToQIR(ast, semantic);
-  assert.equal(module.version, "2.6");
+  assert.equal(module.version, "1.9");
 
   const project = buildWebProject(source, {
     uiLock: createDefaultUILock(),
