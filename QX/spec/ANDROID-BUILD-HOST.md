@@ -290,3 +290,26 @@ publication are not included in this Package closeout.
 
 **Package: CLOSED — 100% within the acceptance criteria above.** See
 [Package phase closeout](../../docs/PHASE-PACKAGE-CLOSEOUT-2026-12-13.md).
+
+
+## Real Termux smoke verification — 2026-12-20
+
+**Result: PASS — local generated Android Debug APK built and package-verified on Termux.**
+
+The owner ran the real `android-build-host-smoke.mjs` script locally from `$HOME/ALI-QX` using Node.js 26.15.1, OpenJDK 21.0.13.1, system Gradle 9.9.4, Android Gradle Plugin 9.5.3, SDK Platform 37.1, and SDK Build Tools 36.0.0. The process used Termux-native overrides for AAPT2, apksigner, and zipalign.
+
+The script returned `status: completed` and completed all five lifecycle phases: `compile`, `build`, `run`, `package`, and `version`.
+
+| Field | Verified result |
+| --- | --- |
+| APK size | 1,371,368 bytes |
+| APK SHA-256 | `3e7b8bb6f358bd5c93cd62c67ce300d737cfd0e50f5ebca939df32911d5b204b` |
+| Signature verification | `true` |
+| ZIP alignment verification | `true` |
+| Java | 21 |
+| Gradle | 9.9.4 |
+| Android Gradle Plugin | 9.5.3 |
+| Gradle source | `system-gradle` |
+| APK | `$HOME/ALI-QX-Android-Builds/android-sha256:6b00eb098-be83b674-ab49-4d70-9b09-48998185c55e/app/build/outputs/apk/debug/app-debug.apk` |
+
+**Evidence boundary:** this is a real local build of the generated demonstration project and a Debug APK. The lifecycle `run` phase is not an Android device installation/launch. This exact APK was not installed or launched on the phone in this run. It is not the ALI-QX production application and is not release-signed. The smoke output did not capture a source commit SHA, so no exact source revision is asserted. See the repository certificate record at [docs/ANDROID-BUILD-HOST-TERMUX-SMOKE-CERTIFICATE-2026-12-20.md](../../docs/ANDROID-BUILD-HOST-TERMUX-SMOKE-CERTIFICATE-2026-12-20.md).
