@@ -40,13 +40,13 @@ public final class TermuxMcpHandshakeGuardsTest {
                 () -> TermuxMcpHandshakeGuards.requireResponseIdentity(
                         "2.0", null, 3, false, false,
                         Arrays.asList("jsonrpc", "error"),
-                        "tools/call", true, true, -32700,
-                        "Parse error: invalid input with private/value"));
+                        "tools/call", true, true, -32600,
+                        "Invalid request: invalid input with private/value"));
         assertTrue(error.getMessage().contains("requestMethod=tools/call"));
         assertTrue(error.getMessage().contains("requestIdPresent=true"));
         assertTrue(error.getMessage().contains("requestMetaValid=true"));
-        assertTrue(error.getMessage().contains("errorCode=-32700"));
-        assertTrue(error.getMessage().contains("errorMessage=Parse error: invalid input with private_value"));
+        assertTrue(error.getMessage().contains("errorCode=-32600"));
+        assertTrue(error.getMessage().contains("errorMessage=Invalid request: invalid input with private_value"));
         assertTrue(!error.getMessage().contains("private/value"));
     }
 
