@@ -388,6 +388,7 @@ function browserEntry(module, runProgram, combiningClassEntries, uiLock, uiRegis
 const root=document.getElementById("qx-output");
 const status=document.getElementById("qx-status");
 const runButton=document.getElementById("qx-run-button");
+let trustedRuntime=null;
  const inputRoot=document.getElementById("qx-inputs");
  const inputNames=new Map((module.globals||[]).map(item=>[item.id,item.name]));
  for(const fn of [module.initializer,...(module.functions||[])])for(const block of fn.blocks)for(const inst of block.instructions)
@@ -407,10 +408,11 @@ function run() {
   else if(Array.isArray(root.children))root.children.length=0;
   const host = typeof window === "undefined" ? globalThis : window;
   delete host.qxRuntime;
+  trustedRuntime=null;
   status.textContent="Running QX program…";
   try {
     const result=runProgram(module, combiningClassEntries, uiLock, uiRegistry, grantedPermissions, actionDefinitions);
-    if(["2.4","2.5"].includes(module.version))host.qxRuntime=Object.freeze({dispatchEvent:(eventName,payload)=>result.dispatchEvent(eventName,payload)});
+    if(["2.4","2.5"].includes(module.version)){trustedRuntime=Object.freeze({dispatchEvent:(eventName,payload)=>result.dispatchEvent(eventName,payload)});host.qxRuntime=trustedRuntime;}
     status.textContent="Execution completed";
     for(const item of result.outputs||[]){
       if(item.component==="TEXT"){
@@ -433,7 +435,7 @@ function run() {
           else if(definition.renderer==="divider"){element=document.createElement("hr");element.className="qx-ui-divider";}
           else if(definition.renderer==="window"){element=document.createElement("section");element.className="qx-ui-window";const title=document.createElement("h2");title.textContent=node.props.title;element.append(title);}
           else if(definition.renderer==="layout"){element=document.createElement("div");element.className="qx-ui-layout";element.style.display="flex";element.style.flexDirection=node.props.direction==="ROW"?"row":"column";}
-          else if(definition.renderer==="button"){element=document.createElement("button");element.type="button";element.className="qx-ui-button";element.textContent=node.props.label;element.addEventListener("click",()=>{try{host.qxRuntime.dispatchEvent(node.props.eventName,{});status.textContent="Event "+node.props.eventName+" completed";}catch(error){status.textContent=(error.code||"QX_EVENT_ERROR")+": "+error.message;}});}
+          else if(definition.renderer==="button"){element=document.createElement("button");element.type="button";element.className="qx-ui-button";element.textContent=node.props.label;element.addEventListener("click",()=>{try{if(!trustedRuntime||host.qxRuntime!==trustedRuntime)throw Object.assign(new Error("Trusted host event API is unavailable or replaced"),{code:"QX_EVENT_HOST_UNTRUSTED"});trustedRuntime.dispatchEvent(node.props.eventName,{});status.textContent="Event "+node.props.eventName+" completed";}catch(error){status.textContent=(error.code||"QX_EVENT_ERROR")+": "+error.message;}});}
           else throw new Error("Unsupported host UI renderer");
           for(const child of node.children)element.append(renderNode(child));
           return element;
