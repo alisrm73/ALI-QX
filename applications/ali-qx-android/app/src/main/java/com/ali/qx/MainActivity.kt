@@ -354,10 +354,41 @@ class MainActivity : Activity() {
         heading("مساعد QX", "مساحة محادثة محلية ضمن ALI-QX.")
         statusCard(
             "حالة المساعد",
-            "واجهة المحادثة جاهزة — الربط لم يُفعّل بعد",
-            "هذه المرحلة تحفظ رسائلك على الهاتف فقط. لا يوجد مزوّد ذكاء اصطناعي أو اتصال إنترنت مفعّل.",
+            "واجهة المحادثة المحلية",
+            "لا يوجد مزوّد ذكاء اصطناعي مفعّل. يمكن اختبار أدوات القراءة المحلية عبر Termux MCP فقط.",
             amber
         )
+        statusCard(
+            "اتصال QX المحلي",
+            if (mcpConnectionInProgress) "جارٍ الاتصال..." else mcpConnectionStatus,
+            "الخادم: $mcpServerLabel · أدوات القراءة المكتشفة: " +
+                mcpDiscoveredTools.count { it.name in listOf(
+                    "qx_environment_list", "qx_android_toolchain_probe", "qx_project_list",
+                    "qx_project_select", "qx_project_manifest_validate", "qx_project_diagnose",
+                    "qx_workspace_project_list", "qx_workspace_entries", "qx_workspace_read",
+                    "qx_workspace_analyze"
+                ) },
+            if (mcpDiscoveredTools.isNotEmpty()) green else amber
+        )
+        body.addView(button(
+            if (mcpDiscoveredTools.isEmpty()) "اختبار اتصال Termux MCP" else "إعادة فحص اتصال Termux MCP",
+            false
+        ) { startMcpDiscovery("assistant") })
+        if (mcpDiscoveredTools.any { it.name == "qx_android_toolchain_probe" }) {
+            gap(body, 5)
+            body.addView(button("فحص بيئة Termux المحلية", false) {
+                runAssistantReadOnlyTool(
+                    "qx_android_toolchain_probe",
+                    JSONObject().put("providerId", "termux-local")
+                )
+            })
+        }
+        mcpToolResult?.let { result ->
+            gap(body, 7)
+            body.addView(infoCard("ملخص آخر فحص", summarizeMcpToolResult(result)))
+            gap(body, 4)
+            body.addView(button("عرض التفاصيل التقنية", false) { showMcpToolDetails(result) })
+        }
         assistantStorageError?.let { error ->
             body.addView(infoCard("تعذر تحميل سجل المحادثة", error))
             gap(body, 8)
@@ -2760,11 +2791,11 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun startMcpDiscovery() {
+    private fun startMcpDiscovery(destination: String = "integrations") {
         if (mcpConnectionInProgress) return
         mcpConnectionInProgress = true
         mcpConnectionStatus = "جارٍ التحقق من واجهة Termux وإجراء MCP discovery..."
-        render("integrations")
+        render(destination)
         termuxMcpClient.discoverTools { result ->
             runOnUiThread {
                 mcpConnectionInProgress = false
@@ -2777,7 +2808,42 @@ class MainActivity : Activity() {
                     mcpConnectionStatus = error.message?.take(500) ?: "تعذر إتمام فحص MCP"
                     toast(mcpConnectionStatus)
                 }
-                if (!isFinishing) render("integrations")
+                if (!isFinishing) render(destination)
+            }
+        }
+    }
+
+    /** Assistant surface is deliberately restricted to the native read-only MCP allowlist. */
+    private fun runAssistantReadOnlyTool(name: String, arguments: JSONObject) {
+        if (name != "qx_android_toolchain_probe") {
+            toast("هذه الأداة غير متاحة من واجهة المساعد")
+            return
+        }
+        if (mcpToolCallInProgress) return
+        if (mcpDiscoveredTools.none { it.name == name }) {
+            toast("أعد اكتشاف أدوات MCP قبل تنفيذ الفحص")
+            return
+        }
+        mcpToolCallInProgress = true
+        mcpToolResult = null
+        mcpConnectionStatus = "جارٍ تنفيذ فحص قراءة فقط: $name"
+        render("assistant")
+        termuxMcpClient.callReadOnlyTool(name, arguments) { result ->
+            runOnUiThread {
+                mcpToolCallInProgress = false
+                result.onSuccess { value ->
+                    mcpToolResult = value.toString(2)
+                    mcpConnectionStatus = "نجح استدعاء $name عبر Termux MCP"
+                    toast("اكتمل فحص بيئة Termux المحلية")
+                }.onFailure { error ->
+                    mcpToolResult = JSONObject()
+                        .put("tool", name)
+                        .put("error", error.message ?: "تعذر تنفيذ الأداة")
+                        .toString(2)
+                    mcpConnectionStatus = error.message?.take(500) ?: "فشل استدعاء أداة MCP"
+                    toast(mcpConnectionStatus)
+                }
+                if (!isFinishing) render("assistant")
             }
         }
     }
