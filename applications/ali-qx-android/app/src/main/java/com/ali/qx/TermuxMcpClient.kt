@@ -297,15 +297,7 @@ internal class TermuxMcpClient(
             appContext.startForegroundService(commandIntent)
             val bundle = TermuxMcpTransportGuards.await(resultFuture, timeoutSeconds, TimeUnit.SECONDS)
             val commandResult = parseCommandResult(bundle)
-            check(commandResult.internalErrorCode == Activity.RESULT_OK) {
-                commandResult.internalErrorMessage.ifBlank { "فشل Termux في بدء أمر MCP" }
-            }
-            val boundedStdout = TermuxMcpTransportGuards.requireResponseWithinLimit(
-                commandResult.stdout,
-                commandResult.stdoutOriginalLength,
-                MAX_RESPONSE_BYTES
-            )
-            val stdoutBytes = boundedStdout.toByteArray(Charsets.UTF_8).size
+            val stdoutBytes = commandResult.stdout.toByteArray(Charsets.UTF_8).size
             val stderrBytes = commandResult.stderr.toByteArray(Charsets.UTF_8).size
             val diagnostics = TermuxMcpTransportGuards.safeTransportDiagnostics(
                 stdoutBytes,
@@ -314,6 +306,22 @@ internal class TermuxMcpClient(
                 commandResult.stdoutOriginalLength?.let { it != stdoutBytes } ?: false,
                 commandResult.stderrOriginalLength?.let { it != stderrBytes } ?: false
             )
+            check(commandResult.internalErrorCode == Activity.RESULT_OK) {
+                commandResult.internalErrorMessage.ifBlank { "فشل Termux في بدء أمر MCP" } +
+                    " (" + diagnostics + ")"
+            }
+            val boundedStdout = try {
+                TermuxMcpTransportGuards.requireResponseWithinLimit(
+                    commandResult.stdout,
+                    commandResult.stdoutOriginalLength,
+                    MAX_RESPONSE_BYTES
+                )
+            } catch (error: IllegalStateException) {
+                throw IllegalStateException(
+                    (error.message ?: "تعذر قبول استجابة MCP") + " (" + diagnostics + ")",
+                    error
+                )
+            }
             check(commandResult.exitCode == 0) {
                 "انتهى أمر MCP برمز " + commandResult.exitCode + " (" + diagnostics + ")"
             }
