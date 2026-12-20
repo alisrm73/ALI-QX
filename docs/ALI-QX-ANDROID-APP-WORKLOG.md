@@ -1668,3 +1668,17 @@ The entries above are historical records and must not be read as the current sta
 - Validation status: source and test changes have been committed to `main` and are pending execution. No Node test suite, Android unit test, Gradle build, APK signing/zipalign check, installation, or device-side bridge retest has yet been run for B38. No GitHub Actions workflow was triggered; no paid service, dependency, or quota was used.
 - Security and scope: no transport, socket, authentication, workspace authorization, read-only policy, project approval, repair approval, or Netlify behavior was changed. No project data was read, written, submitted, approved, or deleted. Existing B37 diagnostic remains intact.
 - Next step: after the next agreed grouped development checkpoint, run the focused Node and Android tests and the offline Android build; only then prepare one combined Debug APK for owner installation and inspect the resulting technical diagnostics. Do not install an APK after this phase alone.
+
+
+
+## Phase B39 — anchor audit export directory traversal on Android — 2026-12-20
+
+- Owner approved the follow-up fix after B39 targeted tests passed (19/19) but the full MCP suite exposed two audit-export failures and five missing-\`jose\` module imports.
+- Source review confirmed \`scripts/export-audit-log.mjs\` still opened the filesystem root directly before walking to the requested export parent. On this Termux device, opening \`/\` is denied even though the private home and \`/data/data/com.termux/files/usr/tmp\` are available.
+- Updated \`integrations/mcp-server/scripts/export-audit-log.mjs\` to anchor descriptor-relative traversal at the most specific matching OS-provided private home or runtime temp directory. Filesystem root is explicitly excluded as an anchor. Descendant traversal continues through \`/proc/self/fd\` with \`O_DIRECTORY | O_NOFOLLOW\`; paths outside those trusted roots are rejected.
+- No audit data, export files, credentials, permissions, symlink protections, or export verification rules were changed. No dependencies were installed or downloaded.
+- File changed: \`integrations/mcp-server/scripts/export-audit-log.mjs\`.
+- Source commit on \`main\`: \`ed5641d60b0a2f9cb07a745962074313be8dabd6\`. The updated file was fetched again from \`main\` and its new blob SHA verified as \`d19f556f63285784d1eb1a758732952322785669\`.
+- Dependency investigation: the existing local \`ALI-QX-MCP-CLEAN/integrations/mcp-server/node_modules\` contains \`jose 6.3.1\`, matching the exact package version required by \`package.json\`. The B39 test worktree currently links to \`$HOME/ALI-QX/node_modules\`, where \`jose\` is absent. No symlink or dependency directory has been changed yet.
+- Validation status: B39 targeted tests previously passed 19/19. The earlier full suite reported 149 passed and 7 failed (2 export failures and 5 missing-module imports). The new export fix is committed but has not yet been tested. No APK build, signing, installation, or device UI verification was performed for this phase.
+- Next step: use the already-present compatible local dependency tree in an isolated test worktree, rerun the audit-export tests and full Node suite, then record exact results. No install or paid service is authorized or needed.
