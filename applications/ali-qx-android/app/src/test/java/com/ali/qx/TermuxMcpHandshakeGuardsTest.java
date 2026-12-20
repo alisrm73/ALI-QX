@@ -15,10 +15,24 @@ public final class TermuxMcpHandshakeGuardsTest {
 
     @Test public void identityFailureIncludesSafeFieldDiagnostics() {
         IllegalStateException error = assertThrows(IllegalStateException.class,
-                () -> TermuxMcpHandshakeGuards.requireResponseIdentity("2.0", "unexpected-id", 3));
+                () -> TermuxMcpHandshakeGuards.requireResponseIdentity(
+                        "2.0", null, 3, false, false,
+                        Arrays.asList("jsonrpc", "result", "unexpected secret field")));
         assertTrue(error.getMessage().contains("jsonrpc=string:2.0"));
-        assertTrue(error.getMessage().contains("responseId=string:unexpected-id"));
+        assertTrue(error.getMessage().contains("responseId=null"));
+        assertTrue(error.getMessage().contains("responseIdPresent=false"));
+        assertTrue(error.getMessage().contains("responseIdNull=false"));
+        assertTrue(error.getMessage().contains("responseKeys=[jsonrpc,result,unexpected_secret_field]"));
         assertTrue(error.getMessage().contains("expectedId=3"));
+    }
+
+    @Test public void distinguishesExplicitJsonNullIdFromMissingId() {
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> TermuxMcpHandshakeGuards.requireResponseIdentity(
+                        "2.0", null, 3, true, true, Arrays.asList("jsonrpc", "id", "result")));
+        assertTrue(error.getMessage().contains("responseIdPresent=true"));
+        assertTrue(error.getMessage().contains("responseIdNull=true"));
+        assertTrue(error.getMessage().contains("responseKeys=[jsonrpc,id,result]"));
     }
 
     @Test public void rejectsStringJsonRpcId() {
