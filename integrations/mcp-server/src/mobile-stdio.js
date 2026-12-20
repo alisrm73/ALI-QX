@@ -146,28 +146,39 @@ const registryRoot = join(
 
 let approvalHost = null;
 let repairWorkspaceBridge = null;
+let workspaceConfigStatus = workspaceConfig ? "pending" : "absent";
+let workspaceConfigErrorType = "none";
+let workspaceConfigErrorCode = "none";
+let workspaceApprovalKeyStatus = "not-requested";
 if (workspaceConfig) {
   try {
     const workspaceBridge = createQXWorkspaceBridgeClient(workspaceConfig);
     repairWorkspaceBridge = workspaceBridge;
+    workspaceConfigStatus = "accepted";
     if (!aiReadOnly) {
       try {
         const publicKey = await workspaceBridge.approvalPublicKey();
         process.env.QX_PROJECT_REPAIR_APPROVAL_PUBLIC_KEY = publicKey;
+        workspaceApprovalKeyStatus = "available";
         approvalHost = packet => workspaceBridge.requestApproval({
           project: packet.project,
           proposal: packet.proposal,
           changes: packet.changes,
           serializedChallenge: packet.serializedChallenge
         }, { signal: packet.signal });
-      } catch {
+      } catch (error) {
         // Preserve read-only Workspace access when the device signer is unavailable.
         delete process.env.QX_PROJECT_REPAIR_APPROVAL_PUBLIC_KEY;
+        workspaceApprovalKeyStatus = "unavailable";
       }
     }
-  } catch {
+  } catch (error) {
     repairWorkspaceBridge = null;
     delete process.env.QX_PROJECT_REPAIR_APPROVAL_PUBLIC_KEY;
+    workspaceConfigStatus = "rejected";
+    workspaceConfigErrorType = error?.constructor?.name === "TypeError" ? "TypeError" : "Error";
+    workspaceConfigErrorCode = typeof error?.code === "string" &&
+      /^[A-Z0-9_]{1,64}$/.test(error.code) ? error.code : "none";
   }
 }
 
@@ -205,6 +216,25 @@ if (aiReadOnly) {
   });
   server = withQXWorkspaceTools(coreServer, workspaceConfig);
 }
+
+const workspaceToolNames = new Set([
+  "qx_workspace_project_list",
+  "qx_workspace_entries",
+  "qx_workspace_read",
+  "qx_workspace_analyze"
+]);
+const workspaceToolCount = server.listTools().filter(tool =>
+  workspaceToolNames.has(tool?.name)
+).length;
+process.stderr.write(
+  "QX_WORKSPACE_BRIDGE_DIAG"
+  + " config=" + workspaceConfigStatus
+  + " configErrorType=" + workspaceConfigErrorType
+  + " configErrorCode=" + workspaceConfigErrorCode
+  + " approvalKey=" + workspaceApprovalKeyStatus
+  + " workspaceTools=" + workspaceToolCount + "/4"
+  + "\\n"
+);
 
 // Each Android invocation handles one request, so feed only the MCP line to
 // the transport after the envelope has been parsed. Credentials never enter
