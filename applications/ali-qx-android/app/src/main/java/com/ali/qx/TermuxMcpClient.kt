@@ -352,10 +352,14 @@ internal class TermuxMcpClient(
     }
 
     private fun requireJsonRpcResult(response: JSONObject, expectedId: Int): JSONObject {
+        val responseKeys = response.keys().asSequence().map { it.toString() }.toList()
         TermuxMcpHandshakeGuards.requireResponseIdentity(
             response.opt("jsonrpc") as? String,
             response.opt("id"),
-            expectedId
+            expectedId,
+            response.has("id"),
+            response.has("id") && response.isNull("id"),
+            responseKeys
         )
         val hasError = response.has("error") && !response.isNull("error")
         val hasResult = response.has("result") && !response.isNull("result")
