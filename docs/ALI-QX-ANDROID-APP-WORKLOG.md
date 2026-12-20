@@ -1587,3 +1587,20 @@ The entries above are historical records and must not be read as the current sta
 - Files changed: `TermuxMcpHandshakeGuards.java`, `TermuxMcpClient.kt`, `TermuxMcpHandshakeGuardsTest.java`, and this work log.
 - Validation: source/test changes committed on the existing PR branch; exact-head Android compile/unit-test and MCP CI results are pending. No APK build, install, device test, merge, or main-branch change.
 - Decision: wait for exact-head CI before asking for another phone-side diagnostic result.
+
+
+### Phase B33 — successful real Termux Android Build Host smoke build — 2026-12-20
+
+- Owner authorized preserving and publishing the successful local Android Build Host smoke result.
+- Environment: Android 13 / Termux aarch64; Node.js 26.15.1; OpenJDK 21.0.13.1; system Gradle 9.9.4; Android Gradle Plugin 9.5.3; Android SDK Platform 37.1; SDK Build Tools 36.0.0.
+- Installed/used Termux-native verifier paths: `$PREFIX/bin/aapt2`, `$PREFIX/bin/apksigner` (Termux wrapper), and `$PREFIX/bin/zipalign`. Termux `aidl` is installed. The smoke command explicitly supplied the AAPT2, apksigner, and zipalign overrides.
+- Exact command was run from `$HOME/ALI-QX` with Java 21, Android SDK environment variables, and the three `QX_ANDROID_*` overrides, invoking `node engine/qx-core/scripts/android-build-host-smoke.mjs`.
+- Actual script result: `status: completed`; all five lifecycle phases completed: `compile`, `build`, `run`, `package`, and `version`.
+- Produced Debug APK: `$HOME/ALI-QX-Android-Builds/android-sha256:6b00eb098-be83b674-ab49-4d70-9b09-48998185c55e/app/build/outputs/apk/debug/app-debug.apk`.
+- APK size: 1,371,368 bytes. SHA-256: `3e7b8bb6f358bd5c93cd62c67ce300d737cfd0e50f5ebca939df32911d5b204b`.
+- The host reported `apkSignatureVerified: true` and `apkZipalignVerified: true` for that exact APK. Toolchain reported by the run: Java 21, Gradle 9.9.4, AGP 9.5.3, Gradle source `system-gradle`.
+- This is a real local Android build and package verification on the owner's Termux device, not a mocked unit test. The smoke script's `run` phase is the generated-project lifecycle phase; it is not evidence that this APK was installed or launched by Android.
+- Acceptance boundary: the APK is the approved generated demonstration project, not the ALI-QX production phone application. It is a Debug APK, not production/release-signed. No installation or device launch of this exact APK was performed in this verification. No APK binary was uploaded to GitHub; this record publishes the exact local path, size, and digest.
+- Source commit/worktree SHA was not captured in the smoke output, so this record deliberately does not attribute the local APK to a specific Git commit. The repository evidence is documentation-only and does not modify application source.
+- Certificate record: `docs/ANDROID-BUILD-HOST-TERMUX-SMOKE-CERTIFICATE-2026-12-20.md`.
+- Decision: mark the local Termux Build Host smoke path PASS for the exact toolchain and verifier configuration above. Keep release signing, production app build, installation/launch of this smoke APK, and end-user phone-app acceptance as separate unverified gates.
