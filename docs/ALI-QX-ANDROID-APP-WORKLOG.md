@@ -1563,3 +1563,15 @@ The entries above are historical records and must not be read as the current sta
 - This is CI compile/unit-test evidence only. It does not prove Termux RUN_COMMAND works on a physical phone or that the original JSON-RPC response-identity error is resolved. No APK was built, uploaded, installed, or tested; no device retest occurred.
 - PR #296 remains open and draft, unmerged. Comparison against `main` reports 14 commits ahead and 0 behind, with merge base/main `d6df304781bdf23276ca700a0c26772450f66fc1`; no change was made to main. Netlify deploy-preview success is not counted as Android validation.
 - Decision: record Android source compilation and 113/113 JUnit tests as green; retain PR as draft. Do not merge or build an APK without separate owner approval. Physical-device validation remains outstanding.
+
+
+### Phase B31 — distinguish missing versus explicit-null JSON-RPC response ID — 2026-12-20
+
+- Owner approved a narrowly scoped safe diagnostic on PR #296, with no APK build.
+- Updated the Android MCP response-validation call to pass only structural metadata to the guard: whether the top-level response contains `id`, whether its value is explicit JSON null, and the top-level key names.
+- Updated `TermuxMcpHandshakeGuards` to include those flags and a bounded, sanitized list of at most 12 response keys (40 characters per key) in identity-failure diagnostics. No response body values, project data, tool arguments, stdout contents, or credentials are recorded.
+- Kept the strict protocol checks unchanged: JSON-RPC must remain `2.0`, and the response ID must remain numeric and equal to the expected ID. No fallback ID or relaxed validation was introduced.
+- Added Android unit tests for both a missing `id` key and an explicitly-null `id` value, including sanitization of unexpected key names.
+- Commits on the existing PR branch: `5565399b367f4d3c90762af7869cfcd586dadd5e` (Kotlin response metadata), `42ff10d36c187001803740cae50869cea34248ab` (guard diagnostics), `95a7ae60b1b7a5d44dac8d90b3ee06d60e228d8e` (unit tests).
+- Exact-head CI has not yet been inspected in this entry. No APK workflow was dispatched; no APK was built, installed, or tested. No merge was performed; main remains untouched.
+- Decision: inspect exact-head Android compile/unit-test and MCP package workflow results before any further action. Device-side root cause remains unconfirmed.
