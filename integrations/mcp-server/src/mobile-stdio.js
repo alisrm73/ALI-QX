@@ -91,6 +91,39 @@ if (header && typeof header === "object" &&
   throw new Error("The ALI-QX mobile MCP request envelope is invalid");
 }
 
+// Emit framing metadata only. Never log request content, credentials, arguments, or paths.
+const mobileInputLines = mcpInput.split(/\r?\n/);
+if (mobileInputLines.length > 0 && mobileInputLines.at(-1) === "") mobileInputLines.pop();
+const mobileLineChecks = mobileInputLines.map(line => {
+  try { return { valid: true, message: JSON.parse(line) }; }
+  catch { return { valid: false, message: null }; }
+});
+const firstMobileMessage = mobileLineChecks[0]?.message;
+const mobileMethod = typeof firstMobileMessage?.method === "string" &&
+    /^[A-Za-z][A-Za-z0-9/_-]{0,39}$/.test(firstMobileMessage.method)
+  ? firstMobileMessage.method : "missing";
+const mobileIdType = !firstMobileMessage || !Object.hasOwn(firstMobileMessage, "id")
+  ? "missing"
+  : firstMobileMessage.id === null ? "null"
+    : typeof firstMobileMessage.id === "number" ? "number"
+      : typeof firstMobileMessage.id === "string" ? "string" : "other";
+const mobileJsonrpc = firstMobileMessage?.jsonrpc === "2.0"
+  ? "2.0" : firstMobileMessage?.jsonrpc == null ? "missing" : "other";
+const firstInvalidLine = mobileLineChecks.findIndex(line => !line.valid);
+process.stderr.write(
+  "QX_MCP_INPUT_DIAG"
+  + " inputBytes=" + inputBytes
+  + " mcpInputBytes=" + Buffer.byteLength(mcpInput, "utf8")
+  + " lineCount=" + mobileInputLines.length
+  + " invalidJsonLineCount=" + mobileLineChecks.filter(line => !line.valid).length
+  + " firstInvalidLine=" + firstInvalidLine
+  + " firstLineBytes=" + Buffer.byteLength(mobileInputLines[0] ?? "", "utf8")
+  + " jsonrpc=" + mobileJsonrpc
+  + " method=" + mobileMethod
+  + " idType=" + mobileIdType
+  + "\\n"
+);
+
 // Keep the approved-project registry inside Termux's private home directory;
 // never scan shared storage. This provider remains the primary MCP environment.
 const registryRoot = join(
