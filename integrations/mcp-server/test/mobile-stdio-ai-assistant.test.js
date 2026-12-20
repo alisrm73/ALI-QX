@@ -42,7 +42,7 @@ test("mobile STDIO aiAssistant envelope selects only the assistant MCP facade", 
     assert.equal(names.includes("qx_android_build_debug_start"), true);
     assert.equal(names.includes("qx_language_execute"), false);
     assert.match(result.stderr, /QX_WORKSPACE_BRIDGE_DIAG config=absent/);
-    assert.match(result.stderr, /workspaceTools=0\\/4/);
+    assert.match(result.stderr, /workspaceTools=0\/4/);
   } finally {
     await rm(home, { recursive: true, force: true });
   }
@@ -88,7 +88,7 @@ test("mobile STDIO advertises APK transfer only when the authenticated native br
     assert.ok(names.includes("qx_workspace_analyze"));
     assert.match(result.stderr, /QX_WORKSPACE_BRIDGE_DIAG config=accepted/);
     assert.match(result.stderr, /approvalKey=unavailable/);
-    assert.match(result.stderr, /workspaceTools=4\\/4/);
+    assert.match(result.stderr, /workspaceTools=4\/4/);
   } finally {
     await rm(home, { recursive: true, force: true });
   }
@@ -115,22 +115,22 @@ test("mobile STDIO reports invalid Workspace bridge configuration without exposi
         aiAssistant: true,
         workspaceBridge: {
           transport: "abstract-unix",
-          socketPath: "\\0invalid",
+          socketPath: "\0invalid",
           token: secret
         }
-      }) + "\\n" + JSON.stringify(request) + "\\n",
+      }) + "\n" + JSON.stringify(request) + "\n",
       encoding: "utf8",
       env: { ...process.env, HOME: home },
       timeout: 10000
     });
     assert.equal(result.error, undefined, result.error?.message);
     assert.equal(result.status, 0, result.stderr);
-    const response = JSON.parse(result.stdout.trim().split("\\n").at(-1));
+    const response = JSON.parse(result.stdout.trim().split("\n").at(-1));
     const names = response.result.tools.map(tool => tool.name);
     assert.equal(names.includes("qx_workspace_project_list"), false);
     assert.match(result.stderr, /QX_WORKSPACE_BRIDGE_DIAG config=rejected/);
     assert.match(result.stderr, /configErrorType=TypeError/);
-    assert.match(result.stderr, /workspaceTools=0\\/4/);
+    assert.match(result.stderr, /workspaceTools=0\/4/);
     assert.equal(result.stderr.includes(secret), false);
   } finally {
     await rm(home, { recursive: true, force: true });
