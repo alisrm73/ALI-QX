@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import vm from "node:vm";
 import {
   analyze,
   buildWebProject,
@@ -85,13 +86,39 @@ test("UI lock 1.3.0 validates Button labels and exact event-name properties", ()
   }, lock), { code: "QX_UI_PROP_INVALID" });
 });
 
-test("Web renderer creates a native button and routes clicks through QX dispatchEvent", () => {
+test("Web renderer dispatches BUTTON events only after an explicit user click", () => {
   const project = buildWebProject(source, { uiLock: createDefaultUILock() });
   const app = project.files["app.js"];
   assert.match(app, /qx-ui-button/);
   assert.match(app, /element\.type="button"/);
   assert.match(app, /element\.textContent=node\.props\.label/);
   assert.match(app, /dispatchEvent\(node\.props\.eventName,\{\}\)/);
+
+  const makeNode = () => ({
+    children: [], listeners: {}, textContent: "", className: "",
+    append(...items) { this.children.push(...items); },
+    replaceChildren(...items) { this.children = [...items]; },
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+  });
+  const nodes = new Map([
+    ["qx-output", makeNode()],
+    ["qx-status", makeNode()],
+    ["qx-inputs", makeNode()]
+  ]);
+  const document = {
+    getElementById: id => nodes.get(id) ?? null,
+    createElement: () => makeNode(),
+    createTextNode: value => ({ kind: "text", textContent: value })
+  };
+  const context = vm.createContext({ document });
+  vm.runInContext(app, context);
+
+  assert.equal(nodes.get("qx-status").textContent, "Execution completed");
+  const button = nodes.get("qx-output").children.find(node => node.className === "qx-ui-button");
+  assert.ok(button, "the native QX button should be rendered");
+  assert.equal(typeof button.listeners.click, "function");
+  button.listeners.click();
+  assert.equal(nodes.get("qx-status").textContent, "Event SaveClicked completed");
 });
 
 test("BUTTON rejects missing, unbound, payload-bearing, and non-module events", () => {
