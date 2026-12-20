@@ -268,3 +268,26 @@ test("static Web Backend rejects RECEIVE without a trusted host runtime", () => 
       error.code === "QX_WEB_RECEIVE_UNSUPPORTED"
   );
 });
+
+test("Web Backend rejects oversized TXT INPUT using the VM text limit", () => {
+  const project = buildWebProject(['◉(name, "seed")', "⊞(name)"].join("\n"));
+  const harness = browserHarness();
+  vm.runInNewContext(project.files["app.js"], { document: harness.document });
+  harness.nodes.get("qx-input-var_0").value = "x".repeat(1_000_001);
+  harness.button.listeners.click();
+  assert.equal(harness.status.textContent, "Execution failed");
+  assert.match(harness.output.children[0].textContent, /QX_VM_INVALID_TEXT/);
+});
+
+test("Web Backend rejects READ values that do not match the declared target type", () => {
+  const project = buildWebProject([
+    '◉(payload, "seed")',
+    '⊡("cache", 42)',
+    '⊠("cache", payload)'
+  ].join("\n"));
+  const harness = browserHarness();
+  vm.runInNewContext(project.files["app.js"], { document: harness.document });
+  harness.button.listeners.click();
+  assert.equal(harness.status.textContent, "Execution failed");
+  assert.match(harness.output.children[0].textContent, /QX_VM_IO_VALUE_TYPE/);
+});
