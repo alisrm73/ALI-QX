@@ -205,6 +205,9 @@ export function createAIAssistantMCPServer({
         try {
           const result = await webSearch.search(args.query, { signal: options?.signal });
           const serialized = JSON.stringify(result);
+          if (typeof serialized !== "string") {
+            return toolError("QX_WEB_SEARCH_RESULT_INVALID", "The search host returned an unsupported result");
+          }
           if (Buffer.byteLength(serialized, "utf8") > 64 * 1024) {
             return toolError("QX_WEB_SEARCH_RESULT_TOO_LARGE", "Search results exceeded the 64 KiB limit");
           }
