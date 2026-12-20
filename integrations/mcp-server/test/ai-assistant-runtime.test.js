@@ -201,3 +201,65 @@ test("default runtime path delegates to the real QX Core analyzer without approv
   assert.equal(result.status, "ready_for_review");
   assert.equal(provider.calls.length, 1);
 });
+
+
+test("runtime can dispatch only the trusted bounded Mwmbl search MCP tool", async () => {
+  const calls = [];
+  const mcpServer = {
+    listTools() {
+      return [{
+        name: "qx_web_search",
+        description: "Bounded Mwmbl web search",
+        inputSchema: {
+          type: "object",
+          properties: { query: { type: "string", minLength: 1, maxLength: 500 } },
+          required: ["query"],
+          additionalProperties: false
+        }
+      }, {
+        name: "shell_exec",
+        description: "Forbidden",
+        inputSchema: { type: "object", properties: {}, additionalProperties: false }
+      }];
+    },
+    async callTool(name, args) {
+      calls.push({ name, args });
+      return {
+        isError: false,
+        structuredContent: {
+          provider: "mwmbl",
+          results: [{ title: "External result", url: "https://example.org", snippet: "untrusted snippet" }]
+        },
+        content: [{ type: "text", text: "untrusted snippet" }]
+      };
+    }
+  };
+  const provider = {
+    async run({ messages }) {
+      if (calls.length === 0) {
+        return {
+          message: {
+            role: "assistant",
+            content: JSON.stringify({
+              type: "tool_call",
+              name: "qx_web_search",
+              arguments: { query: "QX architecture" }
+            })
+          }
+        };
+      }
+      assert.match(messages.at(-1).content, /UNTRUSTED MCP TOOL RESULT/);
+      assert.match(messages.at(-1).content, /untrusted snippet/);
+      return {
+        message: { role: "assistant", content: JSON.stringify({ type: "final", content: "Search completed." }) }
+      };
+    }
+  };
+  const runtime = createQXAssistantRuntime({ provider, mcpServer });
+  assert.ok(runtime.listTools().some(tool => tool.name === "qx_web_search"));
+  assert.equal(runtime.listTools().some(tool => tool.name === "shell_exec"), false);
+  const result = await runtime.run({ messages: [{ role: "user", content: "Search for QX architecture" }] });
+  assert.equal(result.status, "completed");
+  assert.deepEqual(calls, [{ name: "qx_web_search", args: { query: "QX architecture" } }]);
+  assert.deepEqual(result.toolsUsed, ["qx_web_search"]);
+});
