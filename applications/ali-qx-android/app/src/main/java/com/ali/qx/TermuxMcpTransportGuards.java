@@ -60,6 +60,24 @@ final class TermuxMcpTransportGuards {
         return "mobileInputDiag=missing";
     }
 
+    static String safeWorkspaceBridgeDiagnostics(String stderr) {
+        if (stderr == null) return "workspaceBridgeDiag=missing";
+        String prefix = "QX_WORKSPACE_BRIDGE_DIAG ";
+        for (String line : stderr.split("\\r?\\n")) {
+            if (!line.startsWith(prefix)) continue;
+            String fields = line.substring(prefix.length());
+            if (fields.matches("config=(absent|accepted|rejected|pending) "
+                    + "configErrorType=(none|TypeError|Error) "
+                    + "configErrorCode=(none|[A-Z0-9_]{1,64}) "
+                    + "approvalKey=(not-requested|available|unavailable) "
+                    + "workspaceTools=[0-4]/4")) {
+                return "workspaceBridgeDiag=" + fields;
+            }
+            return "workspaceBridgeDiag=invalid";
+        }
+        return "workspaceBridgeDiag=missing";
+    }
+
     static <T> T await(CompletableFuture<T> future, long timeout, TimeUnit unit)
             throws java.util.concurrent.ExecutionException,
                    InterruptedException,
