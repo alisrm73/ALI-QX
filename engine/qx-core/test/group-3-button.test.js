@@ -110,7 +110,7 @@ test("Web renderer dispatches BUTTON events only after an explicit user click", 
     createElement: () => makeNode(),
     createTextNode: value => ({ kind: "text", textContent: value })
   };
-  const context = vm.createContext({ document });
+  const context = vm.createContext({ document, TextEncoder });
   vm.runInContext(app, context);
 
   assert.equal(nodes.get("qx-status").textContent, "Execution completed");
