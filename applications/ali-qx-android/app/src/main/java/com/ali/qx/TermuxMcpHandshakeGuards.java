@@ -139,6 +139,14 @@ final class TermuxMcpHandshakeGuards {
             boolean responseIdPresent, boolean responseIdNull, List<String> responseKeys,
             String requestMethod, boolean requestIdPresent, boolean requestMetaValid,
             Object errorCode, Object errorMessage) {
+        // JSON-RPC parse errors may not be correlatable to a request ID. Accept only
+        // this error code without an ID; the caller still validates and surfaces the error.
+        if ("2.0".equals(jsonrpc)
+                && errorCode instanceof Number
+                && ((Number) errorCode).intValue() == -32700
+                && (!responseIdPresent || responseIdNull)) {
+            return;
+        }
         if (!"2.0".equals(jsonrpc) || !(responseId instanceof Number)) {
             throw new IllegalStateException(
                     "MCP returned an invalid JSON-RPC response identity"

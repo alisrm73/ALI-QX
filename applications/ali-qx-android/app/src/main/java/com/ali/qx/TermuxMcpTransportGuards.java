@@ -33,6 +33,33 @@ final class TermuxMcpTransportGuards {
         return stdout;
     }
 
+    static String safeTransportDiagnostics(
+            int stdoutBytes, int stderrBytes, int exitCode,
+            boolean stdoutTruncated, boolean stderrTruncated) {
+        if (stdoutBytes < 0 || stderrBytes < 0) {
+            throw new IllegalArgumentException("Transport byte counts must not be negative");
+        }
+        return "transportStdoutBytes=" + stdoutBytes
+                + ", transportStderrBytes=" + stderrBytes
+                + ", transportExitCode=" + exitCode
+                + ", transportStdoutTruncated=" + stdoutTruncated
+                + ", transportStderrTruncated=" + stderrTruncated;
+    }
+
+    static String safeMobileInputDiagnostics(String stderr) {
+        if (stderr == null) return "mobileInputDiag=missing";
+        String prefix = "QX_MCP_INPUT_DIAG ";
+        for (String line : stderr.split("\\r?\\n")) {
+            if (!line.startsWith(prefix)) continue;
+            String fields = line.substring(prefix.length());
+            if (fields.matches("inputBytes=\\d{1,7} mcpInputBytes=\\d{1,7} lineCount=\\d{1,4} invalidJsonLineCount=\\d{1,4} firstInvalidLine=-?\\d{1,4} firstInvalidLineBytes=\\d{1,7} firstInvalidByte=(0x[0-9a-f]{2}|none) firstLineBytes=\\d{1,7} jsonrpc=(2\\.0|other|missing) method=([A-Za-z][A-Za-z0-9/_-]{0,39}|missing) idType=(number|string|null|missing|other)")) {
+                return "mobileInputDiag=" + fields;
+            }
+            return "mobileInputDiag=invalid";
+        }
+        return "mobileInputDiag=missing";
+    }
+
     static <T> T await(CompletableFuture<T> future, long timeout, TimeUnit unit)
             throws java.util.concurrent.ExecutionException,
                    InterruptedException,

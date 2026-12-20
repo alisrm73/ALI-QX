@@ -297,23 +297,38 @@ internal class TermuxMcpClient(
             appContext.startForegroundService(commandIntent)
             val bundle = TermuxMcpTransportGuards.await(resultFuture, timeoutSeconds, TimeUnit.SECONDS)
             val commandResult = parseCommandResult(bundle)
+            val stdoutBytes = commandResult.stdout.toByteArray(Charsets.UTF_8).size
+            val stderrBytes = commandResult.stderr.toByteArray(Charsets.UTF_8).size
+            val diagnostics = TermuxMcpTransportGuards.safeTransportDiagnostics(
+                stdoutBytes,
+                stderrBytes,
+                commandResult.exitCode,
+                commandResult.stdoutOriginalLength?.let { it != stdoutBytes } ?: false,
+                commandResult.stderrOriginalLength?.let { it != stderrBytes } ?: false
+            ) + ", " + TermuxMcpTransportGuards.safeMobileInputDiagnostics(commandResult.stderr)
             check(commandResult.internalErrorCode == Activity.RESULT_OK) {
-                commandResult.internalErrorMessage.ifBlank { "فشل Termux في بدء أمر MCP" }
+                commandResult.internalErrorMessage.ifBlank { "فشل Termux في بدء أمر MCP" } +
+                    " (" + diagnostics + ")"
+            }
+            val boundedStdout = try {
+                TermuxMcpTransportGuards.requireResponseWithinLimit(
+                    commandResult.stdout,
+                    commandResult.stdoutOriginalLength,
+                    MAX_RESPONSE_BYTES
+                )
+            } catch (error: IllegalStateException) {
+                throw IllegalStateException(
+                    (error.message ?: "تعذر قبول استجابة MCP") + " (" + diagnostics + ")",
+                    error
+                )
             }
             check(commandResult.exitCode == 0) {
-                commandResult.stderr.take(500).ifBlank { "انتهى أمر MCP برمز " + commandResult.exitCode }
+                "انتهى أمر MCP برمز " + commandResult.exitCode + " (" + diagnostics + ")"
             }
-            val boundedStdout = TermuxMcpTransportGuards.requireResponseWithinLimit(
-                commandResult.stdout,
-                commandResult.stdoutOriginalLength,
-                MAX_RESPONSE_BYTES
-            )
             return try {
-                JSONObject(boundedStdout.trim())
+                JSONObject(boundedStdout.trim()).put("_qx_transport_diagnostics", diagnostics)
             } catch (_: Exception) {
-                throw IllegalStateException(
-                    commandResult.stderr.take(500).ifBlank { "استجابة MCP ليست JSON صالحاً" }
-                )
+                throw IllegalStateException("استجابة MCP ليست JSON صالحاً (" + diagnostics + ")")
             }
         } catch (error: Exception) {
             resultPendingIntent.cancel()
@@ -356,21 +371,32 @@ internal class TermuxMcpClient(
         expectedId: Int,
         requestMethod: String
     ): JSONObject {
-        val responseKeys = response.keys().asSequence().map { it.toString() }.toList()
+        val transportDiagnostics = response.optString("_qx_transport_diagnostics", "transportDiagnostics=unavailable")
+        val responseKeys = response.keys().asSequence()
+            .map { it.toString() }
+            .filter { it != "_qx_transport_diagnostics" }
+            .toList()
         val rpcError = response.optJSONObject("error")
-        TermuxMcpHandshakeGuards.requireResponseIdentity(
-            response.opt("jsonrpc") as? String,
-            response.opt("id"),
-            expectedId,
-            response.has("id"),
-            response.has("id") && response.isNull("id"),
-            responseKeys,
-            requestMethod,
-            true,
-            true,
-            rpcError?.opt("code"),
-            rpcError?.opt("message")
-        )
+        try {
+            TermuxMcpHandshakeGuards.requireResponseIdentity(
+                response.opt("jsonrpc") as? String,
+                response.opt("id"),
+                expectedId,
+                response.has("id"),
+                response.has("id") && response.isNull("id"),
+                responseKeys,
+                requestMethod,
+                true,
+                true,
+                rpcError?.opt("code"),
+                rpcError?.opt("message")
+            )
+        } catch (error: IllegalStateException) {
+            throw IllegalStateException(
+                (error.message ?: "MCP response validation failed") + " (" + transportDiagnostics + ")",
+                error
+            )
+        }
         val hasError = response.has("error") && !response.isNull("error")
         val hasResult = response.has("result") && !response.isNull("result")
         TermuxMcpHandshakeGuards.requireExclusiveResponsePayload(hasResult, hasError)
@@ -382,6 +408,7 @@ internal class TermuxMcpClient(
             TermuxMcpHandshakeGuards.requireRpcError(code, message)
             throw IllegalStateException(
                 "MCP " + (code as Number).toLong() + ": " + (message as String).take(400)
+                        + " (" + transportDiagnostics + ")"
             )
         }
         val result = response.optJSONObject("result")
