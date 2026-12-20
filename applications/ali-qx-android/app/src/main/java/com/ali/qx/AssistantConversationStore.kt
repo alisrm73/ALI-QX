@@ -1,10 +1,15 @@
 package com.ali.qx
 
 import android.content.Context
-import org.json.JSONArray
-import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
+import java.nio.charset.StandardCharsets
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -39,43 +44,65 @@ internal class AssistantConversationStore private constructor(
         require(conversationFile.length() <= MAX_STORAGE_BYTES) {
             "ملف المحادثة يتجاوز الحد المحلي المسموح"
         }
-        val root = runCatching { JSONObject(conversationFile.readText(Charsets.UTF_8)) }
-            .getOrElse { throw IllegalStateException("تعذر قراءة سجل المحادثة؛ احتُفظ بالملف دون تغييره", it) }
-        require(root.optInt("version", -1) == FORMAT_VERSION) { "إصدار سجل المحادثة غير مدعوم" }
-        val array = root.optJSONArray("messages")
-            ?: throw IllegalStateException("سجل المحادثة لا يحتوي على قائمة رسائل صالحة")
-        require(array.length() <= MAX_MESSAGES) { "سجل المحادثة يتجاوز عدد الرسائل المسموح" }
-        val messages = ArrayList<AssistantMessage>(array.length())
-        var totalBytes = 0
-        for (index in 0 until array.length()) {
-            val item = array.optJSONObject(index)
-                ?: throw IllegalStateException("توجد رسالة غير صالحة في سجل المحادثة")
-            val id = item.opt("id") as? String
-                ?: throw IllegalStateException("معرّف رسالة المحادثة غير صالح")
-            val role = item.opt("role") as? String
-                ?: throw IllegalStateException("نوع رسالة المحادثة غير صالح")
-            val content = item.opt("content") as? String
-                ?: throw IllegalStateException("محتوى رسالة المحادثة غير صالح")
-            val createdAtValue = item.opt("createdAt")
-            val createdAt = (createdAtValue as? Number)?.toLong()
-                ?: throw IllegalStateException("تاريخ رسالة المحادثة غير صالح")
-            validateMessage(id, role, content)
-            totalBytes += content.toByteArray(Charsets.UTF_8).size
-            require(totalBytes <= MAX_STORAGE_BYTES) { "محتوى المحادثة يتجاوز الحد المحلي المسموح" }
-            messages.add(AssistantMessage(id, role, content, createdAt))
+
+        return try {
+            DataInputStream(ByteArrayInputStream(conversationFile.readBytes())).use { input ->
+                if (input.readInt() != FILE_MAGIC) throw IllegalStateException("تنسيق سجل المحادثة غير صالح")
+                if (input.readInt() != FORMAT_VERSION) throw IllegalStateException("إصدار سجل المحادثة غير مدعوم")
+                val count = input.readInt()
+                if (count !in 0..MAX_MESSAGES) throw IllegalStateException("سجل المحادثة يتجاوز عدد الرسائل المسموح")
+
+                val messages = ArrayList<AssistantMessage>(count)
+                var totalBytes = 0
+                repeat(count) {
+                    val id = input.readUTF()
+                    val role = when (input.readUnsignedByte()) {
+                        ROLE_USER_CODE -> ROLE_USER
+                        ROLE_ASSISTANT_CODE -> ROLE_ASSISTANT
+                        else -> throw IllegalStateException("نوع رسالة المحادثة غير مسموح")
+                    }
+                    val contentLength = input.readInt()
+                    if (contentLength !in 1..MAX_MESSAGE_BYTES) {
+                        throw IllegalStateException("محتوى رسالة المحادثة غير صالح")
+                    }
+                    val contentBytes = ByteArray(contentLength)
+                    input.readFully(contentBytes)
+                    val content = StandardCharsets.UTF_8.newDecoder()
+                        .onMalformedInput(CodingErrorAction.REPORT)
+                        .onUnmappableCharacter(CodingErrorAction.REPORT)
+                        .decode(ByteBuffer.wrap(contentBytes)).toString()
+                    val createdAt = input.readLong()
+                    if (id.isBlank() || id.length > 64 || content.isBlank()) {
+                        throw IllegalStateException("بيانات رسالة المحادثة غير صالحة")
+                    }
+                    totalBytes += contentLength
+                    if (totalBytes > MAX_STORAGE_BYTES) {
+                        throw IllegalStateException("محتوى المحادثة يتجاوز الحد المحلي المسموح")
+                    }
+                    messages.add(AssistantMessage(id, role, content, createdAt))
+                }
+                if (input.read() != -1) throw IllegalStateException("سجل المحادثة يحتوي بيانات زائدة")
+                messages
+            }
+        } catch (error: IllegalStateException) {
+            throw error
+        } catch (error: Exception) {
+            throw IllegalStateException("تعذر قراءة سجل المحادثة؛ احتُفظ بالملف دون تغييره", error)
         }
-        return messages
     }
 
     @Synchronized
     fun appendUserMessage(content: String): List<AssistantMessage> {
         val cleanContent = content.trim()
         require(cleanContent.isNotEmpty()) { "اكتب رسالة قبل الإرسال" }
-        require(cleanContent.toByteArray(Charsets.UTF_8).size <= MAX_MESSAGE_BYTES) {
+        val contentBytes = cleanContent.toByteArray(Charsets.UTF_8)
+        require(contentBytes.size <= MAX_MESSAGE_BYTES) {
             "الرسالة أطول من الحد المسموح (8 كيلوبايت)"
         }
         val current = load()
-        require(current.size < MAX_MESSAGES) { "وصلت المحادثة إلى الحد الأقصى للرسائل؛ امسح جلسة قديمة للمتابعة" }
+        require(current.size < MAX_MESSAGES) {
+            "وصلت المحادثة إلى الحد الأقصى للرسائل؛ امسح جلسة قديمة للمتابعة"
+        }
         val updated = current + AssistantMessage(
             id = UUID.randomUUID().toString(),
             role = ROLE_USER,
@@ -101,19 +128,21 @@ internal class AssistantConversationStore private constructor(
 
     private fun save(messages: List<AssistantMessage>) {
         requireSafeDirectory(create = true)
-        val array = JSONArray()
-        messages.forEach { message ->
-            array.put(JSONObject()
-                .put("id", message.id)
-                .put("role", message.role)
-                .put("content", message.content)
-                .put("createdAt", message.createdAt))
+        val buffer = ByteArrayOutputStream()
+        DataOutputStream(buffer).use { output ->
+            output.writeInt(FILE_MAGIC)
+            output.writeInt(FORMAT_VERSION)
+            output.writeInt(messages.size)
+            messages.forEach { message ->
+                val content = message.content.toByteArray(Charsets.UTF_8)
+                output.writeUTF(message.id)
+                output.writeByte(if (message.role == ROLE_USER) ROLE_USER_CODE else ROLE_ASSISTANT_CODE)
+                output.writeInt(content.size)
+                output.write(content)
+                output.writeLong(message.createdAt)
+            }
         }
-        val bytes = JSONObject()
-            .put("version", FORMAT_VERSION)
-            .put("messages", array)
-            .toString()
-            .toByteArray(Charsets.UTF_8)
+        val bytes = buffer.toByteArray()
         require(bytes.size <= MAX_STORAGE_BYTES) { "ملف المحادثة يتجاوز الحد المحلي المسموح" }
 
         val temporary = File(directory, ".conversation-${UUID.randomUUID()}.tmp")
@@ -124,8 +153,10 @@ internal class AssistantConversationStore private constructor(
                 output.fd.sync()
             }
             try {
-                Files.move(temporary.toPath(), conversationFile.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                Files.move(
+                    temporary.toPath(), conversationFile.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE
+                )
             } catch (_: AtomicMoveNotSupportedException) {
                 Files.move(temporary.toPath(), conversationFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
             }
@@ -144,20 +175,15 @@ internal class AssistantConversationStore private constructor(
         }
     }
 
-    private fun validateMessage(id: String, role: String, content: String) {
-        require(id.isNotBlank() && id.length <= 64) { "معرّف رسالة المحادثة غير صالح" }
-        require(role == ROLE_USER || role == ROLE_ASSISTANT) { "نوع رسالة المحادثة غير مسموح" }
-        require(content.isNotBlank() && content.toByteArray(Charsets.UTF_8).size <= MAX_MESSAGE_BYTES) {
-            "محتوى رسالة المحادثة غير صالح"
-        }
-    }
-
     companion object {
         private const val DIRECTORY_NAME = "assistant-conversations"
-        private const val CONVERSATION_FILE = "conversation.json"
+        private const val CONVERSATION_FILE = "conversation.bin"
+        private const val FILE_MAGIC = 0x51584153
         private const val FORMAT_VERSION = 1
         private const val ROLE_USER = "user"
         private const val ROLE_ASSISTANT = "assistant"
+        private const val ROLE_USER_CODE = 1
+        private const val ROLE_ASSISTANT_CODE = 2
         private const val MAX_MESSAGES = 100
         private const val MAX_MESSAGE_BYTES = 8 * 1024
         private const val MAX_STORAGE_BYTES = 128 * 1024
