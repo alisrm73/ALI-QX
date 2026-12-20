@@ -1544,3 +1544,12 @@ The entries above are historical records and must not be read as the current sta
 - Exact-head PR checks were automatically queued: MCP package tests run #549 (`50585857893`) and Android Workbench Verification run #348 (`50585857907`). At log time both were queued/pending; results are not yet established. Android Workbench workflow compiles Kotlin and runs unit tests; it does not assemble/package an APK. MCP workflow runs the MCP package test suite.
 - No APK workflow was dispatched; no APK was built, uploaded, installed, or tested. No local tests were run. PR #296 remains draft/open; main remains unchanged; no merge or device retest occurred.
 - Decision: wait for exact-head MCP and Android test results before interpreting the diagnostic. The runtime root cause and physical-device behavior remain unconfirmed.
+
+### Phase B29 — exact-head test outcome review — 2026-12-20
+
+- MCP package workflow run #549 (`50585857893`) completed successfully on code head `e08b725584b4c3242ee292323163afb173eda88d`. Its test output explicitly includes the new mobile assistant `tools/call` response-identity integration test: PASS. Full Node test suite: 171 passed, 0 failed; independent STDIO smoke test and durable-audit verification also passed.
+- Android Workbench Verification run #348 (`50585857907`) was cancelled before any job was created. Therefore Kotlin compilation and Android JUnit results remain unverified; cancellation is not a test pass or failure.
+- The later commit `3e0866ee1edbf23921b719bfe4c2d4f098b526a0` only appends this work-log record; it does not change tested source or tests.
+- No APK build workflow was started. No APK was produced or installed. No device retest occurred.
+- PR #296 remains open and draft, unmerged, based on main `d6df304781bdf23276ca700a0c26772450f66fc1`; comparison reports 11 commits ahead and 0 behind. Main remains unchanged.
+- Decision: MCP-side transport/facade identity coverage is green. Android guard diagnostic unit test still needs Android test execution; root cause remains undetermined until the next real response exposes the diagnostic fields. Keep PR draft; do not merge or build APK.
