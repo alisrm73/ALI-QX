@@ -128,7 +128,9 @@ final class TermuxMcpHandshakeGuards {
 
     static void requireResponseIdentity(
             String jsonrpc, Object responseId, int expectedId,
-            boolean responseIdPresent, boolean responseIdNull, List<String> responseKeys) {
+            boolean responseIdPresent, boolean responseIdNull, List<String> responseKeys,
+            String requestMethod, boolean requestIdPresent, boolean requestMetaValid,
+            Object errorCode, Object errorMessage) {
         if (!"2.0".equals(jsonrpc) || !(responseId instanceof Number)) {
             throw new IllegalStateException(
                     "MCP returned an invalid JSON-RPC response identity"
@@ -137,6 +139,11 @@ final class TermuxMcpHandshakeGuards {
                             + ", responseIdPresent=" + responseIdPresent
                             + ", responseIdNull=" + responseIdNull
                             + ", responseKeys=" + diagnosticKeys(responseKeys)
+                            + ", requestMethod=" + diagnosticText(requestMethod, 40)
+                            + ", requestIdPresent=" + requestIdPresent
+                            + ", requestMetaValid=" + requestMetaValid
+                            + ", errorCode=" + diagnosticValue(errorCode)
+                            + ", errorMessage=" + diagnosticText(errorMessage, 160)
                             + ", expectedId=" + expectedId + ")"
             );
         }
@@ -165,6 +172,12 @@ final class TermuxMcpHandshakeGuards {
             count++;
         }
         return result.append("]").toString();
+    }
+
+    private static String diagnosticText(Object value, int maxLength) {
+        if (!(value instanceof String)) return "unavailable";
+        String text = ((String) value).replaceAll("[^A-Za-z0-9 _.,:;()/-]", "_").trim();
+        return text.substring(0, Math.min(text.length(), maxLength));
     }
 
     private static String diagnosticValue(Object value) {

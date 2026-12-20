@@ -35,6 +35,21 @@ public final class TermuxMcpHandshakeGuardsTest {
         assertTrue(error.getMessage().contains("responseKeys=[jsonrpc,id,result]"));
     }
 
+    @Test public void missingIdDiagnosticIncludesSafeRequestAndRpcErrorDetails() {
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> TermuxMcpHandshakeGuards.requireResponseIdentity(
+                        "2.0", null, 3, false, false,
+                        Arrays.asList("jsonrpc", "error"),
+                        "tools/call", true, true, -32700,
+                        "Parse error: invalid input with private/value"));
+        assertTrue(error.getMessage().contains("requestMethod=tools/call"));
+        assertTrue(error.getMessage().contains("requestIdPresent=true"));
+        assertTrue(error.getMessage().contains("requestMetaValid=true"));
+        assertTrue(error.getMessage().contains("errorCode=-32700"));
+        assertTrue(error.getMessage().contains("errorMessage=Parse error: invalid input with private_value"));
+        assertTrue(!error.getMessage().contains("private/value"));
+    }
+
     @Test public void rejectsStringJsonRpcId() {
         assertThrows(IllegalStateException.class,
                 () -> TermuxMcpHandshakeGuards.requireResponseIdentity("2.0", "1", 1));

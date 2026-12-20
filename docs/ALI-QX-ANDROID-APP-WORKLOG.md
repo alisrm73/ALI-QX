@@ -1575,3 +1575,15 @@ The entries above are historical records and must not be read as the current sta
 - Commits on the existing PR branch: `5565399b367f4d3c90762af7869cfcd586dadd5e` (Kotlin response metadata), `42ff10d36c187001803740cae50869cea34248ab` (guard diagnostics), `95a7ae60b1b7a5d44dac8d90b3ee06d60e228d8e` (unit tests).
 - Exact-head CI has not yet been inspected in this entry. No APK workflow was dispatched; no APK was built, installed, or tested. No merge was performed; main remains untouched.
 - Decision: inspect exact-head Android compile/unit-test and MCP package workflow results before any further action. Device-side root cause remains unconfirmed.
+
+
+### Phase B32 — safe JSON-RPC error and request-shape diagnostics — 2026-12-20
+
+- Owner approved a focused diagnostic follow-up after the phone reported a JSON-RPC 2.0 error response with top-level keys `jsonrpc,error` and no response `id`.
+- On the existing `fix/termux-run-command-foreground-service` branch, extended the Android identity-failure diagnostic to include only the request method, whether the locally generated request ID is present, whether the locally generated protocol metadata is valid, and the JSON-RPC error code/message when present.
+- Error messages are restricted to a conservative ASCII character set and capped at 160 characters. No request arguments, project paths, stdout, response payload, credentials, or file contents are logged.
+- Strict JSON-RPC identity validation remains unchanged: version must be `2.0`, response ID must be numeric and match the expected ID. No fallback ID or bypass is introduced.
+- Added an Android unit test for a missing-ID error response, checking safe request-shape fields, error code/message sanitization, and exclusion of unsafe characters.
+- Files changed: `TermuxMcpHandshakeGuards.java`, `TermuxMcpClient.kt`, `TermuxMcpHandshakeGuardsTest.java`, and this work log.
+- Validation: source/test changes committed on the existing PR branch; exact-head Android compile/unit-test and MCP CI results are pending. No APK build, install, device test, merge, or main-branch change.
+- Decision: wait for exact-head CI before asking for another phone-side diagnostic result.

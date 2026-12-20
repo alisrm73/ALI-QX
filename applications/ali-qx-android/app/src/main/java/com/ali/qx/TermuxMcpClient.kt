@@ -115,7 +115,7 @@ internal class TermuxMcpClient(
                     .put("name", name)
                     .put("arguments", JSONObject(arguments.toString()))
                 val response = executeMcpRequest("tools/call", requestId, params)
-                requireJsonRpcResult(response, requestId)
+                requireJsonRpcResult(response, requestId, "tools/call")
             }
             runCatching { callback(result) }
         }
@@ -138,7 +138,7 @@ internal class TermuxMcpClient(
                     ARTIFACT_TRANSFER_TIMEOUT_SECONDS
                 } else COMMAND_TIMEOUT_SECONDS
                 val response = executeMcpRequest("tools/call", 3, params, timeout)
-                requireJsonRpcResult(response, 3)
+                requireJsonRpcResult(response, 3, "tools/call")
             }
             runCatching { callback(result) }
         }
@@ -148,7 +148,7 @@ internal class TermuxMcpClient(
         requireTermuxReadyForInvocation()
 
         val discovery = executeMcpRequest("server/discover", 1)
-        val discoveryResult = requireJsonRpcResult(discovery, 1)
+        val discoveryResult = requireJsonRpcResult(discovery, 1, "server/discover")
         val supportedVersions = discoveryResult.optJSONArray("supportedVersions")
             ?: throw IllegalStateException("MCP discovery returned no supported protocol versions")
         val versions = (0 until supportedVersions.length()).map { index ->
@@ -166,7 +166,7 @@ internal class TermuxMcpClient(
         TermuxMcpHandshakeGuards.requireServerIdentity(serverName, serverVersion)
 
         val listing = executeMcpRequest("tools/list", 2)
-        val listingResult = requireJsonRpcResult(listing, 2)
+        val listingResult = requireJsonRpcResult(listing, 2, "tools/list")
         val listingServerInfo = listingResult.optJSONObject("_meta")
             ?.optJSONObject("io.modelcontextprotocol/serverInfo")
             ?: throw IllegalStateException("MCP tools/list returned no server identity")
@@ -351,15 +351,25 @@ internal class TermuxMcpClient(
         else -> null
     }
 
-    private fun requireJsonRpcResult(response: JSONObject, expectedId: Int): JSONObject {
+    private fun requireJsonRpcResult(
+        response: JSONObject,
+        expectedId: Int,
+        requestMethod: String
+    ): JSONObject {
         val responseKeys = response.keys().asSequence().map { it.toString() }.toList()
+        val rpcError = response.optJSONObject("error")
         TermuxMcpHandshakeGuards.requireResponseIdentity(
             response.opt("jsonrpc") as? String,
             response.opt("id"),
             expectedId,
             response.has("id"),
             response.has("id") && response.isNull("id"),
-            responseKeys
+            responseKeys,
+            requestMethod,
+            true,
+            true,
+            rpcError?.opt("code"),
+            rpcError?.opt("message")
         )
         val hasError = response.has("error") && !response.isNull("error")
         val hasResult = response.has("result") && !response.isNull("result")
