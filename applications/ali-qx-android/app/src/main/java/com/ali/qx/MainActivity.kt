@@ -55,6 +55,9 @@ class MainActivity : Activity() {
     private val violet = Color.rgb(124, 108, 255)
 
     private lateinit var store: ProjectStore
+    private lateinit var assistantConversationStore: AssistantConversationStore
+    private var assistantMessages: List<AssistantMessage> = emptyList()
+    private var assistantStorageError: String? = null
     private lateinit var engineView: WebView
     private lateinit var body: LinearLayout
     private var activeProject: LocalProject? = null
@@ -98,6 +101,10 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = ProjectStore(this)
+        assistantConversationStore = AssistantConversationStore(this)
+        runCatching { assistantConversationStore.load() }
+            .onSuccess { assistantMessages = it }
+            .onFailure { assistantStorageError = it.message ?: "تعذر تحميل سجل المحادثة المحلي" }
         window.statusBarColor = pageBackground
         window.navigationBarColor = white
         @Suppress("DEPRECATION")
@@ -297,6 +304,7 @@ class MainActivity : Activity() {
         val items = listOf(
             Triple("الرئيسية", "home", "⌂"),
             Triple("المشاريع", "projects", "▤"),
+            Triple("المساعد", "assistant", "✦"),
             Triple("المحرر", "editor", "</>"),
             Triple("البناء", "build", "⚒")
         )
@@ -325,6 +333,7 @@ class MainActivity : Activity() {
         completionSuggestions = null
         when (page) {
             "home" -> showHome()
+            "assistant" -> showAssistant()
             "projects" -> showProjects()
             "editor" -> showEditor()
             "language" -> showLanguageLab()
@@ -339,6 +348,114 @@ class MainActivity : Activity() {
             "settings" -> showSettings()
             else -> showHome()
         }
+    }
+
+    private fun showAssistant() {
+        heading("مساعد QX", "مساحة محادثة محلية ضمن ALI-QX.")
+        statusCard(
+            "حالة المساعد",
+            "واجهة المحادثة جاهزة — الربط لم يُفعّل بعد",
+            "هذه المرحلة تحفظ رسائلك على الهاتف فقط. لا يوجد مزوّد ذكاء اصطناعي أو اتصال إنترنت مفعّل.",
+            amber
+        )
+        assistantStorageError?.let { error ->
+            body.addView(infoCard("تعذر تحميل سجل المحادثة", error))
+            gap(body, 8)
+        }
+        if (assistantMessages.isEmpty() && assistantStorageError == null) {
+            body.addView(infoCard(
+                "ابدأ محادثتك",
+                "اكتب رسالتك أدناه. ستُحفظ محلياً، ولن نعرض رداً آلياً قبل إكمال ربط QX في المرحلة التالية."
+            ))
+            gap(body, 8)
+        } else {
+            assistantMessages.forEach { message ->
+                val panel = card()
+                panel.addView(label(
+                    if (message.role == "user") "أنت" else "مساعد QX",
+                    11f,
+                    if (message.role == "user") blue else green,
+                    true
+                ))
+                gap(panel, 5)
+                val messageText = label(message.content, 13f, ink)
+                messageText.setTextIsSelectable(true)
+                panel.addView(messageText)
+                body.addView(panel)
+                gap(body, 7)
+            }
+        }
+
+        val composer = card()
+        val messageInput = EditText(this).apply {
+            hint = "اكتب رسالتك..."
+            minLines = 2
+            maxLines = 5
+            gravity = Gravity.TOP or Gravity.END
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            textDirection = View.TEXT_DIRECTION_RTL
+            inputType = InputType.TYPE_CLASS_TEXT or
+                InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            setTextColor(ink)
+            setHintTextColor(muted)
+            setPadding(dp(11), dp(9), dp(11), dp(9))
+            background = rounded(pageBackground, 10, line)
+            isEnabled = assistantStorageError == null
+        }
+        composer.addView(messageInput, LinearLayout.LayoutParams(-1, -2))
+        gap(composer, 9)
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        actions.addView(button("إرسال", true) {
+            sendAssistantMessage(messageInput.text.toString())
+        }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        if (assistantMessages.isNotEmpty() && assistantStorageError == null) {
+            actions.addView(button("مسح المحادثة", false) {
+                confirmClearAssistantConversation()
+            }, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+                marginStart = dp(8)
+            })
+        }
+        composer.addView(actions)
+        body.addView(composer)
+    }
+
+    private fun sendAssistantMessage(rawMessage: String) {
+        if (assistantStorageError != null) {
+            toast("سجل المحادثة غير متاح؛ لم يتم تغيير أي بيانات")
+            return
+        }
+        runCatching { assistantConversationStore.appendUserMessage(rawMessage) }
+            .onSuccess { messages ->
+                assistantMessages = messages
+                render("assistant")
+            }
+            .onFailure { error ->
+                toast(error.message?.take(220) ?: "تعذر حفظ الرسالة محلياً")
+            }
+    }
+
+    private fun confirmClearAssistantConversation() {
+        if (assistantMessages.isEmpty() || assistantStorageError != null) return
+        AlertDialog.Builder(this)
+            .setTitle("مسح المحادثة المحلية")
+            .setMessage("سيُحذف سجل محادثة مساعد QX من مساحة التطبيق الخاصة. لا يمكن التراجع عن ذلك.")
+            .setNegativeButton("إلغاء", null)
+            .setPositiveButton("مسح المحادثة") { _, _ ->
+                runCatching { assistantConversationStore.clear() }
+                    .onSuccess {
+                        assistantMessages = emptyList()
+                        render("assistant")
+                    }
+                    .onFailure { error ->
+                        toast(error.message?.take(220) ?: "تعذر مسح المحادثة")
+                    }
+            }
+            .show()
     }
 
     private fun showHome() {
