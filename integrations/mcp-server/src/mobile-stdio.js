@@ -6,6 +6,7 @@ import { lstatSync, unlinkSync } from "node:fs";
 import { createQXMCPServer } from "./index.js";
 import { createAIReadOnlyMCPServer } from "./ai-readonly-mcp.js";
 import { createAIAssistantMCPServer } from "./ai-assistant-mcp.js";
+import { createMwmblWebSearch } from "./ai-web-search.js";
 import { createTermuxProjectProvider } from "./termux-provider.js";
 import { createQXWorkspaceBridgeClient, withQXWorkspaceTools } from "./workspace-tools.js";
 import { createQXStdioTransport } from "./stdio-transport.js";
@@ -204,10 +205,13 @@ if (aiReadOnly) {
 } else if (aiAssistant) {
   // AI receives only the reviewed assistant allowlist. Repair execution is
   // exposed only when the local Workspace signer and write-capable provider exist.
+  // The fixed Mwmbl client is created only for assistant mode. It performs
+  // no request until qx_web_search is explicitly called through MCP.
   server = createAIAssistantMCPServer({
     providers: [termuxProvider],
     approvalHost,
-    workspaceConfig: repairWorkspaceBridge ? workspaceConfig : null
+    workspaceConfig: repairWorkspaceBridge ? workspaceConfig : null,
+    webSearch: createMwmblWebSearch()
   });
 } else {
   const coreServer = createQXMCPServer({
