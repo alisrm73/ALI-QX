@@ -160,7 +160,7 @@ This parser capability is syntax/AST only. Phase 2 validates the three approved 
 
 ## Command registry
 
-The registry contains 18 QX V1 command names. Ten commands currently have enabled semantic contracts: `DATA.COUNT`, `DATA.ADD`, `DATA.REMOVE`, `UI.SHOW`, `UI.TEXT`, `UI.TREE`, `PROCESS.ADD`, `PROCESS.CALCULATE`, `PROCESS.COMPARE`, and `INTEGRATION.REQUEST`. `DATA.GET` remains pending and disabled.
+The registry contains 18 QX V1 command names. Thirteen commands are enabled with specified semantic contracts: the three foundational data commands (`DATA.CREATE`, `DATA.SET`, and `DATA.SET_GLOBAL`) plus ten additional contracts (`DATA.COUNT`, `DATA.ADD`, `DATA.REMOVE`, `UI.SHOW`, `UI.TEXT`, `UI.TREE`, `PROCESS.ADD`, `PROCESS.CALCULATE`, `PROCESS.COMPARE`, and `INTEGRATION.REQUEST`). Five commands remain pending and disabled: `DATA.GET` and the four host-control names `QX.RUN`, `QX.BUILD`, `QX.TEST`, and `QX.STOP`.
 
 Use `resolveCommand(domain, command)` to resolve an English or Arabic alias to its canonical entry, and `isCommandEnabled(domain, command)` to inspect registry enablement. Enablement denotes an approved semantic contract; runtime availability is still constrained by the supported VM/browser backend and exact UI lock requirements.
 
