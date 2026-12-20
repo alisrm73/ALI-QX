@@ -65,7 +65,7 @@ class AssistantConversationStoreTest {
             val store = AssistantConversationStore(root)
             store.appendUserMessage("رسالة")
             val directory = root.resolve("assistant-conversations")
-            val conversation = directory.resolve("conversation.json")
+            val conversation = directory.resolve("conversation.bin")
             assertTrue(conversation.isFile)
 
             store.clear()
