@@ -16,3 +16,22 @@
 - Decision: retain the coordinator as an isolated Termux-side foundation. Next verification should run the focused test in the actual repository and separately exercise the default QX Core import before connecting Android UI.
 
 - Follow-up coverage added: a direct test now exercises the default dynamic import of the real QX Core analyzeProjectIdea() and asserts the resulting model is only ready_for_review, with no approval and no persistence. This additional test is committed but awaits execution in the actual repository checkout.
+
+
+## Verification update — Phase 1 and MCP baseline
+
+- Date: 2026-12-21.
+- Owner-run focused QX Assistant Runtime tests: 13/13 passed, including the default dynamic import of the real QX Core idea analyzer.
+- Owner-run full MCP suite before web-search integration: 186/186 passed, 0 failed, 0 skipped. The isolated test worktree initially could not resolve the existing `jose@6.3.1` dependency; tests passed after linking its `node_modules` to the already-existing local dependency directory. No package installation or dependency change occurred.
+
+## Phase 2 — trusted Mwmbl web-search tool
+
+- Owner approval: 2026-12-21. Approved sending only explicit search-query text to the free anonymous Mwmbl HTTPS API.
+- Implementation scope: expose `qx_web_search` only when a trusted search host is injected; instantiate the fixed Mwmbl client only in mobile AI-assistant mode; permit this exact tool through the QX Assistant Runtime allowlist.
+- Security limits: fixed HTTPS endpoint; query length at most 500 characters; Mwmbl client limits result count, response bytes, timeout, and request rate; only HTTPS result links survive normalization; result payload is bounded to 64 KiB before returning to MCP; no arbitrary URL fetch or page scraping; upstream error details are not exposed; tool results remain untrusted data.
+- Network behavior: constructing the Mwmbl client and listing tools makes no request. A network request occurs only when `qx_web_search` is explicitly called. No Android INTERNET permission or WebView CSP change is part of this phase.
+- Files changed: `integrations/mcp-server/src/ai-assistant-mcp.js`, `integrations/mcp-server/src/mobile-stdio.js`, `integrations/mcp-server/src/ai-assistant-runtime.js`, `integrations/mcp-server/test/ai-assistant-mcp.test.js`, `integrations/mcp-server/test/mobile-stdio-ai-assistant.test.js`, `integrations/mcp-server/test/ai-assistant-runtime.test.js`, and this documentation.
+- Tests added: trusted-host injection/advertisement, bounded query validation, signal forwarding, safe error envelopes, mobile tools/list exposure, runtime dispatch, and untrusted-result framing.
+- Pending: execute focused tests and the complete MCP suite in the isolated Termux worktree; no live Mwmbl request has been made.
+- Not done: no model/provider configured, no Android UI wiring, no APK build/install, no permission/CSP/configuration changes, no dependency installation, no paid service or quota.
+- Decision: keep Mwmbl dormant unless the exact MCP search tool is invoked. Do not claim end-to-end conversational web search until a provider and Android conversation entry point are separately approved and connected.
