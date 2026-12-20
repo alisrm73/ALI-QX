@@ -305,7 +305,7 @@ internal class TermuxMcpClient(
                 commandResult.exitCode,
                 commandResult.stdoutOriginalLength?.let { it != stdoutBytes } ?: false,
                 commandResult.stderrOriginalLength?.let { it != stderrBytes } ?: false
-            )
+            ) + ", " + TermuxMcpTransportGuards.safeMobileInputDiagnostics(commandResult.stderr)
             check(commandResult.internalErrorCode == Activity.RESULT_OK) {
                 commandResult.internalErrorMessage.ifBlank { "فشل Termux في بدء أمر MCP" } +
                     " (" + diagnostics + ")"
