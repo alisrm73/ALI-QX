@@ -8,9 +8,9 @@
 
 - No provider, model, endpoint, API key, account, subscription, or billing plan is selected by default.
 - The caller must inject a provider implementing \`run({ messages, signal })\`.
-- No network, filesystem, shell, installation, or configuration access is implemented by this runtime.
+- The runtime itself has no direct network, filesystem, shell, installation, or configuration access. The mobile assistant MCP host may inject one fixed Mwmbl search capability; the host owns that network call.
 - The model protocol is a bounded JSON text envelope (\`final\` or \`tool_call\`) so the existing text-only provider adapter remains compatible.
-- Model-requested tools are filtered to a fixed observational allowlist. Project approval, draft/review mutation, repair, file writes, tests, build start, artifact transfer, shell execution, and connector operations are excluded.
+- Model-requested tools are filtered to a fixed allowlist of observational project tools plus the optional fixed-endpoint `qx_web_search` host tool. Project approval, draft/review mutation, repair, file writes, tests, build start, artifact transfer, shell execution, arbitrary URL fetching, and connector operations are excluded.
 - Tool arguments are limited to 16 KiB; tool results passed back to the model are limited to 64 KiB; tool calls and turns are bounded.
 - Tool results are explicitly marked untrusted before being returned to the model.
 - \`analyzeIdea()\` delegates to QX Core's \`analyzeProjectIdea()\`. It returns a QX Core reviewable project model and diagnostics; it does not persist files, approve the model, or write to a workspace.
@@ -22,6 +22,8 @@ The runtime tests use an injected mock provider and mock MCP server. They do not
 ## Deferred work
 
 - Connect the runtime to the Android-native conversation UI through the existing Termux transport.
-- Connect the existing Mwmbl search client through a separately bounded trusted host action.
+- Connect the runtime to the Android-native conversation UI through the existing Termux transport.
+- Select or activate a real provider only after free-use, privacy, and endpoint review and explicit owner approval.
+- Expand the tool allowlist only through separate security review and tests.
 - Select or activate a real provider only after free-use, privacy, and endpoint review and explicit owner approval.
 - Expand the tool allowlist only through separate security review and tests.
