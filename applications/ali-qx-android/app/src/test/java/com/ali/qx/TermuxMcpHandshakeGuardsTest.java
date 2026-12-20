@@ -1,6 +1,7 @@
 package com.ali.qx;
 
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -10,6 +11,14 @@ public final class TermuxMcpHandshakeGuardsTest {
     @Test public void acceptsExactJsonRpcIdentity() {
         TermuxMcpHandshakeGuards.requireResponseIdentity("2.0", 1, 1);
         TermuxMcpHandshakeGuards.requireResponseIdentity("2.0", 2L, 2);
+    }
+
+    @Test public void identityFailureIncludesSafeFieldDiagnostics() {
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> TermuxMcpHandshakeGuards.requireResponseIdentity("2.0", "unexpected-id", 3));
+        assertTrue(error.getMessage().contains("jsonrpc=2.0"));
+        assertTrue(error.getMessage().contains("responseId=string:unexpected-id"));
+        assertTrue(error.getMessage().contains("expectedId=3"));
     }
 
     @Test public void rejectsStringJsonRpcId() {
