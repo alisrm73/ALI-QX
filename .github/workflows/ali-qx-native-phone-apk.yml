@@ -22,11 +22,11 @@ jobs:
         run: |
           set -euo pipefail
           case "$WORKFLOW_REF" in
-            refs/heads/main|refs/heads/diagnostic/termux-mcp-response-identity|refs/heads/fix/termux-run-command-foreground-service)
+            refs/heads/main|refs/heads/diagnostic/termux-mcp-response-identity|refs/heads/fix/termux-run-command-foreground-service|refs/heads/fix/android-termux-mcp-safe-response-diagnostics)
               echo "Approved APK source: $WORKFLOW_REF"
               ;;
             *)
-              echo "::error::APK packaging is restricted to main, the approved diagnostic branch, or the approved foreground-service fix branch."
+              echo "::error::APK packaging is restricted to main or one of the explicitly approved diagnostic/fix branches."
               exit 1
               ;;
           esac
