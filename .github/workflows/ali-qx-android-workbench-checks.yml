@@ -2,7 +2,7 @@ name: ALI-QX Android Workbench Verification
 
 on:
   push:
-    branches: [main]
+    branches: [main, fix/termux-run-command-foreground-service]
     paths:
       - "applications/ali-qx-android/**"
       - "engine/qx-core/src/**"
