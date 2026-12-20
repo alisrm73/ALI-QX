@@ -41,6 +41,8 @@ test("mobile STDIO aiAssistant envelope selects only the assistant MCP facade", 
     assert.equal(names.includes("qx_smart_test"), true);
     assert.equal(names.includes("qx_android_build_debug_start"), true);
     assert.equal(names.includes("qx_language_execute"), false);
+    assert.match(result.stderr, /QX_WORKSPACE_BRIDGE_DIAG config=absent/);
+    assert.match(result.stderr, /workspaceTools=0\\/4/);
   } finally {
     await rm(home, { recursive: true, force: true });
   }
@@ -80,6 +82,56 @@ test("mobile STDIO advertises APK transfer only when the authenticated native br
     const names = response.result.tools.map(tool => tool.name);
     assert.ok(names.includes("qx_android_build_debug_artifact_transfer"));
     assert.equal(names.includes("qx_repair_execute"), false);
+    assert.ok(names.includes("qx_workspace_project_list"));
+    assert.ok(names.includes("qx_workspace_entries"));
+    assert.ok(names.includes("qx_workspace_read"));
+    assert.ok(names.includes("qx_workspace_analyze"));
+    assert.match(result.stderr, /QX_WORKSPACE_BRIDGE_DIAG config=accepted/);
+    assert.match(result.stderr, /approvalKey=unavailable/);
+    assert.match(result.stderr, /workspaceTools=4\\/4/);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("mobile STDIO reports invalid Workspace bridge configuration without exposing credentials", async () => {
+  const home = await mkdtemp(join(tmpdir(), "ali-qx-ai-invalid-workspace-"));
+  try {
+    const script = fileURLToPath(new URL("../src/mobile-stdio.js", import.meta.url));
+    const request = {
+      jsonrpc: "2.0",
+      id: "invalid-workspace-tools",
+      method: "tools/list",
+      params: {
+        _meta: {
+          "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+          "io.modelcontextprotocol/clientCapabilities": {}
+        }
+      }
+    };
+    const secret = "s".repeat(43);
+    const result = spawnSync(process.execPath, [script], {
+      input: JSON.stringify({
+        aiAssistant: true,
+        workspaceBridge: {
+          transport: "abstract-unix",
+          socketPath: "\\0invalid",
+          token: secret
+        }
+      }) + "\\n" + JSON.stringify(request) + "\\n",
+      encoding: "utf8",
+      env: { ...process.env, HOME: home },
+      timeout: 10000
+    });
+    assert.equal(result.error, undefined, result.error?.message);
+    assert.equal(result.status, 0, result.stderr);
+    const response = JSON.parse(result.stdout.trim().split("\\n").at(-1));
+    const names = response.result.tools.map(tool => tool.name);
+    assert.equal(names.includes("qx_workspace_project_list"), false);
+    assert.match(result.stderr, /QX_WORKSPACE_BRIDGE_DIAG config=rejected/);
+    assert.match(result.stderr, /configErrorType=TypeError/);
+    assert.match(result.stderr, /workspaceTools=0\\/4/);
+    assert.equal(result.stderr.includes(secret), false);
   } finally {
     await rm(home, { recursive: true, force: true });
   }
