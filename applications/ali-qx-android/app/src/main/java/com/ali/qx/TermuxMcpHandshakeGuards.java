@@ -184,7 +184,7 @@ final class TermuxMcpHandshakeGuards {
 
     private static String diagnosticText(Object value, int maxLength) {
         if (!(value instanceof String)) return "unavailable";
-        String text = ((String) value).replaceAll("[^A-Za-z0-9 _.,:;()/-]", "_").trim();
+        String text = ((String) value).replaceAll("[^A-Za-z0-9 _.,:;()-]", "_").trim();
         return text.substring(0, Math.min(text.length(), maxLength));
     }
 
