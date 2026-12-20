@@ -123,12 +123,31 @@ final class TermuxMcpHandshakeGuards {
 
     static void requireResponseIdentity(String jsonrpc, Object responseId, int expectedId) {
         if (!"2.0".equals(jsonrpc) || !(responseId instanceof Number)) {
-            throw new IllegalStateException("MCP returned an invalid JSON-RPC response identity");
+            throw new IllegalStateException(
+                    "MCP returned an invalid JSON-RPC response identity"
+                            + " (jsonrpc=" + diagnosticValue(jsonrpc)
+                            + ", responseId=" + diagnosticValue(responseId)
+                            + ", expectedId=" + expectedId + ")"
+            );
         }
         Number number = (Number) responseId;
         if (number.doubleValue() != expectedId || number.longValue() != expectedId) {
-            throw new IllegalStateException("MCP returned a response with an unexpected JSON-RPC id");
+            throw new IllegalStateException(
+                    "MCP returned a response with an unexpected JSON-RPC id"
+                            + " (responseId=" + diagnosticValue(responseId)
+                            + ", expectedId=" + expectedId + ")"
+            );
         }
+    }
+
+    private static String diagnosticValue(Object value) {
+        if (value == null) return "null";
+        if (value instanceof Number || value instanceof Boolean) return value.toString();
+        if (value instanceof String) {
+            String text = (String) value;
+            return "string:" + text.substring(0, Math.min(text.length(), 32));
+        }
+        return value.getClass().getSimpleName();
     }
 
     static void requireSupportedProtocolVersion(List<?> supportedVersions) {
