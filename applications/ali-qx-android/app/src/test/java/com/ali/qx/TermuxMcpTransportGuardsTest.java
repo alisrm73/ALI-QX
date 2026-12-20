@@ -67,7 +67,7 @@ public final class TermuxMcpTransportGuardsTest {
 
     @Test public void workspaceBridgeDiagnosticsExposeOnlyValidatedMetadata() {
         String stderr = "QX_WORKSPACE_BRIDGE_DIAG config=accepted configErrorType=none "
-                + "configErrorCode=none approvalKey=unavailable workspaceTools=4/4\\nsecret-token=hidden";
+                + "configErrorCode=none approvalKey=unavailable workspaceTools=4/4\nsecret-token=hidden";
         assertEquals("workspaceBridgeDiag=config=accepted configErrorType=none "
                 + "configErrorCode=none approvalKey=unavailable workspaceTools=4/4",
                 TermuxMcpTransportGuards.safeWorkspaceBridgeDiagnostics(stderr));
