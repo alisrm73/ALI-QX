@@ -38,3 +38,18 @@
 - Test-worktree state after verification: detached HEAD at `47202ce3`; no tracked file modifications; the only untracked item is the existing `integrations/mcp-server/node_modules` dependency symlink used to avoid installing packages. The original `~/ALI-QX` worktree was not modified by these tests.
 - Not done: no model/provider configured, no Android UI wiring, no APK build/install, no Android INTERNET permission or WebView CSP/configuration changes, no dependency installation, no paid service or quota.
 - Decision: the bounded Mwmbl MCP tool and Termux mobile-STDIO path are verified. Keep conversational model activation and Android UI integration separate and pending explicit design review/approval.
+
+
+## Android MCP handshake guard — optional trusted web-search catalogue compatibility
+
+- Date: 2026-12-21.
+- Repository: `alisrm73/ALI-QX`, branch `main`.
+- Implementation commits already present on main: `9c8aede770f741a78cf03a2b9ba4a1a09fd1cf4e` (guard change) and `00c9531619fc590fbc8018effc00c45bb50a65f7` (focused tests).
+- Files changed by those implementation commits: `applications/ali-qx-android/app/src/main/java/com/ali/qx/TermuxMcpHandshakeGuards.java` and `applications/ali-qx-android/app/src/test/java/com/ali/qx/TermuxMcpHandshakeGuardsTest.java`.
+- Behavior: permit only the exact `qx_web_search` name as an optional assistant tool; accept the previously approved exact assistant catalogue profiles with that optional entry; keep the separate read-only execution allowlist unchanged; reject any additional unapproved tool.
+- Owner-run standalone Java verification in isolated worktree `~/ALI-QX-websearch-android-guard-test` at commit `00c95316`: compiled the guard source and a temporary standalone harness using `javac --release 21`; all 4 checks passed (approved catalogue profiles, exact assistant tool name, exclusion from read-only allowlist, and rejection of an unexpected tool). `GIT_PAGER=cat git diff --check` also passed.
+- Test limitation: JUnit/Hamcrest jars were not available locally, so this was not an Android JUnit or Gradle test run. No Android build was attempted.
+- Environment/cost: no package installation, dependency change, SDK installation, or permanent Git configuration change.
+- APK/build/install status: no APK built or installed.
+- Security/configuration status: no provider activation, Android INTERNET permission, WebView CSP, or other Android network configuration change.
+- Decision: record the standalone guard verification as passed. Continue Android integration only within the approved bounded search scope; any provider activation, network permission, or APK installation remains separate and requires explicit approval.
