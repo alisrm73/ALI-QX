@@ -167,6 +167,8 @@ Use `resolveCommand(domain, command)` to resolve an English or Arabic alias to i
 
 ## Verification
 
+The B18 compatibility fix was validated on 2026-12-21: the focused VM regression for `INTEGRATION.REQUEST` alongside a project-lifecycle plan on QIR 2.6 passed, followed by the full QX Core suite (**753 passed, 0 failed, 0 skipped**). The implementation change is limited to adding QIR `2.6` to the VM's existing trusted-broker integration allowlist; the regression exercises the response through `UI.TEXT` to avoid changing the separate global-declaration schema. The static Web backend continues to reject `INTEGRATION.REQUEST` by design. Commits on `main`: `4d65bdc` (VM compatibility), `57ba74b` (regression test), and `fae2d69` (test correction). Files: `src/vm.js`, `test/vm.test.js`. No dependencies, paid services, provider activation, or device installation were involved.
+
 The phase-4 validation baseline contained **90 passing tests**. The PR #12 head passed **155 core tests** on Node.js 22.16.0, including QIR 1.4 static UI trees, exact lock validation, VM execution, browser-runtime validation, and compatibility coverage. PR #12 also passed the separate Chromium smoke workflow. The sample in `examples/ui-tree-static/` is covered by `test/ui-tree-example.test.js`. A separate Chromium smoke test also passes against the generated site. The official Unicode 18.0.0 NFC conformance file has **100,855 passing checks and 0 failures**. Execution-time integer validation for remainder operations remains a runtime concern, not a semantic-analysis guarantee.
 
 ## Web Backend — phase 5
