@@ -234,6 +234,7 @@ internal class TermuxMcpClient(
             .put("method", method)
             .put("params", params)
             .toString() + "\n"
+        var workspaceBridgeDiagnostic = "workspaceBridge=not-created"
         val workspaceBridge = runCatching {
             val projectStore = ProjectStore(appContext)
             AndroidWorkspaceBridgeServer(
@@ -241,6 +242,19 @@ internal class TermuxMcpClient(
                 approvalHandler,
                 AndroidBuildArtifactStore(appContext, projectStore)
             )
+        }.onSuccess {
+            workspaceBridgeDiagnostic = "workspaceBridge=created"
+        }.onFailure { error ->
+            val errorType = error.javaClass.simpleName.take(48).ifBlank { "Exception" }
+            val safeMessage = (error.message ?: "no-message")
+                .replace(Regex("""(?i)(?:/[^\\s,;]+)+"""), "<path>")
+                .replace(Regex("""[A-Za-z0-9_-]{40,64}"""), "<redacted>")
+                .replace(Regex("""[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}"""), "<redacted>")
+                .replace(Regex("""[^A-Za-z0-9 _.,:;()/<>=-]"""), "?")
+                .replace(Regex("""\\s+"""), " ")
+                .take(120)
+            workspaceBridgeDiagnostic =
+                "workspaceBridge=unavailable,errorType=$errorType,errorMessage=$safeMessage"
         }.getOrNull()
         val envelope = JSONObject().put("aiAssistant", true)
         workspaceBridge?.let { envelope.put("workspaceBridge", it.config) }
@@ -305,7 +319,8 @@ internal class TermuxMcpClient(
                 commandResult.exitCode,
                 commandResult.stdoutOriginalLength?.let { it != stdoutBytes } ?: false,
                 commandResult.stderrOriginalLength?.let { it != stderrBytes } ?: false
-            ) + ", " + TermuxMcpTransportGuards.safeMobileInputDiagnostics(commandResult.stderr)
+            ) + ", " + TermuxMcpTransportGuards.safeMobileInputDiagnostics(commandResult.stderr) +
+                ", " + workspaceBridgeDiagnostic
             check(commandResult.internalErrorCode == Activity.RESULT_OK) {
                 commandResult.internalErrorMessage.ifBlank { "فشل Termux في بدء أمر MCP" } +
                     " (" + diagnostics + ")"
