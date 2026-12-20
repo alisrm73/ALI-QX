@@ -181,7 +181,7 @@ test("Web BUTTON fails closed when the trusted host dispatch API is unavailable"
   delete context.qxRuntime;
   button.listeners.click();
 
-  assert.match(nodes.get("qx-status").textContent, /^QX_EVENT_ERROR:/);
+  assert.match(nodes.get("qx-status").textContent, /^QX_EVENT_HOST_UNTRUSTED:/);
   assert.doesNotMatch(nodes.get("qx-status").textContent, /Event SaveClicked completed/);
 });
 
@@ -216,6 +216,6 @@ test("Web BUTTON rejects a replaced trusted host dispatch API", () => {
   button.listeners.click();
 
   assert.equal(replacementCalled, false, "a replacement dispatch function must never be invoked");
-  assert.match(nodes.get("qx-status").textContent, /^QX_EVENT_ERROR:/);
+  assert.match(nodes.get("qx-status").textContent, /^QX_EVENT_HOST_UNTRUSTED:/);
   assert.doesNotMatch(nodes.get("qx-status").textContent, /Event SaveClicked completed/);
 });
