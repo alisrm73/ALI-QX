@@ -1533,3 +1533,14 @@ The entries above are historical records and must not be read as the current sta
 - Branch now contains the foreground-service API change plus the required caller permission. No new runtime permission prompt, new service, dependency, shell access, Termux configuration, external endpoint, or paid component was added.
 - Exact-head Android CI and physical device acceptance remain pending. A Netlify status is not Android validation. No APK has been built or installed from this branch; no merge performed.
 - Decision: treat the missing permission as a confirmed correction to B26; keep PR #296 draft and isolated until Android build/tests are green. Do not ask the owner to install an unverified APK.
+
+### Phase B28 — JSON-RPC response diagnostics and mobile tools/call coverage — 2026-12-20
+
+- Owner explicitly approved safe diagnostics and an integration test on PR #296, with the explicit restriction: do not build an APK.
+- Updated `applications/ali-qx-android/app/src/main/java/com/ali/qx/TermuxMcpHandshakeGuards.java` so identity failures report the JSON-RPC version value, response ID type/value (strings capped at 32 characters), and expected numeric ID. No response-identity rule was relaxed; non-`2.0` versions and non-numeric/mismatched IDs remain rejected.
+- Updated `applications/ali-qx-android/app/src/test/java/com/ali/qx/TermuxMcpHandshakeGuardsTest.java` with an assertion that the diagnostic identifies the failed fields safely.
+- Updated `integrations/mcp-server/test/mobile-stdio-ai-assistant.test.js` with an end-to-end mobile-envelope `tools/call` test. It sends a deliberately non-allowlisted tool name so the assistant facade returns a safe denial without executing a project operation, then checks the exact JSON-RPC version, numeric request ID, and denial result.
+- Commits on the existing PR branch: `89333d2cc6590615a9303d49cf130a2fc7663dc0` (diagnostic), `3fdd9f56b38337aa119de54fa2d2273019b21850` (Android unit test), `67f6eaedc6dcfadd0115b74d91022d4902573a6f` (MCP integration test), `e08b725584b4c3242ee292323163afb173eda88d` (test newline correction).
+- Exact-head PR checks were automatically queued: MCP package tests run #549 (`50585857893`) and Android Workbench Verification run #348 (`50585857907`). At log time both were queued/pending; results are not yet established. Android Workbench workflow compiles Kotlin and runs unit tests; it does not assemble/package an APK. MCP workflow runs the MCP package test suite.
+- No APK workflow was dispatched; no APK was built, uploaded, installed, or tested. No local tests were run. PR #296 remains draft/open; main remains unchanged; no merge or device retest occurred.
+- Decision: wait for exact-head MCP and Android test results before interpreting the diagnostic. The runtime root cause and physical-device behavior remain unconfirmed.
