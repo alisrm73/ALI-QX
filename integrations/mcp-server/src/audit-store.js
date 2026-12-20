@@ -15,7 +15,7 @@ import {
   rename,
   unlink
 } from "node:fs/promises";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join, parse, resolve, sep } from "node:path";
 
 const DIRECTORY_PARTS = [".local", "share", "ali-qx", "audit"];
@@ -110,10 +110,30 @@ async function openSecureDirectory(directoryPath, { create = false } = {}) {
   const absolute = resolve(directoryPath);
   const root = parse(absolute).root;
   if (absolute === root) fail("QX_AUDIT_DIRECTORY_UNSAFE", "Filesystem root cannot be used as the audit directory");
+
+  // Android/Termux may deny opening filesystem root even though the app's
+  // private home and runtime temp directory are accessible. Anchor traversal
+  // at one of those OS-provided directories and still reject symlinks below it.
+  let anchor = root;
+  if (process.platform === "android") {
+    const candidates = [...new Set([homedir(), tmpdir()]
+      .filter(value => typeof value === "string" && value.length > 0)
+      .map(value => resolve(value)))]
+      .sort((left, right) => right.length - left.length);
+    anchor = candidates.find(candidate =>
+      absolute === candidate || absolute.startsWith(candidate + sep)
+    );
+    if (!anchor) {
+      fail("QX_AUDIT_DIRECTORY_UNSAFE",
+        "Android audit directories must be under the private home or runtime temp directory");
+    }
+  }
+
+  const relativePath = absolute === anchor ? "" : absolute.slice(anchor.length);
   const flags = fsConstants.O_RDONLY | fsConstants.O_DIRECTORY | fsConstants.O_NOFOLLOW;
-  let handle = await open(root, flags);
+  let handle = await open(anchor, flags);
   try {
-    for (const segment of absolute.slice(root.length).split(sep).filter(Boolean)) {
+    for (const segment of relativePath.split(sep).filter(Boolean)) {
       const childPath = descriptorPath(handle, segment);
       if (create) {
         try { await mkdir(childPath, { mode: 0o700 }); }
