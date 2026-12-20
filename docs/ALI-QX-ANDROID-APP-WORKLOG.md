@@ -1702,3 +1702,14 @@ The entries above are historical records and must not be read as the current sta
 - The unit-test task then stopped at `:app:compileDebugUnitTestKotlin` because `junit:junit:4.13.2` was not present in the local Gradle cache and the build was run with `--offline`. A read-only search of `$HOME/.gradle/caches`, `$HOME`, and `$PREFIX/share` found no `junit-4.13.2.jar` or `hamcrest-core-*.jar` files.
 - Result: Android application Kotlin/Java compilation and resource processing PASS; JUnit test compilation/execution NOT RUN (offline test dependency unavailable). The five B40 JUnit tests remain authored but unverified. No APK was assembled, signed, installed, or device-tested. No dependency was downloaded or added.
 - Decision: preserve the current source and local toolchain. Do not fetch dependencies or modify Gradle configuration solely to force this test. Continue with source review and other checks that can run with already-available tools; record the JUnit gate as pending.
+
+
+## Phase B41 — local read-only MCP checks from the assistant screen — 2026-12-21
+
+- Added a bounded Termux MCP connection status and discovery action to the native assistant screen. The screen reuses the existing `TermuxMcpClient.discoverTools()` handshake and reports the verified server identity and count of recognized read-only tools.
+- Added one explicit local diagnostic action, `qx_android_toolchain_probe`, invoked through `callReadOnlyTool()`. The assistant screen rejects any other tool name in this new path; it does not route through the broader assistant-tool invocation method.
+- Discovery and diagnostic results are displayed as status/technical details; they are not represented as natural-language AI answers and are not appended as assistant messages. User messages continue to be stored locally.
+- Source commit directly on `main`: `bb5337bfceaa3ad338766d27f504be6669151b13`.
+- Scope: no provider/model/endpoint/API key, no general Internet permission, no new dependency, no MCP server/runtime changes, no write/repair/build/approval tool exposed from the assistant screen, and no APK build or installation. The existing fixed Mwmbl tool remains dormant unless explicitly invoked through its existing tool path.
+- Validation: source patch committed; Android compile and device-side MCP discovery/tool invocation are pending. JUnit remains pending because `junit:junit:4.13.2` is unavailable in the local offline Gradle cache. No dependency was downloaded.
+- Next step: run an offline Android compile using the already-installed Termux AAPT2 override, then exercise discovery and the read-only tool from the app only after a combined APK checkpoint is explicitly reached.
