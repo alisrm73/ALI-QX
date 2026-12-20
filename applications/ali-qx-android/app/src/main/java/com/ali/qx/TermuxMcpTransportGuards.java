@@ -52,7 +52,7 @@ final class TermuxMcpTransportGuards {
         for (String line : stderr.split("\\r?\\n")) {
             if (!line.startsWith(prefix)) continue;
             String fields = line.substring(prefix.length());
-            if (fields.matches("inputBytes=\\\\d{1,7} mcpInputBytes=\\\\d{1,7} lineCount=\\\\d{1,4} invalidJsonLineCount=\\\\d{1,4} firstInvalidLine=-?\\\\d{1,4} firstLineBytes=\\\\d{1,7} jsonrpc=(2\\\\.0|other|missing) method=([A-Za-z][A-Za-z0-9/_-]{0,39}|missing) idType=(number|string|null|missing|other)")) {
+            if (fields.matches("inputBytes=\\d{1,7} mcpInputBytes=\\d{1,7} lineCount=\\d{1,4} invalidJsonLineCount=\\d{1,4} firstInvalidLine=-?\\d{1,4} firstLineBytes=\\d{1,7} jsonrpc=(2\\.0|other|missing) method=([A-Za-z][A-Za-z0-9/_-]{0,39}|missing) idType=(number|string|null|missing|other)")) {
                 return "mobileInputDiag=" + fields;
             }
             return "mobileInputDiag=invalid";
