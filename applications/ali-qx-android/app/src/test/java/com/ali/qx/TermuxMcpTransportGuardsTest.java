@@ -48,7 +48,7 @@ public final class TermuxMcpTransportGuardsTest {
     @Test public void mobileInputDiagnosticsExposeOnlyValidatedMetadata() {
         String stderr = "QX_MCP_INPUT_DIAG inputBytes=120 mcpInputBytes=75 lineCount=1 "
                 + "invalidJsonLineCount=0 firstInvalidLine=-1 firstLineBytes=75 "
-                + "jsonrpc=2.0 method=tools/call idType=number\\nsecret-token=hidden";
+                + "jsonrpc=2.0 method=tools/call idType=number\nsecret-token=hidden";
         assertEquals("mobileInputDiag=inputBytes=120 mcpInputBytes=75 lineCount=1 "
                 + "invalidJsonLineCount=0 firstInvalidLine=-1 firstLineBytes=75 "
                 + "jsonrpc=2.0 method=tools/call idType=number",
