@@ -37,6 +37,14 @@ public final class TermuxMcpTransportGuardsTest {
                 () -> TermuxMcpTransportGuards.requireResponseWithinLimit("  ", null, 32));
     }
 
+    @Test public void transportDiagnosticsContainOnlyBoundedMetadata() {
+        String diagnostic = TermuxMcpTransportGuards.safeTransportDiagnostics(128, 12, 0, false, true);
+        assertEquals("transportStdoutBytes=128, transportStderrBytes=12, transportExitCode=0, "
+                + "transportStdoutTruncated=false, transportStderrTruncated=true", diagnostic);
+        org.junit.Assert.assertThrows(IllegalArgumentException.class,
+                () -> TermuxMcpTransportGuards.safeTransportDiagnostics(-1, 0, 0, false, false));
+    }
+
     @Test public void waitReturnsCompletedResult() throws Exception {
         assertEquals("ok", TermuxMcpTransportGuards.await(
                 CompletableFuture.completedFuture("ok"), 1, TimeUnit.SECONDS));
