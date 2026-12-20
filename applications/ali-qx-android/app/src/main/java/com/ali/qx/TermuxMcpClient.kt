@@ -300,9 +300,6 @@ internal class TermuxMcpClient(
             check(commandResult.internalErrorCode == Activity.RESULT_OK) {
                 commandResult.internalErrorMessage.ifBlank { "فشل Termux في بدء أمر MCP" }
             }
-            check(commandResult.exitCode == 0) {
-                commandResult.stderr.take(500).ifBlank { "انتهى أمر MCP برمز " + commandResult.exitCode }
-            }
             val boundedStdout = TermuxMcpTransportGuards.requireResponseWithinLimit(
                 commandResult.stdout,
                 commandResult.stdoutOriginalLength,
@@ -317,6 +314,9 @@ internal class TermuxMcpClient(
                 commandResult.stdoutOriginalLength?.let { it != stdoutBytes } ?: false,
                 commandResult.stderrOriginalLength?.let { it != stderrBytes } ?: false
             )
+            check(commandResult.exitCode == 0) {
+                "انتهى أمر MCP برمز " + commandResult.exitCode + " (" + diagnostics + ")"
+            }
             return try {
                 JSONObject(boundedStdout.trim()).put("_qx_transport_diagnostics", diagnostics)
             } catch (_: Exception) {
