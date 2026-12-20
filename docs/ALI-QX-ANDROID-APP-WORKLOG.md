@@ -1713,3 +1713,13 @@ The entries above are historical records and must not be read as the current sta
 - Scope: no provider/model/endpoint/API key, no general Internet permission, no new dependency, no MCP server/runtime changes, no write/repair/build/approval tool exposed from the assistant screen, and no APK build or installation. The existing fixed Mwmbl tool remains dormant unless explicitly invoked through its existing tool path.
 - Validation: source patch committed; Android compile and device-side MCP discovery/tool invocation are pending. JUnit remains pending because `junit:junit:4.13.2` is unavailable in the local offline Gradle cache. No dependency was downloaded.
 - Next step: run an offline Android compile using the already-installed Termux AAPT2 override, then exercise discovery and the read-only tool from the app only after a combined APK checkpoint is explicitly reached.
+
+
+### Phase B41 validation update — 2026-12-21
+
+- Owner-run Termux validation used the fresh isolated worktree `ALI-QX-assistant-b41-validation`, created from `origin/main` at `eca8d43a1777bf643f03e82521e3ae919942dcba`, which includes the B41 source commit `bb5337bfceaa3ad338766d27f504be6669151b13`.
+- Gradle tasks `:app:compileDebugKotlin` and `:app:compileDebugJavaWithJavac` completed successfully in offline mode using the already-installed Termux AAPT2 override. The build synchronized 19 QX Core modules. Both Kotlin and Java compilation passed; only existing deprecation/unchecked-cast warnings were reported.
+- Result: B41 Android Kotlin/Java compile PASS on the current main source. This is compile evidence only; it does not prove live UI/MCP interaction or JUnit execution.
+- JUnit remains pending because the required JUnit/Hamcrest artifacts are unavailable in the local offline cache. No dependency was downloaded or installed.
+- No APK was assembled, signed, installed, or device-tested. No provider, network permission, CSP, dependency, Termux client, or build-tool configuration was changed. The earlier B40 validation worktree was preserved; the B41 validation used a separate fresh worktree.
+- Decision: accept the B41 compile checkpoint and continue within the approved local assistant/MCP scope. Defer combined APK packaging and device interaction until the grouped development checkpoint; do not install without the owner's separate approval.
