@@ -1553,3 +1553,13 @@ The entries above are historical records and must not be read as the current sta
 - No APK build workflow was started. No APK was produced or installed. No device retest occurred.
 - PR #296 remains open and draft, unmerged, based on main `d6df304781bdf23276ca700a0c26772450f66fc1`; comparison reports 11 commits ahead and 0 behind. Main remains unchanged.
 - Decision: MCP-side transport/facade identity coverage is green. Android guard diagnostic unit test still needs Android test execution; root cause remains undetermined until the next real response exposes the diagnostic fields. Keep PR draft; do not merge or build APK.
+
+
+### Phase B30 — Android test-only workflow exact-head verification — 2026-12-20
+
+- Owner approved adding an Android verification trigger for the existing fix branch, with no APK build. Updated only the push branch filter in `.github/workflows/ali-qx-android-workbench-checks.yml`; the workflow's build steps remain limited to runtime checks, Kotlin compilation, and local unit tests. No assemble/package/sign/upload APK step exists in this workflow.
+- The workflow ran as GitHub Actions run #352 (ID `50586327465`) on exact branch head `580a8620337c97c51f69c822f253ebe74451e84f`; final run conclusion: success. Job `verify-phone-workbench` completed successfully.
+- Logs confirm QX Core synchronization and browser-runtime checks passed; Android host Kotlin compilation completed with `BUILD SUCCESSFUL`; `:app:testDebugUnitTest` completed with `BUILD SUCCESSFUL`; published JUnit summary reports 113 tests, 0 failures, 0 errors, 0 skipped. The new `TermuxMcpHandshakeGuardsTest.identityFailureIncludesSafeFieldDiagnostics` test is explicitly PASS.
+- This is CI compile/unit-test evidence only. It does not prove Termux RUN_COMMAND works on a physical phone or that the original JSON-RPC response-identity error is resolved. No APK was built, uploaded, installed, or tested; no device retest occurred.
+- PR #296 remains open and draft, unmerged. Comparison against `main` reports 14 commits ahead and 0 behind, with merge base/main `d6df304781bdf23276ca700a0c26772450f66fc1`; no change was made to main. Netlify deploy-preview success is not counted as Android validation.
+- Decision: record Android source compilation and 113/113 JUnit tests as green; retain PR as draft. Do not merge or build an APK without separate owner approval. Physical-device validation remains outstanding.
