@@ -18,7 +18,8 @@ const READ_ONLY_TOOL_NAMES = new Set([
   "qx_workspace_read",
   "qx_workspace_analyze",
   "qx_android_build_debug_latest",
-  "qx_android_build_debug_status"
+  "qx_android_build_debug_status",
+  "qx_web_search"
 ]);
 
 const ASSISTANT_PROTOCOL = [
@@ -212,7 +213,9 @@ function parseIdeaResponse(result) {
 /**
  * Provider-neutral ALI-QX assistant coordinator.
  * It has no default provider, no network configuration, and no filesystem access.
- * MCP calls are restricted to the observational allowlist above.
+ * MCP calls are restricted to the observational allowlist above. The only
+ * network-backed capability is the fixed, bounded qx_web_search host tool;
+ * the runtime itself never opens arbitrary URLs or fetches result pages.
  */
 export function createQXAssistantRuntime({
   provider,
