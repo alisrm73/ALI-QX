@@ -45,6 +45,21 @@ public final class TermuxMcpTransportGuardsTest {
                 () -> TermuxMcpTransportGuards.safeTransportDiagnostics(-1, 0, 0, false, false));
     }
 
+    @Test public void mobileInputDiagnosticsExposeOnlyValidatedMetadata() {
+        String stderr = "QX_MCP_INPUT_DIAG inputBytes=120 mcpInputBytes=75 lineCount=1 "
+                + "invalidJsonLineCount=0 firstInvalidLine=-1 firstLineBytes=75 "
+                + "jsonrpc=2.0 method=tools/call idType=number\\nsecret-token=hidden";
+        assertEquals("mobileInputDiag=inputBytes=120 mcpInputBytes=75 lineCount=1 "
+                + "invalidJsonLineCount=0 firstInvalidLine=-1 firstLineBytes=75 "
+                + "jsonrpc=2.0 method=tools/call idType=number",
+                TermuxMcpTransportGuards.safeMobileInputDiagnostics(stderr));
+        assertEquals("mobileInputDiag=invalid",
+                TermuxMcpTransportGuards.safeMobileInputDiagnostics(
+                        "QX_MCP_INPUT_DIAG inputBytes=1 raw=secret"));
+        assertEquals("mobileInputDiag=missing",
+                TermuxMcpTransportGuards.safeMobileInputDiagnostics("ordinary stderr"));
+    }
+
     @Test public void waitReturnsCompletedResult() throws Exception {
         assertEquals("ok", TermuxMcpTransportGuards.await(
                 CompletableFuture.completedFuture("ok"), 1, TimeUnit.SECONDS));
