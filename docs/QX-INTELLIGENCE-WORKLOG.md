@@ -805,3 +805,14 @@
 - D5-A offline transport implementation and CI validation are **closed**. All changes are committed directly and sequentially on `main`; no merge was required.
 - Scope remained offline/test-only: no provider descriptor registered or selected, no real credential/account access, no outbound request, no Android INTERNET permission, no paid dependency/quota, no APK build/sign/install, no W3 or Netlify changes.
 - Next gate: owner review of D5-A results and a separate explicit decision before any provider selection, credential entry, INTERNET permission, or live request. No live phase starts automatically.
+
+
+## Owner decision — Groq as a removable optional candidate (2026-12-21)
+
+- Owner approved Groq as the first candidate for a future synthetic-data-only trial; OpenRouter remains a possible replacement. This is a design/selection decision only, not permission to activate a provider or send data.
+- Required structure: provider-neutral broker and Android-native transport remain shared; provider-specific details stay at the edge in a small trusted endpoint/model descriptor and provider-scoped credential. No Groq SDK, no Groq-specific branch in QX Core or the local assistant runtime, no provider-specific conversation storage, and no provider-specific state machine.
+- Removal path: disable/remove the Groq descriptor and delete only its credential through the existing provider-scoped deletion method. Conversation history, QX Core, local MCP tools, common protocol, and shared transport remain untouched. Replacing Groq must not require broad refactoring.
+- No automatic failover to OpenRouter or any other provider. Any provider switch requires explicit selection and fresh per-request consent showing the exact provider/model/messages.
+- Current public Groq docs list base Free-plan limits of 10 RPM, 100 RPD, 8K TPM and 200K TPD for openai/gpt-oss-120b and openai/gpt-oss-20b; exact account limits and ZDR activation remain unverified. Developer tier requires a payment method and is excluded by the zero-cost rule. Sources: https://console.groq.com/docs/rate-limits, https://console.groq.com/docs/models, https://console.groq.com/docs/billing-faqs, https://console.groq.com/docs/your-data.
+- Documentation-only commits recorded in the response-flow design, Android transport design, and provider evaluation. No source code, manifest, provider registry, account, credential, permission, dependency, APK, or network state changed. No tests were run; this was documentation/decision recording only.
+- Next gate: inspect account-level Free quota and ZDR setting only if the owner separately authorizes account access; then present exact endpoint/model and privacy disclosure for approval. INTERNET permission and first live request remain separate approval gates.
