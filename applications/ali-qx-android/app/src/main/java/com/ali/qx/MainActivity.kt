@@ -86,6 +86,10 @@ class MainActivity : Activity() {
     private var mcpServerLabel = "غير مكتشف"
     private var mcpDiscoveredTools: List<McpToolDescriptor> = emptyList()
     private var mcpToolCallInProgress = false
+    private var mwmblSearchInProgress = false
+    private var mwmblSearchError: String? = null
+    private var mwmblSearchQuery = ""
+    private var mwmblSearchResults: List<JSONObject> = emptyList()
     private var mcpToolResult: String? = null
     private var mcpProjectTestReport: JSONObject? = null
     private var mcpWorkspaceProjects = JSONArray()
@@ -383,6 +387,80 @@ class MainActivity : Activity() {
                 )
             })
         }
+
+        gap(body, 8)
+        val searchPanel = card()
+        searchPanel.addView(label("بحث الويب المجاني", 13f, ink, true))
+        gap(searchPanel, 4)
+        searchPanel.addView(label(
+            "يرسل النص الذي تكتبه فقط إلى بحث Mwmbl عبر Termux MCP. لا يعمل تلقائياً ولا يحتاج إلى مزوّد ذكاء اصطناعي.",
+            10f, muted
+        ))
+        gap(searchPanel, 8)
+        val searchInput = EditText(this).apply {
+            hint = "اكتب عبارة البحث..."
+            setText(mwmblSearchQuery)
+            minLines = 1
+            maxLines = 3
+            gravity = Gravity.TOP or Gravity.END
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            textDirection = View.TEXT_DIRECTION_RTL
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            filters = arrayOf(android.text.InputFilter.LengthFilter(500))
+            setTextColor(ink)
+            setHintTextColor(muted)
+            setPadding(dp(11), dp(10), dp(11), dp(10))
+            background = rounded(pageBackground, 10, line)
+            isEnabled = !mwmblSearchInProgress
+        }
+        searchPanel.addView(searchInput, LinearLayout.LayoutParams(-1, -2))
+        gap(searchPanel, 7)
+        val searchButton = button(
+            if (mwmblSearchInProgress) "جارٍ البحث..." else "بحث",
+            true
+        ) { searchMwmbl(searchInput.text.toString()) }
+        searchButton.isEnabled = !mwmblSearchInProgress
+        searchButton.alpha = if (mwmblSearchInProgress) 0.6f else 1f
+        searchPanel.addView(searchButton, LinearLayout.LayoutParams(-1, dp(42)))
+        if (mwmblSearchInProgress) {
+            gap(searchPanel, 6)
+            searchPanel.addView(label("بانتظار نتيجة Termux MCP...", 10f, blue))
+        }
+        mwmblSearchError?.let { error ->
+            gap(searchPanel, 6)
+            searchPanel.addView(label(error, 10f, red))
+        }
+        if (mwmblSearchQuery.isNotBlank() && !mwmblSearchInProgress &&
+            mwmblSearchError == null) {
+            gap(searchPanel, 6)
+            searchPanel.addView(label(
+                if (mwmblSearchResults.isEmpty()) "لا توجد نتائج مطابقة." else
+                    "نتائج البحث (${mwmblSearchResults.size}) · المصدر: Mwmbl",
+                11f, green, true
+            ))
+            mwmblSearchResults.forEachIndexed { index, item ->
+                gap(searchPanel, 7)
+                val resultPanel = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutDirection = View.LAYOUT_DIRECTION_RTL
+                    setPadding(dp(10), dp(9), dp(10), dp(9))
+                    background = rounded(pageBackground, 9)
+                }
+                resultPanel.addView(label(item.optString("title"), 12f, ink, true))
+                val snippet = item.optString("snippet")
+                if (snippet.isNotBlank()) {
+                    gap(resultPanel, 4)
+                    resultPanel.addView(label(snippet, 10f, muted))
+                }
+                gap(resultPanel, 5)
+                val open = button("فتح النتيجة ${index + 1}", false) {
+                    openMwmblResult(item.optString("url"))
+                }
+                resultPanel.addView(open, LinearLayout.LayoutParams(-1, dp(38)))
+                searchPanel.addView(resultPanel)
+            }
+        }
+        body.addView(searchPanel)
         mcpToolResult?.let { result ->
             gap(body, 7)
             body.addView(infoCard("ملخص آخر فحص", summarizeMcpToolResult(result)))
@@ -453,6 +531,87 @@ class MainActivity : Activity() {
         }
         composer.addView(actions)
         body.addView(composer)
+    }
+
+    private fun searchMwmbl(rawQuery: String) {
+        val query = rawQuery.trim()
+        if (query.isBlank() || query.length > 500) {
+            toast("اكتب عبارة بحث من 1 إلى 500 حرف")
+            return
+        }
+        if (mwmblSearchInProgress || mcpToolCallInProgress) {
+            toast("انتظر انتهاء طلب MCP الحالي")
+            return
+        }
+        if (mcpDiscoveredTools.none { it.name == "qx_web_search" }) {
+            mwmblSearchError = "أعد فحص اتصال Termux MCP أولاً؛ أداة البحث غير موجودة في القائمة المعتمدة."
+            mwmblSearchQuery = query
+            render("assistant")
+            return
+        }
+
+        mwmblSearchQuery = query
+        mwmblSearchInProgress = true
+        mwmblSearchError = null
+        mwmblSearchResults = emptyList()
+        render("assistant")
+        termuxMcpClient.callAssistantTool(
+            "qx_web_search",
+            JSONObject().put("query", query)
+        ) { result ->
+            runOnUiThread {
+                mwmblSearchInProgress = false
+                result.onSuccess { response ->
+                    val payload = extractMcpStructuredContent(response)
+                        ?: throw IllegalStateException("لم تُرجع أداة البحث بيانات منظمة صالحة")
+                    check(payload.optString("provider") == "mwmbl") {
+                        "مصدر نتائج البحث غير مطابق للمصدر المعتمد"
+                    }
+                    val items = payload.optJSONArray("results")
+                        ?: throw IllegalStateException("قائمة نتائج البحث غير موجودة")
+                    val seen = mutableSetOf<String>()
+                    val safeResults = mutableListOf<JSONObject>()
+                    for (index in 0 until minOf(items.length(), 8)) {
+                        val item = items.optJSONObject(index) ?: continue
+                        val title = item.optString("title").trim().take(300)
+                        val rawUrl = item.optString("url").trim()
+                        val snippet = item.optString("snippet").trim().take(1200)
+                        val uri = runCatching { Uri.parse(rawUrl) }.getOrNull()
+                        if (title.isBlank() || uri == null ||
+                            !uri.scheme.equals("https", ignoreCase = true) ||
+                            uri.host.isNullOrBlank() || uri.encodedUserInfo != null ||
+                            rawUrl.length > 2048 || !seen.add(rawUrl)) continue
+                        safeResults.add(JSONObject()
+                            .put("title", title)
+                            .put("url", rawUrl)
+                            .put("snippet", snippet))
+                    }
+                    mwmblSearchResults = safeResults
+                    mwmblSearchError = null
+                }.onFailure { error ->
+                    mwmblSearchResults = emptyList()
+                    mwmblSearchError = error.message?.take(350)
+                        ?: "تعذر تنفيذ البحث عبر Termux MCP"
+                }
+                if (!isFinishing) render("assistant")
+            }
+        }
+    }
+
+    private fun openMwmblResult(rawUrl: String) {
+        val uri = runCatching { Uri.parse(rawUrl) }.getOrNull()
+        if (uri == null || !uri.scheme.equals("https", ignoreCase = true) ||
+            uri.host.isNullOrBlank() || uri.encodedUserInfo != null) {
+            toast("رابط النتيجة غير صالح؛ تم منع فتحه")
+            return
+        }
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
+        } catch (_: android.content.ActivityNotFoundException) {
+            toast("لا يوجد تطبيق متاح لفتح الرابط")
+        } catch (error: Exception) {
+            toast(error.message?.take(200) ?: "تعذر فتح الرابط")
+        }
     }
 
     private fun sendAssistantMessage(rawMessage: String) {
