@@ -23,6 +23,7 @@ internal data class ProviderBrokerProposal(
     val maxResponseBytes: Int,
     val payloadDigest: String,
     val endpointIdentity: String? = null,
+    val maxCompletionTokens: Int = 256,
     val v2Validated: Boolean = false
 )
 
@@ -35,7 +36,8 @@ internal data class ProviderConsentReview(
     val timeoutMs: Int,
     val maxResponseBytes: Int,
     val payloadDigest: String,
-    val endpointIdentity: String? = null
+    val endpointIdentity: String? = null,
+    val maxCompletionTokens: Int = 256
 )
 
 internal data class ProviderConsentGrant(
@@ -51,7 +53,9 @@ internal data class ProviderTransportRequest(
     val messages: List<ProviderBrokerMessage>,
     val credential: CharArray,
     val timeoutMs: Int,
-    val maxResponseBytes: Int
+    val maxResponseBytes: Int,
+    val endpointIdentity: String? = null,
+    val maxCompletionTokens: Int = 256
 )
 
 internal data class ProviderTransportResponse(
@@ -74,6 +78,9 @@ internal fun interface ProviderConsentAuthorizer {
 }
 
 internal fun interface ProviderTransport {
+    /** Validate the consented endpoint against the immutable trusted descriptor before credentials are read. */
+    fun validateEndpoint(providerId: String, endpointIdentity: String?) = Unit
+
     /** Implementations must enforce timeout, cancellation, HTTPS policy, and streaming byte limits. */
     fun execute(request: ProviderTransportRequest, cancellation: ProviderRequestCancellation): ProviderTransportResponse
 }
@@ -139,8 +146,10 @@ internal class AndroidProviderBroker(
                 timeoutMs = proposal.timeoutMs,
                 maxResponseBytes = proposal.maxResponseBytes,
                 payloadDigest = proposal.payloadDigest,
-                endpointIdentity = proposal.endpointIdentity
+                endpointIdentity = proposal.endpointIdentity,
+                maxCompletionTokens = proposal.maxCompletionTokens
             )
+            transport.validateEndpoint(proposal.providerId, proposal.endpointIdentity)
             val grant = authorizer.requestConsent(review)
                 ?: throw SecurityException("QX_PROVIDER_CONSENT_REQUIRED")
             cancellation.throwIfCancelled()
@@ -166,7 +175,9 @@ internal class AndroidProviderBroker(
                             messages = proposal.messages.toList(),
                             credential = credential,
                             timeoutMs = proposal.timeoutMs,
-                            maxResponseBytes = proposal.maxResponseBytes
+                            maxResponseBytes = proposal.maxResponseBytes,
+                            endpointIdentity = proposal.endpointIdentity,
+                            maxCompletionTokens = proposal.maxCompletionTokens
                         ),
                         cancellation
                     )
@@ -219,6 +230,7 @@ internal class AndroidProviderBroker(
         require(proposal.maxResponseBytes in 1..AssistantBridgeProtocol.MAX_RESPONSE_BYTES) {
             "QX_PROVIDER_REQUEST_INVALID"
         }
+        require(proposal.maxCompletionTokens in 1..256) { "QX_PROVIDER_REQUEST_INVALID" }
         require(proposal.messages.isNotEmpty() &&
             proposal.messages.size <= AssistantBridgeProtocol.MAX_MESSAGES) {
             "QX_PROVIDER_REQUEST_INVALID"
@@ -249,7 +261,8 @@ internal class AndroidProviderBroker(
             .apply { proposal.endpointIdentity?.let { put("endpointIdentity", it) } }
             .put("limits", JSONObject()
                 .put("timeoutMs", proposal.timeoutMs)
-                .put("maxResponseBytes", proposal.maxResponseBytes))
+                .put("maxResponseBytes", proposal.maxResponseBytes)
+                .put("maxCompletionTokens", proposal.maxCompletionTokens))
         val canonical = canonical(payload).toByteArray(StandardCharsets.UTF_8)
         return MessageDigest.getInstance("SHA-256").digest(canonical)
             .joinToString("") { "%02x".format(it) }
