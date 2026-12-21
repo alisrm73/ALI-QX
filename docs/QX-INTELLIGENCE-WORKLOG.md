@@ -711,3 +711,14 @@
 - Combined with Android Workbench run `50774365544` (170/170) and Web Persistence run `50774365412` (success), the D3 validation gates are now green.
 - D3 implementation and offline/test-only validation are closed. No provider registration/selection/activation, real credential, production transport, external request, INTERNET permission, paid dependency/quota, APK build/sign/install, W3, Netlify, or unrelated changes.
 - D4–D5 and production provider/network phases remain unapproved and unstarted. No merge required; commits are sequential on `main`.
+
+## D4 — approved offline security/regression hardening (2026-12-21)
+
+- Owner approved D4 with offline/test-only boundaries: no real network, provider activation, real credentials, INTERNET permission, CSP changes, paid services/dependencies, APK build/sign/install, W3, Netlify, or unrelated work.
+- Reviewed the existing OpenAI-compatible provider adapter and its fake-fetch tests. Found that successful responses were read fully using response.text() before enforcing the 1 MiB cap; redirect handling and successful-response content-type validation were also missing.
+- Hardened integrations/mcp-server/src/ai-provider.js: request uses redirect:error; redirected responses are rejected; successful responses require application/json or +json; Content-Length is validated/prechecked; body is consumed incrementally with a 1 MiB cumulative byte ceiling and stream cancellation on overflow; malformed UTF-8 and invalid JSON fail closed.
+- Existing provider registry remains empty by default. No provider registration/selection/activation or credential entry occurred. Tests use injected fake fetch and in-memory streams only.
+- Commits: provider hardening d726f82c04e248e9e37be9d2f32c7688f1f21090; header-validator correction 9fb3edc4a011ef3b3820652d11cb4c633ee5880b; response boundary tests aada1ac82fb70a5cfe29d48e02b669da1d281eec; caller cancellation test 0ba245a8bed5d99c90d0b1441ed125bac7ef0030; D4 design status 909b8a169093cbb6a855588818a7a680d618f695.
+- Tests not yet run against D4 commits. Focused ai-provider.test.js and full MCP package suite are pending owner-run validation; Android and Web Persistence D4 validation are also pending. D4 is open, not closed.
+- No production transport, external request, INTERNET permission, CSP change, paid dependency/quota, APK build/sign/install, physical-device change, W3, Netlify, or unrelated change.
+- Next: owner-run focused ai-provider tests and full MCP package suite in the existing validation worktree; diagnose any failures before D4 closeout.
