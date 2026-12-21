@@ -20,7 +20,8 @@ internal data class ProviderBrokerProposal(
     val dataSummary: String,
     val timeoutMs: Int,
     val maxResponseBytes: Int,
-    val payloadDigest: String
+    val payloadDigest: String,
+    val v2Validated: Boolean = false
 )
 
 internal data class ProviderConsentReview(
@@ -205,9 +206,9 @@ internal class AndroidProviderBroker(
                 "QX_PROVIDER_REQUEST_INVALID"
             }
         }
-        require(DIGEST.matches(proposal.payloadDigest) &&
-            digest(proposal) == proposal.payloadDigest) {
-            "QX_PROVIDER_REQUEST_DIGEST_MISMATCH"
+        require(DIGEST.matches(proposal.payloadDigest)) { "QX_PROVIDER_REQUEST_DIGEST_MISMATCH" }
+        if (!proposal.v2Validated) {
+            require(digest(proposal) == proposal.payloadDigest) { "QX_PROVIDER_REQUEST_DIGEST_MISMATCH" }
         }
     }
 
