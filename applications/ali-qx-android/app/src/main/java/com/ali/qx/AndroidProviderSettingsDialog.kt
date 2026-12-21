@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.widget.Toast
 import android.text.InputType
+import android.text.TextUtils
 import android.text.method.PasswordTransformationMethod
 import android.view.ViewGroup
 import android.widget.EditText
@@ -135,7 +136,7 @@ internal object AndroidProviderSettingsDialog {
             hint = "أدخل مفتاح API"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             transformationMethod = PasswordTransformationMethod.getInstance()
-            singleLine = true
+            setSingleLine(true)
             importantForAutofill = ViewGroup.IMPORTANT_FOR_AUTOFILL_NO
         }
         val status = TextView(activity).apply {
@@ -175,7 +176,7 @@ internal object AndroidProviderSettingsDialog {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val editable = input.text
                 val secret = CharArray(editable.length)
-                editable.getChars(0, editable.length, secret, 0)
+                TextUtils.getChars(editable, 0, editable.length, secret, 0)
                 try {
                     credentialStore.save(providerId, secret)
                     status.text = "تم حفظ المفتاح مشفّراً محلياً. المزوّد ما زال غير مفعّل."
