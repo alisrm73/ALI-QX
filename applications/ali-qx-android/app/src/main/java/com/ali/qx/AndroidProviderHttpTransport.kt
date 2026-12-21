@@ -56,12 +56,20 @@ internal class AndroidProviderHttpTransport(
     private val monotonicNanos: () -> Long = System::nanoTime
 ) : ProviderTransport {
 
+    override fun validateEndpoint(providerId: String, endpointIdentity: String?) {
+        require(providerId == endpoint.providerId && endpointIdentity == endpoint.endpoint) {
+            "QX_PROVIDER_ENDPOINT_MISMATCH"
+        }
+    }
+
     override fun execute(
         request: ProviderTransportRequest,
         cancellation: ProviderRequestCancellation
     ): ProviderTransportResponse {
         cancellation.throwIfCancelled()
         require(request.providerId == endpoint.providerId) { "QX_PROVIDER_ENDPOINT_MISMATCH" }
+        validateEndpoint(request.providerId, request.endpointIdentity)
+        require(request.maxCompletionTokens in 1..256) { "QX_PROVIDER_TOKEN_LIMIT_INVALID" }
         require(request.modelId in endpoint.allowedModels) { "QX_PROVIDER_MODEL_NOT_ALLOWED" }
         require(request.timeoutMs in 1..120_000) { "QX_PROVIDER_TIMEOUT_INVALID" }
         require(request.maxResponseBytes in 1..(1024 * 1024)) { "QX_PROVIDER_RESPONSE_LIMIT_INVALID" }
@@ -88,6 +96,7 @@ internal class AndroidProviderHttpTransport(
 
         val bodyJson = JSONObject()
             .put("model", request.modelId)
+            .put("max_completion_tokens", request.maxCompletionTokens)
             .put("messages", org.json.JSONArray().apply {
                 request.messages.forEach { message ->
                     put(JSONObject().put("role", message.role).put("content", message.content))
