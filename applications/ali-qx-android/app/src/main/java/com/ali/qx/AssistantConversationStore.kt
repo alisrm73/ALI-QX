@@ -52,12 +52,13 @@ internal data class AssistantConversationSnapshot(
  */
 internal class AssistantConversationStore private constructor(
     private val filesDirectory: File,
-    private val atomicFileFactory: (File) -> AssistantAtomicFile
+    private val atomicFileFactory: (File) -> AssistantAtomicFile,
+    @Suppress("UNUSED_PARAMETER") marker: Unit
 ) {
-    constructor(context: Context) : this(context.filesDir, ::PlatformAssistantAtomicFile)
-    internal constructor(filesDirectory: File) : this(filesDirectory, ::PlatformAssistantAtomicFile)
+    constructor(context: Context) : this(context.filesDir, ::PlatformAssistantAtomicFile, Unit)
+    internal constructor(filesDirectory: File) : this(filesDirectory, ::PlatformAssistantAtomicFile, Unit)
     internal constructor(filesDirectory: File, atomicFileFactory: (File) -> AssistantAtomicFile) :
-        this(filesDirectory, atomicFileFactory)
+        this(filesDirectory, atomicFileFactory, Unit)
 
     private val directory = File(filesDirectory, DIRECTORY_NAME)
     private val conversationFile = File(directory, CONVERSATION_FILE)
