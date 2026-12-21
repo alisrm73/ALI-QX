@@ -3,7 +3,7 @@
 - Date: 2026-12-21.
 - Repository: `alisrm73/ALI-QX`.
 - Target branch: `main`.
-- Status: owner-approved design direction; D1 implementation started on `main`. D2–D5 remain unstarted and gated by D1 validation.
+- Status: D1–D3 implementation and offline validation are closed on `main`; D4 approved offline adversarial/regression work is in progress; D5 remains unstarted.
 - Governing specification: `docs/QX-NEUTRAL-AI-PROVIDER-BRIDGE-SPEC.md` v1.0.
 - Scope: complete the provider-neutral text-response path while preserving QX Core authority and the fully local default.
 
@@ -169,12 +169,11 @@ A later production-network phase requires a separate design review and explicit 
 ## 7. Current decision and next step
 
 - Design direction: approved.
-- D1–D5 plan: documented baseline.
-- Implementation: not started by this record.
-- Tests: no new tests run during this design review.
-- Installation: none.
-- Provider/credentials/network: none.
-- Next eligible work: begin D1 only, after this design record is committed and available for owner review.
+- D1, D2, and D3: implemented and validated; see the phase records below and docs/QX-INTELLIGENCE-WORKLOG.md.
+- D4: owner-approved offline adversarial/regression validation is in progress; provider adapter response handling and focused tests have been hardened, but owner-run Node validation is pending.
+- D5: not started.
+- Installation: none. Provider registration/activation, real credentials, production transport, and live network requests remain excluded.
+- Next: run focused ai-provider.test.js and the full MCP package suite; then review Android and Web Persistence validation evidence before D4 closeout.
 
 
 ## 8. D1 implementation record
@@ -222,4 +221,33 @@ This is a documentation update only. No source files or runtime behavior changed
 - Web Persistence run `50774365412`: success.
 - Focused Node tests: 9/9 passed; full MCP package suite: 245/245 passed, 0 failures/cancelled/skipped.
 - No provider registration/selection/activation, credentials, production transport, external request, INTERNET permission, paid dependency/quota, APK build/sign/install, W3, or Netlify change.
-- D4–D5 and production provider/network phases remain unapproved and unstarted.
+- D4 and D5 were unapproved at the time of this D3 record; D4 was subsequently approved on 2026-12-21. D5 and production provider/network phases remain unapproved and unstarted.
+
+## 11. D4 approved offline security/regression work (2026-12-21)
+
+Owner approved D4 with strict offline/test-only boundaries: no real network, provider activation, real credentials, INTERNET permission, CSP changes, paid services/dependencies, APK build/install, W3, Netlify, or unrelated work.
+
+### Implemented hardening
+
+- integrations/mcp-server/src/ai-provider.js no longer buffers an unbounded response through response.text().
+- The adapter now requests redirect: error and rejects responses marked redirected.
+- Successful responses must have an application/json or +json content type.
+- Content-Length is validated and rejected before reading when it exceeds 1 MiB.
+- Response bodies are consumed as a stream with a 1 MiB cumulative byte ceiling; the reader is cancelled immediately on overflow.
+- Invalid UTF-8 and non-JSON response bodies fail closed.
+- Existing timeout and caller cancellation behavior remains in place.
+- Tests use injected fake fetch and in-memory ReadableStream instances only.
+
+### Files and commits
+
+- Provider response hardening: d726f82c04e248e9e37be9d2f32c7688f1f21090.
+- Corrected response header validators: 9fb3edc4a011ef3b3820652d11cb4c633ee5880b.
+- Streaming, redirect, content-type, Content-Length, overflow-cancellation, and malformed UTF-8 tests: aada1ac82fb70a5cfe29d48e02b669da1d281eec.
+- Caller-cancellation propagation test: 0ba245a8bed5d99c90d0b1441ed125bac7ef0030.
+
+### Validation status
+
+- Focused ai-provider.test.js and full MCP package suite have not yet been run against these commits.
+- Android and Web Persistence suites have not been rerun for D4; the earlier D3 results remain valid only for the D3 source revision.
+- D4 remains open until the focused and full Node suites pass and the relevant offline regression evidence is reviewed.
+- No production provider, credential, network, permission, APK, installation, or device configuration was activated or changed.
