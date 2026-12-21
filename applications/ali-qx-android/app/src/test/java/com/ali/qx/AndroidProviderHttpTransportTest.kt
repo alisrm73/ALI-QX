@@ -19,7 +19,9 @@ class AndroidProviderHttpTransportTest {
     private val endpoint = AndroidProviderEndpoint(
         providerId = "provider-test",
         endpoint = "https://api.example.test/v1/chat/completions",
-        allowedModels = setOf("model-test")
+        allowedModels = setOf("model-test"),
+        includeReasoning = false,
+        disableToolChoice = true
     )
 
     @Test
@@ -40,7 +42,9 @@ class AndroidProviderHttpTransportTest {
         val body = fake.output.toString(Charsets.UTF_8.name())
         assertTrue(body.contains("\"model\":\"model-test\""))
         assertTrue(body.contains("\"content\":\"synthetic prompt\""))
-        assertFalse(body.contains("tools"))
+        assertTrue(body.contains("\"include_reasoning\":false"))
+        assertTrue(body.contains("\"tool_choice\":\"none\""))
+        assertFalse(body.contains("\"tools\":"))
         assertTrue(fake.disconnected)
     }
 
