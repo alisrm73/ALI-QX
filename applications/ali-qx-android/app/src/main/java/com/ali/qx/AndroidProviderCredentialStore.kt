@@ -18,6 +18,7 @@ import java.nio.file.StandardCopyOption
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -25,6 +26,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 internal interface ProviderCredentialKeyStore {
     fun getOrCreate(alias: String): SecretKey
+    fun getExisting(alias: String): SecretKey?
     fun delete(alias: String)
 }
 
@@ -49,6 +51,11 @@ internal class AndroidProviderCredentialKeyStore : ProviderCredentialKeyStore {
                 .build()
         )
         return generator.generateKey()
+    }
+
+    override fun getExisting(alias: String): SecretKey? {
+        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        return keyStore.getKey(alias, null) as? SecretKey
     }
 
     override fun delete(alias: String) {
@@ -95,15 +102,19 @@ internal class AndroidProviderCredentialStore private constructor(
             "بيانات الاعتماد تتجاوز الحد المحلي المسموح"
         }
 
-        val key = keyStore.getOrCreate(keyAlias(providerId))
-        val nonce = ByteArray(NONCE_BYTES).also(random::nextBytes)
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG_BITS, nonce))
-        cipher.updateAAD(associatedData(providerId))
-        val ciphertext = cipher.doFinal(plaintext)
-        val envelope = encodeEnvelope(nonce, ciphertext)
-        persist(providerId, envelope)
-        plaintext.fill(0)
+        try {
+            val key = keyStore.getExisting(keyAlias(providerId))
+                ?: throw IllegalStateException("مفتاح تشفير بيانات الاعتماد غير موجود")
+            val nonce = ByteArray(NONCE_BYTES).also(random::nextBytes)
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG_BITS, nonce))
+            cipher.updateAAD(associatedData(providerId))
+            val ciphertext = cipher.doFinal(plaintext)
+            val envelope = encodeEnvelope(nonce, ciphertext)
+            persist(providerId, envelope)
+        } finally {
+            plaintext.fill(0)
+        }
     }
 
     @Synchronized
@@ -258,7 +269,7 @@ internal class AndroidProviderCredentialStore private constructor(
     private fun digest(value: String): String =
         MessageDigest.getInstance("SHA-256")
             .digest(value.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
 
     companion object {
         private const val DIRECTORY_NAME = "ai-provider-credentials"
@@ -275,6 +286,5 @@ internal class AndroidProviderCredentialStore private constructor(
         private const val MAX_ENVELOPE_BYTES = 4 + 4 + 1 + NONCE_BYTES + 4 +
             MAX_CREDENTIAL_BYTES + TAG_BYTES
         private val PROVIDER_ID_PATTERN = Regex("[a-z0-9][a-z0-9._-]{0,63}")
-        private const val UUID_TOKEN = "pending"
     }
 }
