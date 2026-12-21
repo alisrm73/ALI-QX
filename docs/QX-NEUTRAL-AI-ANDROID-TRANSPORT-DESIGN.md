@@ -165,3 +165,14 @@ If ZDR or $0 status cannot be verified, do not send a request. Provider selectio
 - Provider selection/credential entry/activation: not authorized.
 - Android INTERNET permission/live request: not authorized.
 - APK build/sign/install: not authorized.
+
+
+## 11. Validation closeout (2026-12-21)
+
+- Status: **offline implementation and CI validation closed**.
+- Latest source/test commit: `ce7814b3fff2c86fed6d1fb421719ed1218d4e09`.
+- Android Workbench run `50782220212`: success. QX Core asset synchronization, Android host Kotlin compilation, and local unit tests all succeeded. No APK was packaged.
+- Android unit-test report: **182 tests; 0 failures; 0 errors; 0 skipped**. The 12 `AndroidProviderHttpTransportTest` cases passed.
+- Web Persistence run `50782289362`: success on the subsequent documentation-only main commit; this is separate from the Android Workbench evidence.
+- No production endpoint descriptor was registered or wired into UI/session creation. No provider selected or activated, no real credential/account access, no live request, no Android INTERNET permission, no paid dependency/quota, and no APK build/sign/install.
+- The next live-network gate remains separate and requires explicit owner approval after checking exact provider/model/endpoint, $0 account status, ZDR setting, data disclosure, and narrowly scoped INTERNET permission. This closeout does not authorize that gate.
