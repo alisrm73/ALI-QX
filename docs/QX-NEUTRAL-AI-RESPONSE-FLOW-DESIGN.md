@@ -185,6 +185,6 @@ A later production-network phase requires a separate design review and explicit 
 - Added focused tests in `integrations/mcp-server/test/ai-assistant-text-runtime.test.js` for dependency isolation, proposal bounds, supported roles, tool-call rejection, plain-text acceptance, and UTF-8 limits.
 - Exported the new module as `@ali-qx/mcp-bridge/ai-assistant-text-runtime`.
 - Commits: source `84e88d58196f1845f76aee96d8f44ea0f30f037c`; tests `32e04aa400bf008dca61068476408edc95a8665c`; package export `dac0725d3c3693755a46157dc5fe301a510becd9`.
-- Validation status: focused tests and full MCP suite have not yet been executed in the owner validation environment. No success is claimed pending actual test output.
+- Validation: owner-run focused `ai-assistant-text-runtime.test.js` passed (the chained command proceeded to `npm test`); full MCP package suite passed **224/224**, 0 failures, 0 cancelled, 0 skipped (12.48 seconds).
 - No changes to the existing tool-enabled assistant runtime or mobile-stdio routing. No provider registration/selection/activation, credential access, transport, external request, INTERNET permission, paid dependency, APK build/install, W3 or Netlify change.
-- D1 remains in progress until focused tests and the complete MCP package suite pass and the implementation is reviewed.
+- D1 implementation and automated validation are complete. The runtime remains proposal/response validation only: no provider invocation, provider registration/selection/activation, credentials, transport, or network I/O. D2 remains unstarted and requires its own approved phase.
