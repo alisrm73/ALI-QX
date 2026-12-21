@@ -218,3 +218,14 @@ export function validateAssistantBridgeV2Transition(from, to) {
   return true;
 }
 export function assistantBridgeV2IsTerminal(state) { return TERMINAL.has(state); }
+
+
+/** Pure duplicate-ID decision; the caller supplies the durable record lookup result. */
+export function assertAssistantBridgeV2RequestIsNew(requestId, proposalDigest, existingRecord = null) {
+  validateRequestId(requestId);
+  if (typeof proposalDigest !== "string" || !DIGEST.test(proposalDigest)) fail("QX_BRIDGE_V2_DIGEST_INVALID");
+  if (existingRecord === null || existingRecord === undefined) return true;
+  if (!object(existingRecord) || existingRecord.requestId !== requestId) fail("QX_BRIDGE_V2_REQUEST_CONFLICT");
+  if (existingRecord.proposalDigest === proposalDigest) fail("QX_BRIDGE_V2_REQUEST_REPLAYED");
+  fail("QX_BRIDGE_V2_REQUEST_CONFLICT");
+}
