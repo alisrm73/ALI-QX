@@ -4,7 +4,7 @@
 **Repository:** `alisrm73/ALI-QX`  
 **Base branch:** `main`  
 **Design baseline:** `7e282e89024ee0606481110da011f0652be0bd9c`  
-**Status:** APPROVED BY OWNER — D10-A/B offline implementation authorized; live provider activation remains a separate approval gate.
+**Status:** D10-A/B IMPLEMENTED AND VERIFIED — offline scope closed; live provider activation remains a separate approval gate.
 
 ## 1. Purpose
 
@@ -197,3 +197,15 @@ Please review and approve or amend these decisions before implementation:
 6. Treat real provider activation and the first synthetic live request as a separate later approval gate.
 
 **Owner decision (2026-12-21):** approved as written. D10-A/B may proceed strictly offline with fake-only provider tests. Live activation, real credential validation, INTERNET permission, DNS/TLS/network activity, and any external request remain unauthorized and require a separate explicit approval.
+
+
+## 11. D10-A/B implementation and verification closeout
+
+- Final source commit: `3e03edd74ea45795b1cfb00198cb11d43b2af4bf` on `main`.
+- Android Workbench run `50811084377`: SUCCESS. QX Core synchronization, browser runtime validation, embedded UI syntax, Android host compilation and Android local unit tests all passed.
+- Inspected Android JUnit XML artifact: 19 suites, **206 tests, 0 failures, 0 errors, 0 skipped**. `AssistantRuntimeCompositionTest`: 10/10; existing broker, transport, coordinator, durable-store and lifecycle suites also passed.
+- Web Persistence run `50811084346`: SUCCESS. QX Core **762/762**, static web build passed, ALI-QX Web Persistence **55/55**, zero failures.
+- Final manifest inspection confirms Android INTERNET permission remains absent. Production composition injects no broker or transport; MainActivity continues to use the explicit local-only coordinator.
+- D10-A/B is closed for offline composition and fake-only integration validation. No APK was packaged or installed; no physical-device UI/Keystore test was performed.
+- No real API key, provider activation, DNS/TLS/network request, external data transfer, account privacy/quota change, paid service/dependency, W3 or Netlify change.
+- Live activation remains a separate owner approval gate and is not authorized by D10 closeout.

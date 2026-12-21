@@ -1036,3 +1036,15 @@
 - Follow-up hardening: the configured-candidate execution guard rechecks provider/model and credential-presence metadata before consent, before credential/transport access, and before response persistence. If the candidate is removed during an in-flight fake request, cancellation is raised and no late assistant message or completion receipt is written. Added explicit local-only no-credential-read and remove-during-request tests.
 - Validation status at this entry: pending Android host compilation, Android unit-test XML inspection and Web Persistence on the final source commit.
 - No INTERNET permission, real credential, provider activation, network/DNS/TLS request, external data transfer, paid service/dependency/quota, APK packaging/signing/install, W3 or Netlify change.
+
+
+## D10 — final validation and closeout (2026-12-21)
+
+- Final source commit on `main`: `3e03edd74ea45795b1cfb00198cb11d43b2af4bf`.
+- Android Workbench run `50811084377`: **SUCCESS**. Embedded QX Core sync, browser runtime validation, app JavaScript syntax, Android host compile and Android local unit tests all passed.
+- Downloaded and inspected Android JUnit XML artifact `17443060381`: **206 tests across 19 suites; 0 failures, 0 errors, 0 skipped**. D10 composition tests: 10/10. The added coverage proves local-only execution does not read credential metadata, configured provider/model allow-list enforcement, missing-credential and consent-denial short-circuiting, fake success with exactly-once append, and candidate removal during a pending request cancels without a late assistant append or completion receipt.
+- Web Persistence run `50811084346`: **SUCCESS**. QX Core 762/762; static web build passed; ALI-QX Web Persistence 55/55; zero failures.
+- Final manifest rechecked: no Android INTERNET permission. Production composition has no broker or transport injected; MainActivity remains local-only. No APK packaging or device installation.
+- D10-A/B is **CLOSED** for the approved offline scope. No real API key, provider registration/activation, network/DNS/TLS request, external data transfer, account privacy/quota change, paid service/dependency/quota, W3 or Netlify change.
+- Known limitation: JVM/CI tests do not validate physical Android Keystore/TEE, actual Activity UI lifecycle on a device, TLS against a real provider, or provider quality. Those remain outside D10 and require separate review/approval.
+- Next gate: separate owner review for live activation; no activation work is authorized automatically.
