@@ -15,6 +15,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.UUID
 
 internal data class McpToolDescriptor(
     val name: String,
@@ -133,10 +134,25 @@ internal class TermuxMcpClient(
                 require(messages.length() in 1..40) {
                     "يجب أن تحتوي المحادثة على رسالة واحدة إلى 40 رسالة"
                 }
+                val requestMessages = JSONArray(messages.toString())
+                val bridgeRequestId = "qx_assistant_" + UUID.randomUUID().toString().replace("-", "")
+                val bridgeEnvelope = JSONObject()
+                    .put("protocol", AssistantBridgeProtocol.PROTOCOL)
+                    .put("requestId", bridgeRequestId)
+                    .put("operation", "prepare")
+                    .put("payload", JSONObject().put("messages", requestMessages))
+                AssistantBridgeProtocol.validate(bridgeEnvelope)
                 val params = JSONObject()
-                    .put("messages", JSONArray(messages.toString()))
+                    .put("messages", requestMessages)
+                    .put("bridgeEnvelope", bridgeEnvelope)
                 val response = executeMcpRequest("assistant/run", 3, params)
-                requireJsonRpcResult(response, 3, "assistant/run")
+                val result = requireJsonRpcResult(response, 3, "assistant/run")
+                check(result.optString("bridgeProtocol") == AssistantBridgeProtocol.PROTOCOL &&
+                    result.optString("bridgeRequestId") == bridgeRequestId &&
+                    result.optBoolean("bridgeAccepted", false)) {
+                    "لم يؤكد مضيف Termux قبول بروتوكول ربط المساعد المحلي"
+                }
+                result
             }
             runCatching { callback(result) }
         }
