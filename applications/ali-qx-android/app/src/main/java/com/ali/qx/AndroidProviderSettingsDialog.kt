@@ -3,6 +3,12 @@ package com.ali.qx
 import android.app.Activity
 import android.app.AlertDialog
 import android.widget.Toast
+import android.text.InputType
+import android.text.method.PasswordTransformationMethod
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
 
 /**
  * Local-only provider setup UI. It never accepts API keys, selects an active provider,
@@ -98,20 +104,110 @@ internal object AndroidProviderSettingsDialog {
         configuration: AndroidProviderConfiguration
     ) {
         val definition = store.availableCatalog().firstOrNull { it.id == configuration.providerId }
+        val credentialStore = AndroidProviderCredentialStore(activity)
+        val credentialStatus = runCatching { credentialStore.hasCredential(configuration.providerId) }
+            .fold(
+                onSuccess = { if (it) "مفتاح محفوظ مشفّراً محلياً" else "لا يوجد مفتاح محفوظ" },
+                onFailure = { "تعذّر التحقق من حالة المفتاح" }
+            )
         AlertDialog.Builder(activity)
             .setTitle(definition?.displayName ?: configuration.providerId)
             .setMessage(
-                "الحالة: إعداد محلي فقط — غير مفعّل\n" +
-                    "النموذج: " + configuration.modelId + "\n" +
-                    "عنوان الخدمة: " + (definition?.endpoint ?: "غير متاح") + "\n\n" +
-                    "لا يوجد مفتاح API ضمن هذا الإعداد. إزالة الإعداد ستحذف أيضاً بيانات اعتماد هذا المزوّد وحده إن وُجدت، " +
-                    "ولا تمس المحادثات أو إعدادات المزوّدين الآخرين."
+                "الحالة: إعداد محلي فقط — غير مفعّل\\n" +
+                    "النموذج: " + configuration.modelId + "\\n" +
+                    "عنوان الخدمة: " + (definition?.endpoint ?: "غير متاح") + "\\n" +
+                    "بيانات الاعتماد: " + credentialStatus + "\\n\\n" +
+                    "المفتاح لا يُعرض ولا يُرسل إلى Termux أو QX Core. حفظه لا يفعّل المزوّد ولا ينفّذ اتصالاً."
             )
+            .setNegativeButton("إدارة المفتاح") { _, _ ->
+                showCredentialEditor(activity, configuration.providerId)
+            }
             .setNeutralButton("إزالة المزوّد") { _, _ ->
                 confirmRemoval(activity, store, configuration)
             }
             .setPositiveButton("إغلاق", null)
             .show()
+    }
+
+    private fun showCredentialEditor(activity: Activity, providerId: String) {
+        val credentialStore = AndroidProviderCredentialStore(activity)
+        val input = EditText(activity).apply {
+            hint = "أدخل مفتاح API"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            transformationMethod = PasswordTransformationMethod.getInstance()
+            singleLine = true
+            importantForAutofill = ViewGroup.IMPORTANT_FOR_AUTOFILL_NO
+        }
+        val status = TextView(activity).apply {
+            text = runCatching {
+                if (credentialStore.hasCredential(providerId)) {
+                    "يوجد مفتاح محفوظ مشفّراً على هذا الجهاز."
+                } else {
+                    "لا يوجد مفتاح محفوظ."
+                }
+            }.getOrElse { "تعذّر التحقق من حالة المفتاح؛ لن يتم تغيير أي بيانات." }
+            setPadding(0, 0, 0, 16)
+        }
+        val content = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            val padding = (20 * resources.displayMetrics.density).toInt()
+            setPadding(padding, padding, padding, 0)
+            addView(status, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
+            addView(input, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
+        }
+
+        val builder = AlertDialog.Builder(activity)
+            .setTitle("مفتاح المزوّد")
+            .setMessage("يُحفظ المفتاح مشفّراً عبر Android Keystore. لن يظهر كاملاً بعد الحفظ، ولن يحدث أي اتصال عند الحفظ.")
+            .setView(content)
+            .setPositiveButton("حفظ / استبدال", null)
+            .setNegativeButton("إغلاق", null)
+        if (runCatching { credentialStore.hasCredential(providerId) }.getOrDefault(false)) {
+            builder.setNeutralButton("حذف المفتاح", null)
+        }
+        val dialog = builder.create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val editable = input.text
+                val secret = CharArray(editable.length)
+                editable.getChars(0, editable.length, secret, 0)
+                try {
+                    credentialStore.save(providerId, secret)
+                    status.text = "تم حفظ المفتاح مشفّراً محلياً. المزوّد ما زال غير مفعّل."
+                    Toast.makeText(activity, "تم حفظ المفتاح محلياً دون اتصال", Toast.LENGTH_LONG).show()
+                    dialog.dismiss()
+                } catch (error: Exception) {
+                    status.text = error.message ?: "تعذر حفظ المفتاح؛ لم يتم تفعيل أي اتصال."
+                    input.text?.clear()
+                } finally {
+                    secret.fill('\\u0000')
+                    editable.clear()
+                }
+            }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener {
+                AlertDialog.Builder(activity)
+                    .setTitle("حذف المفتاح المحفوظ")
+                    .setMessage("سيُحذف مفتاح هذا المزوّد من التخزين المشفّر. لن تتأثر المحادثات أو إعدادات المزوّد.")
+                    .setNegativeButton("إلغاء", null)
+                    .setPositiveButton("حذف") { _, _ ->
+                        runCatching { credentialStore.delete(providerId) }
+                            .onSuccess {
+                                status.text = "تم حذف المفتاح المحفوظ."
+                                Toast.makeText(activity, "تم حذف المفتاح المحلي", Toast.LENGTH_LONG).show()
+                                dialog.dismiss()
+                            }
+                            .onFailure {
+                                status.text = it.message ?: "تعذر حذف المفتاح."
+                            }
+                    }
+                    .show()
+            }
+        }
+        dialog.show()
     }
 
     private fun confirmRemoval(
