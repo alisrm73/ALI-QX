@@ -89,3 +89,11 @@ test("tool-like natural language remains inert plain conversation text", () => {
   assert.equal(result.result.role, "assistant");
 });
 
+
+test("stdin reader rejects malformed UTF-8 instead of replacing bytes", async () => {
+  await assert.rejects(
+    readBoundedStdin(Readable.from([Buffer.from([0xc3, 0x28])])),
+    { code: "QX_TEXT_HOST_UTF8_INVALID" }
+  );
+});
+
