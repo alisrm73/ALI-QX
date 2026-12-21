@@ -82,11 +82,9 @@ Upgrade the existing `conversation.bin` format from v1 to a new version while re
 Migration requirements:
 - Read and fully validate the v1 file before changing anything.
 - Preserve all message IDs, roles, exact UTF-8 content, and timestamps.
-- Build the complete new-format snapshot in a separate temporary file.
 - Enforce existing conversation limits; do not silently truncate or discard messages.
-- Flush and fsync the temporary file, read it back, and validate every migrated message and state field.
-- Replace the canonical file only with an atomic same-directory move.
-- Use Android android.util.AtomicFile for the canonical snapshot and its documented backup/recovery protocol; verify exact API behavior on the supported Android API range before implementation. Migration is complete only after finishWrite() succeeds and a fresh openRead() returns a fully validated v2 snapshot. On failure, invoke failWrite() where applicable, preserve the v1 source/backup, and do not declare migration complete.
+- Start the migration write with AtomicFile.startWrite(), serialize the complete v2 snapshot to the stream returned by AtomicFile, flush and sync that stream, then call finishWrite(). Reopen through openRead() and validate every migrated message and state field, including the migration transaction ID.
+- Use Android android.util.AtomicFile and its base/backup/recovery protocol as the only canonical replacement mechanism; do not perform a separate hand-written rename or keep the current non-atomic fallback. Verify exact API behavior on the supported Android API range before implementation. Migration is complete only after finishWrite() succeeds and a fresh openRead() returns a fully validated v2 snapshot. Before finishWrite(), use failWrite() on a failed write where applicable. If finishWrite() has an ambiguous outcome, do not blindly call failWrite(); reconcile through openRead() and the transaction ID, preserve both recovery candidates, and do not declare migration complete until the committed state is proven.
 - After migration, load and verify the new snapshot before declaring storage ready.
 - Never delete the original canonical file before the verified atomic replacement succeeds.
 
@@ -99,10 +97,9 @@ All state mutations go through one serialized store transaction API. Enforce one
 2. Checks request identity, state, expiry, process/boot marker, and duplicate receipt conditions.
 3. Applies the complete state transition and message change in memory.
 4. Validates all resulting bounds and invariants.
-5. Writes and fsyncs a temporary snapshot.
-6. Reads back and validates the temporary snapshot.
-7. Commits through AtomicFile.finishWrite() and then reopens the canonical state through AtomicFile.openRead(); validate the committed transaction ID, schema, conversation, pending state, and receipt invariants.
-8. Returns success only after the reopened snapshot proves whether the transaction committed.
+5. Starts an AtomicFile write, serializes the full snapshot, flushes and syncs the provided stream.
+6. Calls AtomicFile.finishWrite(), then reopens the canonical state through AtomicFile.openRead(); validate the committed transaction ID, schema, conversation, pending state, and receipt invariants.
+7. Returns success only after the reopened snapshot proves whether the transaction committed.
 
 Do not claim that a failed post-rename/directory-metadata operation necessarily left the previous snapshot authoritative. Model this as commit_outcome_unknown: stop further writes, reopen through AtomicFile recovery, and reconcile by transaction ID. If exactly one valid committed state cannot be established, keep the store unavailable/read-only and preserve the base and backup artifacts for recovery. Never overwrite or delete either candidate during an ambiguous outcome. Do not claim a separate hand-written directory-fsync guarantee unless the exact Android filesystem/API behavior is verified on the supported baseline.
 
