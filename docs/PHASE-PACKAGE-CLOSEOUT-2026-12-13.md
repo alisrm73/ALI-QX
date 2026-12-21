@@ -4,8 +4,8 @@
 
 - المستودع: `alisrm73/ALI-QX`
 - الفرع المرجعي: `main`
-- SHA المصدر الذي أنتج APK: `47f87dd4359794ba4a822640b36d9195861ef35d`
-- تشغيل البناء الحقيقي: [ALI-QX - Android Build Host APK #49105218688](https://github.com/alisrm73/ALI-QX/actions/runs/49105218688)
+- SHA المصدر الذي أنتج APK: `d328f4960eccf8ef5d8f2607265379512bad4b59`
+- تشغيل البناء الحقيقي: [ALI-QX - Android Build Host APK #49106057878](https://github.com/alisrm73/ALI-QX/actions/runs/49106057878)
 - النتيجة النهائية للتشغيل: `completed / success`
 - نطاق Package: إنتاج ملف Android APK فعلي من مسار ALI-QX، والتحقق الإلزامي من التوقيع والمحاذاة وسلامة الملف وبصمته، ورفع APK وسجل checksum مرتبطين بتشغيل البناء وSHA المصدر.
 
@@ -27,7 +27,7 @@
 
 | المعيار | دليل التحقق | الحالة |
 |---|---|---|
-| توفر سلسلة الأدوات المتوافقة والمثبتة | خطوات Set up Node/Java/Gradle/Android SDK واختبار toolchain في run `49105218688` | PASS |
+| توفر سلسلة الأدوات المتوافقة والمثبتة | خطوات Set up Node/Java/Gradle/Android SDK واختبار toolchain في run `49106057878` | PASS |
 | وجود مساري verifier مطلقين وقابلين للتنفيذ | `QX_ANDROID_APKSIGNER` و`QX_ANDROID_ZIPALIGN` يشيران إلى Build Tools 36.0.0 | PASS |
 | رفض المضيف غياب أو نقص إعدادات verifier | اختبارات Android Build Host: missing verifier وpartial verifier | PASS |
 | رفض Package أي artifact بلا نجاح التوقيع والمحاذاة | Android adapter يتحقق من `apkSignatureVerified === true` و`apkZipalignVerified === true` ومن الحجم والبصمة | PASS |
@@ -54,21 +54,23 @@
 - SHA-256:
 
 ```text
-63be9f961a41736dd905d361195f561a5282963370a366afd5d05b42e6d7e05b
+4b78613592aad2cc5b8eb5ddc3844408e3425556183db5f9ec498e991f2b0c7f
 ```
 
-- Source SHA: `47f87dd4359794ba4a822640b36d9195861ef35d`
-- Workflow run ID: `49105218688`
+- Source SHA: `d328f4960eccf8ef5d8f2607265379512bad4b59`
+- Workflow run ID: `49106057878`
 - Signature verification: `PASS`
 - Zipalign verification: `PASS`
 
 ### Artifact links
 
-- [تنزيل ALI-QX Debug APK](https://api.github.com/repos/alisrm73/ALI-QX/actions/artifacts/16672297496/zip)
-- [تنزيل سجل SHA-256 وبيانات البناء](https://api.github.com/repos/alisrm73/ALI-QX/actions/artifacts/16672746122/zip)
-- [سجل تشغيل البناء الكامل](https://github.com/alisrm73/ALI-QX/actions/runs/49105218688)
+- [تنزيل ALI-QX Debug APK](https://api.github.com/repos/alisrm73/ALI-QX/actions/artifacts/16672891611/zip)
+- [تنزيل سجل SHA-256 وبيانات البناء](https://api.github.com/repos/alisrm73/ALI-QX/actions/artifacts/16671934728/zip)
+- [سجل تشغيل البناء الكامل](https://github.com/alisrm73/ALI-QX/actions/runs/49106057878)
 
 الـArtifacts محفوظة في GitHub Actions حتى **2026-12-20** وفق تاريخ الانتهاء المسجل من GitHub.
+
+هذا التشغيل هو إعادة التحقق الأحدث بعد دمج وثيقة الإغلاق، ويحل محل Artifact التشغيل السابق عند تنزيل نسخة main الحالية. لا تعتمد على رابط Artifact الأقدم إذا كان المطلوب آخر نسخة.
 
 ## 4. حد التوقيع ونوع APK
 
