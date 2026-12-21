@@ -310,3 +310,15 @@ Owner approved D4 with strict offline/test-only boundaries: no real network, pro
 - Android Workbench run 50789740684 passed on main commit 57b846ff00cf2e8b46fbe102101b1e068a5417ea: Android host compile successful and 182/182 tests passed, including AndroidProviderHttpTransport 12/12. The fake-connection test verifies both request fields and absence of tools.
 - Web Persistence run 50789740654 was cancelled, so Web Persistence validation for this exact commit remains pending; do not treat it as successful.
 - No application-level live provider integration is complete: transport is not registered or called by MainActivity, Groq remains inactive, and no credentials, outbound requests, INTERNET permission, APK packaging/signing/install, or paid services were used. A separate approval is required before live networking or provider activation.
+
+
+
+## 15. D5-A2 Web Persistence rerun and D6 local app integration (2026-12-21)
+
+- Web Persistence run 50789740654 was rerun after its first attempt was cancelled. Attempt 2 completed SUCCESS (job 156743125217), including QX Core tests, static web build and ALI-QX Web Persistence tests. This supersedes the earlier cancelled/pending note in section 14.
+- MainActivity now delegates local assistant preparation to AssistantConversationCoordinator.prepareLocalOnly through TermuxAssistantTextBridge on a worker thread. The coordinator validates the V2 prepare/provider_request identity and exact messages, stores the unconfigured request as terminal failed, and returns the durable snapshot. No assistant answer is fabricated.
+- Local-only coordinator construction has no broker or consent authorizer. The full provider execute path requires both dependencies and fails closed with QX_PROVIDER_DISABLED when absent.
+- Added a focused local-only coordinator test. Final Android Workbench run 50792139277 on commit aea808f97de4501bb0c04e782bb1cf84b22296f1 passed host compilation and 183/183 Android unit tests (0 failures/errors/skips); AssistantConversationCoordinatorTest 4/4. Artifact 17433976463 inspected.
+- Web Persistence run 50792139412 on the same commit completed SUCCESS.
+- Source/test commits are sequential on main; no merge was required. No APK was packaged or installed.
+- This closes only the local UI→coordinator→isolated Termux text-host path. It does not complete live model response integration: no provider is registered or active, Groq remains inactive, no credential is entered, no HTTPS request is made, and INTERNET permission remains absent. Account-level Free quota remains unverified. Provider activation, credential entry, INTERNET permission, and first synthetic live request remain separate owner approval gates.
