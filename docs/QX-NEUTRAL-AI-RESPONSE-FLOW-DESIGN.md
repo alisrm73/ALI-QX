@@ -262,3 +262,12 @@ Owner approved D4 with strict offline/test-only boundaries: no real network, pro
 - Design review gate: pending owner review. No transport source implementation has started.
 - Any first implementation slice is restricted to synthetic fixtures and fake HTTPS connections; it must not open sockets or require Android INTERNET permission.
 - Provider selection, credential entry, activation, INTERNET permission, live request, and APK build/sign/install each remain separate approval gates.
+
+
+## D5-A — Android-native transport offline implementation status (2026-12-21)
+
+- Owner approved the Android-native transport design and fake-connection-only offline implementation.
+- `AndroidProviderHttpTransport.kt` and `AndroidProviderHttpTransportTest.kt` are committed on `main`.
+- Android Workbench run `50782033270` and Web Persistence validation are pending; no success is claimed yet.
+- No production endpoint is registered, no provider selected/activated, no credential entered, no INTERNET permission, and no live request.
+- This stage remains offline/test-only. A later live-network stage requires separate explicit approval.
