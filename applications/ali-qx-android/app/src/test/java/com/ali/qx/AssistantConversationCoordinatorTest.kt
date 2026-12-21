@@ -92,6 +92,7 @@ class AssistantConversationCoordinatorTest {
             )
             assertEquals(2, result.size)
             assertEquals("رد تجريبي", result.last().content)
+            assertEquals(store.loadSnapshot().pending?.requestId, result.last().sourceRequestId)
             assertEquals("completed", store.loadSnapshot().pending?.state)
             assertEquals(1, store.loadSnapshot().completedReceipts.size)
         } finally {
