@@ -87,6 +87,16 @@ internal class AssistantRuntimeComposition(
         }
         val activeBroker = checkNotNull(broker) { "QX_PROVIDER_DISABLED" }
         val activeConsent = checkNotNull(consentAuthorizer) { "QX_PROVIDER_DISABLED" }
+        val ensureCandidateStillConfigured = {
+            val stillConfigured = runCatching {
+                settingsStore.list().any { it.providerId == providerId && it.modelId == modelId } &&
+                    credentialPresence.hasCredential(providerId)
+            }.getOrDefault(false)
+            if (!stillConfigured) {
+                cancellation.cancel()
+                throw java.util.concurrent.CancellationException("QX_PROVIDER_CONFIGURATION_CHANGED")
+            }
+        }
         return AssistantConversationCoordinator(
             store = store,
             textBridge = textBridge,
@@ -95,7 +105,10 @@ internal class AssistantRuntimeComposition(
             processMarker = processMarker,
             bootMarker = bootMarker,
             now = now
-        ).execute(messages, providerId, modelId, dataSummary, cancellation)
+        ).execute(
+            messages, providerId, modelId, dataSummary, cancellation,
+            providerGuard = ensureCandidateStillConfigured
+        )
     }
 
     companion object {

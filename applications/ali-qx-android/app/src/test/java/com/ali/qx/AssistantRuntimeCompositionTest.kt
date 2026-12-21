@@ -296,6 +296,85 @@ class AssistantRuntimeCompositionTest {
     }
 
     @Test
+    fun localOnlyCoordinatorNeverReadsCredentialMetadataOrInvokesProvider() {
+        val credentialChecks = AtomicInteger()
+        val consentCalls = AtomicInteger()
+        val transportCalls = AtomicInteger()
+        val broker = AndroidProviderBroker(
+            credentialLoader = { "fake-credential" },
+            transport = ProviderTransport { request, _ ->
+                transportCalls.incrementAndGet()
+                ProviderTransportResponse(request.providerId, request.modelId, "unexpected")
+            }
+        )
+        val runtime = AssistantRuntimeComposition(
+            settings,
+            ProviderCredentialPresence { credentialChecks.incrementAndGet(); false },
+            broker,
+            ProviderConsentAuthorizer { consentCalls.incrementAndGet(); null }
+        )
+        val root = Files.createTempDirectory("qx-d10-local-only").toFile()
+        try {
+            val conversation = store(root)
+            conversation.appendUserMessage("رسالة محلية")
+            val now = { 1_800_000_000_000L }
+            val coordinator = runtime.createLocalOnlyCoordinator(
+                conversation, bridge(now), "process-local", "boot-local", now
+            )
+            val snapshot = coordinator.prepareLocalOnly(
+                listOf(ProviderBrokerMessage("user", "رسالة محلية"))
+            )
+            assertEquals("failed", snapshot.pending?.state)
+            assertEquals(0, credentialChecks.get())
+            assertEquals(0, consentCalls.get())
+            assertEquals(0, transportCalls.get())
+            assertEquals(1, conversation.load().size)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun removingCandidateDuringTransportCancelsAndPreventsLateAppend() {
+        settings.add("test-provider", "test-model")
+        val transportCalls = AtomicInteger()
+        val broker = AndroidProviderBroker(
+            credentialLoader = { "fake-credential" },
+            transport = ProviderTransport { request, cancellation ->
+                transportCalls.incrementAndGet()
+                settings.remove("test-provider")
+                cancellation.throwIfCancelled()
+                ProviderTransportResponse(request.providerId, request.modelId, "late answer")
+            }
+        )
+        val runtime = composition(
+            credentialPresent = true,
+            broker = broker,
+            authorizer = ProviderConsentAuthorizer { review ->
+                ProviderConsentGrant(review.requestId, review.payloadDigest, true)
+            }
+        )
+        val root = Files.createTempDirectory("qx-d10-remove-during-request").toFile()
+        try {
+            val conversation = store(root)
+            conversation.appendUserMessage("سؤال")
+            val now = { 1_800_000_000_000L }
+            assertThrows(java.util.concurrent.CancellationException::class.java) {
+                runtime.executeConfiguredCandidate(
+                    conversation, bridge(now), listOf(ProviderBrokerMessage("user", "سؤال")),
+                    "test-provider", "test-model", "process", "boot", now = now
+                )
+            }
+            assertEquals(1, transportCalls.get())
+            assertEquals(1, conversation.load().size)
+            assertEquals("cancelled", conversation.loadSnapshot().pending?.state)
+            assertTrue(conversation.loadSnapshot().completedReceipts.isEmpty())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun removingCandidateBlocksFutureExecution() {
         settings.add("test-provider", "test-model")
         settings.remove("test-provider")

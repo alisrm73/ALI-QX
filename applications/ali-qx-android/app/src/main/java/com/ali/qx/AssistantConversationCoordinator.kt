@@ -120,7 +120,8 @@ internal class AssistantConversationCoordinator(
         providerId: String,
         modelId: String,
         dataSummary: String = "",
-        cancellation: ProviderRequestCancellation = ProviderRequestCancellation()
+        cancellation: ProviderRequestCancellation = ProviderRequestCancellation(),
+        providerGuard: () -> Unit = {}
     ): List<AssistantMessage> {
         require(processMarker.isNotBlank() && bootMarker.isNotBlank())
         val activeBroker = checkNotNull(broker) { "QX_PROVIDER_DISABLED" }
@@ -165,6 +166,7 @@ internal class AssistantConversationCoordinator(
         store.beginPendingRequest(pending)
         check(cancellations.putIfAbsent(requestId, cancellation) == null)
         try {
+            providerGuard()
             ensureCurrent(requestId, digest)
             store.updatePendingRequest(requestId, digest, "awaiting_consent")
             val proposal = ProviderBrokerProposal(
@@ -174,6 +176,7 @@ internal class AssistantConversationCoordinator(
             val stateAwareAuthorizer = ProviderConsentAuthorizer { review ->
                 val grant = activeConsentAuthorizer.requestConsent(review)
                 if (grant?.approved == true && grant.requestId == requestId && grant.payloadDigest == digest) {
+                    providerGuard()
                     ensureCurrent(requestId, digest)
                     store.updatePendingRequest(requestId, digest, "running")
                 } else {
@@ -182,8 +185,10 @@ internal class AssistantConversationCoordinator(
                 grant
             }
             val result = activeBroker.execute(proposal, stateAwareAuthorizer, cancellation) {
+                providerGuard()
                 ensureCurrent(requestId, digest)
             }
+            providerGuard()
             ensureCurrent(requestId, digest)
             val responsePayload = JSONObject()
                 .put("providerId", result.providerId)
@@ -213,6 +218,7 @@ internal class AssistantConversationCoordinator(
             val resumed = textBridge.exchange(resumeEnvelope, cancellation)
             check(resumed.optString("requestId") == requestId &&
                 resumed.optString("operation") == "resume") { "QX_ASSISTANT_RESUME_IDENTITY_MISMATCH" }
+            providerGuard()
             val message = resumed.getJSONObject("result")
             check(message.optString("role") == "assistant" && message.optString("content") == result.text) {
                 "QX_ASSISTANT_RESUME_TEXT_MISMATCH"
