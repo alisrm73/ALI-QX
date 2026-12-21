@@ -119,20 +119,57 @@ export function createOpenAICompatibleAIProvider({
           method: "POST",
           headers: requestHeaders,
           body: JSON.stringify({ model: model.trim(), messages: conversation }),
-          signal: controller.signal
+          signal: controller.signal,
+          redirect: "error"
         });
-        const body = await response.text();
-        if (Buffer.byteLength(body, "utf8") > MAX_RESPONSE_BYTES) {
-          fail("QX_AI_PROVIDER_RESPONSE_TOO_LARGE", "AI endpoint response exceeded the 1 MiB limit");
+        if (response.redirected) {
+          fail("QX_AI_PROVIDER_REDIRECT_REJECTED", "AI endpoint redirects are not permitted");
         }
-        let payload;
-        try { payload = body ? JSON.parse(body) : {}; }
-        catch { fail("QX_AI_PROVIDER_INVALID_RESPONSE", "AI endpoint returned non-JSON content"); }
         if (!response.ok) {
           const error = new Error("AI endpoint returned HTTP " + response.status);
           error.code = "QX_AI_PROVIDER_HTTP_" + response.status;
           throw error;
         }
+        const contentType = response.headers?.get?.("content-type") ?? "";
+        if (!/^application\\/(?:[a-z0-9.+-]+\\+)?json(?:\\s*;|\\s*$)/i.test(contentType)) {
+          fail("QX_AI_PROVIDER_CONTENT_TYPE_INVALID", "AI endpoint must return a JSON content type");
+        }
+        const contentLength = response.headers?.get?.("content-length");
+        if (contentLength !== null && contentLength !== undefined) {
+          if (!/^\\d+$/.test(contentLength)) {
+            fail("QX_AI_PROVIDER_INVALID_RESPONSE", "AI endpoint returned an invalid Content-Length");
+          }
+          if (Number(contentLength) > MAX_RESPONSE_BYTES) {
+            fail("QX_AI_PROVIDER_RESPONSE_TOO_LARGE", "AI endpoint response exceeded the 1 MiB limit");
+          }
+        }
+        if (!response.body || typeof response.body.getReader !== "function") {
+          fail("QX_AI_PROVIDER_INVALID_RESPONSE", "AI endpoint response body is not stream-readable");
+        }
+        const reader = response.body.getReader();
+        const chunks = [];
+        let totalBytes = 0;
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            const chunk = Buffer.from(value);
+            totalBytes += chunk.length;
+            if (totalBytes > MAX_RESPONSE_BYTES) {
+              await reader.cancel().catch(() => {});
+              fail("QX_AI_PROVIDER_RESPONSE_TOO_LARGE", "AI endpoint response exceeded the 1 MiB limit");
+            }
+            chunks.push(chunk);
+          }
+        } finally {
+          reader.releaseLock();
+        }
+        let body;
+        try { body = new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)); }
+        catch { fail("QX_AI_PROVIDER_INVALID_RESPONSE", "AI endpoint returned invalid UTF-8"); }
+        let payload;
+        try { payload = body ? JSON.parse(body) : {}; }
+        catch { fail("QX_AI_PROVIDER_INVALID_RESPONSE", "AI endpoint returned non-JSON content"); }
         const message = payload?.choices?.[0]?.message;
         if (!isPlainObject(message) || typeof message.content !== "string") {
           fail("QX_AI_PROVIDER_INVALID_RESPONSE", "AI endpoint did not return a text assistant message");
