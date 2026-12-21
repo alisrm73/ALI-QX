@@ -28,8 +28,8 @@ internal object AssistantProcessIdentity {
 internal class AssistantConversationCoordinator(
     private val store: AssistantConversationStore,
     private val textBridge: AssistantTextBridge,
-    private val broker: AndroidProviderBroker,
-    private val consentAuthorizer: ProviderConsentAuthorizer,
+    private val broker: AndroidProviderBroker?,
+    private val consentAuthorizer: ProviderConsentAuthorizer?,
     private val processMarker: String,
     private val bootMarker: String,
     private val now: () -> Long = { System.currentTimeMillis() }
@@ -43,6 +43,65 @@ internal class AssistantConversationCoordinator(
     }
 
     private val cancellations = ConcurrentHashMap<String, ProviderRequestCancellation>()
+
+    /**
+     * Local-only UI path: validates and records the V2 prepare handshake without a provider,
+     * consent prompt, credential read, or transport invocation. It never creates an assistant reply.
+     */
+    fun prepareLocalOnly(messages: List<ProviderBrokerMessage>): AssistantConversationSnapshot {
+        require(messages.isNotEmpty() && messages.size <= 6) { "QX_ASSISTANT_REQUEST_INVALID" }
+        require(messages.all { it.role in setOf("user", "assistant") && it.content.isNotBlank() && it.content.length <= 20_000 }) {
+            "QX_ASSISTANT_REQUEST_INVALID"
+        }
+        require(processMarker.isNotBlank() && bootMarker.isNotBlank())
+        val activeBroker = checkNotNull(broker) { "QX_PROVIDER_DISABLED" }
+        val activeConsentAuthorizer = checkNotNull(consentAuthorizer) { "QX_PROVIDER_DISABLED" }
+        val requestId = AssistantBridgeV2Protocol.createRequestId()
+        val messageArray = JSONArray()
+        messages.forEach { message ->
+            messageArray.put(JSONObject().put("role", message.role).put("content", message.content))
+        }
+        val prepare = JSONObject()
+            .put("protocol", AssistantBridgeV2Protocol.PROTOCOL)
+            .put("requestId", requestId)
+            .put("operation", "prepare")
+            .put("payload", JSONObject()
+                .put("messages", messageArray)
+                .put("providerId", "unconfigured")
+                .put("modelId", "unconfigured")
+                .put("dataSummary", "لا توجد بيانات إضافية خارج الرسائل المحددة.")
+                .put("limits", JSONObject().put("timeoutMs", 30_000).put("maxResponseBytes", 8192)))
+        AssistantBridgeV2Protocol.validate(prepare)
+        val proposal = textBridge.exchange(prepare, null)
+        AssistantBridgeV2Protocol.validate(proposal, now())
+        check(proposal.optString("operation") == "provider_request" &&
+            proposal.optString("requestId") == requestId) { "QX_ASSISTANT_PROPOSAL_IDENTITY_MISMATCH" }
+        val payload = proposal.getJSONObject("payload")
+        check(payload.getString("providerId") == "unconfigured" &&
+            payload.getString("modelId") == "unconfigured" &&
+            payload.getJSONArray("messages").toString() == messageArray.toString()) {
+            "QX_ASSISTANT_PROPOSAL_CONTENT_MISMATCH"
+        }
+        val limits = payload.getJSONObject("limits")
+        val pending = AssistantPendingRequest(
+            requestId = requestId,
+            providerId = payload.getString("providerId"),
+            modelId = payload.getString("modelId"),
+            messages = messages.toList(),
+            dataSummary = payload.getString("dataSummary"),
+            timeoutMs = limits.getInt("timeoutMs"),
+            maxResponseBytes = limits.getInt("maxResponseBytes"),
+            proposalDigest = payload.getString("proposalDigest"),
+            createdAtEpochMs = payload.getLong("createdAtEpochMs"),
+            expiresAtEpochMs = payload.getLong("expiresAtEpochMs"),
+            state = "prepared",
+            processMarker = processMarker,
+            bootMarker = bootMarker
+        )
+        store.beginPendingRequest(pending)
+        store.updatePendingRequest(requestId, pending.proposalDigest, "failed")
+        return store.loadSnapshot()
+    }
 
     fun execute(
         messages: List<ProviderBrokerMessage>,
@@ -99,7 +158,7 @@ internal class AssistantConversationCoordinator(
                 pending.timeoutMs, pending.maxResponseBytes, digest, v2Validated = true
             )
             val stateAwareAuthorizer = ProviderConsentAuthorizer { review ->
-                val grant = consentAuthorizer.requestConsent(review)
+                val grant = activeConsentAuthorizer.requestConsent(review)
                 if (grant?.approved == true && grant.requestId == requestId && grant.payloadDigest == digest) {
                     ensureCurrent(requestId, digest)
                     store.updatePendingRequest(requestId, digest, "running")
@@ -108,7 +167,7 @@ internal class AssistantConversationCoordinator(
                 }
                 grant
             }
-            val result = broker.execute(proposal, stateAwareAuthorizer, cancellation) {
+            val result = activeBroker.execute(proposal, stateAwareAuthorizer, cancellation) {
                 ensureCurrent(requestId, digest)
             }
             ensureCurrent(requestId, digest)
