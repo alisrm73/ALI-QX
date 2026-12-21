@@ -314,14 +314,20 @@ internal class TermuxMcpClient(
             )
             putExtra(
                 "com.termux.RUN_COMMAND_COMMAND_LABEL",
-                if (method == "tools/call") "ALI-QX approved MCP tool" else "ALI-QX MCP discovery"
+                when (method) {
+                    "tools/call" -> "ALI-QX approved MCP tool"
+                    "assistant/run" -> "ALI-QX local assistant conversation"
+                    else -> "ALI-QX MCP discovery"
+                }
             )
             putExtra(
                 "com.termux.RUN_COMMAND_COMMAND_DESCRIPTION",
-                if (method == "tools/call") {
-                    "One exact allowlisted MCP tool; project repair, build start, and APK receive require separate native confirmation and digest-bound checks."
-                } else {
-                    "Read-only MCP protocol discovery and tool catalogue."
+                when (method) {
+                    "tools/call" ->
+                        "One exact allowlisted MCP tool; project repair, build start, and APK receive require separate native confirmation and digest-bound checks."
+                    "assistant/run" ->
+                        "Local conversation handoff to QX Assistant Runtime; no provider is enabled by this request."
+                    else -> "Read-only MCP protocol discovery and tool catalogue."
                 }
             )
             putExtra("com.termux.RUN_COMMAND_PENDING_INTENT", resultPendingIntent)
