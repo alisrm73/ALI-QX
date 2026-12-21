@@ -204,3 +204,11 @@ If ZDR or $0 status cannot be verified, do not send a request. Provider selectio
 - This remains provider-neutral descriptor configuration: no Groq SDK, no Groq-specific branch, no QX Core/runtime coupling, and no response-parser relaxation. Strict assistant role/content response validation is unchanged.
 - The fake HTTPS success test verifies both options are present and that the tools array is absent. CI/local validation is pending at this record's creation.
 - No endpoint descriptor is registered, no provider selected or activated, no credential entered, no real network request, no Android INTERNET permission, no APK packaging/signing/install, and no paid dependency/quota.
+
+
+## D5-A2 validation outcome (2026-12-21)
+
+- Android Workbench run 50789740684 succeeded on commit 57b846ff00cf2e8b46fbe102101b1e068a5417ea. Android host compilation succeeded without APK packaging; 182/182 unit tests passed, including AndroidProviderHttpTransport 12/12.
+- The exact fake-connection test verifies include_reasoning:false, tool_choice:"none", and no tools array. Strict response parsing remains unchanged.
+- Web Persistence run 50789740654 for the same commit was cancelled. This is not a pass or a test failure; rerun remains pending because no workflow-dispatch capability is available in the connected GitHub tools.
+- This closes the offline Android request-mapping implementation only. The transport remains unwired: no trusted Groq endpoint descriptor is registered, no provider is active, and MainActivity does not instantiate the transport. No credentials, real requests, INTERNET permission, APK packaging/signing/install, or payment were used.
