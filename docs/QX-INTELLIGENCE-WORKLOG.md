@@ -982,3 +982,12 @@
 - Validation status: pending Android host compilation and unit-test workflow on the final source revision; D9 is not yet declared closed.
 - No real API key was entered or stored; no provider was registered or activated; no transport, network request, INTERNET permission, DNS activity, Termux/MCP/QX Core change, paid service/dependency/quota, APK packaging/signing/install, W3, or Netlify change.
 - Next step: run the existing Android Workbench and Web Persistence validation on the final D9 revision, inspect the Android JUnit XML report, fix any failures within D9 scope, and record final evidence before closeout.
+
+
+### D9 validation correction — 2026-12-21
+
+- First Android Workbench run `50807044567` failed at `:app:compileDebugKotlin`; Android unit tests were skipped because compilation did not complete.
+- Exact compiler errors in `AndroidProviderSettingsDialog.kt`: unresolved `singleLine` and unresolved `getChars`.
+- Corrected the Android APIs to `setSingleLine(true)` and `TextUtils.getChars(...)` in commit `10279b46594c4be0ee9f084daf4b5047bf771fda`.
+- QX Core synchronization, browser runtime verification, embedded UI JavaScript syntax, and Web Persistence run `50807105358` passed. No Android unit-test result exists yet for D9.
+- Next: validate the corrected final source in the Android Workbench; do not close D9 until compilation and all unit tests pass and the XML report is inspected.
