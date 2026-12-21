@@ -852,3 +852,25 @@
 - Integration boundary remains unchanged: AndroidProviderHttpTransport is not registered or instantiated by MainActivity, no provider descriptor is registered, Groq remains inactive, and no model response is generated through a live provider. No API key/credential, outbound request, INTERNET permission, dependency, payment, APK build/sign/install, W3, or Netlify change occurred.
 - Account evidence: owner-provided Groq Data Controls capture showed Global ZDR and Inference APIs ZDR enabled, Batch and Fine-tuning/LoRA off. Organization Limits page remained inaccessible with “Access denied”; exact account tier and quota are unverified.
 - Next gate: finish Web Persistence validation when a permitted workflow trigger is available, then separately review the actual app integration path and the live-network/INTERNET-permission gate. Do not activate Groq or send data without explicit approval.
+
+
+
+## D5-A2 Web Persistence rerun closeout (2026-12-21)
+
+- The first Web Persistence attempt for commit 57b846ff00cf2e8b46fbe102101b1e068a5417ea was cancelled. The cancelled job was explicitly rerun as attempt 2 of run 50789740654; replacement job 156743125217 completed SUCCESS.
+- All Web Persistence steps passed: locked dependency install, QX Core tests, static web build, and ALI-QX Web Persistence tests. This supersedes the earlier pending-validation note above.
+
+## D6 — MainActivity local coordinator integration (2026-12-21)
+
+- Connected the assistant chat UI to AssistantConversationCoordinator instead of maintaining the V2 prepare/pending persistence sequence directly inside MainActivity.
+- Added prepareLocalOnly: uses the isolated TermuxAssistantTextBridge, validates the V2 provider_request identity and exact message payload, persists a terminal failed pending record for the intentionally unconfigured provider, and returns the snapshot. It does not invoke broker consent, credential loading, provider transport, or create an assistant reply.
+- Made broker and consent dependencies nullable only so the local-only coordinator can be constructed without any provider capability. The full execute method fails closed with QX_PROVIDER_DISABLED when those dependencies are absent.
+- MainActivity.sendAssistantMessage now appends the user message, runs the coordinator on a worker thread, reloads the durable conversation snapshot, and updates UI status on the main thread. The UI continues to state that no provider is enabled and no answer is fabricated.
+- Added localOnlyPreparationUsesCoordinatorWithoutBrokerConsentOrAssistantReply to AssistantConversationCoordinatorTest; suite now has 4 tests.
+- Source/test commits on main: coordinator local-only path b45e8b2a057f63b784479bc28f567d4b243bb9b6; dependency-scope correction b5a5258cbb5e5d30a646fbc6af5489e0abd7f155; local-only test 5c2b2ecad2640fec9ce207c879f4c59ead8a48ed; MainActivity integration aea808f97de4501bb0c04e782bb1cf84b22296f1.
+- An intermediate Android Workbench run on b45e8b2 failed compilation because provider-only local variables were initially placed in the local-only method. This was corrected in b5a5258; final validation below is on the complete aea808f source.
+- Final Android Workbench run 50792139277, job 156745201407, on commit aea808f97de4501bb0c04e782bb1cf84b22296f1: SUCCESS. QX Core synchronization, browser runtime, embedded JS syntax, Android host compilation without APK packaging, and unit tests all passed. XML artifact 17433976463 inspected: 183 tests, 0 failures, 0 errors, 0 skipped. AssistantConversationCoordinatorTest passed 4/4.
+- Web Persistence run 50792139412 on the same commit: SUCCESS. All steps passed, including QX Core tests, static web build and ALI-QX Web Persistence suite.
+- All source/test commits were made directly and sequentially on main; no merge was required.
+- Scope remained local-only: no provider descriptor registration/activation, no credential/API key, no HTTPS request, no Android INTERNET permission, no paid service/dependency, no APK packaging/signing/install, and no W3 or Netlify changes. Groq remains inactive; account-level Free quota remains unverified because the authenticated Limits page was inaccessible.
+- Decision: D6 local coordinator integration is validated and closed. A live provider-response path still requires the separate account/quota and owner approval gates, INTERNET permission review, provider credential entry, and an explicitly approved first synthetic request. No such action is implied by D6.
