@@ -249,7 +249,8 @@ class AndroidProviderBrokerTest {
             .apply { proposal.endpointIdentity?.let { put("endpointIdentity", it) } }
             .put("limits", JSONObject()
                 .put("timeoutMs", proposal.timeoutMs)
-                .put("maxResponseBytes", proposal.maxResponseBytes))
+                .put("maxResponseBytes", proposal.maxResponseBytes)
+                .put("maxCompletionTokens", proposal.maxCompletionTokens))
         val canonical = canonical(payload).toByteArray(StandardCharsets.UTF_8)
         return MessageDigest.getInstance("SHA-256").digest(canonical)
             .joinToString("") { "%02x".format(it) }
