@@ -108,7 +108,9 @@ internal class AssistantConversationCoordinator(
                 }
                 grant
             }
-            val result = broker.execute(proposal, stateAwareAuthorizer, cancellation)
+            val result = broker.execute(proposal, stateAwareAuthorizer, cancellation) {
+                ensureCurrent(requestId, digest)
+            }
             ensureCurrent(requestId, digest)
             val responsePayload = JSONObject()
                 .put("providerId", result.providerId)
