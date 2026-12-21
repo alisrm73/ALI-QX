@@ -374,6 +374,9 @@ class MainActivity : Activity() {
             "لن نطلب مفتاح API أو نرسل أي رسالة قبل التحقق من حدود الحساب المجانية ومراجعة الاتصال وموافقتك على طلب تجريبي اصطناعي.",
             amber
         )
+        body.addView(button("تفاصيل حالة المزوّد وبوابة التفعيل", false) {
+            showProviderActivationStatus()
+        })
         statusCard(
             "اتصال QX المحلي",
             if (mcpConnectionInProgress) "جارٍ الاتصال..." else mcpConnectionStatus,
@@ -639,6 +642,20 @@ class MainActivity : Activity() {
         } catch (error: Exception) {
             toast(error.message?.take(200) ?: "تعذر فتح الرابط")
         }
+    }
+
+    private fun showProviderActivationStatus() {
+        AlertDialog.Builder(this)
+            .setTitle("حالة المزوّد الخارجي")
+            .setMessage(
+                "Groq مرشح اختياري قابل للإزالة والاستبدال، وليس جزءاً أساسياً من QX.\\n\\n" +
+                    "حالة ZDR التي زودتني بها: Global ZDR وInference API ZDR مفعّلان.\\n" +
+                    "حدود الخطة المجانية الفعلية للنموذج لم يتم التحقق منها؛ صفحة Limits أعادت رفض الوصول.\\n\\n" +
+                    "لا يوجد مفتاح API محفوظ، ولا مزوّد مسجّل أو مفعّل، ولا صلاحية إنترنت لهذا المسار. " +
+                    "لن نطلب مفتاحاً أو نرسل رسالة قبل إغلاق هذه البوابة وموافقتك على طلب اصطناعي منفصل."
+            )
+            .setPositiveButton("حسناً", null)
+            .show()
     }
 
     private fun sendAssistantMessage(rawMessage: String) {
