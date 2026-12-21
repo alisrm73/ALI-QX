@@ -1,0 +1,158 @@
+# ALI-QX — Android Provider Transport Design (D5 Gate)
+
+- Date: 2026-12-21.
+- Repository: `alisrm73/ALI-QX`, target branch `main`.
+- Status: **Design only; awaiting owner review. No transport implementation or provider activation.**
+- Depends on: provider-neutral bridge specification, D1–D4 offline implementation, and D5 provider evaluation.
+- Candidate: Groq is a conditional test candidate only. It is not selected, registered, configured, or enabled.
+
+## 1. Purpose and strict scope
+
+Define a native Android HTTPS transport boundary so that a future provider request can be sent without moving credentials into Termux, Node, MCP, QX Core, source files, logs, or conversation storage.
+
+This document authorizes no live request. It does not authorize adding Android INTERNET permission, creating or entering credentials, registering/selecting/activating Groq, changing the provider registry, building/signing/installing an APK, or sending even synthetic data to a remote endpoint.
+
+The first implementation slice, if separately approved, must be offline/test-only: a transport implementation behind injected test seams, exercised exclusively with fake HTTPS connections and synthetic fixtures. A live-network slice remains a separate approval gate.
+
+## 2. Existing code facts inspected on main
+
+- `AndroidProviderBroker.kt` already validates the proposal, obtains consent, loads the credential only after consent, and passes the credential only to an injected `ProviderTransport`. No production transport is supplied.
+- `AndroidProviderBrokerFactory.kt` requires a transport argument; it has no default network transport.
+- `AndroidProviderBrokerSession.kt` composes the consent UI and broker but does not choose a provider or transport.
+- `AndroidProviderCredentialStore.kt` stores encrypted credentials with an Android Keystore-backed AES-256-GCM key. No credential was read or created during this review.
+- `AndroidManifest.xml` has no `android.permission.INTERNET`; `usesCleartextTraffic=false`.
+- `ai-provider.js` is a Node-side OpenAI-compatible adapter that performs its own fetch. It must not be used with a real credential or live provider in this architecture.
+- The provider registry remains empty. No production transport is present.
+
+## 3. Authority and data-flow contract
+
+The only permitted future outbound path is:
+
+1. Android receives a V2 provider proposal over the existing local bridge.
+2. Android validates the V2 envelope, pending-request identity, digest, expiry, and lifecycle state.
+3. Native consent UI displays the exact provider ID, model ID, and every outbound message. The user approves this exact digest for this exact request.
+4. Only after approval does the Android broker load the credential from the encrypted app-private store.
+5. The broker passes the credential and approved request to one injected native transport.
+6. The transport returns bounded text and provider/model identity only.
+7. Android validates the response and V2 correlation, then the existing durable coordinator performs exactly-once append.
+8. No credential or authorization header is returned to Termux. The local bridge receives only the bounded response envelope required by the existing protocol.
+
+The remote model receives only the explicitly approved text messages. It receives no MCP tool catalogue, tool results, workspace/project files, filesystem paths, shell commands, build/repair controls, QX approval capabilities, or hidden conversation history.
+
+The provider remains optional. Empty registry, denied consent, absent credentials, network failure, timeout, cancellation, or provider removal must preserve local-only operation and all local QX tools.
+
+## 4. Native transport shape
+
+### 4.1 Provider-neutral descriptor
+
+A provider descriptor is trusted application configuration, never supplied by a model response or an untrusted bridge field. It contains:
+- stable provider ID;
+- exact HTTPS origin (scheme, hostname, port);
+- exact chat-completions path;
+- supported API dialect/version;
+- allowed model ID set;
+- request/response limits;
+- required response media types.
+
+No arbitrary URL, hostname, port, path, custom header, redirect target, or certificate override may be accepted from Termux, a model, or a conversation.
+
+For the first future Groq-only compatibility trial, the candidate endpoint would be the documented Groq Chat Completions endpoint on `api.groq.com`; this document does not register that descriptor or select a model. The endpoint must be rechecked against current official provider documentation immediately before any separately approved live test.
+
+### 4.2 Request construction
+
+- Build the JSON body natively from the validated proposal: selected model and only the approved `role/content` messages.
+- Do not forward arbitrary JSON from Termux.
+- Do not include tool definitions, `tools`, `tool_choice`, functions, response-format directives, cookies, or caller-supplied headers.
+- Set `Content-Type: application/json`, `Accept: application/json`, and `Accept-Encoding: identity`.
+- Add `Authorization: Bearer <credential>` only inside the native transport, immediately before connection.
+- Never put credentials in URL parameters, exception text, analytics, crash reports, debug output, or response envelopes.
+- Bound serialized request bytes before opening a connection; reject rather than truncate.
+
+### 4.3 HTTPS and endpoint enforcement
+
+Use Android/JVM built-in `HttpsURLConnection` (no additional library) for the first implementation, behind a small injectable connection factory for unit tests.
+
+Before connecting:
+- require HTTPS, port 443, exact descriptor hostname and exact path;
+- reject userinfo, query, fragment, IP-literal hosts, unexpected ports, and host/path mismatches;
+- reject all redirects (`instanceFollowRedirects=false`); do not follow 301/302/303/307/308 manually;
+- retain platform TLS certificate and hostname verification; do not install trust-all managers, custom permissive hostname verifiers, or certificate bypasses;
+- disable caches and do not enable cleartext traffic;
+- do not accept endpoint or DNS overrides from remote content.
+
+No DNS pinning or custom certificate pinning is proposed in this first slice; introducing either would require a separate threat-model review because unsafe pinning can break certificate rotation. Platform hostname/TLS verification remains mandatory.
+
+### 4.4 Timeouts and cancellation
+
+- Honor the V2 request lifetime and the broker-provided timeout; enforce one monotonic overall deadline, not merely independent connect/read timeouts.
+- Set finite connect and read timeouts. Before each blocking read, recompute remaining deadline and fail closed when exhausted.
+- Register `connection.disconnect()` with the request cancellation token before connecting.
+- On user cancellation, Activity teardown, request expiry, or broker cancellation: disconnect, stop reading, discard partial bytes, and never return a response candidate.
+- Do not automatically retry. A retry would require a new request ID, a fresh consent decision, and a new durable pending record.
+- Transport work must execute off the UI thread. The UI remains responsive and cancellation remains available while the request runs.
+
+### 4.5 Response streaming and validation
+
+- Require HTTP 2xx; do not parse or expose error response bodies.
+- Require `application/json` or an explicitly supported `+json` media type.
+- Validate `Content-Length` syntax and reject a declared length over the effective cap before reading.
+- Read incrementally; enforce the smaller of the proposal's response cap and the global 1 MiB cap. Cancel/disconnect immediately on overflow.
+- Decode UTF-8 strictly; reject malformed UTF-8 and malformed JSON.
+- Accept only a non-empty assistant text field in the documented response shape. Reject tool calls, function calls, multimodal payloads, unexpected roles, missing content, and provider/model identity mismatches.
+- Count UTF-8 bytes, not Kotlin character count, for all transport limits.
+- Do not retain raw request/response bodies after parsing; discard partial bodies on all failure paths.
+
+## 5. Credential lifetime and diagnostics
+
+- Credential lookup occurs only after exact per-request consent and final pending-request validation.
+- Credential bytes are never sent to Termux, Node, MCP, QX Core, or the conversation store.
+- Do not log request/response text, credential values, authorization headers, full URLs containing sensitive query data, or raw provider error bodies.
+- Emit only stable redacted error codes and safe metadata (provider ID, model ID, request ID, elapsed time, HTTP status class).
+- The current credential API returns a Kotlin `String`, which cannot be reliably zeroized. Keep its lifetime as short as possible and never copy it unnecessarily. A future byte/char-array credential API with explicit wiping should be evaluated before production credential entry; do not claim perfect in-memory erasure.
+- Android backup remains disabled as currently configured. Keystore invalidation or missing credentials must fail closed; never fall back to plaintext storage.
+
+## 6. Offline implementation slice proposed for separate review
+
+If approved, implement only:
+- a provider-neutral native transport class behind an injectable `HttpsURLConnection` factory;
+- strict URL/host/path policy, request serialization, header construction, timeout/deadline and cancellation behavior, streaming byte cap, strict JSON/text response parsing, and redacted errors;
+- fake connection tests covering success, wrong host/path/port, HTTP, redirects, content type, declared and streamed oversize, invalid UTF-8/JSON, tool-call payloads, timeout, cancellation/disconnect, and identity mismatch;
+- broker-order tests proving consent denial never opens a connection and credential loading remains after consent;
+- synthetic fixture data only.
+
+Offline tests must not open sockets, resolve provider DNS, access a Groq account, read a real credential, or send data externally. No production descriptor should be registered as active. Do not add Android INTERNET permission in this slice.
+
+## 7. Separate live-network approval gate
+
+A later live trial requires a new, explicit owner approval after the offline transport implementation and tests are reviewed. Before that gate:
+- independently verify the Groq account is still on the $0 Free tier and no payment method, paid upgrade, or top-up is required or added;
+- owner must inspect and confirm the account's Zero Data Retention setting is enabled; public documentation alone is not proof of the account setting;
+- verify exact current model availability and limits in the account;
+- approve the exact provider ID, model ID, endpoint, synthetic prompt, and expected data disclosure;
+- review a narrowly scoped Android INTERNET permission change and its merged-manifest effect;
+- confirm local-only fallback, no automatic retry, no retroactive message transmission, and explicit per-request consent;
+- use only synthetic, non-personal text; no project data, personal conversation, files, tool results, or secrets.
+
+If ZDR or $0 status cannot be verified, do not send a request. Provider selection, credential entry, activation, permission change, and first live request are not implied by approval of this design or its offline implementation.
+
+## 8. Acceptance criteria
+
+- No key appears in Termux/MCP/Node payloads, logs, source, APK assets, or conversation state.
+- No network connection is attempted before exact consent.
+- Denial, expiry, cancellation, and malformed proposals cause zero connection attempts.
+- Only a trusted descriptor can select the exact HTTPS host/path.
+- Redirects, unsafe TLS, wrong host/path/port, malformed headers, invalid content type, oversized responses, invalid UTF-8/JSON, tool payloads, and identity mismatch fail closed.
+- Response streaming is bounded and disconnects on overflow/cancellation.
+- Response is correlated to the exact pending request and appended once by the existing durable coordinator.
+- Provider absence/failure leaves local QX tools and local-only conversation usable.
+- Offline tests prove behavior using fake connections only; no real network is used.
+- No paid dependency, provider registration, INTERNET permission, APK build/install, or live API request is included in this stage.
+
+## 9. Decision record
+
+- D5 research: completed; Groq is a conditional candidate only.
+- Android transport design: prepared for owner review.
+- Offline transport implementation: not started.
+- Provider selection/credential entry/activation: not authorized.
+- Android INTERNET permission/live request: not authorized.
+- APK build/sign/install: not authorized.
