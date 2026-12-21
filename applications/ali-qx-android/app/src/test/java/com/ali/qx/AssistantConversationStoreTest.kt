@@ -196,4 +196,37 @@ class AssistantConversationStoreTest {
         }
     }
 
+
+    @Test
+    fun startupInvalidationCancelsActiveRequestAndDiscardsResponseCandidate() {
+        val root = Files.createTempDirectory("qx-assistant-restart").toFile()
+        try {
+            val store = store(root)
+            val fixtureText = AssistantConversationStoreTest::class.java
+                .getResourceAsStream("/assistant-bridge-v2-fixtures.json")!!
+                .bufferedReader().use { it.readText() }
+            val fixture = JSONObject(fixtureText)
+            val requestId = fixture.getString("requestId")
+            val digest = fixture.getJSONObject("proposal").getString("proposalDigest")
+            store.beginPendingRequest(AssistantPendingRequest(
+                requestId, "local-test", "offline-fixture",
+                listOf(ProviderBrokerMessage("user", "سؤال")), "ملخص",
+                1000, 8192, digest, 1_800_000_000_000L, 1_800_000_120_000L,
+                "prepared", "old-process", "old-boot"
+            ))
+            store.updatePendingRequest(requestId, digest, "awaiting_consent")
+            store.updatePendingRequest(requestId, digest, "running")
+            store.updatePendingRequest(requestId, digest, "running", "مرشح غير ملتزم", "b".repeat(64))
+
+            assertTrue(store.invalidateActivePendingRequest())
+            val pending = store.loadSnapshot().pending!!
+            assertEquals("cancelled", pending.state)
+            assertEquals(null, pending.responseText)
+            assertEquals(null, pending.responseDigest)
+            assertTrue(!store.invalidateActivePendingRequest())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
 }
