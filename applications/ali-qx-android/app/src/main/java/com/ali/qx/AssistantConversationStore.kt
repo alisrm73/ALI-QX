@@ -1,13 +1,11 @@
 package com.ali.qx
 
 import android.content.Context
-import android.util.AtomicFile
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.DataInputStream
 import java.io.File
-import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
@@ -54,15 +52,17 @@ internal data class AssistantConversationSnapshot(
  */
 internal class AssistantConversationStore private constructor(
     private val filesDirectory: File,
-    @Suppress("UNUSED_PARAMETER") marker: Unit
+    private val atomicFileFactory: (File) -> AssistantAtomicFile
 ) {
-    constructor(context: Context) : this(context.filesDir, Unit)
-    internal constructor(filesDirectory: File) : this(filesDirectory, Unit)
+    constructor(context: Context) : this(context.filesDir, ::PlatformAssistantAtomicFile)
+    internal constructor(filesDirectory: File) : this(filesDirectory, ::PlatformAssistantAtomicFile)
+    internal constructor(filesDirectory: File, atomicFileFactory: (File) -> AssistantAtomicFile) :
+        this(filesDirectory, atomicFileFactory)
 
     private val directory = File(filesDirectory, DIRECTORY_NAME)
     private val conversationFile = File(directory, CONVERSATION_FILE)
-    private val atomicFile = AtomicFile(conversationFile)
-    private val lock = processLocks.getOrPut(conversationFile.absolutePath) { Any() }
+    private val atomicFile = atomicFileFactory(conversationFile)
+    private val lock = processLocks.computeIfAbsent(conversationFile.absolutePath) { Any() }
 
     fun load(): List<AssistantMessage> = synchronized(lock) { loadSnapshotLocked().messages }
 
@@ -244,6 +244,7 @@ internal class AssistantConversationStore private constructor(
         }
         check(receipts.map { it.requestId }.toSet().size == receipts.size)
         val pending = json.optJSONObject("pending")?.let(::decodePending)
+        pending?.let(::validatePending)
         val transactionId = json.getString("transactionId")
         check(transactionId.isNotBlank() && transactionId.length <= 64)
         return AssistantConversationSnapshot(messages, pending, receipts, transactionId)
@@ -304,6 +305,9 @@ internal class AssistantConversationStore private constructor(
         check(p.state in setOf("prepared", "awaiting_consent", "running"))
         check(p.processMarker.isNotBlank() && p.processMarker.length <= 64)
         check(p.bootMarker.isNotBlank() && p.bootMarker.length <= 128)
+        check(encodePending(p).toString().toByteArray(Charsets.UTF_8).size <= MAX_PENDING_BYTES) {
+            "QX_ASSISTANT_PENDING_RECORD_TOO_LARGE"
+        }
     }
 
     private fun saveSnapshotLocked(snapshot: AssistantConversationSnapshot) {
