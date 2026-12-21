@@ -5,6 +5,10 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -129,4 +133,54 @@ class AssistantConversationCoordinatorTest {
             root.deleteRecursively()
         }
     }
+
+    @Test
+    fun cancellationDuringTransportPreventsLateAssistantAppend() {
+        val root = Files.createTempDirectory("qx-assistant-cancel-race").toFile()
+        val executor = Executors.newSingleThreadExecutor()
+        val enteredTransport = CountDownLatch(1)
+        val releaseTransport = CountDownLatch(1)
+        val requestIdRef = AtomicReference<String?>()
+        try {
+            val store = AssistantConversationStore(root, ::TestAtomicFile)
+            val now = { 1_800_000_000_000L }
+            val baseBridge = bridge(now)
+            val observingBridge = AssistantTextBridge { envelope, cancellation ->
+                if (envelope.optString("operation") == "prepare") requestIdRef.set(envelope.optString("requestId"))
+                baseBridge.exchange(envelope, cancellation)
+            }
+            val broker = AndroidProviderBroker(
+                credentialLoader = { "test-only-memory-credential" },
+                transport = ProviderTransport { request, cancellation ->
+                    enteredTransport.countDown()
+                    check(releaseTransport.await(5, TimeUnit.SECONDS))
+                    cancellation.throwIfCancelled()
+                    ProviderTransportResponse(request.providerId, request.modelId, "late answer")
+                }
+            )
+            val authorizer = ProviderConsentAuthorizer { review ->
+                ProviderConsentGrant(review.requestId, review.payloadDigest, true)
+            }
+            val coordinator = AssistantConversationCoordinator(
+                store, observingBridge, broker, authorizer, "process-test", "boot-test", now
+            )
+            store.appendUserMessage("سؤال")
+            val future = executor.submit<List<AssistantMessage>> {
+                coordinator.execute(listOf(ProviderBrokerMessage("user", "سؤال")), "offline-test", "fixture-model")
+            }
+            assertTrue(enteredTransport.await(5, TimeUnit.SECONDS))
+            val requestId = requestIdRef.get()!!
+            assertTrue(coordinator.cancel(requestId))
+            releaseTransport.countDown()
+            assertThrows(java.util.concurrent.ExecutionException::class.java) { future.get(5, TimeUnit.SECONDS) }
+            assertEquals(1, store.load().size)
+            assertEquals("cancelled", store.loadSnapshot().pending?.state)
+            assertTrue(store.loadSnapshot().completedReceipts.isEmpty())
+        } finally {
+            releaseTransport.countDown()
+            executor.shutdownNow()
+            root.deleteRecursively()
+        }
+    }
+
 }
