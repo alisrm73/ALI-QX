@@ -2,12 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createMwmblWebSearch } from "../src/ai-web-search.js";
 
-function response(payload, status = 200) {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    async text() { return typeof payload === "string" ? payload : JSON.stringify(payload); }
-  };
+const MAX_RESPONSE_BYTES = 1024 * 1024;
+
+function response(payload, status = 200, headers = {}) {
+  const body = payload === null ? null
+    : typeof payload === "string" ? payload : JSON.stringify(payload);
+  return new Response(body, { status, headers });
 }
 
 function createSearch(fetchImpl, options = {}) {
@@ -131,13 +131,66 @@ test("search maps its request timeout to a stable error", async () => {
   });
 });
 
-test("search rejects responses larger than one mebibyte", async () => {
-  const search = createSearch(async () => ({
-    ok: true,
-    status: 200,
-    async text() { return "x".repeat(1024 * 1024 + 1); }
-  }));
-  await assert.rejects(search.search("large response"), {
+test("search stops streaming and cancels the body when the byte limit is crossed", async () => {
+  let pulls = 0;
+  let cancelled = false;
+  const body = new ReadableStream({
+    pull(controller) {
+      pulls += 1;
+      controller.enqueue(new Uint8Array(pulls === 1 ? 700 * 1024 : 400 * 1024));
+    },
+    cancel() {
+      cancelled = true;
+    }
+  }, { highWaterMark: 0 });
+  const search = createSearch(async () => new Response(body));
+
+  await assert.rejects(search.search("large streamed response"), {
     code: "QX_WEB_SEARCH_RESPONSE_TOO_LARGE"
+  });
+  assert.equal(pulls, 2);
+  assert.equal(cancelled, true);
+});
+
+test("search rejects an oversized declared content length before reading the body", async () => {
+  let pulls = 0;
+  let cancelled = false;
+  const body = new ReadableStream({
+    pull(controller) {
+      pulls += 1;
+      controller.enqueue(new TextEncoder().encode("{"));
+    },
+    cancel() {
+      cancelled = true;
+    }
+  }, { highWaterMark: 0 });
+  const search = createSearch(async () => new Response(body, {
+    headers: { "content-length": String(MAX_RESPONSE_BYTES + 1) }
+  }));
+
+  await assert.rejects(search.search("declared oversized response"), {
+    code: "QX_WEB_SEARCH_RESPONSE_TOO_LARGE"
+  });
+  assert.equal(pulls, 0);
+  assert.equal(cancelled, true);
+});
+
+test("search rejects a response without a readable stream body", async () => {
+  const search = createSearch(async () => response(null, 204));
+  await assert.rejects(search.search("missing body"), {
+    code: "QX_WEB_SEARCH_INVALID_RESPONSE"
+  });
+});
+
+test("search rejects invalid UTF-8 response bytes", async () => {
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array([0xc3, 0x28]));
+      controller.close();
+    }
+  });
+  const search = createSearch(async () => new Response(body));
+  await assert.rejects(search.search("invalid utf8"), {
+    code: "QX_WEB_SEARCH_INVALID_RESPONSE"
   });
 });
