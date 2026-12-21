@@ -17,7 +17,8 @@ internal data class AssistantMessage(
     val id: String,
     val role: String,
     val content: String,
-    val createdAt: Long
+    val createdAt: Long,
+    val sourceRequestId: String? = null
 )
 
 internal data class AssistantCompletedReceipt(val requestId: String, val proposalDigest: String)
@@ -95,6 +96,7 @@ internal class AssistantConversationStore private constructor(
         validatePending(pending)
         val current = loadSnapshotLocked()
         require(current.pending == null || current.pending.state in TERMINAL_STATES) { "يوجد طلب مساعد آخر قيد التنفيذ" }
+        require(current.completedReceipts.size < MAX_RECEIPTS) { "QX_ASSISTANT_REPLAY_LEDGER_FULL" }
         require(current.completedReceipts.none { it.requestId == pending.requestId }) { "QX_BRIDGE_V2_REQUEST_REPLAYED" }
         require(current.messages.size <= MAX_MESSAGES - 2) { "لا توجد مساحة كافية لإكمال المحادثة" }
         val contentBytes = current.messages.sumOf { it.content.toByteArray(Charsets.UTF_8).size }
@@ -121,6 +123,9 @@ internal class AssistantConversationStore private constructor(
         }
         if (responseText != null) {
             require(responseText.toByteArray(Charsets.UTF_8).size <= MAX_MESSAGE_BYTES) { "QX_ASSISTANT_RESPONSE_TOO_LARGE" }
+            require(responseDigest == null || responseDigest.matches(Regex("^[a-f0-9]{64}$"))) {
+                "QX_BRIDGE_V2_DIGEST_INVALID"
+            }
         }
         saveSnapshotLocked(current.copy(
             pending = pending.copy(state = nextState, responseText = responseText ?: pending.responseText,
@@ -161,7 +166,11 @@ internal class AssistantConversationStore private constructor(
             require(current.messages.size < MAX_MESSAGES) { "QX_ASSISTANT_MESSAGE_LIMIT" }
             val total = current.messages.sumOf { it.content.toByteArray(Charsets.UTF_8).size } + responseBytes.size
             require(total <= MAX_CONVERSATION_BYTES) { "QX_ASSISTANT_CONVERSATION_LIMIT" }
-            val updatedMessages = current.messages + AssistantMessage(UUID.randomUUID().toString(), ROLE_ASSISTANT, responseText, System.currentTimeMillis())
+            check(current.messages.none { it.sourceRequestId == requestId }) { "QX_BRIDGE_V2_REQUEST_REPLAYED" }
+            val updatedMessages = current.messages + AssistantMessage(
+                UUID.randomUUID().toString(), ROLE_ASSISTANT, responseText,
+                System.currentTimeMillis(), requestId
+            )
             val receipts = current.completedReceipts + AssistantCompletedReceipt(requestId, proposalDigest)
             require(receipts.size <= MAX_RECEIPTS) { "QX_ASSISTANT_REPLAY_LEDGER_FULL" }
             saveSnapshotLocked(current.copy(
@@ -172,6 +181,20 @@ internal class AssistantConversationStore private constructor(
             ))
             updatedMessages
         }
+
+
+    /** Fail closed on Activity/process recreation; never resume an old provider operation. */
+    fun invalidateActivePendingRequest(): Boolean = synchronized(lock) {
+        val current = loadSnapshotLocked()
+        val pending = current.pending ?: return@synchronized false
+        if (pending.state in TERMINAL_STATES) return@synchronized false
+        AssistantBridgeV2Protocol.validateTransition(pending.state, "cancelled")
+        saveSnapshotLocked(current.copy(
+            pending = pending.copy(state = "cancelled", responseText = null, responseDigest = null),
+            transactionId = UUID.randomUUID().toString()
+        ))
+        true
+    }
 
     /** Clearing visible history deliberately retains pending state and all replay receipts. */
     fun clear() = synchronized(lock) {
@@ -259,7 +282,10 @@ internal class AssistantConversationStore private constructor(
             val contentBytes = content.toByteArray(Charsets.UTF_8)
             check(content.isNotBlank() && contentBytes.size in 1..MAX_MESSAGE_BYTES)
             total += contentBytes.size; check(total <= MAX_CONVERSATION_BYTES)
-            messages.add(AssistantMessage(item.getString("id"), role, content, item.getLong("createdAt")))
+            val sourceRequestId = item.optString("sourceRequestId").takeIf { !item.isNull("sourceRequestId") }
+            if (role == ROLE_USER) check(sourceRequestId == null)
+            if (sourceRequestId != null) check(sourceRequestId.matches(Regex("^[A-Za-z0-9_-]{43}$")))
+            messages.add(AssistantMessage(item.getString("id"), role, content, item.getLong("createdAt"), sourceRequestId))
         }
         val receiptsJson = json.getJSONArray("completedReceipts")
         check(receiptsJson.length() <= MAX_RECEIPTS) { "QX_ASSISTANT_REPLAY_LEDGER_INVALID" }
@@ -279,7 +305,8 @@ internal class AssistantConversationStore private constructor(
         val messages = JSONArray()
         snapshot.messages.forEach { message ->
             messages.put(JSONObject().put("id", message.id).put("role", message.role)
-                .put("content", message.content).put("createdAt", message.createdAt))
+                .put("content", message.content).put("createdAt", message.createdAt)
+                .put("sourceRequestId", message.sourceRequestId ?: JSONObject.NULL))
         }
         val receipts = JSONArray()
         snapshot.completedReceipts.forEach { receipt ->
