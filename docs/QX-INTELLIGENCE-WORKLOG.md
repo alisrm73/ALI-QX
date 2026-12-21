@@ -829,3 +829,14 @@
 - Compatibility finding: GPT-OSS includes a separate `reasoning` response field by default. Current Android transport parser accepts exactly assistant `role` and `content`, so it would reject default GPT-OSS output. Before a synthetic request, add a small provider-edge mapping for `include_reasoning: false` and explicitly `tool_choice: "none"` with no tools array. Do not loosen parser, add Groq branches to QX Core, or alter the provider-neutral runtime.
 - Documentation-only commits recorded in provider evaluation, Android transport design, and response-flow design. No code, manifest, provider descriptor, account, credential, permission, dependency, APK, or network state changed. No tests were run.
 - Next gate: account-level Free quota and ZDR must be checked and shown to the owner; then a separate explicit decision is required for the small provider-edge compatibility change, INTERNET permission, and first synthetic live request.
+
+## D5-A2 — GPT-OSS request compatibility mapping (2026-12-21)
+
+- Owner approved a narrowly scoped offline-only change to the existing provider-neutral Android transport.
+- Updated applications/ali-qx-android/app/src/main/java/com/ali/qx/AndroidProviderHttpTransport.kt: trusted endpoint descriptors can optionally set includeReasoning=false and disableToolChoice=true. The shared request builder emits include_reasoning:false and tool_choice:"none" only when configured, and never sends a tools catalogue.
+- Updated applications/ali-qx-android/app/src/test/java/com/ali/qx/AndroidProviderHttpTransportTest.kt to verify these exact fields with the fake HTTPS connection and synthetic request/response. Strict response parsing remains unchanged.
+- Source commit: 082cff88c3f432e497003fb848823c63be7b4e56. Test commit: 57b846ff00cf2e8b46fbe102101b1e068a5417ea.
+- Android CI validation has not yet been confirmed; do not mark this slice closed until the workflow result and test report are inspected.
+- Owner-supplied Groq Data Controls capture shows Global ZDR and Inference APIs ZDR enabled, Batch and Fine-tuning/LoRA off. The authenticated Limits page returned “Access denied. Please check your network settings.” twice; exact account quota and billing tier remain unverified.
+- No provider descriptor was registered or selected, no credential/API key was created or entered, no live request/network call, INTERNET permission, dependency, APK packaging/signing/install, or paid service/quota was used. Groq remains inactive.
+- Next: inspect Android Workbench CI and XML test report; then update the record with exact test outcome. Live provider/network phase remains a separate approval gate.
