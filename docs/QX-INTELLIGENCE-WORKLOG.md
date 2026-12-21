@@ -621,3 +621,14 @@
 - Android Workbench run #445 (ID 50766535798) completed with source compilation and QX/browser checks successful, but Android unit-test compilation failed because the duplicate-request-ID test had been placed outside AssistantBridgeV2ProtocolTest, leaving its fixture and helper references out of scope.
 - Corrected the Kotlin test class boundary; the duplicate-request-ID replay/conflict test is now inside the class. Correction commit: c8fa0e2e08898500ee2cf96c58accc8ce21f8915.
 - Android CI validation for the correction is still pending. D2 remains open; do not claim Android tests passed or begin D3 until a successful Android test run and final worklog closeout.
+
+
+## D2 — Android validation and offline protocol closeout (2026-12-21)
+
+- Android Workbench run #866? No: Android Workbench run ID `50767604446`, source commit `c8fa0e2e08898500ee2cf96c58accc8ce21f8915`: **SUCCESS**. All workflow steps passed, including QX Core synchronization, browser-compatible runtime verification, embedded JavaScript syntax, Android host compilation, and `:app:testDebugUnitTest`.
+- Inspected the workflow job log and JUnit summary: **163 Android tests passed, 0 failures, 0 errors, 0 skipped**. `AssistantBridgeV2ProtocolTest` passed 10/10, including shared golden proposal/response frames and digests, duplicate JSON-key rejection, duplicate request-ID replay/conflict rejection, expiry/clock rollback, and lifecycle checks.
+- Android test report artifact: `ALI-QX-Android-Unit-Test-Reports`, artifact ID `17423610887`; retained through 2026-12-28.
+- Web Persistence run `50767604770` on the same corrected source commit `c8fa0e2e...`: **SUCCESS**.
+- Together with the owner-run Node v2 focused tests 12/12 and full MCP package suite 236/236 recorded above, D2 offline protocol implementation and validation are **closed**.
+- Scope remains offline/test-only. No provider registration/selection/activation, credential entry, HTTPS transport, external request, Android INTERNET permission, paid dependency/quota, APK build/sign/install, W3 or Netlify change. No device retest was performed or required for this CI closeout.
+- D3 is a separate phase and is **not started**. It requires its own review/approval before implementation. Commits are sequential on `main`; no merge is required.
