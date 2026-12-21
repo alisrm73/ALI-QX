@@ -991,3 +991,13 @@
 - Corrected the Android APIs to `setSingleLine(true)` and `TextUtils.getChars(...)` in commit `10279b46594c4be0ee9f084daf4b5047bf771fda`.
 - QX Core synchronization, browser runtime verification, embedded UI JavaScript syntax, and Web Persistence run `50807105358` passed. No Android unit-test result exists yet for D9.
 - Next: validate the corrected final source in the Android Workbench; do not close D9 until compilation and all unit tests pass and the XML report is inspected.
+
+
+### D9 Android validation result — 2026-12-21
+
+- Corrected-source Android Workbench run `50807802612` completed **SUCCESS** on source commit `10279b46594c4be0ee9f084daf4b5047bf771fda`.
+- QX Core synchronization, browser-compatible runtime verification, embedded UI JavaScript syntax, Android host compilation without APK packaging, Android local unit tests, report publication, and XML upload all passed.
+- Downloaded and parsed artifact `ALI-QX-Android-Unit-Test-Reports` (artifact ID `17440407006`): **196 tests, 0 failures, 0 errors, 0 skipped** across 18 suites.
+- D9-specific coverage: `AndroidProviderCredentialStoreTest` 10/10; existing `AndroidProviderCredentialAtomicMoveTest` 1/1; `AndroidProviderSettingsStoreTest` 5/5.
+- The paired Web Persistence workflow run `50807802692` was **cancelled before checkout/test execution**; its tests did not run. A fresh Web Persistence validation is required before D9 closeout.
+- Android CI/JVM verification does not establish physical-device Keystore/TEE or UI behavior. No APK was packaged or installed.
