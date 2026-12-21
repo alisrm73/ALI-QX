@@ -176,3 +176,13 @@ If ZDR or $0 status cannot be verified, do not send a request. Provider selectio
 - Web Persistence run `50782289362`: success on the subsequent documentation-only main commit; this is separate from the Android Workbench evidence.
 - No production endpoint descriptor was registered or wired into UI/session creation. No provider selected or activated, no real credential/account access, no live request, no Android INTERNET permission, no paid dependency/quota, and no APK build/sign/install.
 - The next live-network gate remains separate and requires explicit owner approval after checking exact provider/model/endpoint, $0 account status, ZDR setting, data disclosure, and narrowly scoped INTERNET permission. This closeout does not authorize that gate.
+
+
+## 12. Provider adapter isolation and removal rule (2026-12-21)
+
+- The transport remains generic and provider-neutral; do not introduce a Groq SDK or embed Groq-specific branching in the broker, conversation coordinator, QX Core, or local assistant runtime.
+- A provider integration is represented only by a small trusted descriptor (provider ID, exact HTTPS origin/path, and explicit model allow-list) plus the minimum request/response formatting needed at the transport edge.
+- Credentials remain scoped to provider ID in the existing Android Keystore-backed credential store. Consent remains per request and displays the exact provider/model/messages. The provider key never enters Termux, logs, conversation storage, or QX Core.
+- To remove or replace a provider: disable/remove its descriptor, delete only that provider's credential through the existing targeted deletion path, and choose another descriptor implementing the same broker contract. Do not alter conversation data, common protocol, QX Core, local MCP tools, or the shared transport.
+- No provider-specific automatic failover: a failed Groq request must stop and return a local error. Switching to OpenRouter or another provider requires a separately visible selection and fresh consent for that provider and exact outbound text.
+- The owner selected Groq only as the first optional candidate for a future synthetic-data trial. No descriptor or credential is currently registered; no live request or INTERNET permission is authorized by this decision.
