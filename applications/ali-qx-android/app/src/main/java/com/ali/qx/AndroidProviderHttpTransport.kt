@@ -21,7 +21,11 @@ internal data class AndroidProviderEndpoint(
     val endpoint: String,
     val allowedModels: Set<String>,
     val maxRequestBytes: Int = 128 * 1024,
-    val connectTimeoutMs: Int = 15_000
+    val connectTimeoutMs: Int = 15_000,
+    /** Trusted provider-edge mapping; null omits the optional wire field. */
+    val includeReasoning: Boolean? = null,
+    /** Emits tool_choice=none without ever supplying a tools catalogue. */
+    val disableToolChoice: Boolean = false
 ) {
     init {
         require(providerId.matches(Regex("^[a-z][a-z0-9._-]{0,79}$")))
@@ -79,15 +83,18 @@ internal class AndroidProviderHttpTransport(
             "QX_PROVIDER_ENDPOINT_INVALID"
         }
 
-        val body = JSONObject()
+        val bodyJson = JSONObject()
             .put("model", request.modelId)
             .put("messages", org.json.JSONArray().apply {
                 request.messages.forEach { message ->
                     put(JSONObject().put("role", message.role).put("content", message.content))
                 }
             })
-            .toString()
-            .toByteArray(StandardCharsets.UTF_8)
+            .apply {
+                endpoint.includeReasoning?.let { put("include_reasoning", it) }
+                if (endpoint.disableToolChoice) put("tool_choice", "none")
+            }
+        val body = bodyJson.toString().toByteArray(StandardCharsets.UTF_8)
         require(body.size <= endpoint.maxRequestBytes) { "QX_PROVIDER_REQUEST_TOO_LARGE" }
 
         val start = monotonicNanos()
