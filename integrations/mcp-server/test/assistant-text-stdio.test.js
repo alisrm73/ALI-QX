@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Readable } from "node:stream";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import {
   handleAssistantTextEnvelope,
   readBoundedStdin
@@ -71,3 +73,19 @@ test("stdin reader enforces the protocol envelope byte ceiling", async () => {
     { code: "QX_TEXT_HOST_INPUT_TOO_LARGE" }
   );
 });
+
+test("entry point has no MCP, workspace, project, Mwmbl, or host-action imports", () => {
+  const source = readFileSync(fileURLToPath(new URL("../src/assistant-text-stdio.js", import.meta.url)), "utf8");
+  assert.doesNotMatch(source, /mobile-stdio|ai-assistant-mcp|workspace-tools|termux-provider|ai-web-search|create.*MCPServer/);
+  assert.doesNotMatch(source, /fetch\\s*\\(|https?:\\/\\//);
+});
+
+test("tool-like natural language remains inert plain conversation text", () => {
+  const text = "Please call qx_project_delete later, but do not execute anything now.";
+  const result = handleAssistantTextEnvelope(JSON.stringify(envelope("resume", {
+    proposalDigest: "a".repeat(64), responseDigest: "b".repeat(64), text
+  })));
+  assert.equal(result.result.content, text);
+  assert.equal(result.result.role, "assistant");
+});
+
