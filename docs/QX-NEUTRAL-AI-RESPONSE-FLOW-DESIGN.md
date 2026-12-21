@@ -331,3 +331,12 @@ Owner approved D4 with strict offline/test-only boundaries: no real network, pro
 - Review identified a lifecycle gap to close before app provider integration: AndroidProviderConsentDialog waits on a worker thread and posts to the UI, but does not explicitly observe Activity onStop/onDestroy to cancel immediately. MainActivity currently uses an ad-hoc worker Thread and has no provider-execution cancellation lifecycle.
 - Groq Global ZDR and Inference API ZDR were shown enabled by the owner; Batch and Fine-tuning/LoRA were off. The authenticated Limits page remains inaccessible, so exact account tier and model quota are not verified.
 - D7 design is prepared for owner review only. No D7 implementation, provider descriptor/activation, API key/credential, INTERNET permission, outbound request, paid service/dependency, APK packaging/signing/install, W3 or Netlify change is included.
+
+ 
+## 17. D7 offline lifecycle/controller slice validation (2026-12-21)
+
+- D7 design was owner-approved for offline/fake-only implementation. Activity-owned AssistantExecutionController now replaces the unmanaged MainActivity Thread; it runs work on a dedicated worker, propagates cancellation, suppresses late callbacks, and closes from onDestroy.
+- AssistantConversationCoordinator.prepareLocalOnly propagates cancellation to TermuxAssistantTextBridge and persists terminal cancellation if cancellation wins after pending creation. AndroidProviderConsentDialog fails closed on the owning Activity onStop/onDestroy and on its 60-second timeout.
+- Android Workbench run 50794156640 succeeded on source commit f2c7d15248192130f6da1d2bea0d36370f86a427; host compilation succeeded without APK packaging and Android tests passed **186/186** (0 failures/errors/skips), including 3/3 new controller tests.
+- Web Persistence run 50794156597 succeeded on the same source commit.
+- This closes only the offline lifecycle/controller slice. Provider configuration UX and a fully composed fake-only Android provider app path remain. No provider is registered/active, no credential/API key is stored, INTERNET permission is absent, and no outbound request occurred. Groq account Free tier/model quota remains unverified; live-network gate stays closed.
