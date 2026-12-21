@@ -672,3 +672,6 @@
 - No provider registration/activation, real credentials, network/INTERNET permission, dependencies, APK build/sign/install, W3, Netlify, or unrelated project changes.
 - D3 remains **design amended; awaiting owner approval**. Implementation has not started.
 - Next: owner reviews the amended D3 design and approves or requests revisions. Do not start implementation until explicit approval.
+
+
+- Follow-up precision correction: clarified the exact AtomicFile migration/write sequence using startWrite(), stream flush/sync, finishWrite(), and reopen/validate; explicitly prohibits a separate hand-written rename and avoids blindly calling failWrite() after an ambiguous finishWrite() outcome. D3 design correction commit: `8782e604846b0002dee862b1cba4b7f1ddf25018`. Documentation only; no source changes or tests.
