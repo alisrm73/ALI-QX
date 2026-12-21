@@ -689,3 +689,10 @@
 - Outstanding validation: the Node test file `integrations/mcp-server/test/assistant-text-stdio.test.js` has been authored and expanded, but the MCP package Node tests have **not** been executed in this pass. Do not mark D3 fully validated/closed until those tests run and pass.
 - Not done: no provider registration/selection/activation, real credential entry/read, production HTTPS transport, external request, INTERNET permission, CSP change, paid dependency/quota, APK build/sign/install, physical-device retest, W3, Netlify, or unrelated project change.
 - Current state: D3 code committed on `main`; Android CI green (170/170); Web Persistence green; Node test execution pending. Production model responses remain unavailable because no provider or production transport is configured. D4–D5 remain unstarted and unapproved.
+
+### D3 Node test syntax correction (2026-12-21)
+
+- Owner-run validation attempt reached `assistant-text-stdio.test.js` but Node failed while parsing a malformed regular-expression literal in the import/network-boundary test; no test cases ran in that attempt.
+- Corrected only the test expression to use `new RegExp("fetch\\\\s*\\\\(|https?://")`; production source was not changed.
+- Commit: `70abfd656ef7ddfe1a251ca583689c9414ba02e5`.
+- Re-fetched `main` and verified the corrected expression is present. No local test result is claimed yet; owner rerun is pending.
