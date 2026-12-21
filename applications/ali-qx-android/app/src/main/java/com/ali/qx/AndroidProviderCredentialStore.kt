@@ -176,7 +176,7 @@ internal class AndroidProviderCredentialStore private constructor(
                 "ملف بيانات اعتماد المزوّد غير صالح؛ لم يتم استبداله"
             }
         }
-        val temporary = File(directory, ".credential-${UUID_TOKEN}.tmp")
+        val temporary = File(directory, ".credential-${UUID.randomUUID()}.tmp")
         check(temporary.createNewFile()) { "تعذر إنشاء ملف مؤقت لبيانات الاعتماد" }
         try {
             FileOutputStream(temporary).use { output ->
