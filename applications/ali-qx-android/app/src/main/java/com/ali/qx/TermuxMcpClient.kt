@@ -121,6 +121,26 @@ internal class TermuxMcpClient(
         }
     }
 
+    /** Sends a bounded local conversation to the Termux-side QX Assistant Runtime. */
+    fun runAssistantConversation(
+        messages: JSONArray,
+        callback: (Result<JSONObject>) -> Unit
+    ) {
+        executor.execute {
+            val result = runCatching {
+                requireTermuxReadyForInvocation()
+                require(messages.length() in 1..40) {
+                    "يجب أن تحتوي المحادثة على رسالة واحدة إلى 40 رسالة"
+                }
+                val params = JSONObject()
+                    .put("messages", JSONArray(messages.toString()))
+                val response = executeMcpRequest("assistant/run", 3, params)
+                requireJsonRpcResult(response, 3, "assistant/run")
+            }
+            runCatching { callback(result) }
+        }
+    }
+
     /** Executes only one tool from the fixed native assistant catalogue. */
     fun callAssistantTool(
         name: String,
