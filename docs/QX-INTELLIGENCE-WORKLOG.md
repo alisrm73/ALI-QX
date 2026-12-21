@@ -722,3 +722,13 @@
 - Tests not yet run against D4 commits. Focused ai-provider.test.js and full MCP package suite are pending owner-run validation; Android and Web Persistence D4 validation are also pending. D4 is open, not closed.
 - No production transport, external request, INTERNET permission, CSP change, paid dependency/quota, APK build/sign/install, physical-device change, W3, Netlify, or unrelated change.
 - Next: owner-run focused ai-provider tests and full MCP package suite in the existing validation worktree; diagnose any failures before D4 closeout.
+
+### D4 validation and closeout (2026-12-21)
+
+- Owner-run focused provider adapter suite: `node --test test/ai-provider.test.js` passed **12/12**. The following `npm test` command ran in the same `&&` chain, confirming the focused command exited successfully.
+- Owner-run full MCP package suite: **250/250 passed**, 0 failures, 0 cancelled, 0 skipped; duration **13963.110952 ms**.
+- Web Persistence workflow run `50779684753` completed successfully on the D4 source revision. Its job log confirms QX Core **762/762** and Web Persistence **55/55**, with zero failures, cancellations, or skips.
+- The Android source files were not changed during D4. The latest Android Workbench evidence remains D3 run `50774365544`: Android host compilation succeeded and **170/170** unit tests passed. No separate Android Workbench run was triggered for D4; this is explicitly recorded rather than described as a D4 rerun.
+- D4 review confirmed the existing Node/Android regression coverage for V2 protocol integrity, replay/expiry/lifecycle, persistence and exactly-once completion, cancellation races, tool-shaped text remaining inert, and provider-independent behavior, alongside the new provider adapter response-stream tests.
+- D4 offline/test-only work is closed. No live provider, credentials, production transport, external network request, INTERNET permission, CSP change, paid dependency/quota, APK build/sign/install, W3, Netlify, or unrelated change.
+- D5 and any production provider/network phase remain unstarted and require separate explicit approval. All commits remain sequential on `main`; no merge was needed.
