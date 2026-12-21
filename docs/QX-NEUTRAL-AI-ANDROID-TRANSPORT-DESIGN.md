@@ -2,7 +2,7 @@
 
 - Date: 2026-12-21.
 - Repository: `alisrm73/ALI-QX`, target branch `main`.
-- Status: **Design only; awaiting owner review. No transport implementation or provider activation.**
+- Status: **Offline implementation committed; Android CI validation pending. No provider activation or live network.**
 - Depends on: provider-neutral bridge specification, D1–D4 offline implementation, and D5 provider evaluation.
 - Candidate: Groq is a conditional test candidate only. It is not selected, registered, configured, or enabled.
 
@@ -148,7 +148,16 @@ If ZDR or $0 status cannot be verified, do not send a request. Provider selectio
 - Offline tests prove behavior using fake connections only; no real network is used.
 - No paid dependency, provider registration, INTERNET permission, APK build/install, or live API request is included in this stage.
 
-## 9. Decision record
+## 9. Offline implementation record (2026-12-21)
+
+- Owner approved the design and the offline/test-only implementation using synthetic data and fake HTTPS connections.
+- Added `applications/ali-qx-android/app/src/main/java/com/ali/qx/AndroidProviderHttpTransport.kt`: native `HttpsURLConnection` transport behind an injected factory; trusted fixed endpoint descriptor and model allow-list; exact HTTPS/443 constraints; no redirects; fixed-length bounded JSON request; post-consent broker injection; monotonic deadline; cancellation disconnect; content-type/encoding/length checks; incremental response cap; strict UTF-8/JSON parsing; text-only assistant response and model identity checks; redacted transport failures.
+- Added `applications/ali-qx-android/app/src/test/java/com/ali/qx/AndroidProviderHttpTransportTest.kt`: fake HTTPS connection tests for request construction, endpoint/model validation, redirect rejection, media type, declared/streamed limits, invalid UTF-8, tool-call rejection, identity mismatch, cancellation, and proof that broker consent denial causes zero connection opens and zero credential reads.
+- Source commits: `4a9d756bf96a8ac58f10852f7b8ab470aaf2c18a`; hardening `d33d90b1ab883e85fe32bfbdb52724e30a1e353a`; test coverage `f79ac75badde6c7b49bb33c991bb55709eb0cb9d` and `8540f7bbaf1f02b4c23b5454293fc3b81a906113`; fixed-length streaming `cbecde9db75eed51413872b3fab8e213d2edf51a`.
+- No production descriptor is registered or wired into UI/session creation. No real credential, provider registration/selection/activation, network request, Android INTERNET permission, dependency, APK build/sign/install, W3, or Netlify change.
+- Android Workbench run for the latest source commit `cbecde9...` is pending at time of this record; earlier intermediate runs were cancelled by subsequent rapid commits and are not validation evidence. No test success is claimed until the latest run completes.
+
+## 10. Decision record
 
 - D5 research: completed; Groq is a conditional candidate only.
 - Android transport design: prepared for owner review.
