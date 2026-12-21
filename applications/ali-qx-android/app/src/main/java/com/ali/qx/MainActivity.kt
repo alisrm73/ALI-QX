@@ -551,6 +551,7 @@ class MainActivity : Activity() {
         }
 
         mwmblSearchQuery = query
+        mcpToolCallInProgress = true
         mwmblSearchInProgress = true
         mwmblSearchError = null
         mwmblSearchResults = emptyList()
@@ -560,6 +561,7 @@ class MainActivity : Activity() {
             JSONObject().put("query", query)
         ) { result ->
             runOnUiThread {
+                mcpToolCallInProgress = false
                 mwmblSearchInProgress = false
                 val parsed: Result<List<JSONObject>> = result.fold(
                     onSuccess = { response ->
