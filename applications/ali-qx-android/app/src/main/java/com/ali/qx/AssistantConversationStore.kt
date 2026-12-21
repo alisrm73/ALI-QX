@@ -112,7 +112,13 @@ internal class AssistantConversationStore private constructor(
         val current = loadSnapshotLocked()
         val pending = current.pending ?: error("QX_ASSISTANT_PENDING_REQUEST_MISSING")
         check(pending.requestId == requestId && pending.proposalDigest == proposalDigest) { "QX_ASSISTANT_PENDING_REQUEST_MISMATCH" }
-        AssistantBridgeV2Protocol.validateTransition(pending.state, nextState)
+        if (nextState == pending.state) {
+            check(nextState == "running" && responseText != null && responseDigest != null) {
+                "QX_ASSISTANT_PENDING_STATE_REPLAY"
+            }
+        } else {
+            AssistantBridgeV2Protocol.validateTransition(pending.state, nextState)
+        }
         if (responseText != null) {
             require(responseText.toByteArray(Charsets.UTF_8).size <= MAX_MESSAGE_BYTES) { "QX_ASSISTANT_RESPONSE_TOO_LARGE" }
         }
