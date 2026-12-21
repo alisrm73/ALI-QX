@@ -81,3 +81,15 @@
 - Not changed: Android manifest or INTERNET permission, WebView CSP/settings, Termux MCP server, QX Core, model/provider configuration, W3, dependencies, paid services/quota, or Netlify.
 - APK/install status: no APK built or installed.
 - Decision: implementation is committed directly to `main`; no merge is required. Next step is to run the existing Android validation in the owner's Termux environment, then review the actual test output before closing this phase.
+
+
+## Phase 3 — final automated verification and closeout
+
+- Date: 2026-12-21.
+- Final Android workflow: run `50742850098` (run #412), associated with implementation commit `0c1185b9fd5b5ba63acbb0c53f4b63e25c903020`, completed with conclusion `success`.
+- All 14 substantive workflow steps completed successfully, including QX Core synchronization, browser-runtime verification, embedded JavaScript syntax check, Android host compilation, and Android local unit tests. Detailed test report and XML reports were published/uploaded.
+- Android compilation was explicitly performed without packaging an APK. No APK was built, signed, installed, or tested on-device in this phase.
+- Web Persistence workflow: run `50742866763` (run #778), associated with documentation commit `92ec6d0cb58e424d4c2d1747ce5ef502478d3f6d`, completed with conclusion `success`; QX Core and Web Persistence validation passed (762/762 QX Core tests and 55/55 Web Persistence tests, as reported by the workflow).
+- Final scope remains limited to the approved native Android Mwmbl search UI and its work-log record. No provider activation, new permissions/CSP changes, dependency installation, paid services/quota, W3, Netlify, or unrelated project paths were changed.
+- Repository state: implementation and documentation commits are directly on `main`; no merge commit is needed. The phase is closed for automated validation. Device UI validation and any APK build/install remain separate and were not performed.
+- Decision: accept Phase 3 as implementation- and CI-verified; retain the no-APK/no-install boundary. Next work should be a separate owner-approved phase, not an automatic expansion of this feature.
