@@ -48,12 +48,14 @@ internal object AssistantBridgeProtocol {
                     ?: throw IllegalArgumentException("QX_BRIDGE_PROVIDER_REQUEST_INVALID")
                 require(providerIdPattern.matches(providerId) && modelId.isNotBlank() && modelId.length <= 120 &&
                     summary.length <= 2000) { "QX_BRIDGE_PROVIDER_REQUEST_INVALID" }
-                require(limits.keys().asSequence().all { it in setOf("timeoutMs", "maxResponseBytes") }) {
+                require(limits.keys().asSequence().all { it in setOf("timeoutMs", "maxResponseBytes", "maxCompletionTokens") }) {
                     "QX_BRIDGE_PROVIDER_REQUEST_INVALID"
                 }
                 val timeout = limits.optInt("timeoutMs", -1)
                 val responseBytes = limits.optInt("maxResponseBytes", -1)
-                require(timeout in 1000..MAX_TIMEOUT_MS && responseBytes in 1..MAX_RESPONSE_BYTES) {
+                val completionTokens = limits.optInt("maxCompletionTokens", -1)
+                require(timeout in 1000..MAX_TIMEOUT_MS && responseBytes in 1..MAX_RESPONSE_BYTES &&
+                    completionTokens in 1..256) {
                     "QX_BRIDGE_PROVIDER_REQUEST_INVALID"
                 }
                 validateMessages(payload.optJSONArray("messages"))

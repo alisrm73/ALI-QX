@@ -34,7 +34,7 @@ test("validates provider request digest over canonical approved payload", () => 
     modelId: "model-1",
     messages,
     dataSummary: "One user message",
-    limits: { timeoutMs: 30000, maxResponseBytes: 1024 * 1024 }
+    limits: { timeoutMs: 30000, maxResponseBytes: 1024 * 1024, maxCompletionTokens: 256 }
   };
   const payload = { ...core, payloadDigest: digestBridgePayload(core) };
   assert.equal(validateAssistantBridgeEnvelope(envelope("provider_request", payload)).operation, "provider_request");
@@ -62,7 +62,7 @@ test("rejects unexpected envelope fields including credential fields", () => {
 
 test("rejects credential-bearing provider payloads", () => {
   assert.throws(() => validateAssistantBridgeEnvelope(envelope("provider_request", {
-    providerId: "vendor", modelId: "m", messages, dataSummary: "", limits: { timeoutMs: 1000, maxResponseBytes: 100 },
+    providerId: "vendor", modelId: "m", messages, dataSummary: "", limits: { timeoutMs: 1000, maxResponseBytes: 100, maxCompletionTokens: 256 },
     payloadDigest: "a".repeat(64), apiKey: "secret"
   })), { code: "QX_BRIDGE_FIELD_NOT_ALLOWED" });
 });
@@ -80,12 +80,12 @@ test("rejects excessive message count", () => {
 });
 
 test("rejects provider request digest mismatch", () => {
-  const core = { providerId: "vendor", modelId: "m", messages, dataSummary: "", limits: { timeoutMs: 1000, maxResponseBytes: 1024 } };
+  const core = { providerId: "vendor", modelId: "m", messages, dataSummary: "", limits: { timeoutMs: 1000, maxResponseBytes: 1024, maxCompletionTokens: 256 } };
   assert.throws(() => validateAssistantBridgeEnvelope(envelope("provider_request", { ...core, payloadDigest: "0".repeat(64) })), { code: "QX_BRIDGE_DIGEST_MISMATCH" });
 });
 
 test("rejects invalid provider request limits", () => {
-  const core = { providerId: "vendor", modelId: "m", messages, dataSummary: "", limits: { timeoutMs: 60001, maxResponseBytes: 1024 } };
+  const core = { providerId: "vendor", modelId: "m", messages, dataSummary: "", limits: { timeoutMs: 60001, maxResponseBytes: 1024, maxCompletionTokens: 256 } };
   assert.throws(() => validateAssistantBridgeEnvelope(envelope("provider_request", { ...core, payloadDigest: digestBridgePayload(core) })), { code: "QX_BRIDGE_PROVIDER_REQUEST_INVALID" });
 });
 

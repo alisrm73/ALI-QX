@@ -220,6 +220,7 @@ class AndroidProviderHttpTransportTest {
             timeoutMs = 5_000,
             maxResponseBytes = 1024,
             payloadDigest = "a".repeat(64),
+            endpointIdentity = endpoint.endpoint,
             v2Validated = true
         )
         assertThrows(SecurityException::class.java) {

@@ -69,11 +69,13 @@ function validatePayload(operation, payload) {
         typeof payload.modelId !== "string" || payload.modelId.length < 1 || payload.modelId.length > 120 ||
         typeof payload.dataSummary !== "string" || payload.dataSummary.length > 2000 ||
         !isObject(payload.limits) ||
-        Object.keys(payload.limits).some(key => !["timeoutMs", "maxResponseBytes"].includes(key)) ||
+        Object.keys(payload.limits).some(key => !["timeoutMs", "maxResponseBytes", "maxCompletionTokens"].includes(key)) ||
         !Number.isInteger(payload.limits.timeoutMs) || payload.limits.timeoutMs < 1000 ||
         payload.limits.timeoutMs > QX_ASSISTANT_BRIDGE_MAX_TIMEOUT_MS ||
         !Number.isInteger(payload.limits.maxResponseBytes) || payload.limits.maxResponseBytes < 1 ||
         payload.limits.maxResponseBytes > QX_ASSISTANT_BRIDGE_MAX_RESPONSE_BYTES ||
+        !Number.isInteger(payload.limits.maxCompletionTokens) || payload.limits.maxCompletionTokens < 1 ||
+        payload.limits.maxCompletionTokens > 256 ||
         typeof payload.payloadDigest !== "string" || !/^[a-f0-9]{64}$/.test(payload.payloadDigest)) {
       fail("QX_BRIDGE_PROVIDER_REQUEST_INVALID", "Provider request proposal is invalid");
     }

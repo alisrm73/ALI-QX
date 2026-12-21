@@ -39,6 +39,7 @@ internal class AndroidProviderBridgeDispatcher(
             dataSummary = payload.getString("dataSummary"),
             timeoutMs = limits.getInt("timeoutMs"),
             maxResponseBytes = limits.getInt("maxResponseBytes"),
+            maxCompletionTokens = limits.getInt("maxCompletionTokens"),
             payloadDigest = payload.getString("payloadDigest")
         )
 

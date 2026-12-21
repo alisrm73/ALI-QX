@@ -55,7 +55,7 @@ class AssistantBridgeProtocolTest {
 
     @Test fun validatesProviderRequestDigestAndLimits() {
         val messages = JSONArray().put(JSONObject().put("role", "user").put("content", "hello"))
-        val limits = JSONObject().put("timeoutMs", 30000).put("maxResponseBytes", 1024 * 1024)
+        val limits = JSONObject().put("timeoutMs", 30000).put("maxResponseBytes", 1024 * 1024).put("maxCompletionTokens", 256)
         val core = JSONObject().put("providerId", "vendor.example").put("modelId", "model-1")
             .put("messages", messages).put("dataSummary", "One user message").put("limits", limits)
         val digest = MessageDigest.getInstance("SHA-256")

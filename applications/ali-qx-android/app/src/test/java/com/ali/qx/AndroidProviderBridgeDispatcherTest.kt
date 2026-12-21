@@ -91,6 +91,7 @@ class AndroidProviderBridgeDispatcherTest {
         val limits = JSONObject()
             .put("timeoutMs", 10_000)
             .put("maxResponseBytes", 1024)
+            .put("maxCompletionTokens", 256)
         val core = JSONObject()
             .put("providerId", "provider-a")
             .put("modelId", "model-test")
@@ -116,7 +117,8 @@ class AndroidProviderBridgeDispatcherTest {
             .put("dataSummary", "سيتم إرسال رسالة واحدة فقط إلى المزوّد المحدد.")
             .put("limits", JSONObject()
                 .put("timeoutMs", 10_000)
-                .put("maxResponseBytes", 1024))
+                .put("maxResponseBytes", 1024)
+                .put("maxCompletionTokens", 256))
         return digest(core)
     }
 
