@@ -3,6 +3,9 @@ package com.ali.qx
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.ByteArrayOutputStream
+import java.io.DataOutputStream
+import org.json.JSONObject
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import org.junit.Assert.assertEquals
