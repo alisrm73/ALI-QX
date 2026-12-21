@@ -632,3 +632,24 @@
 - Together with the owner-run Node v2 focused tests 12/12 and full MCP package suite 236/236 recorded above, D2 offline protocol implementation and validation are **closed**.
 - Scope remains offline/test-only. No provider registration/selection/activation, credential entry, HTTPS transport, external request, Android INTERNET permission, paid dependency/quota, APK build/sign/install, W3 or Netlify change. No device retest was performed or required for this CI closeout.
 - D3 is a separate phase and is **not started**. It requires its own review/approval before implementation. Commits are sequential on `main`; no merge is required.
+
+
+## D3 — detailed Android broker-to-conversation design (2026-12-21)
+
+- Owner requested execution of the next approved step: finalize the D3 design document and record it on `main`; no source implementation was authorized.
+- Reviewed the current D3 baseline on `main`: `AssistantConversationStore.kt` v1 single-file conversation persistence and its existing 8 KiB/message, 128 KiB conversation, and 100-message limits; current `MainActivity` V1 conversation route; V1-only `AndroidProviderBridgeDispatcher`; existing injected broker/consent composition; V2 protocol validator; and D1 isolated text-only runtime.
+- Created `docs/QX-NEUTRAL-AI-D3-ANDROID-WIRING-DESIGN.md`, commit `61b5cefd3245e5d1e9320c783aafff0f10a9b003`.
+- Updated `docs/QX-NEUTRAL-AI-RESPONSE-FLOW-DESIGN.md` with the current D1/D2/D3 status and D3 design summary, commit `efdf89943a141b104cd7d5c9d4f74d776b4c76b6`.
+- D3 design decisions recorded:
+  - V2-only request/response path; no V1 downgrade or mixed envelope fields.
+  - Dedicated Termux text-only entry point importing only V2 validation and D1 text runtime; no MCP server, tool catalogue, workspace/project providers, Mwmbl, or tool loop.
+  - One authoritative Android snapshot for conversation, pending request, and completion receipt; validated v1-to-new-format migration preserves message IDs, roles, exact content, and timestamps.
+  - Atomic same-directory replacement only; no non-atomic fallback. If atomic durability cannot be guaranteed, preserve the original file and fail closed.
+  - Exactly-once append by atomically committing the assistant message, terminal completed state, and durable request receipt; 256-entry replay ledger, refusing new D3 requests when full.
+  - Preserve existing conversation limits (100 messages, 8 KiB/message, 128 KiB total); cap D3 response at 8 KiB despite the higher V2 protocol ceiling.
+  - Existing consent/broker composition with an injected in-memory fake transport in tests only; no production transport/default, real credential, provider activation, or network.
+  - Explicit cancellation/expiry/Activity teardown/process restart/device reboot handling; no automatic recovery of an active request after Android process death.
+  - V2 response correlation plus D1 plain-text validation before final atomic append.
+- Implementation boundary: documentation only. No source file changed, no test run, no dependency/permission/tool installation, no provider/credential/network activity, no APK build/sign/install, no W3 or Netlify change.
+- Current phase state: D1 closed; D2 closed (MCP 236/236, Android 163/163 as previously recorded); D3 detailed design documented and awaiting owner review. **D3 implementation has not started.**
+- Next step: owner reviews `docs/QX-NEUTRAL-AI-D3-ANDROID-WIRING-DESIGN.md` and explicitly approves or requests revisions. Do not begin D3 code until that review/approval.
