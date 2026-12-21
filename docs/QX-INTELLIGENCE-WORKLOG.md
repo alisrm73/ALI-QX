@@ -213,3 +213,14 @@
 - Web Persistence #818 (`50756631463`) succeeded. Android Workbench #427 (`50756563370`) was still compiling; final-code run #430 (`50756631362`) was queued. Android compile and unit-test success are not yet claimed.
 - Not implemented: native consent dialog, production HTTPS transport, credential/provider setup UI, or runtime bridge wiring. The injected transport has no network implementation.
 - No INTERNET permission, live request, provider activation, real credential, Termux/MCP credential transfer, APK build/install, W3 or Netlify change. Commits are direct on `main`; no merge is required. Phase C remains open.
+
+
+### Phase C — consent and credential wiring follow-up (2026-12-21)
+- Android Workbench run #430 (`50756631362`) completed successfully on source commit `0d3404e21268fe1761c7301e07143739e575ab81`: QX Core sync, browser runtime, embedded JavaScript syntax, Android host compilation, and Android unit tests all passed. The downloaded JUnit XML artifact `17419275414` was inspected: **151 tests, 0 failures, 0 errors, 0 skipped**, including `AndroidProviderBrokerTest` 10/10.
+- Added `AndroidProviderConsentDialog.kt`: native Arabic confirmation dialog that displays provider/model, request ID, timeout/response limits, data summary, and every outbound message exactly; only explicit acceptance returns a grant bound to the reviewed request ID and digest. Cancel, activity teardown, interruption, or 60-second timeout fail closed. It must be invoked from a worker thread.
+- Added `AndroidProviderBrokerFactory.kt`: connects the broker credential loader to `AndroidProviderCredentialStore`; transport remains explicitly injected, with no implicit network implementation.
+- Added `AndroidProviderBrokerSession.kt`: composes the native consent presenter, encrypted credential store factory, and injected transport behind one session API.
+- Hardened consent-dialog timeout handling so a delayed UI callback cannot display a stale dialog after the consent wait has expired.
+- Commits: consent dialog `9cec270958dc6538bec9e9732daad720d3620738`; credential-store factory `adbbecb52a89f023a2215c3cc1635699b3aa2760`; stale-dialog timeout guard `127cc9d3675190c9c159653e014b5ca5e3adc7df`; composed session `2de6e0cd7156838ea15071af9315d00a907b0664`.
+- Final Android Workbench run #434 (`50757069889`) is validating the consent/factory/session additions. Runs #431–#433 were cancelled by newer sequential pushes; they are not treated as validation results. Web Persistence #823 (`50757069872`) succeeded.
+- Not yet implemented: production HTTPS transport, runtime proposal/response wiring (Phase D), provider/model registration or selection, credential-entry UI, and live provider requests. No Android INTERNET permission, no live request, no real credential, no APK packaging/signing/install, and no W3/Netlify changes. Phase C remains open pending run #434 and separate owner approval for network permission/live transmission.
