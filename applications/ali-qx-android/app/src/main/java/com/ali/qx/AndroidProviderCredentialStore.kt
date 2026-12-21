@@ -125,8 +125,8 @@ internal class AndroidProviderCredentialStore private constructor(
         require(!Files.isSymbolicLink(file.toPath()) && file.isFile) {
             "ملف بيانات اعتماد المزوّد غير صالح"
         }
-        require(file.length() in MIN_ENVELOPE_BYTES.toLong()..MAX_ENVELOPE_BYTES.toLong()) {
-            "ملف بيانات اعتماد المزوّد يتجاوز الحدود أو أنه غير مكتمل"
+        check(file.length() in MIN_ENVELOPE_BYTES.toLong()..MAX_ENVELOPE_BYTES.toLong()) {
+            "ملف بيانات اعتماد المزوّد تالف أو يتجاوز الحدود؛ احتُفظ به دون تغيير"
         }
 
         val (nonce, ciphertext) = decodeEnvelope(file.readBytes())
