@@ -294,3 +294,81 @@ test("mobile STDIO rejects assistant bridge envelopes whose messages differ from
     await rm(home, { recursive: true, force: true });
   }
 });
+
+
+test("mobile STDIO accepts only validated provider_response envelopes on the local assistant bridge", async () => {
+  const home = await mkdtemp(join(tmpdir(), "ali-qx-ai-bridge-response-"));
+  try {
+    const script = fileURLToPath(new URL("../src/mobile-stdio.js", import.meta.url));
+    const envelope = {
+      protocol: "qx-assistant-bridge-v1",
+      requestId: "qx_provider_response_0001",
+      operation: "provider_response",
+      payload: {
+        providerId: "provider-a",
+        modelId: "model-test",
+        text: "fixture response",
+        payloadDigest: "a".repeat(64)
+      }
+    };
+    const request = {
+      jsonrpc: "2.0",
+      id: 43,
+      method: "assistant/bridge",
+      params: { envelope }
+    };
+    const result = spawnSync(process.execPath, [script], {
+      input: JSON.stringify({ aiAssistant: true }) + "\n" +
+        JSON.stringify(request) + "\n",
+      encoding: "utf8",
+      env: { ...process.env, HOME: home },
+      timeout: 10000
+    });
+    assert.equal(result.error, undefined, result.error?.message);
+    assert.equal(result.status, 0, result.stderr);
+    const response = JSON.parse(result.stdout.trim());
+    assert.equal(response.id, request.id);
+    assert.equal(response.result.resultType, "complete");
+    assert.equal(response.result.bridgeProtocol, envelope.protocol);
+    assert.equal(response.result.bridgeRequestId, envelope.requestId);
+    assert.equal(response.result.bridgeOperation, "provider_response");
+    assert.equal(response.result.bridgeAccepted, true);
+    assert.equal(result.stderr.includes(envelope.payload.text), false);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("mobile STDIO rejects provider_request on the response-only assistant bridge endpoint", async () => {
+  const home = await mkdtemp(join(tmpdir(), "ali-qx-ai-bridge-wrong-op-"));
+  try {
+    const script = fileURLToPath(new URL("../src/mobile-stdio.js", import.meta.url));
+    const envelope = {
+      protocol: "qx-assistant-bridge-v1",
+      requestId: "qx_provider_request_0001",
+      operation: "status",
+      payload: {}
+    };
+    const request = {
+      jsonrpc: "2.0",
+      id: 44,
+      method: "assistant/bridge",
+      params: { envelope }
+    };
+    const result = spawnSync(process.execPath, [script], {
+      input: JSON.stringify({ aiAssistant: true }) + "\n" +
+        JSON.stringify(request) + "\n",
+      encoding: "utf8",
+      env: { ...process.env, HOME: home },
+      timeout: 10000
+    });
+    assert.equal(result.error, undefined, result.error?.message);
+    assert.equal(result.status, 0, result.stderr);
+    const response = JSON.parse(result.stdout.trim());
+    assert.equal(response.id, request.id);
+    assert.equal(response.error.code, -32602);
+    assert.equal(response.error.message, "Invalid assistant bridge response envelope");
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
