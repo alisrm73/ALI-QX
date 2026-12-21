@@ -16,6 +16,7 @@ internal data class SyntheticProviderTrialPreview(
     val prompt: String,
     val timeoutMs: Int,
     val maxResponseBytes: Int,
+    val maxCompletionTokens: Int,
     val disclosure: String,
     val payloadDigest: String
 )
@@ -35,7 +36,7 @@ internal class AndroidSyntheticProviderTrialGate(
         cachedPreview?.let { return it }
         val preview = SyntheticProviderTrialPreview(
             requestId, PROVIDER_ID, MODEL_ID, ENDPOINT_IDENTITY, SYNTHETIC_PROMPT,
-            REQUEST_TIMEOUT_MS, MAX_RESPONSE_BYTES, DISCLOSURE, ""
+            REQUEST_TIMEOUT_MS, MAX_RESPONSE_BYTES, MAX_COMPLETION_TOKENS, DISCLOSURE, ""
         )
         require(preview.prompt.toByteArray(StandardCharsets.UTF_8).size <= MAX_PROMPT_BYTES)
         val digest = digest(proposalWithoutDigest(preview))
@@ -63,7 +64,7 @@ internal class AndroidSyntheticProviderTrialGate(
             maxResponseBytes = preview.maxResponseBytes,
             payloadDigest = "",
             endpointIdentity = preview.endpointIdentity,
-            maxCompletionTokens = MAX_COMPLETION_TOKENS
+            maxCompletionTokens = preview.maxCompletionTokens
         )
 
     private fun digest(proposal: ProviderBrokerProposal): String {
