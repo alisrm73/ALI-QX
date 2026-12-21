@@ -77,7 +77,7 @@ class AndroidProviderHttpTransportTest {
             response = responseJson(),
             connectionUrl = URL("https://attacker.example.test/v1/chat/completions")
         )
-        assertThrows(IllegalArgumentException::class.java) {
+        assertThrows(IllegalStateException::class.java) {
             transport(substituted).execute(request(), ProviderRequestCancellation())
         }
         assertFalse(substituted.inputOpened)
