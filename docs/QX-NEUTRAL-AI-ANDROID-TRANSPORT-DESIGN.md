@@ -186,3 +186,13 @@ If ZDR or $0 status cannot be verified, do not send a request. Provider selectio
 - To remove or replace a provider: disable/remove its descriptor, delete only that provider's credential through the existing targeted deletion path, and choose another descriptor implementing the same broker contract. Do not alter conversation data, common protocol, QX Core, local MCP tools, or the shared transport.
 - No provider-specific automatic failover: a failed Groq request must stop and return a local error. Switching to OpenRouter or another provider requires a separately visible selection and fresh consent for that provider and exact outbound text.
 - The owner selected Groq only as the first optional candidate for a future synthetic-data trial. No descriptor or credential is currently registered; no live request or INTERNET permission is authorized by this decision.
+
+
+## 13. Groq GPT-OSS response compatibility gate (2026-12-21)
+
+- Groq documents that GPT-OSS 20B/120B may include a separate `reasoning` field in the assistant message by default. The current Android transport intentionally accepts exactly `role` and `content`; it will reject that default response. Do not weaken the parser to accept/store reasoning.
+- Before any Groq synthetic request, the provider-edge request mapping must set `include_reasoning: false`. Also send no `tools` array and explicitly set `tool_choice: "none"` where supported. The remote assistant remains text-only and receives no QX tool catalogue. This is a small edge-format setting, not a QX Core/provider-specific runtime branch.
+- Candidate model: `openai/gpt-oss-120b` for the first synthetic Arabic evaluation; vendor-published MMMLU average is 81.3% versus 75.7% for GPT-OSS 20B. This is not an independent Arabic evaluation. Both share the same listed Free limits; exact organization quota must be checked in Console.
+- Endpoint: `https://api.groq.com/openai/v1/chat/completions`; base URL `https://api.groq.com/openai/v1`.
+- Account-level ZDR is not verified. No request may be sent until Free tier, exact quota, and enabled ZDR are visibly confirmed, and a separate live-network/INTERNET-permission approval is granted.
+- No source code or manifest was changed in this review; no account or credential was accessed; no test or network request was performed.
