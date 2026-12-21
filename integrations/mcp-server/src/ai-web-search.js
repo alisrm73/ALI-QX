@@ -31,6 +31,73 @@ function normalizeQuery(value) {
   return query;
 }
 
+async function cancelResponseBody(response) {
+  try {
+    await response.body?.cancel?.();
+  } catch {
+    // The response is already closed or its transport has failed.
+  }
+}
+
+async function readBoundedResponseBody(response) {
+  const declaredLength = response.headers?.get?.("content-length");
+  if (typeof declaredLength === "string" && /^\d+$/.test(declaredLength) &&
+      Number(declaredLength) > MAX_RESPONSE_BYTES) {
+    await cancelResponseBody(response);
+    fail("QX_WEB_SEARCH_RESPONSE_TOO_LARGE",
+      "Mwmbl response exceeded the 1 MiB limit");
+  }
+
+  if (!response.body || typeof response.body.getReader !== "function") {
+    fail("QX_WEB_SEARCH_INVALID_RESPONSE",
+      "Mwmbl response did not provide a readable body");
+  }
+
+  const reader = response.body.getReader();
+  const chunks = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!(value instanceof Uint8Array)) {
+        fail("QX_WEB_SEARCH_INVALID_RESPONSE",
+          "Mwmbl response contained an invalid body chunk");
+      }
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_RESPONSE_BYTES) {
+        try {
+          await reader.cancel();
+        } catch {
+          // Preserve the stable size-limit error if cancellation also fails.
+        }
+        fail("QX_WEB_SEARCH_RESPONSE_TOO_LARGE",
+          "Mwmbl response exceeded the 1 MiB limit");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+      // A failed stream may already have released its reader.
+    }
+  }
+
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    fail("QX_WEB_SEARCH_INVALID_RESPONSE",
+      "Mwmbl returned content that was not valid UTF-8");
+  }
+}
+
 function normalizeResults(payload, maxResults) {
   if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
       !Array.isArray(payload.results)) {
@@ -156,20 +223,19 @@ export function createMwmblWebSearch({
             },
             signal: controller.signal
           });
-          const body = await response.text();
-          if (Buffer.byteLength(body, "utf8") > MAX_RESPONSE_BYTES) {
-            fail("QX_WEB_SEARCH_RESPONSE_TOO_LARGE",
-              "Mwmbl response exceeded the 1 MiB limit");
-          }
           if (response.status === 429) {
+            await cancelResponseBody(response);
             fail("QX_WEB_SEARCH_RATE_LIMITED",
               "Mwmbl temporarily rate-limited this search");
           }
           if (!response.ok) {
+            const status = response.status;
+            await cancelResponseBody(response);
             fail("QX_WEB_SEARCH_HTTP_ERROR",
-              "Mwmbl returned HTTP " + response.status);
+              "Mwmbl returned HTTP " + status);
           }
 
+          const body = await readBoundedResponseBody(response);
           let payload;
           try { payload = body ? JSON.parse(body) : null; }
           catch {
