@@ -969,3 +969,16 @@
 - Validation is CI/JVM-only: no physical-device Keystore/TEE verification or device UI test was performed. No APK was packaged, signed, installed, or published.
 - Security and cost boundaries unchanged: no real API key entered/stored; no provider runtime registration or activation; Groq remains optional/inactive; no Android INTERNET permission or external request; no paid service/dependency/quota; no W3 or Netlify changes.
 - Decision: **D8 is closed for local-only provider settings and automated validation.** Credential entry, provider activation, live transport, INTERNET permission, and first external request remain separate approval gates. Next step is a separate design/review phase only if the owner asks to proceed.
+
+
+## D9 — local provider credential management (2026-12-21)
+
+- Owner approved D9 design for local-only credential entry and lifecycle; implementation remains strictly separate from provider activation and live network use.
+- Extended `AndroidProviderCredentialStore.kt` with a consuming `CharArray` save API. It validates provider ID and input, encodes bounded UTF-8 bytes, encrypts with the existing Android Keystore AES-256-GCM key and provider-bound AAD, clears the mutable character buffer on every exit path, and clears plaintext bytes after encryption/failure. Added `hasCredential`, which checks only for a validly bounded encrypted file and never decrypts or returns the secret.
+- Extended `AndroidProviderSettingsDialog.kt` with masked API-key entry, save/replace, provider-scoped delete, and metadata-only saved/not-saved status. The editor disables autofill, never displays the saved key, and clears its editable field on save/failure and dialog dismissal.
+- Added tests in `AndroidProviderCredentialStoreTest.kt` for mutable buffer clearing, ciphertext-only persistence, bounded input rejection, and the save/status/delete lifecycle.
+- Added design record `docs/QX-NEUTRAL-AI-D9-CREDENTIAL-MANAGEMENT-DESIGN.md`.
+- Implementation commits to date: `c9882af6d672ffd96f9fa7ce586e04672c41fe5e`, `16f382cbe4422f9fcc4dfe10090e5929e39b75ac`, `e3a91aa999311b9d569898f7996cd943bfc18e5c`, `cf13a0a78a27464182c1db2b487950963fa58c82`, `2b4107a63bef5cbd068c089d5f507bdc9f76d3de`, `f2c121594d5e98ab5602b16bfcd3d219c5b783c7`, and `8bc7326b6964465e544b8873933650b5e323d590`. Design document commit: `14500857a23773ac67ff82a08c2d8c61e77be8b2`.
+- Validation status: pending Android host compilation and unit-test workflow on the final source revision; D9 is not yet declared closed.
+- No real API key was entered or stored; no provider was registered or activated; no transport, network request, INTERNET permission, DNS activity, Termux/MCP/QX Core change, paid service/dependency/quota, APK packaging/signing/install, W3, or Netlify change.
+- Next step: run the existing Android Workbench and Web Persistence validation on the final D9 revision, inspect the Android JUnit XML report, fix any failures within D9 scope, and record final evidence before closeout.
