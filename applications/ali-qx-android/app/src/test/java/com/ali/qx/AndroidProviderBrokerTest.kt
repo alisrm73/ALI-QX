@@ -104,6 +104,26 @@ class AndroidProviderBrokerTest {
     }
 
     @Test
+    fun changedOutputTokenCeilingWithOldDigestIsRejectedBeforeConsent() {
+        var consentCalls = 0
+        val original = proposal()
+        val changed = original.copy(maxCompletionTokens = 255)
+        val broker = AndroidProviderBroker(
+            credentialLoader = { "test-secret".toCharArray() },
+            transport = ProviderTransport { request, _ ->
+                ProviderTransportResponse(request.providerId, request.modelId, "unexpected")
+            }
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            broker.execute(changed, ProviderConsentAuthorizer {
+                consentCalls++
+                approving().requestConsent(it)
+            })
+        }
+        assertEquals(0, consentCalls)
+    }
+
+    @Test
     fun missingCredentialFailsWithoutCallingTransport() {
         var transportCalls = 0
         val broker = AndroidProviderBroker(
