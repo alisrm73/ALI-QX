@@ -333,7 +333,7 @@ internal class AssistantConversationStore private constructor(
         check(p.dataSummary.length <= 2000 && p.timeoutMs in 1000..60_000)
         check(p.maxResponseBytes in 1..MAX_MESSAGE_BYTES)
         check(p.expiresAtEpochMs > p.createdAtEpochMs && p.expiresAtEpochMs - p.createdAtEpochMs <= 120_000)
-        check(p.state in setOf("prepared", "awaiting_consent", "running"))
+        check(p.state in setOf("prepared", "awaiting_consent", "running") + TERMINAL_STATES)
         check(p.processMarker.isNotBlank() && p.processMarker.length <= 64)
         check(p.bootMarker.isNotBlank() && p.bootMarker.length <= 128)
         check(encodePending(p).toString().toByteArray(Charsets.UTF_8).size <= MAX_PENDING_BYTES) {
