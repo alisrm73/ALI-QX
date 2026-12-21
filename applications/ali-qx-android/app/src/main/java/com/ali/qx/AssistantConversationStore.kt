@@ -130,12 +130,29 @@ internal class AssistantConversationStore private constructor(
     }
 
     /** Assistant message, terminal pending state and replay receipt commit in one AtomicFile snapshot. */
-    fun completePendingRequest(requestId: String, proposalDigest: String, responseText: String, responseDigest: String): List<AssistantMessage> =
+    fun completePendingRequest(
+        requestId: String,
+        proposalDigest: String,
+        responseText: String,
+        responseDigest: String,
+        expectedProcessMarker: String? = null,
+        expectedBootMarker: String? = null,
+        nowEpochMs: Long? = null
+    ): List<AssistantMessage> =
         synchronized(lock) {
             val current = loadSnapshotLocked()
             val pending = current.pending ?: error("QX_ASSISTANT_PENDING_REQUEST_MISSING")
             check(pending.requestId == requestId && pending.proposalDigest == proposalDigest && pending.state == "running") {
                 "QX_ASSISTANT_PENDING_REQUEST_MISMATCH"
+            }
+            if (expectedProcessMarker != null) check(pending.processMarker == expectedProcessMarker) {
+                "QX_ASSISTANT_PROCESS_CHANGED"
+            }
+            if (expectedBootMarker != null) check(pending.bootMarker == expectedBootMarker) {
+                "QX_ASSISTANT_BOOT_CHANGED"
+            }
+            if (nowEpochMs != null) check(nowEpochMs < pending.expiresAtEpochMs) {
+                "QX_BRIDGE_V2_REQUEST_EXPIRED"
             }
             check(current.completedReceipts.none { it.requestId == requestId }) { "QX_BRIDGE_V2_REQUEST_REPLAYED" }
             val responseBytes = responseText.toByteArray(Charsets.UTF_8)
@@ -306,7 +323,13 @@ internal class AssistantConversationStore private constructor(
         check(p.providerId.matches(Regex("^[a-z][a-z0-9._-]{0,79}$")))
         check(p.modelId.isNotBlank() && p.modelId.length <= 120)
         check(p.messages.isNotEmpty() && p.messages.size <= 40)
-        check(p.messages.all { (it.role == ROLE_USER || it.role == ROLE_ASSISTANT) && it.content.isNotBlank() })
+        var pendingMessageBytes = 0
+        check(p.messages.all {
+            val size = it.content.toByteArray(Charsets.UTF_8).size
+            pendingMessageBytes += size
+            (it.role == ROLE_USER || it.role == ROLE_ASSISTANT) &&
+                it.content.isNotBlank() && size <= 20_000
+        } && pendingMessageBytes <= 128 * 1024)
         check(p.dataSummary.length <= 2000 && p.timeoutMs in 1000..60_000)
         check(p.maxResponseBytes in 1..MAX_MESSAGE_BYTES)
         check(p.expiresAtEpochMs > p.createdAtEpochMs && p.expiresAtEpochMs - p.createdAtEpochMs <= 120_000)
@@ -320,6 +343,9 @@ internal class AssistantConversationStore private constructor(
 
     private fun saveSnapshotLocked(snapshot: AssistantConversationSnapshot) {
         requireSafeDirectory(create = true)
+        check(conversationFile.absolutePath !in unavailablePaths) {
+            "QX_ASSISTANT_STORE_READ_ONLY_AFTER_UNKNOWN_COMMIT"
+        }
         val bytes = encodeSnapshot(snapshot)
         check(bytes.size <= MAX_SNAPSHOT_BYTES) { "QX_ASSISTANT_SNAPSHOT_TOO_LARGE" }
         var stream: FileOutputStream? = null
@@ -341,6 +367,7 @@ internal class AssistantConversationStore private constructor(
             if (finishAttempted) {
                 val reconciled = runCatching { decodeSnapshot(atomicFile.openRead().use { it.readBytes() }) }.getOrNull()
                 if (reconciled?.transactionId == snapshot.transactionId) return
+                unavailablePaths.add(conversationFile.absolutePath)
                 throw IllegalStateException("QX_ASSISTANT_COMMIT_OUTCOME_UNKNOWN; storage is unavailable pending recovery", error)
             }
             throw IllegalStateException("تعذر حفظ سجل المحادثة ذرياً؛ حُفظت ملفات الاسترداد", error)
@@ -377,5 +404,6 @@ internal class AssistantConversationStore private constructor(
         private const val MAX_RECEIPTS = 256
         private val TERMINAL_STATES = setOf("completed", "denied", "cancelled", "expired", "failed")
         private val processLocks = ConcurrentHashMap<String, Any>()
+        private val unavailablePaths = ConcurrentHashMap.newKeySet<String>()
     }
 }
