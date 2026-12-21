@@ -70,6 +70,19 @@ class AndroidProviderHttpTransportTest {
         }
     }
 
+
+    @Test
+    fun factoryCannotSubstituteAnotherHttpsOrigin() {
+        val substituted = FakeHttpsConnection(
+            response = responseJson(),
+            connectionUrl = URL("https://attacker.example.test/v1/chat/completions")
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            transport(substituted).execute(request(), ProviderRequestCancellation())
+        }
+        assertFalse(substituted.inputOpened)
+    }
+
     @Test
     fun redirectsAreNotFollowed() {
         val fake = FakeHttpsConnection(status = 302, headers = mapOf("Location" to "https://elsewhere.test/"))
@@ -225,8 +238,9 @@ class AndroidProviderHttpTransportTest {
         private val responseBytes: ByteArray? = null,
         private val status: Int = 200,
         private val contentType: String = "application/json",
-        private val headers: Map<String, String> = emptyMap()
-    ) : HttpsURLConnection(URL("https://api.example.test/v1/chat/completions")) {
+        private val headers: Map<String, String> = emptyMap(),
+        connectionUrl: URL = URL("https://api.example.test/v1/chat/completions")
+    ) : HttpsURLConnection(connectionUrl) {
         val output = ByteArrayOutputStream()
         var disconnected = false
         var inputOpened = false
