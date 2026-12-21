@@ -108,3 +108,17 @@
 - Environment note: the initial detached worktree lacked its nested MCP dependencies; the root install alone did not install this package's dependencies. The package's existing `jose@6.3.1` and MCP dependencies were installed locally under the isolated worktree with install scripts disabled and package-lock writing disabled. No tracked dependency manifest or lockfile was changed; the original `~/ALI-QX` worktree was not modified.
 - No APK build/sign/install, Android configuration change, provider activation, paid service/quota, Netlify/W3 change, or unrelated project modification.
 - Decision: accept the bounded-streaming fix as locally verified. Both commits are directly on `main`; no merge is required. Keep this phase limited to Mwmbl response safety.
+
+
+## Phase 5 — local Android ↔ Termux assistant conversation bridge
+
+- Date: 2026-12-21.
+- Repository: `alisrm73/ALI-QX`, branch `main`.
+- Approved policy: fully local by default; no conversation text is sent to an external provider automatically; enabling any external provider requires separate explicit consent; enabling it does not retroactively send prior messages; the user can return to local-only mode.
+- Implementation baseline: `a867ac1c10191e0bfe1f7ee97a8a2b98edf73ac9` — bounded Android conversation context, navigation preservation, local Termux MCP assistant request handling, and runtime behavior that clearly reports when no provider is enabled. No provider was configured or activated.
+- Android compile correction: `68a7e01016db3cef0b0ef6a5b4ec2e837491d23f` — add the missing `org.json.JSONArray` import in `applications/ali-qx-android/app/src/main/java/com/ali/qx/TermuxMcpClient.kt`, required by the conversation payload parser.
+- Local tests in detached worktree `~/ALI-QX-mwmbl-validation`: MCP suite 196/196 passed (0 failures, 0 skipped); QX Core suite 762/762 passed (0 failures, 0 skipped). Worktree was fast-forwarded to `a867ac1c`; original `~/ALI-QX` worktree and its pre-existing local changes were not modified.
+- Android Workbench Verification: run `50747195060` completed successfully on `68a7e010`. Gradle QX Core synchronization succeeded; `:app:compileDebugKotlin` succeeded; Android local unit tests: 129, failures 0, errors 0, skipped 0. No APK was packaged.
+- Web Persistence workflow: run `50747195085` completed successfully on `68a7e010`; QX Core tests, static web build, and Web Persistence tests all passed.
+- No provider activation, external conversation transmission, credential setup, paid service/quota, dependency installation in the original worktree, APK build/install, W3, Netlify, or unrelated project change.
+- Decision: accept the local transport implementation and automated verification. The assistant does not generate natural-language answers while no model provider is enabled; it reports this state explicitly. Provider selection, secret storage, and any external data-sharing consent remain separate future design/approval steps.
