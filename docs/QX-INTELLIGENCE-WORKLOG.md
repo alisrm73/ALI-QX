@@ -1148,3 +1148,14 @@
 - Owner-provided device screenshot confirms a successful manually initiated Mwmbl search for `Github`, a displayed GitHub result, and a successful `qx_environment_list` MCP check; the prior truncation error was absent. The screenshot also shows the select-all and clear controls.
 - No build-tool/Termux toolchain files or settings were changed; no tool was deleted or replaced. No provider activation, API key, Android INTERNET permission, external AI request, paid service/quota, auth/Netlify changes, W3 or unrelated project work was performed.
 - D11-C remains **BLOCKED** for its separate physical provider-transport cancellation evidence and authenticated provider-account Free/payment/quota/ZDR verification. This Mwmbl device test does not close or authorize live AI-provider activation.
+
+
+### Mwmbl / Termux Android response transport — phase closeout — 2026-12-21
+
+- **Status: CLOSED — SUCCESS.** Pull request [#299](https://github.com/alisrm73/ALI-QX/pull/299) was merged into `main`.
+- Merge commit: `c0838e539f1b6c9344e1d24085b2a560fc4bb173`. The merged change set contains 8 files (84 additions, 13 deletions).
+- GitHub Android Workbench run `50891945349` (#540): **SUCCESS**. All job steps completed, including Android host compilation, Android local unit tests, detailed test report publication and XML report upload.
+- The same pull-request head had successful MCP package tests (`50891945269`), QX Core QIR (`50891945266`), QX VM (`50891945257`), Browser validation (`50891945279`) and Web Persistence (`50891945271`).
+- The owner-provided on-device Mwmbl search and `qx_environment_list` confirmation, local full MCP tests (130/130), Android unit-test task, APK build and signature verification are recorded in the preceding entries.
+- Scope remained limited to Mwmbl response sizing/deduplication, Android search UI/result bounds, and correct Termux stdout length validation. No build tools/settings, auth/Netlify files, provider activation, API credentials, Android INTERNET permission, paid services/quota or unrelated project files were changed.
+- **Decision:** close this Mwmbl/Termux transport correction as a successful completed phase. D11-C remains a separate blocked phase; this closeout does not clear its provider transport/device and authenticated provider-account verification gates.
