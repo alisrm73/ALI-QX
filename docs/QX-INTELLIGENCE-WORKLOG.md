@@ -1001,3 +1001,14 @@
 - D9-specific coverage: `AndroidProviderCredentialStoreTest` 10/10; existing `AndroidProviderCredentialAtomicMoveTest` 1/1; `AndroidProviderSettingsStoreTest` 5/5.
 - The paired Web Persistence workflow run `50807802692` was **cancelled before checkout/test execution**; its tests did not run. A fresh Web Persistence validation is required before D9 closeout.
 - Android CI/JVM verification does not establish physical-device Keystore/TEE or UI behavior. No APK was packaged or installed.
+
+
+### D9 final validation and closeout — 2026-12-21
+
+- Retried the previously cancelled Web Persistence job `156797920366` using GitHub Actions rerun; the same workflow run `50807802692` was queued and then completed **SUCCESS** as job `156799253535`.
+- Web Persistence log evidence: QX Core **762/762 passed**, ALI-QX Web Persistence **55/55 passed**, 0 failures/cancellations/skips. Static web build step completed successfully.
+- The web build emitted existing duplicate-object-key warnings in `applications/ali-qx-web/src/app.js`; this file is outside D9 scope and was not modified. These warnings did not fail the build or tests and are recorded for a separate, explicitly scoped cleanup if desired.
+- Final D9 evidence: Android Workbench `50807802612` SUCCESS; Android host compile SUCCESS; Android tests **196/196 passed** (0 failures/errors/skips); Web Persistence `50807802692` SUCCESS; QX Core **762/762**; Web Persistence **55/55**.
+- D9 is **CLOSED** for local credential management and automated CI validation. No real API key was entered, no provider was registered/activated, no network/INTERNET permission was added, and no APK was packaged or installed.
+- Remaining limitation: CI/JVM evidence does not prove physical-device Android Keystore/TEE or UI behavior. Device verification is deferred; no device install is requested by this closeout.
+- Next project step: D10 design/review only, if requested; no automatic progression into provider activation or live network work.
