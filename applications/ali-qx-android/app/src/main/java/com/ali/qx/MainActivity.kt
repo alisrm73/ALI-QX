@@ -636,12 +636,8 @@ class MainActivity : Activity() {
             toast("سجل المحادثة غير متاح؛ لم يتم تغيير أي بيانات")
             return
         }
-        if (assistantRequestInProgress || mcpToolCallInProgress) {
-            toast("انتظر انتهاء طلب QX الحالي")
-            return
-        }
-        if (mcpDiscoveredTools.isEmpty()) {
-            toast("اختبر اتصال Termux MCP أولاً")
+        if (assistantRequestInProgress) {
+            toast("انتظر انتهاء طلب المحادثة الحالي")
             return
         }
         runCatching { assistantConversationStore.appendUserMessage(rawMessage) }
@@ -649,36 +645,69 @@ class MainActivity : Activity() {
                 assistantMessages = messages
                 val requestMessages = JSONArray()
                 messages.takeLast(6).forEach { message ->
-                    requestMessages.put(
-                        JSONObject()
-                            .put("role", message.role)
-                            .put("content", message.content)
-                    )
+                    requestMessages.put(JSONObject().put("role", message.role).put("content", message.content))
                 }
+                val requestId = AssistantBridgeV2Protocol.createRequestId()
+                val prepare = JSONObject()
+                    .put("protocol", AssistantBridgeV2Protocol.PROTOCOL)
+                    .put("requestId", requestId)
+                    .put("operation", "prepare")
+                    .put("payload", JSONObject()
+                        .put("messages", requestMessages)
+                        .put("providerId", "unconfigured")
+                        .put("modelId", "unconfigured")
+                        .put("dataSummary", "لا توجد بيانات إضافية خارج الرسائل المحددة.")
+                        .put("limits", JSONObject().put("timeoutMs", 30_000).put("maxResponseBytes", 8192)))
+                AssistantBridgeV2Protocol.validate(prepare)
                 assistantRequestInProgress = true
-                mcpToolCallInProgress = true
-                assistantRuntimeStatus = "تم حفظ الرسالة محلياً؛ جارٍ الاتصال بـ QX Assistant Runtime داخل Termux."
+                assistantRuntimeStatus = "تم حفظ الرسالة محلياً؛ جارٍ التحقق من طلب V2 داخل Termux دون استخدام MCP."
                 render("assistant")
-                termuxMcpClient.runAssistantConversation(requestMessages) { result ->
+                termuxMcpClient.runAssistantTextEnvelope(prepare) { result ->
                     runOnUiThread {
                         assistantRequestInProgress = false
-                        mcpToolCallInProgress = false
                         assistantRuntimeStatus = result.fold(
-                            onSuccess = { response ->
-                                val status = response.optString("status")
-                                val providerEnabled = response.optBoolean("providerEnabled", false)
-                                if (status == "provider_disabled" && !providerEnabled) {
-                                    response.optJSONObject("message")
-                                        ?.optString("content")
-                                        ?.takeIf { it.isNotBlank() }
-                                        ?: "اتصلت المحادثة بالمضيف المحلي، لكن مزوّد الذكاء غير مفعّل."
-                                } else {
-                                    "وصل رد غير متوقع من مضيف المحادثة؛ لم يتم عرض محتوى غير متحقق منه."
+                            onSuccess = { proposal ->
+                                runCatching {
+                                    AssistantBridgeV2Protocol.validate(proposal, System.currentTimeMillis())
+                                    check(proposal.optString("operation") == "provider_request" &&
+                                        proposal.optString("requestId") == requestId) {
+                                        "QX_ASSISTANT_PROPOSAL_IDENTITY_MISMATCH"
+                                    }
+                                    val payload = proposal.getJSONObject("payload")
+                                    val limits = payload.getJSONObject("limits")
+                                    val pendingMessages = (0 until payload.getJSONArray("messages").length()).map { index ->
+                                        val item = payload.getJSONArray("messages").getJSONObject(index)
+                                        ProviderBrokerMessage(item.getString("role"), item.getString("content"))
+                                    }
+                                    val pending = AssistantPendingRequest(
+                                        requestId = requestId,
+                                        providerId = payload.getString("providerId"),
+                                        modelId = payload.getString("modelId"),
+                                        messages = pendingMessages,
+                                        dataSummary = payload.getString("dataSummary"),
+                                        timeoutMs = limits.getInt("timeoutMs"),
+                                        maxResponseBytes = limits.getInt("maxResponseBytes"),
+                                        proposalDigest = payload.getString("proposalDigest"),
+                                        createdAtEpochMs = payload.getLong("createdAtEpochMs"),
+                                        expiresAtEpochMs = payload.getLong("expiresAtEpochMs"),
+                                        state = "prepared",
+                                        processMarker = AssistantProcessIdentity.marker,
+                                        bootMarker = AssistantProcessIdentity.bootMarker(this)
+                                    )
+                                    assistantConversationStore.beginPendingRequest(pending)
+                                    // No provider is configured or activated in this phase.
+                                    assistantConversationStore.updatePendingRequest(
+                                        requestId, pending.proposalDigest, "failed"
+                                    )
+                                    "تم التحقق من طلب المحادثة محلياً وحفظ حالته. لا يوجد مزوّد مفعّل، ولم تُرسل أي رسالة إلى الخارج."
+                                }.getOrElse { error ->
+                                    "تعذر اعتماد طلب المحادثة المحلي: " +
+                                        (error.message?.take(160) ?: "خطأ غير محدد")
                                 }
                             },
                             onFailure = { error ->
-                                "تعذر الاتصال بمضيف QX المحلي: " +
-                                    (error.message?.take(180) ?: "خطأ غير محدد")
+                                "تعذر تشغيل مضيف النص المحلي داخل Termux: " +
+                                    (error.message?.take(160) ?: "خطأ غير محدد")
                             }
                         )
                         if (activePage == "assistant") render("assistant")
