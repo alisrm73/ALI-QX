@@ -3,7 +3,7 @@
 - Date: 2026-12-21.
 - Repository: `alisrm73/ALI-QX`.
 - Target branch: `main`.
-- Status: owner-approved design direction; design/documentation only. No implementation is authorized by this record.
+- Status: owner-approved design direction; D1 implementation started on `main`. D2–D5 remain unstarted and gated by D1 validation.
 - Governing specification: `docs/QX-NEUTRAL-AI-PROVIDER-BRIDGE-SPEC.md` v1.0.
 - Scope: complete the provider-neutral text-response path while preserving QX Core authority and the fully local default.
 
@@ -175,3 +175,16 @@ A later production-network phase requires a separate design review and explicit 
 - Installation: none.
 - Provider/credentials/network: none.
 - Next eligible work: begin D1 only, after this design record is committed and available for owner review.
+
+
+## 8. D1 implementation record
+
+- Added `integrations/mcp-server/src/ai-assistant-text-runtime.js` as a separate proposal/response boundary. It accepts no constructor dependencies, so an MCP server, provider adapter, or host-action object cannot be injected.
+- The runtime prepares bounded user/assistant conversation proposals with provider/model identifiers, a bounded data summary, and timeout/response limits. It performs no provider invocation and no network I/O.
+- The response validator accepts bounded plain text only and rejects recognizable tool-call/function-call envelopes. It enforces UTF-8 response byte limits.
+- Added focused tests in `integrations/mcp-server/test/ai-assistant-text-runtime.test.js` for dependency isolation, proposal bounds, supported roles, tool-call rejection, plain-text acceptance, and UTF-8 limits.
+- Exported the new module as `@ali-qx/mcp-bridge/ai-assistant-text-runtime`.
+- Commits: source `84e88d58196f1845f76aee96d8f44ea0f30f037c`; tests `32e04aa400bf008dca61068476408edc95a8665c`; package export `dac0725d3c3693755a46157dc5fe301a510becd9`.
+- Validation status: focused tests and full MCP suite have not yet been executed in the owner validation environment. No success is claimed pending actual test output.
+- No changes to the existing tool-enabled assistant runtime or mobile-stdio routing. No provider registration/selection/activation, credential access, transport, external request, INTERNET permission, paid dependency, APK build/install, W3 or Netlify change.
+- D1 remains in progress until focused tests and the complete MCP package suite pass and the implementation is reviewed.
