@@ -36,8 +36,17 @@ function makeMcpServer() {
 const final = content => JSON.stringify({ type: "final", content });
 const tool = (name, args = {}) => JSON.stringify({ type: "tool_call", name, arguments: args });
 
-test("runtime requires an explicitly supplied provider and never configures one by default", () => {
-  assert.throws(() => createQXAssistantRuntime(), { code: "QX_AI_RUNTIME_PROVIDER_REQUIRED" });
+test("runtime stays local and reports provider-disabled without configuring a default provider", async () => {
+  const runtime = createQXAssistantRuntime();
+  const result = await runtime.run({ messages: [{ role: "user", content: "رسالة محلية" }] });
+  assert.equal(result.status, "provider_disabled");
+  assert.equal(result.provider, null);
+  assert.equal(result.model, null);
+  assert.deepEqual(result.toolsUsed, []);
+  assert.match(result.message.content, /لم يتم إرسال أي رسالة إلى الإنترنت/);
+  await assert.rejects(runtime.analyzeIdea({ idea: "test" }), {
+    code: "QX_AI_RUNTIME_PROVIDER_REQUIRED"
+  });
 });
 
 test("runtime exposes only the fixed read-only MCP catalogue", () => {
