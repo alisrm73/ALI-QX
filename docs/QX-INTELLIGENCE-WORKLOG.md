@@ -773,3 +773,14 @@
 - Groq remains a conditional candidate only; no provider descriptor is registered or selected. The document explicitly separates offline fake-connection implementation from a later live-network approval gate requiring account Free-tier/ZDR verification, exact model/endpoint approval, and separate review of INTERNET permission.
 - No source code, manifest, dependency, provider registry, credential, network setting, or APK was changed. No tests or CI were run; this was design/documentation only. No account was accessed and no request was sent.
 - Current decision: transport design is ready for owner review. Offline implementation has not started; provider selection, credential entry, activation, INTERNET permission, first live request, and APK build/sign/install remain unauthorized.
+
+
+## D5-A — Android-native provider transport offline implementation (2026-12-21)
+
+- Owner approved the Android-native transport design and offline/test-only implementation using synthetic fixtures and fake HTTPS connections.
+- Added `AndroidProviderHttpTransport.kt` with an injected `HttpsURLConnection` factory, fixed trusted endpoint descriptor/model allow-list, HTTPS/443 enforcement, redirect rejection, native bounded request serialization, fixed-length request streaming, bearer header only inside native transport, monotonic deadline, cancellation disconnect, strict response media/encoding/length checks, incremental response cap, strict UTF-8/JSON parsing, assistant-text-only response and model identity validation, and redacted transport errors.
+- Added `AndroidProviderHttpTransportTest.kt` with fake-connection tests: successful request construction; unapproved model/endpoint rejection; redirects; non-JSON media type; declared and streamed oversize; malformed UTF-8; tool-call payload rejection; model mismatch; cancellation; compressed response rejection; request size bounds; and broker denial causing zero connection opens and zero credential reads.
+- Commits: transport initial `4a9d756bf96a8ac58f10852f7b8ab470aaf2c18a`; request/response bound hardening `d33d90b1ab883e85fe32bfbdb52724e30a1e353a`; tests `f79ac75badde6c7b49bb33c991bb55709eb0cb9d` and `8540f7bbaf1f02b4c23b5454293fc3b81a906113`; fixed-length streaming `cbecde9db75eed51413872b3fab8e213d2edf51a`.
+- Android Workbench run `50782033270` was queued for the latest source commit at time of writing; earlier intermediate runs were cancelled by later commits and are not validation evidence. Test outcome remains pending.
+- No production endpoint descriptor registered or wired into UI/session creation; no account access, credential, provider registration/selection/activation, network request, INTERNET permission, dependency, APK build/sign/install, W3, or Netlify change.
+- Next: wait for the latest Android Workbench and Web Persistence runs, inspect job logs and Android XML test report, fix any issues without expanding scope, then update this record with exact results.
