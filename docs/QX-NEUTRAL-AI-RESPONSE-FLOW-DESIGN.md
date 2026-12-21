@@ -188,3 +188,28 @@ A later production-network phase requires a separate design review and explicit 
 - Validation: owner-run focused `ai-assistant-text-runtime.test.js` passed (the chained command proceeded to `npm test`); full MCP package suite passed **224/224**, 0 failures, 0 cancelled, 0 skipped (12.48 seconds).
 - No changes to the existing tool-enabled assistant runtime or mobile-stdio routing. No provider registration/selection/activation, credential access, transport, external request, INTERNET permission, paid dependency, APK build/install, W3 or Netlify change.
 - D1 implementation and automated validation are complete. The runtime remains proposal/response validation only: no provider invocation, provider registration/selection/activation, credentials, transport, or network I/O. D2 remains unstarted and requires its own approved phase.
+
+
+## 9. D3 detailed Android wiring design (2026-12-21)
+
+The owner approved the D3 design direction: V2-only lifecycle, durable exactly-once append, preservation of existing conversations, strict text-only isolation, lifecycle/replay handling, and fake transport in tests only.
+
+The detailed implementation contract is maintained in `docs/QX-NEUTRAL-AI-D3-ANDROID-WIRING-DESIGN.md`. Its key decisions are:
+
+- Use a dedicated Termux entry point (`assistant-text-stdio.js`) that imports only the V2 protocol and `ai-assistant-text-runtime.js`. Do not route this flow through the tool-enabled `mobile-stdio.js` or create an MCP server.
+- Keep Android as the sole durable authority. Upgrade the existing app-private conversation snapshot in place through a validated, same-directory atomic replacement; if atomic replacement/durability cannot be guaranteed, fail closed and preserve the original file. Do not use a non-atomic fallback.
+- Commit pending-request state, assistant message append, and the completed-request receipt in one durable snapshot transaction. Each appended assistant message carries its source request ID. Retain a bounded 256-ID completion ledger; when full, refuse new D3 requests rather than evict replay protection.
+- Preserve all v1 conversation message IDs, roles, exact text, and timestamps during migration. Keep existing limits of 100 messages, 8 KiB per message, and 128 KiB total conversation content. D3 response limit must be at most 8 KiB even though V2's protocol ceiling is larger.
+- Use only V2 envelopes for D3; reject V1 rather than downgrade. Keep existing V1 callers and validator unchanged.
+- Use existing consent/broker composition and an injected in-memory fake transport in tests only. No production transport/default, real credential, provider activation, network, or INTERNET permission.
+- Persist and validate pending request identity, exact proposal, digest, expiry, process marker, and boot marker. Android process restart, Activity teardown, cancellation, expiry, or reboot invalidates an active request; no automatic continuation after Android process death.
+- Validate the broker result with V2 response correlation and the D1 text-only response validator through a dedicated `resume` operation. Persist a bounded response candidate before final validation; append only after rechecking pending state and then atomically committing the assistant message, completion receipt, and terminal state.
+- Required tests cover migration preservation, atomic-write failure, consent ordering, fake response, denial, timeout, cancellation races, Activity teardown, process restart, reboot, duplicate/stale response, text-only rejection, and unchanged local tool/V1 flows.
+
+Review and implementation gates:
+1. D3 detailed design is documented; no D3 source changes are authorized by this record.
+2. Owner must review the detailed D3 document and explicitly approve implementation.
+3. D3 implementation, if approved, proceeds in separately validated steps and remains offline/test-only.
+4. D4–D5 and any production provider/network phase remain separate and unapproved.
+
+This is a documentation update only. No source files or runtime behavior changed; no tests were run; no provider, credential, network permission, dependency, APK, or installation was added.
