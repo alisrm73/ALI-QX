@@ -653,3 +653,22 @@
 - Implementation boundary: documentation only. No source file changed, no test run, no dependency/permission/tool installation, no provider/credential/network activity, no APK build/sign/install, no W3 or Netlify change.
 - Current phase state: D1 closed; D2 closed (MCP 236/236, Android 163/163 as previously recorded); D3 detailed design documented and awaiting owner review. **D3 implementation has not started.**
 - Next step: owner reviews `docs/QX-NEUTRAL-AI-D3-ANDROID-WIRING-DESIGN.md` and explicitly approves or requests revisions. Do not begin D3 code until that review/approval.
+
+
+## D3 — technical review amendments (2026-12-21)
+
+- Per owner instruction, continued the D3 design review; no source implementation was authorized.
+- Reviewed the Android assistant UI, Termux client/pending-result registry, current conversation storage, V2 protocol, text-only runtime, and broker session composition.
+- Amended `docs/QX-NEUTRAL-AI-D3-ANDROID-WIRING-DESIGN.md`, commit `b5c6065b13654d0a4c818f76e442d196e320a5ff`.
+- Resolved the six review findings at design level:
+  1. Text-only assistant composer must not depend on MCP tool discovery, MCP connection readiness, or MCP tool-call busy state. Explicit MCP tools and Mwmbl retain their own gates.
+  2. Android durable storage uses the platform AtomicFile base/backup/recovery abstraction, with transaction IDs and reopen/validate reconciliation. Ambiguous post-rename outcomes are explicitly classified as `commit_outcome_unknown`; writes stop until recovery proves the committed state. No unsupported directory-fsync guarantee and no non-atomic fallback are claimed.
+  3. Enforce a single-process, application-scoped store/coordinator and shared process-wide mutex. Multi-process access requires a separate locking design.
+  4. Added hard limits: 512 KiB complete snapshot, 160 KiB pending request/response candidate, 256 durable receipts, while preserving 100 messages, 8 KiB/message, and 128 KiB conversation content. Preflight a turn before broker invocation.
+  5. Clarified that Android verifies the complete V2 provider_response digest and correlation. V2 resume only receives proposalDigest/responseDigest/text; the Node acknowledgement is text-validation receipt, not independent provider authentication. The already-validated V2 protocol is not changed.
+  6. Added request-scoped Termux cancellation handle requirements while explicitly distinguishing cancellation of the Android waiter from best-effort termination of an already launched Termux child. Broker tests inject fake consent, fake credential loader, and fake transport directly, avoiding real Keystore/credential access.
+- Also clarified that known JSON tool-call pattern rejection is only a heuristic; the actual boundary is that the dedicated text entry point has no MCP/tool dispatcher or host-action execution path.
+- Validation state: documentation fetched and updated on `main`; no source files changed and no tests/CI were run for this documentation-only amendment.
+- No provider registration/activation, real credentials, network/INTERNET permission, dependencies, APK build/sign/install, W3, Netlify, or unrelated project changes.
+- D3 remains **design amended; awaiting owner approval**. Implementation has not started.
+- Next: owner reviews the amended D3 design and approves or requests revisions. Do not start implementation until explicit approval.
