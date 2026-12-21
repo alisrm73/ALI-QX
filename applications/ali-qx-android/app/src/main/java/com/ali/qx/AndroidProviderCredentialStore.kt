@@ -10,6 +10,7 @@ import java.io.DataOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
+import java.nio.CharBuffer
 import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
@@ -102,30 +103,50 @@ internal class AndroidProviderCredentialStore private constructor(
 
     private val directory = File(filesDirectory, DIRECTORY_NAME)
 
+    /**
+     * Consumes the supplied character buffer: it is cleared on every exit path.
+     * Production UI must pass a mutable buffer and clear its EditText immediately.
+     */
+    @Synchronized
+    fun save(providerId: String, credential: CharArray) {
+        try {
+            validateProviderId(providerId)
+            require(credential.isNotEmpty()) { "بيانات اعتماد المزوّد فارغة" }
+            require(credential.none { it == '\u0000' || it == '\n' || it == '\r' }) {
+                "بيانات الاعتماد تحتوي محارف تحكم غير مسموحة"
+            }
+
+            val encoded = StandardCharsets.UTF_8.newEncoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .encode(CharBuffer.wrap(credential))
+            val plaintext = ByteArray(encoded.remaining())
+            encoded.get(plaintext)
+            if (encoded.hasArray()) encoded.array().fill(0)
+            try {
+                require(plaintext.size <= MAX_CREDENTIAL_BYTES) {
+                    "بيانات الاعتماد تتجاوز الحد المحلي المسموح"
+                }
+                val key = keyStore.getOrCreate(keyAlias(providerId))
+                val nonce = ByteArray(NONCE_BYTES).also(random::nextBytes)
+                val cipher = Cipher.getInstance(TRANSFORMATION)
+                cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG_BITS, nonce))
+                cipher.updateAAD(associatedData(providerId))
+                val ciphertext = cipher.doFinal(plaintext)
+                val envelope = encodeEnvelope(nonce, ciphertext)
+                persist(providerId, envelope)
+            } finally {
+                plaintext.fill(0)
+            }
+        } finally {
+            credential.fill('\u0000')
+        }
+    }
+
+    /** Compatibility helper for tests and internal callers; UI must use CharArray. */
     @Synchronized
     fun save(providerId: String, credential: String) {
-        validateProviderId(providerId)
-        require(credential.isNotEmpty()) { "بيانات اعتماد المزوّد فارغة" }
-        require(credential.none { it == '\u0000' || it == '\n' || it == '\r' }) {
-            "بيانات الاعتماد تحتوي محارف تحكم غير مسموحة"
-        }
-        val plaintext = credential.toByteArray(Charsets.UTF_8)
-        require(plaintext.size <= MAX_CREDENTIAL_BYTES) {
-            "بيانات الاعتماد تتجاوز الحد المحلي المسموح"
-        }
-
-        try {
-            val key = keyStore.getOrCreate(keyAlias(providerId))
-            val nonce = ByteArray(NONCE_BYTES).also(random::nextBytes)
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG_BITS, nonce))
-            cipher.updateAAD(associatedData(providerId))
-            val ciphertext = cipher.doFinal(plaintext)
-            val envelope = encodeEnvelope(nonce, ciphertext)
-            persist(providerId, envelope)
-        } finally {
-            plaintext.fill(0)
-        }
+        save(providerId, credential.toCharArray())
     }
 
     @Synchronized
@@ -164,6 +185,22 @@ internal class AndroidProviderCredentialStore private constructor(
                 error
             )
         }
+    }
+
+    /** Checks for a bounded encrypted file without decrypting or exposing its contents. */
+    @Synchronized
+    fun hasCredential(providerId: String): Boolean {
+        validateProviderId(providerId)
+        requireSafeDirectory(create = false)
+        val file = credentialFile(providerId)
+        if (!file.exists()) return false
+        require(!Files.isSymbolicLink(file.toPath()) && file.isFile) {
+            "ملف بيانات اعتماد المزوّد غير صالح"
+        }
+        check(file.length() in MIN_ENVELOPE_BYTES.toLong()..MAX_ENVELOPE_BYTES.toLong()) {
+            "ملف بيانات اعتماد المزوّد تالف أو يتجاوز الحدود؛ احتُفظ به دون تغيير"
+        }
+        return true
     }
 
     @Synchronized
