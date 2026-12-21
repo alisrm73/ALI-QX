@@ -69,6 +69,50 @@ class AndroidProviderCredentialStoreTest {
     }
 
     @Test
+    fun mutableCredentialBufferIsClearedAndOnlyCiphertextIsPersisted() {
+        val root = Files.createTempDirectory("qx-provider-credentials").toFile()
+        val keys = InMemoryCredentialKeyStore()
+        try {
+            val store = AndroidProviderCredentialStore(root, keys)
+            val secret = "mutable-secret-42".toCharArray()
+
+            store.save("provider-a", secret)
+
+            assertTrue(secret.all { it == '\\u0000' })
+            assertTrue(store.hasCredential("provider-a"))
+            val persisted = credentialFiles(root).single().readBytes()
+            assertFalse(String(persisted, Charsets.ISO_8859_1).contains("mutable-secret-42"))
+            assertEquals("mutable-secret-42", store.load("provider-a"))
+            store.delete("provider-a")
+            assertFalse(store.hasCredential("provider-a"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun mutableCredentialBufferIsClearedWhenValidationFails() {
+        val root = Files.createTempDirectory("qx-provider-credentials").toFile()
+        val store = AndroidProviderCredentialStore(root, InMemoryCredentialKeyStore())
+        try {
+            val empty = charArrayOf()
+            assertThrows(IllegalArgumentException::class.java) {
+                store.save("provider-a", empty)
+            }
+            assertTrue(empty.all { it == '\\u0000' })
+
+            val oversized = CharArray(8 * 1024 + 1) { 'x' }
+            assertThrows(IllegalArgumentException::class.java) {
+                store.save("provider-a", oversized)
+            }
+            assertTrue(oversized.all { it == '\\u0000' })
+            assertTrue(credentialFiles(root).isEmpty())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun tamperedCiphertextFailsClosedAndLeavesTheFileUntouched() {
         val root = Files.createTempDirectory("qx-provider-credentials").toFile()
         val store = AndroidProviderCredentialStore(root, InMemoryCredentialKeyStore())
