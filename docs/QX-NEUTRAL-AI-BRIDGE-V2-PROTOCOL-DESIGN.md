@@ -3,7 +3,7 @@
 - Date: 2026-12-21.
 - Repository: `alisrm73/ALI-QX`.
 - Target branch: `main`.
-- Status: design proposal prepared after owner approval to review D2; **implementation not authorized by this document**.
+- Status: owner-approved D2 design; implementation is in progress on `main`.
 - Governing documents:
   - `docs/QX-NEUTRAL-AI-PROVIDER-BRIDGE-SPEC.md`
   - `docs/QX-NEUTRAL-AI-RESPONSE-FLOW-DESIGN.md`
@@ -303,23 +303,23 @@ Expected code/test locations:
 
 These are planned paths, not files changed by this design commit.
 
-## 12. Review decisions required before implementation
+## 12. Owner-approved design decisions
 
-The following points are intentionally explicit for owner review:
-1. Approve the 120-second maximum pending lifetime and 5-second clock rollback tolerance.
-2. Approve 32 random bytes / 43-character base64url request IDs.
-3. Approve the fixed-order binary digest framing instead of canonical JSON.
-4. Approve duplicate request IDs being rejected even when the payload is identical.
-5. Approve device reboot invalidating all outstanding requests.
-6. Approve the exact-once append requirement (atomic transaction or durable idempotency receipt).
-7. Confirm D2 implementation remains offline and test-only, with no credential/network/permission/APK work.
+The owner confirmed all six decisions on 2026-12-21. These are frozen for D2 implementation:
+1. **Approved:** 120-second maximum pending lifetime and 5-second clock rollback tolerance.
+2. **Approved:** 32 random bytes / 43-character base64url request IDs.
+3. **Approved:** fixed-order binary digest framing instead of canonical JSON.
+4. **Approved:** duplicate request IDs are rejected even when the payload is identical.
+5. **Approved:** device reboot invalidates all outstanding requests; D3 must implement the boot marker/invalidation.
+6. **Approved:** exact-once append requirement (atomic transaction or durable idempotency receipt).
+7. **Approved:** D2 remains offline and test-only, with no credential/network/permission/APK work.
 
 ## 13. Current status
 
 - D1: closed; owner-run focused test and MCP 224/224 passed.
-- D2: design document prepared; implementation not started.
+- D2: design approved; Node/Kotlin protocol validators, shared golden fixture, and cross-language tests are being implemented. No runtime/persistent-state integration.
 - Provider: none selected, registered, or activated.
 - Credentials: none entered or loaded.
 - Network: no external request; no INTERNET permission.
 - Install state: no APK built, signed, or installed as part of D2.
-- Next step: owner review of section 12. Do not implement D2 until these design decisions are confirmed.
+- Next step: finish D2 implementation, run Node and Android tests, inspect CI reports, and record exact outcomes. D3 remains gated on D2 closeout.
