@@ -56,6 +56,7 @@ class MainActivity : Activity() {
 
     private lateinit var store: ProjectStore
     private lateinit var assistantConversationStore: AssistantConversationStore
+    private lateinit var assistantExecutionController: AssistantExecutionController
     private var assistantMessages: List<AssistantMessage> = emptyList()
     private var assistantStorageError: String? = null
     private var assistantRequestInProgress = false
@@ -108,6 +109,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         store = ProjectStore(this)
         assistantConversationStore = AssistantConversationStore(this)
+        assistantExecutionController = AssistantExecutionController()
         runCatching {
             assistantConversationStore.invalidateActivePendingRequest()
             assistantConversationStore.load()
@@ -658,8 +660,8 @@ class MainActivity : Activity() {
             "تم حفظ الرسالة محلياً؛ يجري الآن التحقق من طلب V2 عبر مضيف النص المعزول، دون مزوّد أو إرسال خارجي."
         render("assistant")
 
-        Thread({
-            val result = runCatching {
+        val submitted = assistantExecutionController.submit(
+            operation = { cancellation ->
                 val coordinator = AssistantConversationCoordinator(
                     store = assistantConversationStore,
                     textBridge = TermuxAssistantTextBridge(termuxMcpClient),
@@ -668,27 +670,35 @@ class MainActivity : Activity() {
                     processMarker = AssistantProcessIdentity.marker,
                     bootMarker = AssistantProcessIdentity.bootMarker(applicationContext)
                 )
-                coordinator.prepareLocalOnly(requestMessages)
+                coordinator.prepareLocalOnly(requestMessages, cancellation)
+            },
+            completion = { result ->
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    assistantRequestInProgress = false
+                    runCatching { assistantConversationStore.load() }
+                        .onSuccess { assistantMessages = it }
+                        .onFailure { error ->
+                            assistantStorageError = error.message ?: "تعذر تحديث سجل المحادثة المحلي"
+                        }
+                    assistantRuntimeStatus = result.fold(
+                        onSuccess = {
+                            "نجح التحقق المحلي عبر المنسّق الموحد وحُفظت حالة الطلب. لا يوجد مزوّد مفعّل، ولم تُنشأ إجابة ولم تُرسل أي رسالة إلى الخارج."
+                        },
+                        onFailure = { error ->
+                            "تعذر إكمال التحقق المحلي: " +
+                                (error.message?.take(160) ?: "خطأ غير محدد")
+                        }
+                    )
+                    if (activePage == "assistant") render("assistant")
+                }
             }
-            runOnUiThread {
-                assistantRequestInProgress = false
-                runCatching { assistantConversationStore.load() }
-                    .onSuccess { assistantMessages = it }
-                    .onFailure { error ->
-                        assistantStorageError = error.message ?: "تعذر تحديث سجل المحادثة المحلي"
-                    }
-                assistantRuntimeStatus = result.fold(
-                    onSuccess = {
-                        "نجح التحقق المحلي عبر المنسّق الموحد وحُفظت حالة الطلب. لا يوجد مزوّد مفعّل، ولم تُنشأ إجابة ولم تُرسل أي رسالة إلى الخارج."
-                    },
-                    onFailure = { error ->
-                        "تعذر إكمال التحقق المحلي: " +
-                            (error.message?.take(160) ?: "خطأ غير محدد")
-                    }
-                )
-                if (activePage == "assistant" && !isFinishing) render("assistant")
-            }
-        }, "qx-assistant-local").start()
+        )
+        if (!submitted) {
+            assistantRequestInProgress = false
+            assistantRuntimeStatus = "تعذر بدء المهمة المحلية؛ يوجد طلب آخر قيد التنفيذ أو أن الشاشة أُغلقت."
+            render("assistant")
+        }
     }
 
     private fun confirmClearAssistantConversation() {
@@ -3685,6 +3695,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (::assistantExecutionController.isInitialized) assistantExecutionController.close()
         highlightTask?.let(highlightHandler::removeCallbacks)
         highlightTask = null
         if (::engineView.isInitialized) {
