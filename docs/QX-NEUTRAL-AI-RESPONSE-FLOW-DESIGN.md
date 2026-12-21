@@ -170,10 +170,10 @@ A later production-network phase requires a separate design review and explicit 
 
 - Design direction: approved.
 - D1, D2, and D3: implemented and validated; see the phase records below and docs/QX-INTELLIGENCE-WORKLOG.md.
-- D4: owner-approved offline adversarial/regression validation is in progress; provider adapter response handling and focused tests have been hardened, but owner-run Node validation is pending.
+- D4: owner-approved offline adversarial/regression validation is closed. Focused provider tests 12/12 and full MCP suite 250/250 passed; Web Persistence passed (QX Core 762/762, Web Persistence 55/55). Android source was unchanged; latest Android Workbench baseline remains 170/170 from D3, with no separate D4 Android rerun.
 - D5: not started.
 - Installation: none. Provider registration/activation, real credentials, production transport, and live network requests remain excluded.
-- Next: run focused ai-provider.test.js and the full MCP package suite; then review Android and Web Persistence validation evidence before D4 closeout.
+- Next: await separate owner approval before D5 or any production provider/network phase.
 
 
 ## 8. D1 implementation record
@@ -247,7 +247,8 @@ Owner approved D4 with strict offline/test-only boundaries: no real network, pro
 
 ### Validation status
 
-- Focused ai-provider.test.js and full MCP package suite have not yet been run against these commits.
-- Android and Web Persistence suites have not been rerun for D4; the earlier D3 results remain valid only for the D3 source revision.
-- D4 remains open until the focused and full Node suites pass and the relevant offline regression evidence is reviewed.
-- No production provider, credential, network, permission, APK, installation, or device configuration was activated or changed.
+- Owner-run focused `ai-provider.test.js`: **12/12 passed**. Full MCP package suite: **250/250 passed**, 0 failures/cancelled/skipped (13.963 seconds).
+- Web Persistence run `50779684753`: success; job logs confirm QX Core **762/762** and Web Persistence **55/55**, 0 failures/cancelled/skipped.
+- No Android source file changed during D4. Android Workbench was not rerun specifically for D4; the latest unchanged Android source baseline is run `50774365544`, with successful host compilation and **170/170** unit tests. This distinction is intentional and is not represented as a D4 run.
+- Existing D2/D3 adversarial tests cover V2 integrity, replay/expiry/lifecycle, persistence, exactly-once append, cancellation races, inert tool-like text, and provider-independent fallback. D4 adds streaming size enforcement, redirect/content-type rejection, malformed UTF-8 handling, stream cancellation, and caller-cancellation tests for the provider adapter.
+- D4 offline/test-only work is closed. No production provider, credential, network, permission, APK, installation, or device configuration was activated or changed.
