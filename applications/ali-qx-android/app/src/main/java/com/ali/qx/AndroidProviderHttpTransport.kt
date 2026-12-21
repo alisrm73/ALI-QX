@@ -104,6 +104,9 @@ internal class AndroidProviderHttpTransport(
             remainingMs()
             connection = connectionFactory.open(url)
             val activeConnection = connection
+            require(activeConnection.url.toString() == endpoint.endpoint) {
+                "QX_PROVIDER_CONNECTION_ENDPOINT_MISMATCH"
+            }
             cancellation.onCancel { activeConnection.disconnect() }
             cancellation.throwIfCancelled()
 
@@ -206,6 +209,12 @@ internal class AndroidProviderHttpTransport(
     }
 
     companion object {
+        /** Platform factory; opening is deferred until an explicitly invoked transport request. */
+        fun platformConnectionFactory() = AndroidHttpsConnectionFactory { url ->
+            url.openConnection() as? HttpsURLConnection
+                ?: throw IllegalStateException("QX_PROVIDER_HTTPS_REQUIRED")
+        }
+
         private const val GLOBAL_RESPONSE_CAP = 1024 * 1024
         private val JSON_CONTENT_TYPE =
             Regex("^application/(?:[a-z0-9.+-]+\\+)?json(?:\\s*;.*)?$", RegexOption.IGNORE_CASE)
