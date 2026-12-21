@@ -939,3 +939,20 @@
 - Provider configuration/credential entry remains deferred: the authenticated Groq Limits page still returns Access denied, so exact account $0 tier and model quota cannot be confirmed. No real API key requested or stored.
 - No provider descriptor/registration/activation, INTERNET permission, outbound request, paid service/dependency, APK packaging/signing/install, W3 or Netlify change.
 - D7 next gate: do not open credential entry until exact Free tier/model quota is verified; do not activate or send any request until separate explicit live-network approval.
+
+
+## D8 — provider settings and local management (2026-12-21)
+
+- Owner approval: the revised local-only provider settings design was approved after reviewing the existing Android credential store, provider broker/transport, assistant screen, and prior D5-D7 gates.
+- Implemented strict atomic credential replacement in `AndroidProviderCredentialStore.kt`: removed the non-atomic fallback; an unsupported atomic move now fails closed. Added an injectable atomic-move seam and a focused regression test that preserves the previous encrypted credential and verifies temporary-file cleanup.
+- Added `AndroidProviderSettingsStore.kt`: provider-neutral metadata model; persists only provider ID/model ID in app-private SharedPreferences; endpoint and model allow-lists come from the trusted in-app catalog; schema, duplicate IDs, unknown fields/providers/models, maximum provider count, and total metadata size are checked.
+- Added `AndroidProviderSettingsDialog.kt` and linked it from the assistant screen in `MainActivity.kt`: local add/inspect/remove flow; removal is provider-scoped and removes only that provider's credential if present. The UI contains no API-key input, activation switch, test-connection action, or network action.
+- Added tests:
+  - `AndroidProviderCredentialAtomicMoveTest.kt`: unsupported atomic replacement fails closed, retains the prior credential, and cleans temporary files.
+  - `AndroidProviderSettingsStoreTest.kt`: trusted provider/model allow-list, no secret metadata, idempotent add, provider-isolated removal, and corrupted/untrusted state rejection.
+- Source commits: `1d92c6b9808b51c7148d99c4a4823f479c1fa157`, `0631b29789b37263d6ec8c162abe1de78f19b9b7`, `c498139d544f4df5db33426ea67c5e3f6c1b77d1`, `eb2c3d5e21dcef818a9e7a2c34753ad70d387967`, `6a5bb61c16f3c737897b1d0a1c6af76c25cc9658`.
+- Test commits: `1c6796faf72a177f2f90a6139b1c62501fa0c979`, `506b4c00c57544a524b8107b5467b873fc0eb521`.
+- Design document: `docs/QX-NEUTRAL-AI-PROVIDER-SETTINGS-DESIGN.md`, commit `847ed576781604b0bfbd07d564fbf9b03a675708`.
+- Validation status at this entry: not yet run against the final source commit. GitHub commit status returned no checks for the direct-main commit; owner-run Android compile/unit tests are still required.
+- No real API key entered or stored; no provider activated or connected to runtime; no Android INTERNET permission; no external request; no paid service/dependency/quota; no APK build/sign/install; no W3 or Netlify changes.
+- Decision: local settings UI and metadata remain inactive and provider-neutral. Next step is compile/test the exact current `main` revision, fix any failures within this scope, then record final counts and CI evidence. Real credential entry, provider activation, and a live request remain separate approval gates.
