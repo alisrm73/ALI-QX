@@ -322,3 +322,12 @@ Owner approved D4 with strict offline/test-only boundaries: no real network, pro
 - Web Persistence run 50792139412 on the same commit completed SUCCESS.
 - Source/test commits are sequential on main; no merge was required. No APK was packaged or installed.
 - This closes only the local UI→coordinator→isolated Termux text-host path. It does not complete live model response integration: no provider is registered or active, Groq remains inactive, no credential is entered, no HTTPS request is made, and INTERNET permission remains absent. Account-level Free quota remains unverified. Provider activation, credential entry, INTERNET permission, and first synthetic live request remain separate owner approval gates.
+
+ 
+## 16. D7 provider app integration design gate (2026-12-21)
+
+- D6 local coordinator integration remains closed: MainActivity uses AssistantConversationCoordinator.prepareLocalOnly on a worker thread and the isolated Termux text host. The UI status wording now accurately describes local validation and states that no provider is active.
+- D7 design is documented in docs/QX-NEUTRAL-AI-D7-PROVIDER-APP-INTEGRATION-DESIGN.md (commit 6a4b9dfadee38db4484088418ddf1ff6bd7e965a). It specifies the provider-neutral app execution path, lifecycle-safe worker/cancellation handling, consent dialog lifecycle, optional credential UX, fake-only end-to-end validation, and separate account/quota/ZDR/INTERNET-permission gates.
+- Review identified a lifecycle gap to close before app provider integration: AndroidProviderConsentDialog waits on a worker thread and posts to the UI, but does not explicitly observe Activity onStop/onDestroy to cancel immediately. MainActivity currently uses an ad-hoc worker Thread and has no provider-execution cancellation lifecycle.
+- Groq Global ZDR and Inference API ZDR were shown enabled by the owner; Batch and Fine-tuning/LoRA were off. The authenticated Limits page remains inaccessible, so exact account tier and model quota are not verified.
+- D7 design is prepared for owner review only. No D7 implementation, provider descriptor/activation, API key/credential, INTERNET permission, outbound request, paid service/dependency, APK packaging/signing/install, W3 or Netlify change is included.
