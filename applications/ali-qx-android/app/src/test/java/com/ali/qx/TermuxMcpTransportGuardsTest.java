@@ -78,6 +78,13 @@ public final class TermuxMcpTransportGuardsTest {
                 TermuxMcpTransportGuards.safeWorkspaceBridgeDiagnostics("ordinary stderr"));
     }
 
+    @Test public void arabicResponseUsesJavaStringLengthForTransportCheck() {
+        String response = "{\"result\":\"مرحبا\"}";
+        assertEquals(true, response.getBytes(StandardCharsets.UTF_8).length > response.length());
+        assertEquals(response,
+                TermuxMcpTransportGuards.requireResponseWithinLimit(response, response.length(), 128));
+    }
+
     @Test public void waitReturnsCompletedResult() throws Exception {
         assertEquals("ok", TermuxMcpTransportGuards.await(
                 CompletableFuture.completedFuture("ok"), 1, TimeUnit.SECONDS));
