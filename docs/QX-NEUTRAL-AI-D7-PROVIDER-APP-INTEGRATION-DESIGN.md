@@ -1,0 +1,96 @@
+# D7 — Provider App Integration and Activation Gate
+
+Date: 2026-12-21
+Status: design prepared for owner review; no D7 implementation is authorized by this document.
+
+## 1. Purpose
+
+D6 connected the assistant screen to the local conversation coordinator and isolated Termux text host. The next missing capability is the optional provider-response path reaching the Android conversation UI without weakening the local-first policy.
+
+This document defines the implementation boundary. It does not activate Groq, create a provider descriptor, request a credential, add network permission, or send data.
+
+## 2. Verified current state
+
+- MainActivity.sendAssistantMessage persists the user message, runs AssistantConversationCoordinator.prepareLocalOnly on a worker thread, reloads the durable conversation, and updates UI status on the main thread.
+- AssistantConversationCoordinator.execute already composes V2 proposal validation, durable pending state, exact consent, AndroidProviderBroker, V2 response correlation, Termux resume/text validation, and exactly-once conversation completion.
+- Existing coordinator tests exercise an in-memory fake transport: success/exactly-once append, consent denial/no credential read, cancellation/no late append, and local-only preparation.
+- AndroidProviderBrokerSession composes the Android Keystore credential loader, native consent dialog, and an explicitly injected transport. It has no default transport.
+- AndroidProviderHttpTransport is implemented and fake-connection tested, including optional include_reasoning:false and tool_choice:none mapping. It is not instantiated by MainActivity or registered as an active provider.
+- The manifest has no android.permission.INTERNET; cleartext traffic remains disabled.
+- Groq is only the optional first candidate. The owner-provided console state showed Global ZDR and Inference API ZDR enabled, with Batch and Fine-tuning/LoRA off. The authenticated organization Limits page returned Access denied, so the exact account tier and model quota remain unverified.
+- No provider credential has been entered or loaded, and no outbound model request has occurred.
+
+## 3. Mandatory architecture
+
+1. MainActivity is UI orchestration only. It must not build provider JSON, hold API keys, or call transport directly.
+2. AssistantConversationCoordinator remains the single owner of V2 request identity, pending lifecycle, response correlation, cancellation checks, and exactly-once append.
+3. AndroidProviderBrokerSession is constructed only from a trusted provider descriptor and the shared native transport. No descriptor is supplied by Termux, model output, or conversation content.
+4. The broker loads the provider-scoped credential only after the user approves the exact request and the coordinator revalidates the pending request.
+5. The native transport is the only component allowed to receive the credential. The key must never cross into Termux, Node, MCP, QX Core, logs, analytics, or conversation storage.
+6. Provider-specific configuration stays at the transport edge. No Groq-specific branch or dependency may enter QX Core, the local assistant runtime, conversation coordinator/store, or MCP tools.
+7. No automatic provider failover or retry. A provider switch requires an explicit new selection and fresh per-request consent.
+8. With no provider enabled, the existing local-only path remains usable and no model answer is fabricated.
+
+## 4. Android lifecycle and consent requirements
+
+The current consent presenter blocks a worker thread while posting a dialog to the main thread. The integration must retain this worker-thread boundary and close lifecycle gaps before production use:
+
+- Never call AndroidProviderBroker.execute or ProviderConsentAuthorizer.requestConsent from the UI thread.
+- Replace ad-hoc thread creation with a lifecycle-owned executor/controller. UI callbacks must verify that the Activity is still active before touching views.
+- Bind cancellation to explicit user cancellation, Activity destruction, request expiry, and process teardown. A late callback must never append a response after the durable pending state becomes terminal.
+- The consent dialog must fail closed if the Activity is finishing/destroyed, is stopped before approval, or the 60-second consent deadline expires. It must not retain an obsolete Activity or leave a worker blocked until timeout after teardown.
+- Do not use Future.get, CountDownLatch.await, or other blocking waits on the main thread.
+- Preserve the exact request ID/digest binding and display the exact outbound message list, provider/model, timeout, response cap, and clear data disclosure.
+- On consent denial/cancel, credential reads and transport opens must both remain zero.
+
+## 5. Provider configuration and credential UX
+
+Any future configuration UI must be explicit and provider-neutral:
+
+- Show provider status as disabled until all required gates pass.
+- A provider descriptor must be immutable trusted app configuration: provider ID, exact HTTPS host/path, allowed model IDs, request mapping flags, and bounded limits.
+- For Groq GPT-OSS, the reviewed candidate mapping is include_reasoning:false and tool_choice:none; no tools array. The strict role/content response parser remains unchanged.
+- Credential entry must use a masked field and store only through the existing Android Keystore-backed provider-scoped credential store. No plaintext preferences, files, Termux arguments, source, logs, or backup.
+- A remove-provider action may delete only that provider's credential and disable its descriptor. It must not delete conversation history or alter shared QX components.
+- Do not ask for or store a real API key before the account/quota and live-network gates are approved.
+
+## 6. Required gate before any live request
+
+All of the following must be visibly confirmed and separately approved:
+
+- The account is on the $0 Free tier, with no paid upgrade, payment method, top-up, or paid quota requirement.
+- The exact organization/model quota is verified in the authenticated Limits page. Public base quotas are not sufficient.
+- Global ZDR and Inference API ZDR state are reviewed; if any setting changes, obtain owner confirmation before changing it.
+- Exact provider ID, model ID, endpoint, request mapping, synthetic prompt, and expected disclosure are reviewed.
+- A narrowly scoped Android INTERNET permission change is reviewed, including merged-manifest impact.
+- Consent, cancellation, timeout, no-retry, no-retroactive-send, and local-only fallback behavior are verified.
+- First live request uses synthetic non-personal text only. No private conversation, files, project data, tool results, or secrets.
+- The owner explicitly approves the live-network action. Approval of this design or prior fake-transport tests is not live-network approval.
+
+If the account tier/quota cannot be verified or ZDR is not confirmed, do not send a request.
+
+## 7. D7 implementation sequence (only after design approval)
+
+A. Add a lifecycle-safe provider execution controller and inject the coordinator/session; keep all blocking work off the main thread.
+B. Add provider-neutral disabled/configured status UI and masked credential entry/removal, without selecting or activating a provider by default.
+C. Add a trusted optional Groq descriptor only after the owner approves provider configuration; do not make it mandatory or default.
+D. Exercise the full app callback path with fake consent, fake credential loader, and fake transport; prove success appends exactly once and denial/cancel/teardown append nothing.
+E. Re-run Android Workbench and Web Persistence; inspect reports; update worklog and commit all successful work on main.
+F. Stop before INTERNET permission or any live request. Those are a separate gate.
+
+## 8. Acceptance criteria
+
+- The assistant UI remains independent of MCP tool discovery/readiness.
+- Local-only mode works with no provider descriptor, credential, or network permission.
+- No provider request can start before exact consent.
+- No credential read occurs on denied, cancelled, expired, stale, or malformed requests.
+- No network connection opens on denied/cancelled/stale requests.
+- No Activity reference is used after teardown; no main-thread blocking.
+- The final assistant response is appended once with its source request ID and durable completion receipt.
+- Arbitrary model text is never parsed or dispatched as a QX tool/action.
+- Removing a provider does not change QX Core, local tools, protocols, or conversation history.
+- All automated tests use fake credentials and fake transport. No socket, DNS, account access, or real credential is used in the offline implementation.
+
+## 9. Explicit exclusions
+
+Until the separate live gate is approved: no provider activation, real API key, INTERNET permission, outbound request, paid service/quota/dependency, APK packaging/signing/install, W3 changes, or Netlify changes.
