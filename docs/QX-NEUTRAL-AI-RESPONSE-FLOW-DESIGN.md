@@ -213,3 +213,13 @@ Review and implementation gates:
 4. D4–D5 and any production provider/network phase remain separate and unapproved.
 
 This is a documentation update only. No source files or runtime behavior changed; no tests were run; no provider, credential, network permission, dependency, APK, or installation was added.
+
+## 10. D3 implementation status (2026-12-21)
+
+- The owner explicitly approved the revised D3 design and implementation on 2026-12-21.
+- D3 implementation is in progress on `main` and remains offline/test-only. The implementation and validation record is in `docs/QX-NEUTRAL-AI-D3-ANDROID-WIRING-DESIGN.md` section 14 and `docs/QX-INTELLIGENCE-WORKLOG.md`.
+- Android Workbench run `50774365544`: host compilation succeeded without APK packaging; 170/170 Android unit tests passed.
+- Web Persistence run `50774365412`: success.
+- Node tests for `assistant-text-stdio.js` have been added but not yet executed; D3 is not marked fully validated until they pass.
+- No provider registration/selection/activation, credentials, production transport, external request, INTERNET permission, paid dependency/quota, APK build/sign/install, W3, or Netlify change.
+- D4–D5 and production provider/network phases remain unapproved and unstarted.
