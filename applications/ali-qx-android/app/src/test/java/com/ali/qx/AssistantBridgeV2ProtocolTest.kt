@@ -110,8 +110,6 @@ class AssistantBridgeV2ProtocolTest {
         assertTrue(AssistantBridgeV2Protocol.isTerminal("completed"))
         assertFalse(AssistantBridgeV2Protocol.isTerminal("running"))
     }
-}
-
 
     @Test fun rejectsDuplicateRequestIdsAsReplayOrConflict() {
         val digest = fixture.getJSONObject("proposal").getString("proposalDigest")
@@ -123,3 +121,4 @@ class AssistantBridgeV2ProtocolTest {
             AssistantBridgeV2Protocol.assertRequestIsNew(requestId, "f".repeat(64), requestId, digest)
         }
     }
+}
