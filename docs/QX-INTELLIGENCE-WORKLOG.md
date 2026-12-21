@@ -203,3 +203,13 @@
 - Security boundary preserved: no provider registration/selection/activation, no real credential, no outbound request, no Android INTERNET permission, no Termux credential transfer, and no APK packaging/signing/install.
 - Commits remain sequential on `main`; no merge is required.
 - Next stage per the approved specification: Phase C — Android outbound broker and explicit per-request consent. Implement/test offline with injected fake transport first. Adding Android INTERNET permission or issuing any live request requires a separate explicit approval; no provider selection or credential entry is authorized by this phase closeout.
+
+
+## Phase C — offline Android provider broker (validation pending)
+- Date: 2026-12-21. Scope is local-only; no production HTTP transport or provider activation.
+- Added `AndroidProviderBroker.kt`: validates request identity, provider/model, limits and SHA-256 digest; requires consent bound to the exact request ID/digest; reads the encrypted credential only after consent; passes it only to an injected transport; supports cancellation, response identity/UTF-8 byte checks, and redacted transport errors.
+- Added `AndroidProviderBrokerTest.kt`: ten tests covering approval, denial, consent mismatch, stale digest, missing credential, cancellation, response bounds/identity, and error redaction.
+- Commits: `c95997958de1a91d05a7051bf96dc191f5355c67`, `68cb352d24c336f83134788a4f41968461ddc005`, `98b8f067389f109a5ddd561a50165ca52a28a9fd`, `0d3404e21268fe1761c7301e07143739e575ab81`.
+- Web Persistence #818 (`50756631463`) succeeded. Android Workbench #427 (`50756563370`) was still compiling; final-code run #430 (`50756631362`) was queued. Android compile and unit-test success are not yet claimed.
+- Not implemented: native consent dialog, production HTTPS transport, credential/provider setup UI, or runtime bridge wiring. The injected transport has no network implementation.
+- No INTERNET permission, live request, provider activation, real credential, Termux/MCP credential transfer, APK build/install, W3 or Netlify change. Commits are direct on `main`; no merge is required. Phase C remains open.
