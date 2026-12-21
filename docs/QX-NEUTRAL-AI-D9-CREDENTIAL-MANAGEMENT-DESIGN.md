@@ -42,3 +42,13 @@ No dependency, paid service, quota, APK packaging/signing/install, W3, Netlify, 
 ## 5. Validation gate
 
 Automated Android host compilation and unit tests must pass on the final source revision before D9 can be declared closed. CI/JVM tests do not prove physical-device Keystore/TEE behavior or device UI behavior. No APK is packaged or installed by this phase.
+
+
+## 6. Final validation and closeout — 2026-12-21
+
+- Android Workbench run `50807802612`: SUCCESS; Android host compilation completed without APK packaging.
+- Android XML artifact `17440407006`: 18 suites, **196 tests, 0 failures, 0 errors, 0 skipped**. D9 credential store tests 10/10; atomic-move test 1/1.
+- Web Persistence run `50807802692`: SUCCESS; QX Core 762/762 and ALI-QX Web Persistence 55/55, with zero test failures.
+- Static web build passed but emitted duplicate-object-key warnings in the existing `applications/ali-qx-web/src/app.js`; unrelated to D9 and unchanged.
+- D9 implementation and automated validation are closed. No provider activation, real key, network permission/request, APK, or installation occurred.
+- Physical-device Keystore/TEE and UI behavior remain unverified and are explicitly outside this CI closeout.
