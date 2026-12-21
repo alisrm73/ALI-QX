@@ -755,3 +755,21 @@
 - Critical architecture review: current Node `ai-provider.js` performs network fetch and accepts an API key, while the approved bridge specification requires Android Provider Broker to be the sole owner of credentials and outbound HTTPS; keys must never cross Android→Termux. Directly wiring the Node adapter with a real key would violate the spec. Any future live integration needs a separate design: Android-native transport with credential custody in Android, or a credential-free shared formatter plus Android transport.
 - Research only. No account creation/access, key creation, credential, network request, code change, provider registration/selection/activation, permission, dependency, APK, installation, or test run.
 - D5 public research is complete and documented; Groq is a conditional first candidate, not selected/default. OpenRouter is secondary and privacy-limited. Await a separate owner decision before any provider selection or transport implementation.
+
+
+## D5 — Android-native provider transport design (2026-12-21)
+
+- Owner response: approved proceeding with the Android-safe transport direction using synthetic, non-personal test data. This was interpreted narrowly as approval to prepare the detailed transport design first; it does not authorize implementation, provider selection, credentials, network permission, or a live request.
+- Inspected current `main` files and blob SHAs:
+  - `AndroidProviderBroker.kt`: `b14b2120d41b56bdb07c329ad40f14f35150190c`
+  - `AndroidProviderBrokerSession.kt`: `d5c6152f4c8b9824b1095d764ed563d79fe0a1b4`
+  - `AndroidProviderBrokerFactory.kt`: `67bcae647a44a38cb6a77749f02fe3585a575d91`
+  - `AndroidProviderCredentialStore.kt`: `d6103518ec97e1993a14f8482367e2e1a317f470`
+  - `AndroidManifest.xml`: `331c0438e016ac95d5eed7f35accd8b1a7b36432`
+  - `ai-provider.js`: `e9d8c5a67128baf2a8f950ebc40e22a106b0f257`
+- Confirmed the Android broker already enforces consent before credential loading and injects a transport; no production transport is present. The manifest has no Android INTERNET permission and disallows cleartext traffic. The Node adapter performs its own fetch and must not receive a live credential in this architecture.
+- Added `docs/QX-NEUTRAL-AI-ANDROID-TRANSPORT-DESIGN.md`, commit `2270b723f46e77ae6d654369e282b4c297dae03c`.
+- Design defines a provider-neutral native `HttpsURLConnection` transport, trusted exact-origin/path descriptors, HTTPS/TLS and redirect rejection, native request construction, post-consent credential access, monotonic deadlines, cancellation via disconnect, streaming response byte limits, strict UTF-8/JSON/text-only validation, redacted errors, and fake-connection-only offline tests.
+- Groq remains a conditional candidate only; no provider descriptor is registered or selected. The document explicitly separates offline fake-connection implementation from a later live-network approval gate requiring account Free-tier/ZDR verification, exact model/endpoint approval, and separate review of INTERNET permission.
+- No source code, manifest, dependency, provider registry, credential, network setting, or APK was changed. No tests or CI were run; this was design/documentation only. No account was accessed and no request was sent.
+- Current decision: transport design is ready for owner review. Offline implementation has not started; provider selection, credential entry, activation, INTERNET permission, first live request, and APK build/sign/install remain unauthorized.
