@@ -10,11 +10,13 @@ import android.os.Build
 import android.os.Bundle
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.CancellationException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.UUID
 
 internal data class McpToolDescriptor(
@@ -76,6 +78,28 @@ private object TermuxMcpPendingResults {
 
     fun remove(id: Int) {
         pending.remove(id)
+    }
+
+    fun cancel(id: Int) {
+        pending.remove(id)?.completeExceptionally(CancellationException("QX_TERMUX_TEXT_REQUEST_CANCELLED"))
+    }
+}
+
+internal class TermuxAssistantTextCancellation {
+    private val cancelled = AtomicBoolean(false)
+    private val executionId = AtomicInteger(TermuxMcpResultReceiver.INVALID_REQUEST_ID)
+
+    fun cancel() {
+        cancelled.set(true)
+        val id = executionId.get()
+        if (id != TermuxMcpResultReceiver.INVALID_REQUEST_ID) TermuxMcpPendingResults.cancel(id)
+    }
+
+    fun isCancelled(): Boolean = cancelled.get()
+
+    fun attach(id: Int) {
+        executionId.set(id)
+        if (cancelled.get()) TermuxMcpPendingResults.cancel(id)
     }
 }
 
@@ -163,9 +187,11 @@ internal class TermuxMcpClient(
     fun runAssistantTextEnvelope(
         envelope: JSONObject,
         callback: (Result<JSONObject>) -> Unit
-    ) {
+    ): TermuxAssistantTextCancellation {
+        val cancellation = TermuxAssistantTextCancellation()
         executor.execute {
             val result = runCatching {
+                check(!cancellation.isCancelled()) { "QX_TERMUX_TEXT_REQUEST_CANCELLED" }
                 requireTermuxReadyForInvocation()
                 AssistantBridgeV2Protocol.validate(envelope)
                 check(envelope.optString("operation") == "prepare" ||
@@ -176,11 +202,13 @@ internal class TermuxMcpClient(
                     "assistant-text",
                     4,
                     JSONObject().put("_rawEnvelope", envelope.toString()),
-                    COMMAND_TIMEOUT_SECONDS
+                    COMMAND_TIMEOUT_SECONDS,
+                    cancellation
                 )
             }
             runCatching { callback(result) }
         }
+        return cancellation
     }
 
     /** Sends a broker-produced provider_response envelope back to the local Termux bridge. */
@@ -310,7 +338,8 @@ internal class TermuxMcpClient(
         method: String,
         requestId: Int,
         additionalParams: JSONObject = JSONObject(),
-        timeoutSeconds: Long = COMMAND_TIMEOUT_SECONDS
+        timeoutSeconds: Long = COMMAND_TIMEOUT_SECONDS,
+        cancellationHandle: TermuxAssistantTextCancellation? = null
     ): JSONObject {
         val textOnly = method == "assistant-text"
         val params = JSONObject(additionalParams.toString())
@@ -360,6 +389,7 @@ internal class TermuxMcpClient(
         val executionId = nextExecutionId()
         val resultFuture = CompletableFuture<Bundle>()
         TermuxMcpPendingResults.register(executionId, resultFuture)
+        cancellationHandle?.attach(executionId)
         val callbackIntent = Intent(appContext, TermuxMcpResultReceiver::class.java)
             .putExtra(TermuxMcpResultReceiver.EXTRA_EXECUTION_ID, executionId)
         val pendingFlags = PendingIntent.FLAG_ONE_SHOT or
