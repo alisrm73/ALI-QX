@@ -131,12 +131,12 @@ export function createOpenAICompatibleAIProvider({
           throw error;
         }
         const contentType = response.headers?.get?.("content-type") ?? "";
-        if (!/^application\\/(?:[a-z0-9.+-]+\\+)?json(?:\\s*;|\\s*$)/i.test(contentType)) {
+        if (!/^application\/(?:[a-z0-9.+-]+\+)?json(?:\s*;|\s*$)/i.test(contentType)) {
           fail("QX_AI_PROVIDER_CONTENT_TYPE_INVALID", "AI endpoint must return a JSON content type");
         }
         const contentLength = response.headers?.get?.("content-length");
         if (contentLength !== null && contentLength !== undefined) {
-          if (!/^\\d+$/.test(contentLength)) {
+          if (!/^\d+$/.test(contentLength)) {
             fail("QX_AI_PROVIDER_INVALID_RESPONSE", "AI endpoint returned an invalid Content-Length");
           }
           if (Number(contentLength) > MAX_RESPONSE_BYTES) {
