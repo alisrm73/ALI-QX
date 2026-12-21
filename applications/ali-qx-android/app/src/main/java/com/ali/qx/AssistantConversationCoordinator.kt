@@ -34,6 +34,14 @@ internal class AssistantConversationCoordinator(
     private val bootMarker: String,
     private val now: () -> Long = { System.currentTimeMillis() }
 ) {
+    init {
+        val pending = store.loadSnapshot().pending
+        if (pending != null && pending.state !in TERMINAL_STATES &&
+            (pending.processMarker != processMarker || pending.bootMarker != bootMarker)) {
+            store.updatePendingRequest(pending.requestId, pending.proposalDigest, "cancelled")
+        }
+    }
+
     private val cancellations = ConcurrentHashMap<String, ProviderRequestCancellation>()
 
     fun execute(
@@ -66,7 +74,7 @@ internal class AssistantConversationCoordinator(
         val payload = proposalEnvelope.getJSONObject("payload")
         check(payload.getString("providerId") == providerId && payload.getString("modelId") == modelId)
         check(payload.getJSONArray("messages").toString() == messageArray.toString())
-        check(payload.getInt("maxResponseBytes") == 8192 || payload.getJSONObject("limits").getInt("maxResponseBytes") == 8192)
+        check(payload.getJSONObject("limits").getInt("maxResponseBytes") == 8192)
         val limits = payload.getJSONObject("limits")
         val digest = payload.getString("proposalDigest")
         val pendingMessages = (0 until payload.getJSONArray("messages").length()).map { index ->
