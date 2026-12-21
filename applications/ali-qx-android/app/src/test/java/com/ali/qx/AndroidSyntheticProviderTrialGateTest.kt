@@ -18,6 +18,7 @@ class AndroidSyntheticProviderTrialGateTest {
         assertTrue(preview.prompt.toByteArray(Charsets.UTF_8).size <= 512)
         assertEquals(30_000, preview.timeoutMs)
         assertEquals(16 * 1024, preview.maxResponseBytes)
+        assertEquals(256, AndroidSyntheticProviderTrialGate.MAX_COMPLETION_TOKENS)
         assertTrue(preview.disclosure.contains("محادثات سابقة"))
         assertTrue(preview.disclosure.contains("غير متحقق منها"))
         assertEquals(64, preview.payloadDigest.length)
@@ -60,6 +61,7 @@ class AndroidSyntheticProviderTrialGateTest {
         )
         val result = broker.execute(proposal, ProviderConsentAuthorizer { review ->
             assertEquals(preview.endpointIdentity, review.endpointIdentity)
+            assertEquals(256, review.maxCompletionTokens)
             assertEquals(preview.prompt, review.messages.single().content)
             assertEquals(preview.payloadDigest, review.payloadDigest)
             assertTrue(review.dataSummary.contains("غير متحقق منها"))
