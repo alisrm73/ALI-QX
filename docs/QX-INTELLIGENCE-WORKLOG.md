@@ -914,3 +914,16 @@
 - No APK build/sign/install. No provider descriptor/registration/activation, API key/credential, INTERNET permission, outbound request, paid service/dependency, W3 or Netlify change.
 - Groq remains inactive and optional. Owner-provided console state showed Global ZDR and Inference API ZDR enabled; exact organization Free tier/model quota remains unverified because the authenticated Limits page returned Access denied.
 - Decision: offline D7 lifecycle/controller slice closed and committed. Remaining D7 work is optional provider configuration UX and a fully composed fake-only Android app path; live-network permission and first synthetic external request remain separate approval gates.
+
+ 
+## D7 offline app-path extension — final validation (2026-12-21)
+
+- Exposed the Activity controller cancellation token through AssistantConversationCoordinator.execute to the broker/transport cancellation path (commit 71baacb529d92be343075cea15c3c05a51584d2f).
+- Added end-to-end fake-only test lifecycleControllerCancellationReachesBrokerAndPreventsAssistantAppend. It cancels during fake transport, verifies transport exits, suppresses the controller callback, leaves only the user message, stores pending state cancelled, and writes no completion receipt (commit 556e499cd588b4c93d44a549a223e3c9812c3946).
+- Added read-only provider activation status details to the assistant screen; it explains optional/inactive Groq, owner-provided ZDR state, unverified account quota, no saved API key, and no Internet permission. No credential entry or activation control was added (commit 656c7e17ae9e41a16206fcd252f8a542713cb528; line-break correction a95397dbd6b275b042ef5d0d9769af2c9b156fca).
+- Corrected missing JUnit assertFalse import for the new regression (commit 7bf94cf2a1715ec58bbf3aede94a7e967f006193).
+- Final Android Workbench run 50794824347 / job 156754335045 on commit 7bf94cf2a1715ec58bbf3aede94a7e967f006193: SUCCESS. Android host compilation succeeded without APK packaging; **187 tests, 0 failures, 0 errors, 0 skipped**. All three AssistantExecutionControllerTest cases and the new coordinator/controller/broker cancellation regression passed.
+- Web Persistence run 50794824330 on the same commit: SUCCESS. QX Core tests, static web build and ALI-QX Web Persistence tests all passed.
+- D7 design doc final offline validation commit: d77e06a62456b7a4a2875f1c54b5058308ddd971.
+- No APK build/sign/install, provider descriptor/registration/activation, API key/credential, INTERNET permission, outbound request, paid service/dependency, W3 or Netlify change.
+- Decision: D7 offline lifecycle, app-controller and fake-transport cancellation path validated. Real credential UI/provider activation remains deferred until the authenticated Free tier/model quota is verified and a separate live-network approval is given. Groq remains inactive and replaceable.
