@@ -840,3 +840,15 @@
 - Owner-supplied Groq Data Controls capture shows Global ZDR and Inference APIs ZDR enabled, Batch and Fine-tuning/LoRA off. The authenticated Limits page returned “Access denied. Please check your network settings.” twice; exact account quota and billing tier remain unverified.
 - No provider descriptor was registered or selected, no credential/API key was created or entered, no live request/network call, INTERNET permission, dependency, APK packaging/signing/install, or paid service/quota was used. Groq remains inactive.
 - Next: inspect Android Workbench CI and XML test report; then update the record with exact test outcome. Live provider/network phase remains a separate approval gate.
+
+
+## D5-A2 — GPT-OSS request compatibility mapping validation (2026-12-21)
+
+- Android Workbench run 50789740684 completed SUCCESS on main commit 57b846ff00cf2e8b46fbe102101b1e068a5417ea.
+- Android host compile completed successfully without APK packaging. Unit-test report: 182 tests, 0 failures, 0 errors, 0 skipped. The AndroidProviderHttpTransport suite passed 12/12.
+- Inspected the exact test source at commit 57b846ff: the fake HTTPS request asserts include_reasoning:false, tool_choice:"none", and absence of a tools array. The corresponding test passed in the run.
+- Web Persistence run 50789740654 for the same commit ended CANCELLED, not failed and not passed. The available GitHub connection exposes no workflow-dispatch action, so no rerun was triggered. Record this as pending validation; do not claim Web Persistence success for D5-A2.
+- D5-A2 Android slice is validated. Documentation/commit closeout follows; no merge is needed because all changes are sequential commits directly on main.
+- Integration boundary remains unchanged: AndroidProviderHttpTransport is not registered or instantiated by MainActivity, no provider descriptor is registered, Groq remains inactive, and no model response is generated through a live provider. No API key/credential, outbound request, INTERNET permission, dependency, payment, APK build/sign/install, W3, or Netlify change occurred.
+- Account evidence: owner-provided Groq Data Controls capture showed Global ZDR and Inference APIs ZDR enabled, Batch and Fine-tuning/LoRA off. Organization Limits page remained inaccessible with “Access denied”; exact account tier and quota are unverified.
+- Next gate: finish Web Persistence validation when a permitted workflow trigger is available, then separately review the actual app integration path and the live-network/INTERNET-permission gate. Do not activate Groq or send data without explicit approval.
