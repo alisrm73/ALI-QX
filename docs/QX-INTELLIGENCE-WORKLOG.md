@@ -66,3 +66,18 @@
 - Network boundary: Android manifest still has no `android.permission.INTERNET`; WebView runtime remains local-only by the existing design. No manifest, CSP, or network setting was changed.
 - No implementation, build, JUnit/Gradle test, APK build, or installation was performed during this review.
 - Decision: native handshake compatibility is complete, but user-facing assistant integration is not yet implemented. Before coding, prepare and review a detailed Android-to-Termux assistant flow that keeps QX Core local, sends only explicit search queries to the bounded Mwmbl tool, keeps provider activation disabled, preserves human approval boundaries, and makes no Android network-permission/CSP changes unless separately approved.
+
+## Phase 3 — explicit Android Mwmbl search UI
+
+- Date: 2026-12-21.
+- Repository: `alisrm73/ALI-QX`, branch `main`.
+- Scope approved by owner: add a bounded, user-triggered Mwmbl search surface to the existing native QX Assistant screen, using the already-approved `qx_web_search` Termux MCP tool.
+- Implementation: added an Arabic search field (maximum 500 characters), explicit Search button, progress/error/empty states, and up to eight result cards with title, snippet, and an explicit open-link action.
+- Invocation boundary: no request is sent while rendering or typing. Search runs only after the user taps Search, only after the exact `qx_web_search` tool has been discovered in the validated MCP catalogue, and only through the existing assistant-tool client.
+- Result handling: requires structured content identifying provider `mwmbl`; caps displayed results and text lengths; accepts only HTTPS links with a host and no embedded user information; revalidates links before opening. Search requests share the existing MCP in-flight guard to prevent overlapping assistant operations.
+- Files changed: `applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt` and this work log.
+- Implementation commits on `main`: `e7c8302a3abe029daf9da76b1ce97c0d9441bbd1` (UI and invocation), `52a5da92de22a0aedf53605c72b5d68fcf632aa2` (contain malformed response handling), `0c1185b9fd5b5ba63acbb0c53f4b63e25c903020` (serialize MCP calls).
+- Validation status: source review and GitHub content checks only so far. Android Gradle/JUnit tests, APK build, and device UI verification have not yet been run for this change; do not treat the feature as build-verified or device-verified.
+- Not changed: Android manifest or INTERNET permission, WebView CSP/settings, Termux MCP server, QX Core, model/provider configuration, W3, dependencies, paid services/quota, or Netlify.
+- APK/install status: no APK built or installed.
+- Decision: implementation is committed directly to `main`; no merge is required. Next step is to run the existing Android validation in the owner's Termux environment, then review the actual test output before closing this phase.
