@@ -30,7 +30,7 @@ internal data class AndroidProviderConfiguration(
     val modelId: String
 )
 
-internal fun interface AndroidProviderSettingsPersistence {
+internal interface AndroidProviderSettingsPersistence {
     fun read(): String?
     fun write(value: String)
 }
@@ -40,18 +40,18 @@ internal class AndroidProviderSettingsStore private constructor(
     private val catalog: Map<String, AndroidProviderCatalogEntry>
 ) {
     constructor(context: Context) : this(
-        AndroidProviderSettingsPersistence(
-            read = {
+        object : AndroidProviderSettingsPersistence {
+            override fun read(): String? =
                 context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
                     .getString(PREFERENCES_KEY, null)
-            },
-            write = { value ->
+
+            override fun write(value: String) {
                 check(
                     context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
                         .edit().putString(PREFERENCES_KEY, value).commit()
                 ) { "تعذر حفظ إعدادات المزوّدين محلياً" }
             }
-        ),
+        },
         TRUSTED_CATALOG
     )
 
