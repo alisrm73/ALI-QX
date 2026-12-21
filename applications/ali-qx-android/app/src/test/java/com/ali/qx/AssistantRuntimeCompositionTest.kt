@@ -132,7 +132,7 @@ class AssistantRuntimeCompositionTest {
         val consentCalls = AtomicInteger()
         val transportCalls = AtomicInteger()
         val broker = AndroidProviderBroker(
-            credentialLoader = { "fake-credential" },
+            credentialLoader = { "fake-credential".toCharArray() },
             transport = ProviderTransport { request, _ ->
                 transportCalls.incrementAndGet()
                 ProviderTransportResponse(request.providerId, request.modelId, "unexpected")
@@ -178,7 +178,7 @@ class AssistantRuntimeCompositionTest {
         val consentCalls = AtomicInteger()
         val transportCalls = AtomicInteger()
         val broker = AndroidProviderBroker(
-            credentialLoader = { credentialLoads.incrementAndGet(); "fake-credential" },
+            credentialLoader = { credentialLoads.incrementAndGet(); "fake-credential".toCharArray() },
             transport = ProviderTransport { request, _ ->
                 transportCalls.incrementAndGet()
                 ProviderTransportResponse(request.providerId, request.modelId, "unexpected")
@@ -215,7 +215,7 @@ class AssistantRuntimeCompositionTest {
         val credentialLoads = AtomicInteger()
         val transportCalls = AtomicInteger()
         val broker = AndroidProviderBroker(
-            credentialLoader = { credentialLoads.incrementAndGet(); "fake-credential" },
+            credentialLoader = { credentialLoads.incrementAndGet(); "fake-credential".toCharArray() },
             transport = ProviderTransport { request, _ ->
                 transportCalls.incrementAndGet()
                 ProviderTransportResponse(request.providerId, request.modelId, "unexpected")
@@ -253,7 +253,7 @@ class AssistantRuntimeCompositionTest {
         val credentialLoads = AtomicInteger()
         val transportCalls = AtomicInteger()
         val broker = AndroidProviderBroker(
-            credentialLoader = { credentialLoads.incrementAndGet(); "fake-credential" },
+            credentialLoader = { credentialLoads.incrementAndGet(); "fake-credential".toCharArray() },
             transport = ProviderTransport { request, cancellation ->
                 transportCalls.incrementAndGet()
                 cancellation.throwIfCancelled()
@@ -301,7 +301,7 @@ class AssistantRuntimeCompositionTest {
         val consentCalls = AtomicInteger()
         val transportCalls = AtomicInteger()
         val broker = AndroidProviderBroker(
-            credentialLoader = { "fake-credential" },
+            credentialLoader = { "fake-credential".toCharArray() },
             transport = ProviderTransport { request, _ ->
                 transportCalls.incrementAndGet()
                 ProviderTransportResponse(request.providerId, request.modelId, "unexpected")
@@ -339,7 +339,7 @@ class AssistantRuntimeCompositionTest {
         settings.add("test-provider", "test-model")
         val transportCalls = AtomicInteger()
         val broker = AndroidProviderBroker(
-            credentialLoader = { "fake-credential" },
+            credentialLoader = { "fake-credential".toCharArray() },
             transport = ProviderTransport { request, cancellation ->
                 transportCalls.incrementAndGet()
                 settings.remove("test-provider")
@@ -382,7 +382,7 @@ class AssistantRuntimeCompositionTest {
         val runtime = composition(
             credentialPresent = true,
             broker = AndroidProviderBroker(
-                credentialLoader = { "fake-credential" },
+                credentialLoader = { "fake-credential".toCharArray() },
                 transport = ProviderTransport { request, _ ->
                     ProviderTransportResponse(request.providerId, request.modelId, "unexpected")
                 }

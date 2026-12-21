@@ -14,7 +14,7 @@ class AndroidProviderBridgeDispatcherTest {
         var reviewedRequestId: String? = null
         var credentialReads = 0
         val broker = AndroidProviderBroker(
-            credentialLoader = { credentialReads++; "test-secret" },
+            credentialLoader = { credentialReads++; "test-secret".toCharArray() },
             transport = ProviderTransport { request, _ ->
                 ProviderTransportResponse(request.providerId, request.modelId, "رد محلي تجريبي")
             }
@@ -44,7 +44,7 @@ class AndroidProviderBridgeDispatcherTest {
     fun consentDenialStopsDispatchBeforeCredentialRead() {
         var credentialReads = 0
         val broker = AndroidProviderBroker(
-            credentialLoader = { credentialReads++; "test-secret" },
+            credentialLoader = { credentialReads++; "test-secret".toCharArray() },
             transport = ProviderTransport { _, _ -> error("must not execute") }
         )
         val dispatcher = AndroidProviderBridgeDispatcher(
@@ -63,7 +63,7 @@ class AndroidProviderBridgeDispatcherTest {
     @Test
     fun rejectsNonProposalOperationsAndInvalidDigests() {
         val broker = AndroidProviderBroker(
-            credentialLoader = { "test-secret" },
+            credentialLoader = { "test-secret".toCharArray() },
             transport = ProviderTransport { request, _ ->
                 ProviderTransportResponse(request.providerId, request.modelId, "unused")
             }

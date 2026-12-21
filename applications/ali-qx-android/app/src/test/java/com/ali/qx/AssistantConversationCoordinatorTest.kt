@@ -72,7 +72,7 @@ class AssistantConversationCoordinatorTest {
     ): Pair<AssistantConversationCoordinator, AssistantConversationStore> {
         val store = AssistantConversationStore(root, ::TestAtomicFile)
         val broker = AndroidProviderBroker(
-            credentialLoader = { "test-only-memory-credential" },
+            credentialLoader = { "test-only-memory-credential".toCharArray() },
             transport = ProviderTransport { request, cancellation ->
                 cancellation.throwIfCancelled()
                 ProviderTransportResponse(request.providerId, request.modelId, "رد تجريبي")
@@ -159,7 +159,7 @@ class AssistantConversationCoordinatorTest {
             val store = AssistantConversationStore(root, ::TestAtomicFile)
             val authorizer = ProviderConsentAuthorizer { null }
             val broker = AndroidProviderBroker(
-                credentialLoader = { credentialReads++; "never-read" },
+                credentialLoader = { credentialReads++; "never-read".toCharArray() },
                 transport = ProviderTransport { request, _ ->
                     ProviderTransportResponse(request.providerId, request.modelId, "unexpected")
                 }
@@ -197,7 +197,7 @@ class AssistantConversationCoordinatorTest {
                 baseBridge.exchange(envelope, cancellation)
             }
             val broker = AndroidProviderBroker(
-                credentialLoader = { "test-only-memory-credential" },
+                credentialLoader = { "test-only-memory-credential".toCharArray() },
                 transport = ProviderTransport { request, cancellation ->
                     enteredTransport.countDown()
                     check(releaseTransport.await(5, TimeUnit.SECONDS))
@@ -241,7 +241,7 @@ class AssistantConversationCoordinatorTest {
             val store = AssistantConversationStore(root, ::TestAtomicFile)
             val now = { 1_800_000_000_000L }
             val broker = AndroidProviderBroker(
-                credentialLoader = { "test-only-memory-credential" },
+                credentialLoader = { "test-only-memory-credential".toCharArray() },
                 transport = ProviderTransport { request, cancellation ->
                     enteredTransport.countDown()
                     try {
