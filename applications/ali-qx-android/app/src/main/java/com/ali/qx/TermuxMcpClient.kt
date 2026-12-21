@@ -158,6 +158,34 @@ internal class TermuxMcpClient(
         }
     }
 
+    /** Sends a broker-produced provider_response envelope back to the local Termux bridge. */
+    fun submitAssistantBridgeResponse(
+        envelope: JSONObject,
+        callback: (Result<JSONObject>) -> Unit
+    ) {
+        executor.execute {
+            val result = runCatching {
+                requireTermuxReadyForInvocation()
+                AssistantBridgeProtocol.validate(envelope)
+                check(envelope.optString("operation") == "provider_response") {
+                    "QX_ASSISTANT_BRIDGE_RESPONSE_REQUIRED"
+                }
+                val requestId = 3
+                val params = JSONObject().put("envelope", JSONObject(envelope.toString()))
+                val response = executeMcpRequest("assistant/bridge", requestId, params)
+                val accepted = requireJsonRpcResult(response, requestId, "assistant/bridge")
+                check(accepted.optString("bridgeProtocol") == AssistantBridgeProtocol.PROTOCOL &&
+                    accepted.optString("bridgeRequestId") == envelope.optString("requestId") &&
+                    accepted.optString("bridgeOperation") == "provider_response" &&
+                    accepted.optBoolean("bridgeAccepted", false)) {
+                    "QX_ASSISTANT_BRIDGE_RESPONSE_NOT_ACCEPTED"
+                }
+                accepted
+            }
+            runCatching { callback(result) }
+        }
+    }
+
     /** Executes only one tool from the fixed native assistant catalogue. */
     fun callAssistantTool(
         name: String,
