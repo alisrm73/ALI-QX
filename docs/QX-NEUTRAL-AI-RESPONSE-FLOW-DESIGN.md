@@ -340,3 +340,12 @@ Owner approved D4 with strict offline/test-only boundaries: no real network, pro
 - Android Workbench run 50794156640 succeeded on source commit f2c7d15248192130f6da1d2bea0d36370f86a427; host compilation succeeded without APK packaging and Android tests passed **186/186** (0 failures/errors/skips), including 3/3 new controller tests.
 - Web Persistence run 50794156597 succeeded on the same source commit.
 - This closes only the offline lifecycle/controller slice. Provider configuration UX and a fully composed fake-only Android provider app path remain. No provider is registered/active, no credential/API key is stored, INTERNET permission is absent, and no outbound request occurred. Groq account Free tier/model quota remains unverified; live-network gate stays closed.
+
+ 
+## 18. D7 final offline app-path validation (2026-12-21)
+
+- AssistantExecutionController cancellation is now passed into AssistantConversationCoordinator.execute and reaches the broker/transport cancellation token.
+- A new fake-only end-to-end regression confirms cancellation during transport stops the operation, prevents a late assistant append, records pending state cancelled, and writes no completion receipt.
+- MainActivity exposes read-only provider status details: Groq optional/inactive, owner-provided ZDR state, account quota unverified, no saved key and no Internet permission. No credential entry or activation is offered.
+- Android Workbench run 50794824347 on source commit 7bf94cf2a1715ec58bbf3aede94a7e967f006193 succeeded: host compile without APK and 187/187 Android unit tests (0 failures/errors/skips). Web Persistence run 50794824330 on the same commit succeeded.
+- D7 offline app/controller/cancellation scope is validated. Credential entry and live provider activation remain gated on verified authenticated Free quota and separate owner approval. No provider, credential, INTERNET permission, outbound request, APK, W3 or Netlify change.
