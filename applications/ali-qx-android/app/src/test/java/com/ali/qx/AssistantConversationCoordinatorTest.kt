@@ -183,4 +183,46 @@ class AssistantConversationCoordinatorTest {
         }
     }
 
+
+    @Test
+    fun localOnlyPreparationUsesCoordinatorWithoutBrokerConsentOrAssistantReply() {
+        val root = Files.createTempDirectory("qx-assistant-local-only").toFile()
+        try {
+            val now = { 1_800_000_000_000L }
+            val localBridge = AssistantTextBridge { envelope, _ ->
+                AssistantBridgeV2Protocol.validate(envelope)
+                val requestId = envelope.getString("requestId")
+                val input = envelope.getJSONObject("payload")
+                val payload = JSONObject()
+                    .put("providerId", input.getString("providerId"))
+                    .put("modelId", input.getString("modelId"))
+                    .put("messages", JSONArray(input.getJSONArray("messages").toString()))
+                    .put("dataSummary", input.getString("dataSummary"))
+                    .put("limits", JSONObject(input.getJSONObject("limits").toString()))
+                    .put("createdAtEpochMs", now())
+                    .put("expiresAtEpochMs", now() + AssistantBridgeV2Protocol.MAX_PENDING_MS)
+                payload.put("proposalDigest", AssistantBridgeV2Protocol.proposalDigest(requestId, payload))
+                JSONObject().put("protocol", AssistantBridgeV2Protocol.PROTOCOL)
+                    .put("requestId", requestId).put("operation", "provider_request").put("payload", payload)
+            }
+            val store = AssistantConversationStore(root, ::TestAtomicFile)
+            store.appendUserMessage("رسالة محلية")
+            val coordinator = AssistantConversationCoordinator(
+                store, localBridge, null, null, "process-local", "boot-local", now
+            )
+
+            val snapshot = coordinator.prepareLocalOnly(
+                listOf(ProviderBrokerMessage("user", "رسالة محلية"))
+            )
+
+            assertEquals(1, snapshot.messages.size)
+            assertEquals("رسالة محلية", snapshot.messages.single().content)
+            assertEquals("failed", snapshot.pending?.state)
+            assertEquals("unconfigured", snapshot.pending?.providerId)
+            assertTrue(snapshot.completedReceipts.isEmpty())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
 }
