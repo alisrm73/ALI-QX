@@ -224,4 +224,20 @@ class AndroidProviderCredentialStoreTest {
             keys.clear()
         }
     }
+
+    @Test
+    fun loadCharsReturnsMutableCredentialCharactersForSingleRequestUse() {
+        val directory = Files.createTempDirectory("qx-provider-credential-chars").toFile()
+        val store = AndroidProviderCredentialStore(directory, InMemoryCredentialKeyStore())
+        try {
+            store.save("provider-a", "mutable-secret".toCharArray())
+            val characters = store.loadChars("provider-a")!!
+            assertEquals("mutable-secret", String(characters))
+            characters.fill('\\u0000')
+            assertTrue(characters.all { it == '\\u0000' })
+            assertEquals("mutable-secret", store.load("provider-a"))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
 }

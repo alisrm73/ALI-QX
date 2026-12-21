@@ -99,8 +99,21 @@ internal class AndroidProviderHttpTransport(
 
         val start = monotonicNanos()
         val deadline = start + request.timeoutMs.toLong() * 1_000_000L
-        fun remainingMs(): Int {
+        val deadlineExpired = AtomicBoolean(false)
+        val watchdog = ScheduledThreadPoolExecutor(1) { task ->
+            Thread(task, "qx-provider-deadline").apply { isDaemon = true }
+        }.apply { removeOnCancelPolicy = true }
+        val watchdogFuture = watchdog.schedule({
+            deadlineExpired.set(true)
+            cancellation.cancel()
+        }, request.timeoutMs.toLong(), TimeUnit.MILLISECONDS)
+
+        fun checkActive() {
+            if (deadlineExpired.get()) throw java.util.concurrent.TimeoutException("QX_PROVIDER_TIMEOUT")
             cancellation.throwIfCancelled()
+        }
+        fun remainingMs(): Int {
+            checkActive()
             val remaining = deadline - monotonicNanos()
             if (remaining <= 0L) throw java.util.concurrent.TimeoutException("QX_PROVIDER_TIMEOUT")
             return ((remaining + 999_999L) / 1_000_000L).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
@@ -115,7 +128,7 @@ internal class AndroidProviderHttpTransport(
                 "QX_PROVIDER_CONNECTION_ENDPOINT_MISMATCH"
             }
             cancellation.onCancel { activeConnection.disconnect() }
-            cancellation.throwIfCancelled()
+            checkActive()
 
             activeConnection.requestMethod = "POST"
             activeConnection.doOutput = true
@@ -127,15 +140,24 @@ internal class AndroidProviderHttpTransport(
             activeConnection.setRequestProperty("Content-Type", "application/json")
             activeConnection.setRequestProperty("Accept", "application/json")
             activeConnection.setRequestProperty("Accept-Encoding", "identity")
-            activeConnection.setRequestProperty("Authorization", "Bearer " + request.credential)
+            // HttpsURLConnection requires an immutable header String. Convert at the last
+            // responsible moment; the broker clears the source CharArray after execute.
+            activeConnection.setRequestProperty("Authorization", "Bearer " + String(request.credential))
             activeConnection.setFixedLengthStreamingMode(body.size)
 
             activeConnection.outputStream.use { output ->
-                remainingMs()
-                output.write(body)
+                var offset = 0
+                while (offset < body.size) {
+                    remainingMs()
+                    val count = minOf(WRITE_CHUNK_BYTES, body.size - offset)
+                    output.write(body, offset, count)
+                    offset += count
+                    remainingMs()
+                }
                 output.flush()
+                remainingMs()
             }
-            cancellation.throwIfCancelled()
+            checkActive()
             val status = activeConnection.responseCode
             if (status !in 200..299) throw IllegalStateException("QX_PROVIDER_HTTP_ERROR")
 
@@ -174,7 +196,7 @@ internal class AndroidProviderHttpTransport(
                     bytes.write(buffer, 0, count)
                 }
             }
-            cancellation.throwIfCancelled()
+            checkActive()
             val decoded = StandardCharsets.UTF_8.newDecoder()
                 .onMalformedInput(CodingErrorAction.REPORT)
                 .onUnmappableCharacter(CodingErrorAction.REPORT)
@@ -205,12 +227,22 @@ internal class AndroidProviderHttpTransport(
             }
             return ProviderTransportResponse(request.providerId, request.modelId, text)
         } catch (error: java.util.concurrent.CancellationException) {
+            if (deadlineExpired.get()) throw java.util.concurrent.TimeoutException("QX_PROVIDER_TIMEOUT")
             throw error
         } catch (error: java.util.concurrent.TimeoutException) {
             throw error
         } catch (_: Exception) {
+            if (deadlineExpired.get()) throw java.util.concurrent.TimeoutException("QX_PROVIDER_TIMEOUT")
+            if (cancellation.isCancelled()) throw java.util.concurrent.CancellationException("QX_PROVIDER_REQUEST_CANCELLED")
             throw IllegalStateException("QX_PROVIDER_TRANSPORT_FAILED")
         } finally {
+            watchdogFuture.cancel(false)
+            watchdog.shutdownNow()
+            try {
+                watchdog.awaitTermination(WATCHDOG_SHUTDOWN_WAIT_MS, TimeUnit.MILLISECONDS)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
             runCatching { connection?.disconnect() }
         }
     }
@@ -223,6 +255,8 @@ internal class AndroidProviderHttpTransport(
         }
 
         private const val GLOBAL_RESPONSE_CAP = 1024 * 1024
+        private const val WRITE_CHUNK_BYTES = 4 * 1024
+        private const val WATCHDOG_SHUTDOWN_WAIT_MS = 1_000L
         private val JSON_CONTENT_TYPE =
             Regex("^application/(?:[a-z0-9.+-]+\\+)?json(?:\\s*;.*)?$", RegexOption.IGNORE_CASE)
     }

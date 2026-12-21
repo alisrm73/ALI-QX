@@ -151,6 +151,17 @@ internal class AndroidProviderCredentialStore private constructor(
 
     @Synchronized
     fun load(providerId: String): String? {
+        val characters = loadChars(providerId) ?: return null
+        return try {
+            String(characters)
+        } finally {
+            characters.fill('\u0000')
+        }
+    }
+
+    /** Returns mutable plaintext characters; the broker consumes and clears this array. */
+    @Synchronized
+    fun loadChars(providerId: String): CharArray? {
         validateProviderId(providerId)
         requireSafeDirectory(create = false)
         val file = credentialFile(providerId)
@@ -171,11 +182,15 @@ internal class AndroidProviderCredentialStore private constructor(
             cipher.updateAAD(associatedData(providerId))
             val plaintext = cipher.doFinal(ciphertext)
             try {
-                StandardCharsets.UTF_8.newDecoder()
+                val decoded = StandardCharsets.UTF_8.newDecoder()
                     .onMalformedInput(CodingErrorAction.REPORT)
                     .onUnmappableCharacter(CodingErrorAction.REPORT)
                     .decode(ByteBuffer.wrap(plaintext))
-                    .toString()
+                try {
+                    CharArray(decoded.remaining()).also(decoded::get)
+                } finally {
+                    if (decoded.hasArray()) decoded.array().fill('\u0000')
+                }
             } finally {
                 plaintext.fill(0)
             }

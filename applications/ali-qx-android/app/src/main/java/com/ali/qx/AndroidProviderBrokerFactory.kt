@@ -13,7 +13,7 @@ internal object AndroidProviderBrokerFactory {
     ): AndroidProviderBroker {
         val credentialStore = AndroidProviderCredentialStore(context.applicationContext)
         return AndroidProviderBroker(
-            credentialLoader = { providerId -> credentialStore.load(providerId) },
+            credentialLoader = { providerId -> credentialStore.loadChars(providerId) },
             transport = transport
         )
     }

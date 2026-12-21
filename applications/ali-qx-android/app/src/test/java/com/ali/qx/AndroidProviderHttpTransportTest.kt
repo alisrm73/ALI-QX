@@ -9,6 +9,10 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import java.net.URL
 import java.security.Principal
 import java.security.cert.Certificate
@@ -171,7 +175,7 @@ class AndroidProviderHttpTransportTest {
             FakeHttpsConnection(response = responseJson())
         })
         val broker = AndroidProviderBroker(
-            credentialLoader = { credentialReads++; "synthetic-key" },
+            credentialLoader = { credentialReads++; "synthetic-key".toCharArray() },
             transport = transport
         )
         val proposal = ProviderBrokerProposal(
@@ -192,6 +196,74 @@ class AndroidProviderHttpTransportTest {
         }
         assertEquals(0, opens)
         assertEquals(0, credentialReads)
+    }
+
+    @Test
+    fun deadlineWatchdogDisconnectsABlockedWriteAndReportsTimeout() {
+        val entered = CountDownLatch(1)
+        val released = CountDownLatch(1)
+        val blockedOutput = object : OutputStream() {
+            override fun write(value: Int) = Unit
+            override fun write(bytes: ByteArray, offset: Int, length: Int) {
+                entered.countDown()
+                if (!released.await(3, TimeUnit.SECONDS)) throw IOException("blocked write")
+            }
+        }
+        val fake = FakeHttpsConnection(
+            response = responseJson(),
+            blockedOutput = blockedOutput,
+            onDisconnect = { released.countDown() }
+        )
+        val failure = AtomicReference<Throwable?>()
+        val worker = Thread {
+            try {
+                transport(fake).execute(request().copy(timeoutMs = 1_000), ProviderRequestCancellation())
+            } catch (error: Throwable) {
+                failure.set(error)
+            }
+        }
+        worker.start()
+        assertTrue(entered.await(2, TimeUnit.SECONDS))
+        worker.join(3_000)
+        assertFalse(worker.isAlive)
+        assertTrue(failure.get() is java.util.concurrent.TimeoutException)
+        assertTrue(fake.disconnected)
+        assertFalse(fake.inputOpened)
+    }
+
+    @Test
+    fun cancellationDuringBlockedWriteDisconnectsAndNeverReadsResponse() {
+        val entered = CountDownLatch(1)
+        val released = CountDownLatch(1)
+        val blockedOutput = object : OutputStream() {
+            override fun write(value: Int) = Unit
+            override fun write(bytes: ByteArray, offset: Int, length: Int) {
+                entered.countDown()
+                if (!released.await(3, TimeUnit.SECONDS)) throw IOException("blocked write")
+            }
+        }
+        val fake = FakeHttpsConnection(
+            response = responseJson(),
+            blockedOutput = blockedOutput,
+            onDisconnect = { released.countDown() }
+        )
+        val cancellation = ProviderRequestCancellation()
+        val failure = AtomicReference<Throwable?>()
+        val worker = Thread {
+            try {
+                transport(fake).execute(request().copy(timeoutMs = 10_000), cancellation)
+            } catch (error: Throwable) {
+                failure.set(error)
+            }
+        }
+        worker.start()
+        assertTrue(entered.await(2, TimeUnit.SECONDS))
+        cancellation.cancel()
+        worker.join(3_000)
+        assertFalse(worker.isAlive)
+        assertTrue(failure.get() is java.util.concurrent.CancellationException)
+        assertTrue(fake.disconnected)
+        assertFalse(fake.inputOpened)
     }
 
     @Test
@@ -229,7 +301,7 @@ class AndroidProviderHttpTransportTest {
         providerId = "provider-test",
         modelId = "model-test",
         messages = listOf(ProviderBrokerMessage("user", "synthetic prompt")),
-        credential = "synthetic-key",
+        credential = "synthetic-key".toCharArray(),
         timeoutMs = 5_000,
         maxResponseBytes = 1024
     )
@@ -243,7 +315,9 @@ class AndroidProviderHttpTransportTest {
         private val status: Int = 200,
         private val contentType: String = "application/json",
         private val headers: Map<String, String> = emptyMap(),
-        connectionUrl: URL = URL("https://api.example.test/v1/chat/completions")
+        connectionUrl: URL = URL("https://api.example.test/v1/chat/completions"),
+        private val blockedOutput: OutputStream? = null,
+        private val onDisconnect: () -> Unit = {}
     ) : HttpsURLConnection(connectionUrl) {
         val output = ByteArrayOutputStream()
         var disconnected = false
@@ -251,14 +325,14 @@ class AndroidProviderHttpTransportTest {
         private val requestHeaders = mutableMapOf<String, String>()
 
         override fun connect() {}
-        override fun disconnect() { disconnected = true }
+        override fun disconnect() { disconnected = true; onDisconnect() }
         override fun usingProxy(): Boolean = false
         override fun getCipherSuite(): String = "TLS_FAKE"
         override fun getLocalCertificates(): Array<Certificate>? = null
         override fun getServerCertificates(): Array<Certificate> = throw SSLPeerUnverifiedException("fake")
         override fun getPeerPrincipal(): Principal = throw SSLPeerUnverifiedException("fake")
         override fun getLocalPrincipal(): Principal? = null
-        override fun getOutputStream(): OutputStream = output
+        override fun getOutputStream(): OutputStream = blockedOutput ?: output
         override fun getInputStream(): InputStream {
             inputOpened = true
             return ByteArrayInputStream(responseBytes ?: response.toByteArray(Charsets.UTF_8))

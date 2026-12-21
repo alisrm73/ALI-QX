@@ -16,12 +16,14 @@ class AndroidProviderBrokerTest {
     @Test
     fun approvedRequestLoadsCredentialOnlyAfterConsentAndUsesInjectedTransport() {
         var credentialReads = 0
+        var capturedCredential: String? = null
         var captured: ProviderTransportRequest? = null
         var reviewed: ProviderConsentReview? = null
         val broker = AndroidProviderBroker(
-            credentialLoader = { credentialReads++; "test-secret" },
+            credentialLoader = { credentialReads++; "test-secret".toCharArray() },
             transport = ProviderTransport { request, _ ->
                 captured = request
+                capturedCredential = String(request.credential)
                 ProviderTransportResponse(request.providerId, request.modelId, "رد تجريبي")
             }
         )
@@ -35,7 +37,8 @@ class AndroidProviderBrokerTest {
         assertEquals(1, credentialReads)
         assertEquals("provider-a", reviewed?.providerId)
         assertEquals("hello QX", reviewed?.messages?.single()?.content)
-        assertEquals("test-secret", captured?.credential)
+        assertEquals("test-secret", capturedCredential)
+        assertTrue(captured?.credential?.all { it == '\u0000' } == true)
         assertEquals("رد تجريبي", result.text)
         assertEquals(result.requestId, captured?.requestId)
     }
@@ -45,7 +48,7 @@ class AndroidProviderBrokerTest {
         var credentialReads = 0
         var transportCalls = 0
         val broker = AndroidProviderBroker(
-            credentialLoader = { credentialReads++; "test-secret" },
+            credentialLoader = { credentialReads++; "test-secret".toCharArray() },
             transport = ProviderTransport { _, _ ->
                 transportCalls++
                 error("transport must not run")
@@ -65,7 +68,7 @@ class AndroidProviderBrokerTest {
     fun mismatchedConsentGrantIsRejectedBeforeCredentialRead() {
         var credentialReads = 0
         val broker = AndroidProviderBroker(
-            credentialLoader = { credentialReads++; "test-secret" },
+            credentialLoader = { credentialReads++; "test-secret".toCharArray() },
             transport = ProviderTransport { request, _ ->
                 ProviderTransportResponse(request.providerId, request.modelId, "unexpected")
             }
@@ -85,7 +88,7 @@ class AndroidProviderBrokerTest {
         val original = proposal()
         val changed = original.copy(messages = listOf(ProviderBrokerMessage("user", "changed")))
         val broker = AndroidProviderBroker(
-            credentialLoader = { "test-secret" },
+            credentialLoader = { "test-secret".toCharArray() },
             transport = ProviderTransport { request, _ ->
                 ProviderTransportResponse(request.providerId, request.modelId, "unexpected")
             }
@@ -124,7 +127,7 @@ class AndroidProviderBrokerTest {
         var transportCalls = 0
         val cancellation = ProviderRequestCancellation().apply { cancel() }
         val broker = AndroidProviderBroker(
-            credentialLoader = { credentialReads++; "test-secret" },
+            credentialLoader = { credentialReads++; "test-secret".toCharArray() },
             transport = ProviderTransport { _, _ ->
                 transportCalls++
                 error("transport must not run")
@@ -145,7 +148,7 @@ class AndroidProviderBrokerTest {
     @Test
     fun responseByteLimitIsEnforcedAfterTransportReturns() {
         val broker = AndroidProviderBroker(
-            credentialLoader = { "test-secret" },
+            credentialLoader = { "test-secret".toCharArray() },
             transport = ProviderTransport { request, _ ->
                 ProviderTransportResponse(request.providerId, request.modelId, "é".repeat(20))
             }
@@ -160,7 +163,7 @@ class AndroidProviderBrokerTest {
     @Test
     fun mismatchedProviderResponseIdentityIsRejected() {
         val broker = AndroidProviderBroker(
-            credentialLoader = { "test-secret" },
+            credentialLoader = { "test-secret".toCharArray() },
             transport = ProviderTransport { _, _ ->
                 ProviderTransportResponse("other-provider", "other-model", "unexpected")
             }
@@ -174,7 +177,7 @@ class AndroidProviderBrokerTest {
     @Test
     fun transportFailureIsRedacted() {
         val broker = AndroidProviderBroker(
-            credentialLoader = { "do-not-leak-this-secret" },
+            credentialLoader = { "do-not-leak-this-secret".toCharArray() },
             transport = ProviderTransport { _, _ -> error("secret and message must not escape") }
         )
 
@@ -190,7 +193,7 @@ class AndroidProviderBrokerTest {
         val cancellation = ProviderRequestCancellation()
         var calls = 0
         val broker = AndroidProviderBroker(
-            credentialLoader = { "test-secret" },
+            credentialLoader = { "test-secret".toCharArray() },
             transport = ProviderTransport { request, token ->
                 calls++
                 if (calls == 1) {
@@ -243,6 +246,7 @@ class AndroidProviderBrokerTest {
             .put("modelId", proposal.modelId)
             .put("messages", messages)
             .put("dataSummary", proposal.dataSummary)
+            .apply { proposal.endpointIdentity?.let { put("endpointIdentity", it) } }
             .put("limits", JSONObject()
                 .put("timeoutMs", proposal.timeoutMs)
                 .put("maxResponseBytes", proposal.maxResponseBytes))

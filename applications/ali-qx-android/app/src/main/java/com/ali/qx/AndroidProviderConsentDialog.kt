@@ -88,6 +88,7 @@ internal class AndroidProviderConsentDialog(
                 val details = buildString {
                     append("المزوّد: ").append(review.providerId).append('\n')
                     append("النموذج: ").append(review.modelId).append('\n')
+                    review.endpointIdentity?.let { append("الوجهة: ").append(it).append('\n') }
                     append("رقم الطلب: ").append(review.requestId).append('\n')
                     append("المهلة القصوى: ").append(review.timeoutMs).append(" ms").append('\n')
                     append("أقصى حجم للرد: ").append(review.maxResponseBytes).append(" bytes").append('\n')

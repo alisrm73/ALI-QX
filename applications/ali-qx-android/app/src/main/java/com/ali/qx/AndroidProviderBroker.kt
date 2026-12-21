@@ -22,6 +22,7 @@ internal data class ProviderBrokerProposal(
     val timeoutMs: Int,
     val maxResponseBytes: Int,
     val payloadDigest: String,
+    val endpointIdentity: String? = null,
     val v2Validated: Boolean = false
 )
 
@@ -33,7 +34,8 @@ internal data class ProviderConsentReview(
     val dataSummary: String,
     val timeoutMs: Int,
     val maxResponseBytes: Int,
-    val payloadDigest: String
+    val payloadDigest: String,
+    val endpointIdentity: String? = null
 )
 
 internal data class ProviderConsentGrant(
@@ -47,7 +49,7 @@ internal data class ProviderTransportRequest(
     val providerId: String,
     val modelId: String,
     val messages: List<ProviderBrokerMessage>,
-    val credential: String,
+    val credential: CharArray,
     val timeoutMs: Int,
     val maxResponseBytes: Int
 )
@@ -111,7 +113,7 @@ internal class ProviderRequestCancellation {
  * are passed only to the injected transport—not to Termux, MCP, QX Core, or conversation storage.
  */
 internal class AndroidProviderBroker(
-    private val credentialLoader: (String) -> String?,
+    private val credentialLoader: (String) -> CharArray?,
     private val transport: ProviderTransport
 ) {
     private val activeRequests = mutableSetOf<String>()
@@ -136,7 +138,8 @@ internal class AndroidProviderBroker(
                 dataSummary = proposal.dataSummary,
                 timeoutMs = proposal.timeoutMs,
                 maxResponseBytes = proposal.maxResponseBytes,
-                payloadDigest = proposal.payloadDigest
+                payloadDigest = proposal.payloadDigest,
+                endpointIdentity = proposal.endpointIdentity
             )
             val grant = authorizer.requestConsent(review)
                 ?: throw SecurityException("QX_PROVIDER_CONSENT_REQUIRED")
@@ -150,50 +153,54 @@ internal class AndroidProviderBroker(
             // Do not touch the credential store until the exact proposal has been approved.
             val credential = credentialLoader(proposal.providerId)
                 ?: throw IllegalStateException("QX_PROVIDER_CREDENTIAL_UNAVAILABLE")
-            require(credential.isNotEmpty()) { "QX_PROVIDER_CREDENTIAL_UNAVAILABLE" }
-            cancellation.throwIfCancelled()
-            beforeTransport()
-
-            val response = try {
-                transport.execute(
-                    ProviderTransportRequest(
-                        requestId = proposal.requestId,
-                        providerId = proposal.providerId,
-                        modelId = proposal.modelId,
-                        messages = proposal.messages.toList(),
-                        credential = credential,
-                        timeoutMs = proposal.timeoutMs,
-                        maxResponseBytes = proposal.maxResponseBytes
-                    ),
-                    cancellation
+            try {
+                require(credential.isNotEmpty()) { "QX_PROVIDER_CREDENTIAL_UNAVAILABLE" }
+                cancellation.throwIfCancelled()
+                beforeTransport()
+                val response = try {
+                    transport.execute(
+                        ProviderTransportRequest(
+                            requestId = proposal.requestId,
+                            providerId = proposal.providerId,
+                            modelId = proposal.modelId,
+                            messages = proposal.messages.toList(),
+                            credential = credential,
+                            timeoutMs = proposal.timeoutMs,
+                            maxResponseBytes = proposal.maxResponseBytes
+                        ),
+                        cancellation
+                    )
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: java.util.concurrent.TimeoutException) {
+                    throw error
+                } catch (_: Exception) {
+                    throw IllegalStateException("QX_PROVIDER_TRANSPORT_FAILED")
+                }
+                cancellation.throwIfCancelled()
+                require(response.providerId == proposal.providerId &&
+                    response.modelId == proposal.modelId) {
+                    "QX_PROVIDER_RESPONSE_IDENTITY_MISMATCH"
+                }
+                require(response.text.isNotEmpty() &&
+                    response.text.length <= AssistantBridgeProtocol.MAX_MESSAGE_CHARS) {
+                    "QX_PROVIDER_RESPONSE_INVALID"
+                }
+                val responseBytes = response.text.toByteArray(StandardCharsets.UTF_8).size
+                require(responseBytes <= proposal.maxResponseBytes &&
+                    responseBytes <= AssistantBridgeProtocol.MAX_RESPONSE_BYTES) {
+                    "QX_PROVIDER_RESPONSE_TOO_LARGE"
+                }
+                return ProviderBrokerResult(
+                    requestId = proposal.requestId,
+                    providerId = proposal.providerId,
+                    modelId = proposal.modelId,
+                    text = response.text,
+                    responseBytes = responseBytes
                 )
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                throw IllegalStateException("QX_PROVIDER_TRANSPORT_FAILED")
+            } finally {
+                credential.fill('\u0000')
             }
-
-            cancellation.throwIfCancelled()
-            require(response.providerId == proposal.providerId &&
-                response.modelId == proposal.modelId) {
-                "QX_PROVIDER_RESPONSE_IDENTITY_MISMATCH"
-            }
-            require(response.text.isNotEmpty() &&
-                response.text.length <= AssistantBridgeProtocol.MAX_MESSAGE_CHARS) {
-                "QX_PROVIDER_RESPONSE_INVALID"
-            }
-            val responseBytes = response.text.toByteArray(StandardCharsets.UTF_8).size
-            require(responseBytes <= proposal.maxResponseBytes &&
-                responseBytes <= AssistantBridgeProtocol.MAX_RESPONSE_BYTES) {
-                "QX_PROVIDER_RESPONSE_TOO_LARGE"
-            }
-            return ProviderBrokerResult(
-                requestId = proposal.requestId,
-                providerId = proposal.providerId,
-                modelId = proposal.modelId,
-                text = response.text,
-                responseBytes = responseBytes
-            )
         } finally {
             activeRequests.remove(proposal.requestId)
         }
@@ -225,11 +232,11 @@ internal class AndroidProviderBroker(
         }
         require(DIGEST.matches(proposal.payloadDigest)) { "QX_PROVIDER_REQUEST_DIGEST_MISMATCH" }
         if (!proposal.v2Validated) {
-            require(digest(proposal) == proposal.payloadDigest) { "QX_PROVIDER_REQUEST_DIGEST_MISMATCH" }
+            require(digestProposal(proposal) == proposal.payloadDigest) { "QX_PROVIDER_REQUEST_DIGEST_MISMATCH" }
         }
     }
 
-    private fun digest(proposal: ProviderBrokerProposal): String {
+    internal fun digestProposal(proposal: ProviderBrokerProposal): String {
         val messages = JSONArray()
         proposal.messages.forEach { message ->
             messages.put(JSONObject().put("role", message.role).put("content", message.content))
@@ -239,6 +246,7 @@ internal class AndroidProviderBroker(
             .put("modelId", proposal.modelId)
             .put("messages", messages)
             .put("dataSummary", proposal.dataSummary)
+            .apply { proposal.endpointIdentity?.let { put("endpointIdentity", it) } }
             .put("limits", JSONObject()
                 .put("timeoutMs", proposal.timeoutMs)
                 .put("maxResponseBytes", proposal.maxResponseBytes))
