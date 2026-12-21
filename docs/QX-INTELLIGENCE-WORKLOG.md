@@ -147,3 +147,13 @@
 - Commits: specification `84fcf53658cfcfe4a0e376389f84a7b1aa77e88b`; work-log entry `9bf137adb17562469400615be4a7a2af6ba1636c`; Node protocol `aba9a36d131a213ccc491a8200f0f02feb64b329`; Node tests `b6d7c7bb286da25058305420503aeeae580fad62`; Android validator `3e8ad86df5e689ddbba09c95fd9c0eae584c2def`; Android tests `1bb1f101858b86f601cc0148c2f47684152a9b74`.
 - Validation status: source and tests committed; runtime test execution is pending. Do not mark Phase A complete until focused Node tests, full MCP tests, Android compile, and Android local unit tests pass.
 - Not implemented in Phase A: pending-request session manager, Android-to-Termux exchange wiring, Android Keystore, provider broker, outbound HTTP, provider registration, model selection, or live provider.
+
+
+## Phase A — Android JVM test runtime correction
+
+- Date: 2026-12-21.
+- Cause: the Android Workbench run `50750126450` compiled the Android app successfully but its four `AssistantBridgeProtocolTest` cases failed before assertions because the local JVM test environment supplied the Android stub `org.json.JSONObject`, whose `put()` method is not implemented.
+- Approved correction: added `testImplementation("org.json:json:20240303")` to `applications/ali-qx-android/app/build.gradle.kts`. This is a free test-scope-only implementation; it does not enter the application runtime or APK dependency graph.
+- Commit: `5693d68540c489dc768d9a8d99dfd182a488cde0`.
+- No production source, protocol contract, Android permissions, provider configuration, credentials, network behavior, or runtime dependency was changed.
+- Validation: pending a fresh Android Workbench run. Phase A remains open until Android unit tests and the required remaining checks pass.
