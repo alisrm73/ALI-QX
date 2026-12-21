@@ -107,6 +107,51 @@ class AssistantConversationCoordinatorTest {
     }
 
     @Test
+    fun lifecycleControllerSuccessPathAppendsOneAssistantReplyExactlyOnce() {
+        val root = Files.createTempDirectory("qx-assistant-controller-success").toFile()
+        val controller = AssistantExecutionController()
+        val completionCount = java.util.concurrent.atomic.AtomicInteger(0)
+        val completionLatch = CountDownLatch(1)
+        try {
+            val store = AssistantConversationStore(root, ::TestAtomicFile)
+            val authorizer = ProviderConsentAuthorizer { review ->
+                ProviderConsentGrant(review.requestId, review.payloadDigest, true)
+            }
+            val (coordinator, _) = coordinator(root, authorizer)
+            store.appendUserMessage("سؤال تجريبي")
+            val submitted = controller.submit(
+                operation = { cancellation ->
+                    coordinator.execute(
+                        listOf(ProviderBrokerMessage("user", "سؤال تجريبي")),
+                        "offline-test",
+                        "fixture-model",
+                        cancellation = cancellation
+                    )
+                },
+                completion = { result ->
+                    assertTrue(result.isSuccess)
+                    completionCount.incrementAndGet()
+                    completionLatch.countDown()
+                }
+            )
+            assertTrue(submitted)
+            assertTrue(completionLatch.await(5, TimeUnit.SECONDS))
+            val messages = store.load()
+            val snapshot = store.loadSnapshot()
+            assertEquals(2, messages.size)
+            assertEquals("سؤال تجريبي", messages.first().content)
+            assertEquals("رد تجريبي", messages.last().content)
+            assertEquals(snapshot.pending?.requestId, messages.last().sourceRequestId)
+            assertEquals("completed", snapshot.pending?.state)
+            assertEquals(1, snapshot.completedReceipts.size)
+            assertEquals(1, completionCount.get())
+        } finally {
+            controller.close()
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun deniedConsentDoesNotReadCredentialOrAppendAssistantMessage() {
         val root = Files.createTempDirectory("qx-assistant-denied").toFile()
         try {
