@@ -108,8 +108,10 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         store = ProjectStore(this)
         assistantConversationStore = AssistantConversationStore(this)
-        runCatching { assistantConversationStore.load() }
-            .onSuccess { assistantMessages = it }
+        runCatching {
+            assistantConversationStore.invalidateActivePendingRequest()
+            assistantConversationStore.load()
+        }.onSuccess { assistantMessages = it }
             .onFailure { assistantStorageError = it.message ?: "تعذر تحميل سجل المحادثة المحلي" }
         window.statusBarColor = pageBackground
         window.navigationBarColor = white
