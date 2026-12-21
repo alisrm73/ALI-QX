@@ -33,7 +33,7 @@ class AssistantConversationCoordinatorTest {
         }
     }
 
-    private fun bridge(now: () -> Long) = AssistantTextBridge { envelope ->
+    private fun bridge(now: () -> Long) = AssistantTextBridge { envelope, _ ->
         AssistantBridgeV2Protocol.validate(envelope)
         val requestId = envelope.getString("requestId")
         when (envelope.getString("operation")) {
