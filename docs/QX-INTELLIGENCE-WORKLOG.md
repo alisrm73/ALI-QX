@@ -784,3 +784,12 @@
 - Android Workbench run `50782033270` was queued for the latest source commit at time of writing; earlier intermediate runs were cancelled by later commits and are not validation evidence. Test outcome remains pending.
 - No production endpoint descriptor registered or wired into UI/session creation; no account access, credential, provider registration/selection/activation, network request, INTERNET permission, dependency, APK build/sign/install, W3, or Netlify change.
 - Next: wait for the latest Android Workbench and Web Persistence runs, inspect job logs and Android XML test report, fix any issues without expanding scope, then update this record with exact results.
+
+
+### D5-A transport hardening follow-up (2026-12-21)
+
+- Added platform HTTPS connection factory (not registered or wired into UI) and a post-factory exact URL equality check so an injected connection cannot substitute another origin/path.
+- Added request message UTF-8 aggregate and per-message limits, rejects non-identity response content encoding, and uses fixed-length streaming mode rather than manually setting the Content-Length request header.
+- Added fake-connection tests for substituted origin and expanded coverage to 12 tests total.
+- Commits: platform factory/origin pin 96e84c261737b882d896f70559506c805f7025e5; substituted-origin tests 3b1fe953bdff2aca54eb1d73dbde62688026456a and assertion correction ce7814b3fff2c86fed6d1fb421719ed1218d4e09.
+- Latest Android Workbench run for ce7814b is pending; no test result is claimed yet. No real network, provider, credentials, INTERNET permission, APK, or installation.
