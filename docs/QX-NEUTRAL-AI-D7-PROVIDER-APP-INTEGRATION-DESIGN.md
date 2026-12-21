@@ -132,3 +132,13 @@ Until the separate live gate is approved: no provider activation, real API key, 
 - Web Persistence run 50794824330 on the same source commit completed SUCCESS; QX Core tests, static web build and ALI-QX Web Persistence tests all passed.
 - Additional source/test commits: 71baacb529d92be343075cea15c3c05a51584d2f (external cancellation injection); 556e499cd588b4c93d44a549a223e3c9812c3946 (end-to-end cancellation regression); 656c7e17ae9e41a16206fcd252f8a542713cb528 (provider status details); a95397dbd6b275b042ef5d0d9769af2c9b156fca (dialog line-break correction); 7bf94cf2a1715ec58bbf3aede94a7e967f006193 (test assertion import correction and final source/test state).
 - D7 offline app/controller and cancellation slice is validated. Credential entry and provider activation remain intentionally deferred because authenticated account quota/free tier could not be verified. No provider descriptor/registration/activation, API key/credential, INTERNET permission, outbound request, paid service/dependency, APK packaging/signing/install, W3 or Netlify change.
+
+ 
+## 13. D7 fake-only full callback success path (2026-12-21)
+
+- Added `lifecycleControllerSuccessPathAppendsOneAssistantReplyExactlyOnce` to `AssistantConversationCoordinatorTest`.
+- The test runs the Activity-owned `AssistantExecutionController` with the real coordinator/store state machine and fake consent, fake in-memory credential loader, and fake provider transport. It verifies one callback, one assistant message, matching source request ID, terminal completed state, and exactly one durable completion receipt.
+- Android Workbench run 50796208629, job 156758621141, on test commit 3fe02623c10e3f5b72d90710a804333e65ed4e4e completed SUCCESS. Android host compile succeeded without APK packaging. **188 tests; 0 failures, 0 errors, 0 skipped.** The new full callback success test passed.
+- Web Persistence run 50796208780 completed SUCCESS on the same commit; QX Core tests, static web build, and ALI-QX Web Persistence suite passed.
+- D7 sequence D (fake-only callback success + denial/cancellation regressions) is now covered. Provider configuration/credential entry remains intentionally gated: the authenticated account Limits page is inaccessible, so exact $0 tier and model quota cannot be confirmed. No real API key was requested or stored.
+- No provider descriptor/registration/activation, INTERNET permission, outbound request, paid service/dependency, APK packaging/signing/install, W3 or Netlify change.
