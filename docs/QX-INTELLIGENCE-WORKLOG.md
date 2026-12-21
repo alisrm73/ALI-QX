@@ -224,3 +224,12 @@
 - Commits: consent dialog `9cec270958dc6538bec9e9732daad720d3620738`; credential-store factory `adbbecb52a89f023a2215c3cc1635699b3aa2760`; stale-dialog timeout guard `127cc9d3675190c9c159653e014b5ca5e3adc7df`; composed session `2de6e0cd7156838ea15071af9315d00a907b0664`.
 - Final Android Workbench run #434 (`50757069889`) is validating the consent/factory/session additions. Runs #431–#433 were cancelled by newer sequential pushes; they are not treated as validation results. Web Persistence #823 (`50757069872`) succeeded.
 - Not yet implemented: production HTTPS transport, runtime proposal/response wiring (Phase D), provider/model registration or selection, credential-entry UI, and live provider requests. No Android INTERNET permission, no live request, no real credential, no APK packaging/signing/install, and no W3/Netlify changes. Phase C remains open pending run #434 and separate owner approval for network permission/live transmission.
+
+
+### Phase C — final offline validation (2026-12-21)
+- Android Workbench run #434 (`50757069889`) completed successfully on the consent-dialog, credential-store factory, and broker-session source. All build/verification steps passed, including Android host compilation and Android local unit tests.
+- Downloaded and inspected report artifact `17419550334`: 11 XML suites, **151 tests, 0 failures, 0 errors, 0 skipped**. `AndroidProviderBrokerTest` 10/10, `AndroidProviderCredentialStoreTest` 8/8, and `AssistantBridgeProtocolTest` 4/4.
+- Web Persistence run #823 (`50757069872`) succeeded.
+- Phase C offline coordinator/consent/credential-custody integration is validated. The production HTTPS transport portion remains intentionally unimplemented and deferred: no INTERNET permission, no live request, no provider selection/registration, and no credential-entry UI. This is a scoped offline closeout, not a claim that outbound networking is complete.
+- The broker session is currently a tested composition API and is not yet invoked by `MainActivity` or the Termux assistant runtime. Phase D must connect the local runtime bridge to Android's broker while keeping the provider registry empty and external transmission disabled.
+- No APK packaging/signing/install, physical-device Keystore/TEE validation, W3 or Netlify changes. Commits remain sequential on `main`; no merge is required.
