@@ -234,6 +234,15 @@ internal object AssistantBridgeV2Protocol {
         return true
     }
     fun isTerminal(state: String): Boolean = state in terminal
+    /** Pure duplicate-ID decision; the durable Android owner supplies any existing record. */
+    fun assertRequestIsNew(requestId: String, proposalDigest: String, existingRequestId: String? = null, existingProposalDigest: String? = null): Boolean {
+        validateRequestId(requestId)
+        if (!digestPattern.matches(proposalDigest)) reject("QX_BRIDGE_V2_DIGEST_INVALID")
+        if (existingRequestId == null && existingProposalDigest == null) return true
+        if (existingRequestId != requestId) reject("QX_BRIDGE_V2_REQUEST_CONFLICT")
+        if (existingProposalDigest == proposalDigest) reject("QX_BRIDGE_V2_REQUEST_REPLAYED")
+        reject("QX_BRIDGE_V2_REQUEST_CONFLICT")
+    }
 
     private class DuplicateKeyScanner(private val source: String) {
         private var i = 0
