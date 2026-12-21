@@ -561,31 +561,39 @@ class MainActivity : Activity() {
         ) { result ->
             runOnUiThread {
                 mwmblSearchInProgress = false
-                result.onSuccess { response ->
-                    val payload = extractMcpStructuredContent(response)
-                        ?: throw IllegalStateException("لم تُرجع أداة البحث بيانات منظمة صالحة")
-                    check(payload.optString("provider") == "mwmbl") {
-                        "مصدر نتائج البحث غير مطابق للمصدر المعتمد"
-                    }
-                    val items = payload.optJSONArray("results")
-                        ?: throw IllegalStateException("قائمة نتائج البحث غير موجودة")
-                    val seen = mutableSetOf<String>()
-                    val safeResults = mutableListOf<JSONObject>()
-                    for (index in 0 until minOf(items.length(), 8)) {
-                        val item = items.optJSONObject(index) ?: continue
-                        val title = item.optString("title").trim().take(300)
-                        val rawUrl = item.optString("url").trim()
-                        val snippet = item.optString("snippet").trim().take(1200)
-                        val uri = runCatching { Uri.parse(rawUrl) }.getOrNull()
-                        if (title.isBlank() || uri == null ||
-                            !uri.scheme.equals("https", ignoreCase = true) ||
-                            uri.host.isNullOrBlank() || uri.encodedUserInfo != null ||
-                            rawUrl.length > 2048 || !seen.add(rawUrl)) continue
-                        safeResults.add(JSONObject()
-                            .put("title", title)
-                            .put("url", rawUrl)
-                            .put("snippet", snippet))
-                    }
+                val parsed: Result<List<JSONObject>> = result.fold(
+                    onSuccess = { response ->
+                        runCatching {
+                            val payload = extractMcpStructuredContent(response)
+                                ?: throw IllegalStateException("لم تُرجع أداة البحث بيانات منظمة صالحة")
+                            check(payload.optString("provider") == "mwmbl") {
+                                "مصدر نتائج البحث غير مطابق للمصدر المعتمد"
+                            }
+                            val items = payload.optJSONArray("results")
+                                ?: throw IllegalStateException("قائمة نتائج البحث غير موجودة")
+                            val seen = mutableSetOf<String>()
+                            val safeResults = mutableListOf<JSONObject>()
+                            for (index in 0 until minOf(items.length(), 8)) {
+                                val item = items.optJSONObject(index) ?: continue
+                                val title = item.optString("title").trim().take(300)
+                                val rawUrl = item.optString("url").trim()
+                                val snippet = item.optString("snippet").trim().take(1200)
+                                val uri = runCatching { Uri.parse(rawUrl) }.getOrNull()
+                                if (title.isBlank() || uri == null ||
+                                    !uri.scheme.equals("https", ignoreCase = true) ||
+                                    uri.host.isNullOrBlank() || uri.encodedUserInfo != null ||
+                                    rawUrl.length > 2048 || !seen.add(rawUrl)) continue
+                                safeResults.add(JSONObject()
+                                    .put("title", title)
+                                    .put("url", rawUrl)
+                                    .put("snippet", snippet))
+                            }
+                            safeResults
+                        }
+                    },
+                    onFailure = { error -> Result.failure(error) }
+                )
+                parsed.onSuccess { safeResults ->
                     mwmblSearchResults = safeResults
                     mwmblSearchError = null
                 }.onFailure { error ->
