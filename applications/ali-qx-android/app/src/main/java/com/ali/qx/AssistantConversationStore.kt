@@ -156,7 +156,7 @@ internal class AssistantConversationStore private constructor(
     }
 
     private fun loadSnapshotLocked(): AssistantConversationSnapshot {
-        if (!directory.exists() && !File(conversationFile.path + ".bak").exists()) return emptySnapshot()
+        if ((!conversationFile.exists() && !File(conversationFile.path + ".bak").exists()) || !directory.exists()) return emptySnapshot()
         requireSafeDirectory()
         require(!java.nio.file.Files.isSymbolicLink(conversationFile.toPath()) || !conversationFile.exists()) {
             "ملف المحادثة المحلي غير صالح"
