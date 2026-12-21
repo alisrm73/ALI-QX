@@ -58,6 +58,8 @@ class MainActivity : Activity() {
     private lateinit var assistantConversationStore: AssistantConversationStore
     private var assistantMessages: List<AssistantMessage> = emptyList()
     private var assistantStorageError: String? = null
+    private var assistantRequestInProgress = false
+    private var assistantRuntimeStatus: String? = null
     private lateinit var engineView: WebView
     private lateinit var body: LinearLayout
     private var activeProject: LocalProject? = null
@@ -358,9 +360,9 @@ class MainActivity : Activity() {
         heading("مساعد QX", "مساحة محادثة محلية ضمن ALI-QX.")
         statusCard(
             "حالة المساعد",
-            "واجهة المحادثة المحلية",
-            "لا يوجد مزوّد ذكاء اصطناعي مفعّل. يمكن اختبار أدوات القراءة المحلية عبر Termux MCP فقط.",
-            amber
+            if (assistantRequestInProgress) "جارٍ الاتصال بمضيف QX المحلي..." else "واجهة المحادثة المحلية",
+            assistantRuntimeStatus ?: "المحادثة تُحفظ محلياً. مزوّد الذكاء غير مفعّل، ولن تُرسل الرسائل إلى الإنترنت.",
+            if (assistantRequestInProgress) blue else amber
         )
         statusCard(
             "اتصال QX المحلي",
@@ -510,7 +512,7 @@ class MainActivity : Activity() {
             setHintTextColor(muted)
             setPadding(dp(11), dp(9), dp(11), dp(9))
             background = rounded(pageBackground, 10, line)
-            isEnabled = assistantStorageError == null
+            isEnabled = assistantStorageError == null && !assistantRequestInProgress
         }
         composer.addView(messageInput, LinearLayout.LayoutParams(-1, -2))
         gap(composer, 9)
@@ -519,9 +521,14 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
-        actions.addView(button("إرسال", true) {
+        val sendButton = button(
+            if (assistantRequestInProgress) "جارٍ الاتصال..." else "إرسال",
+            true
+        ) {
             sendAssistantMessage(messageInput.text.toString())
-        }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        }
+        sendButton.isEnabled = !assistantRequestInProgress
+        actions.addView(sendButton, LinearLayout.LayoutParams(0, dp(42), 1f))
         if (assistantMessages.isNotEmpty() && assistantStorageError == null) {
             actions.addView(button("مسح المحادثة", false) {
                 confirmClearAssistantConversation()
@@ -629,10 +636,54 @@ class MainActivity : Activity() {
             toast("سجل المحادثة غير متاح؛ لم يتم تغيير أي بيانات")
             return
         }
+        if (assistantRequestInProgress || mcpToolCallInProgress) {
+            toast("انتظر انتهاء طلب QX الحالي")
+            return
+        }
+        if (mcpDiscoveredTools.isEmpty()) {
+            toast("اختبر اتصال Termux MCP أولاً")
+            return
+        }
         runCatching { assistantConversationStore.appendUserMessage(rawMessage) }
             .onSuccess { messages ->
                 assistantMessages = messages
+                val requestMessages = JSONArray()
+                messages.takeLast(40).forEach { message ->
+                    requestMessages.put(
+                        JSONObject()
+                            .put("role", message.role)
+                            .put("content", message.content)
+                    )
+                }
+                assistantRequestInProgress = true
+                mcpToolCallInProgress = true
+                assistantRuntimeStatus = "تم حفظ الرسالة محلياً؛ جارٍ الاتصال بـ QX Assistant Runtime داخل Termux."
                 render("assistant")
+                termuxMcpClient.runAssistantConversation(requestMessages) { result ->
+                    runOnUiThread {
+                        assistantRequestInProgress = false
+                        mcpToolCallInProgress = false
+                        assistantRuntimeStatus = result.fold(
+                            onSuccess = { response ->
+                                val status = response.optString("status")
+                                val providerEnabled = response.optBoolean("providerEnabled", false)
+                                if (status == "provider_disabled" && !providerEnabled) {
+                                    response.optJSONObject("message")
+                                        ?.optString("content")
+                                        ?.takeIf { it.isNotBlank() }
+                                        ?: "اتصلت المحادثة بالمضيف المحلي، لكن مزوّد الذكاء غير مفعّل."
+                                } else {
+                                    "وصل رد غير متوقع من مضيف المحادثة؛ لم يتم عرض محتوى غير متحقق منه."
+                                }
+                            },
+                            onFailure = { error ->
+                                "تعذر الاتصال بمضيف QX المحلي: " +
+                                    (error.message?.take(180) ?: "خطأ غير محدد")
+                            }
+                        )
+                        render("assistant")
+                    }
+                }
             }
             .onFailure { error ->
                 toast(error.message?.take(220) ?: "تعذر حفظ الرسالة محلياً")
