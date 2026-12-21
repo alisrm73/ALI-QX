@@ -1048,3 +1048,16 @@
 - D10-A/B is **CLOSED** for the approved offline scope. No real API key, provider registration/activation, network/DNS/TLS request, external data transfer, account privacy/quota change, paid service/dependency/quota, W3 or Netlify change.
 - Known limitation: JVM/CI tests do not validate physical Android Keystore/TEE, actual Activity UI lifecycle on a device, TLS against a real provider, or provider quality. Those remain outside D10 and require separate review/approval.
 - Next gate: separate owner review for live activation; no activation work is authorized automatically.
+
+
+## D11 — first synthetic live-request safety design (2026-12-21)
+
+- Starting baseline inspected: `16190ef784a6b107cf14bf7d6d053fd8b10fef87` on `main`.
+- Read-only review covered the D10 design/closeout, D5 provider evaluation, Android provider HTTPS transport, broker/consent/runtime composition, MainActivity and manifest. Confirmed production remains local-only, no INTERNET permission exists, no provider is active, and no credential or live request has been used.
+- Transport review identified a deadline gap: the current `HttpsURLConnection` path checks a monotonic deadline around I/O and sets connect/read timeouts, but the blocking output-stream write/flush has no independent write-timeout API. Credential review confirmed the Authorization header is materialized as an immutable String, which cannot be reliably zeroized.
+- Reviewed current official Android URLConnection/HttpsURLConnection documentation and Groq rate-limit documentation. Public Free base limits remain 10 RPM, 100 RPD, 8K TPM and 200K TPD for GPT-OSS 120B/20B; exact organization quota remains unverified. No provider account was accessed.
+- Added `docs/QX-NEUTRAL-AI-D11-SYNTHETIC-LIVE-REQUEST-SAFETY-DESIGN.md`. It proposes offline-only transport/cancellation hardening, minimizing credential lifetime without false zeroization claims, an isolated one-shot synthetic test surface, strict data/cost limits, and a separate explicit live-request approval gate.
+- Design commit: `cdfed672888b24dc726e46021d51963c8d44ace7` on `main`.
+- Status: **D11 design draft awaiting owner review.** This is not implementation approval.
+- Not performed: no source implementation, INTERNET permission, DNS/TLS/network activity, provider registration/activation, credential entry/use, account setting change, paid service/dependency/quota, build/test, APK packaging/signing/install, W3 or Netlify change.
+- Next step: owner reviews D11 and decides whether D11-A/B may proceed strictly offline with fake-only tests. D11-C remains a separate approval gate regardless of that decision.
