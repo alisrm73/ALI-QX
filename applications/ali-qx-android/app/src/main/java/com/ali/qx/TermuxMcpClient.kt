@@ -158,6 +158,31 @@ internal class TermuxMcpClient(
         }
     }
 
+
+    /** Invokes the isolated V2 text-only Termux entry point; no MCP discovery or tools are involved. */
+    fun runAssistantTextEnvelope(
+        envelope: JSONObject,
+        callback: (Result<JSONObject>) -> Unit
+    ) {
+        executor.execute {
+            val result = runCatching {
+                requireTermuxReadyForInvocation()
+                AssistantBridgeV2Protocol.validate(envelope)
+                check(envelope.optString("operation") == "prepare" ||
+                    envelope.optString("operation") == "resume") {
+                    "QX_TEXT_HOST_OPERATION_UNSUPPORTED"
+                }
+                executeMcpRequest(
+                    "assistant-text",
+                    4,
+                    JSONObject().put("_rawEnvelope", envelope.toString()),
+                    COMMAND_TIMEOUT_SECONDS
+                )
+            }
+            runCatching { callback(result) }
+        }
+    }
+
     /** Sends a broker-produced provider_response envelope back to the local Termux bridge. */
     fun submitAssistantBridgeResponse(
         envelope: JSONObject,
@@ -287,20 +312,21 @@ internal class TermuxMcpClient(
         additionalParams: JSONObject = JSONObject(),
         timeoutSeconds: Long = COMMAND_TIMEOUT_SECONDS
     ): JSONObject {
-        val params = JSONObject(additionalParams.toString()).put(
-            "_meta",
-            JSONObject()
+        val textOnly = method == "assistant-text"
+        val params = JSONObject(additionalParams.toString())
+        if (!textOnly) {
+            params.put("_meta", JSONObject()
                 .put("io.modelcontextprotocol/protocolVersion", MCP_PROTOCOL_VERSION)
-                .put("io.modelcontextprotocol/clientCapabilities", JSONObject())
-        )
-        val request = JSONObject()
-            .put("jsonrpc", "2.0")
-            .put("id", requestId)
-            .put("method", method)
-            .put("params", params)
-            .toString() + "\n"
+                .put("io.modelcontextprotocol/clientCapabilities", JSONObject()))
+        }
+        val request = if (textOnly) {
+            params.getString("_rawEnvelope") + "\n"
+        } else {
+            JSONObject().put("jsonrpc", "2.0").put("id", requestId)
+                .put("method", method).put("params", params).toString() + "\n"
+        }
         var workspaceBridgeDiagnostic = "workspaceBridge=not-created"
-        val workspaceBridge = runCatching {
+        val workspaceBridge = if (textOnly) null else runCatching {
             val projectStore = ProjectStore(appContext)
             AndroidWorkspaceBridgeServer(
                 projectStore,
@@ -323,7 +349,7 @@ internal class TermuxMcpClient(
         }.getOrNull()
         val envelope = JSONObject().put("aiAssistant", true)
         workspaceBridge?.let { envelope.put("workspaceBridge", it.config) }
-        val stdin = envelope.toString() + "\n" + request
+        val stdin = if (textOnly) request else envelope.toString() + "\n" + request
         try {
             TermuxMcpTransportGuards.requireRequestWithinLimit(stdin, MAX_REQUEST_BYTES)
         } catch (error: Exception) {
@@ -350,7 +376,9 @@ internal class TermuxMcpClient(
             TERMUX_PACKAGE, TERMUX_RUN_COMMAND_SERVICE
         ).apply {
             putExtra("com.termux.RUN_COMMAND_PATH", TERMUX_NODE_PATH)
-            putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf(TERMUX_MOBILE_MCP_SCRIPT))
+            putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf(
+                if (textOnly) TERMUX_ASSISTANT_TEXT_SCRIPT else TERMUX_MOBILE_MCP_SCRIPT
+            ))
             putExtra("com.termux.RUN_COMMAND_WORKDIR", TERMUX_MCP_WORKDIR)
             putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
             putExtra(
@@ -362,6 +390,7 @@ internal class TermuxMcpClient(
                 when (method) {
                     "tools/call" -> "ALI-QX approved MCP tool"
                     "assistant/run" -> "ALI-QX local assistant conversation"
+                    "assistant-text" -> "ALI-QX isolated text assistant"
                     else -> "ALI-QX MCP discovery"
                 }
             )
@@ -371,7 +400,9 @@ internal class TermuxMcpClient(
                     "tools/call" ->
                         "One exact allowlisted MCP tool; project repair, build start, and APK receive require separate native confirmation and digest-bound checks."
                     "assistant/run" ->
-                        "Local conversation handoff to QX Assistant Runtime; no provider is enabled by this request."
+                        "Legacy local assistant handoff; no provider is enabled by this request."
+                    "assistant-text" ->
+                        "Isolated V2 text-only request validation; no MCP tools, provider, or network transport."
                     else -> "Read-only MCP protocol discovery and tool catalogue."
                 }
             )
@@ -523,6 +554,8 @@ internal class TermuxMcpClient(
             "/data/data/com.termux/files/home/ALI-QX/integrations/mcp-server/src/mobile-stdio.js"
         private const val TERMUX_MCP_WORKDIR =
             "/data/data/com.termux/files/home/ALI-QX/integrations/mcp-server"
+        private const val TERMUX_ASSISTANT_TEXT_SCRIPT =
+            "/data/data/com.termux/files/home/ALI-QX/integrations/mcp-server/src/assistant-text-stdio.js"
         private const val MCP_PROTOCOL_VERSION = TermuxMcpHandshakeGuards.PROTOCOL_VERSION
         private const val MAX_REQUEST_BYTES = 128 * 1024
         private const val MAX_RESPONSE_BYTES = 64 * 1024
