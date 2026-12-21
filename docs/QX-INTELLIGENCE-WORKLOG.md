@@ -176,3 +176,15 @@
 - Not yet verified: execution against the physical device's Android Keystore, StrongBox/TEE level, backup/restore behavior on device, UI integration, and end-to-end app/Termux bridge.
 - APK status: no APK packaged, signed, installed, or tested on-device.
 - Next step: finish CI validation and correct any evidenced failure before wiring this store into a credential-entry UI or moving to the outbound broker phase.
+
+
+## Phase B — Android credential-store validation correction
+
+- Date: 2026-12-21.
+- Android Workbench run #425 (`50751614444`) completed with failure after successful QX Core synchronization, browser runtime verification, embedded JavaScript syntax check, and Android host compilation.
+- Inspected the uploaded XML report artifact `17416133961`: 1 test failed in `AndroidProviderCredentialStoreTest.corruptEnvelopeIsRejectedAndPreserved`; the other 7 credential-store tests and all tests in the other suites passed.
+- Root cause: `load()` used Kotlin `require` for the persisted envelope file-length invariant, causing malformed stored state to escape as `IllegalArgumentException`; the storage API and regression test expect corrupt persisted state to fail as `IllegalStateException`.
+- Correction committed directly on `main`: `6dcf7e921410f222312863ec30d70a9008d45c6d`. Changed only the persisted-file invariant from `require` to `check`, preserving fail-closed behavior and the original corrupt file without mutation.
+- No production crypto algorithm, key custody, credential format, permissions, dependencies, provider configuration, network behavior, or UI was changed.
+- Validation after correction: pending a fresh Android Workbench run. Phase B remains open until the focused credential-store tests and full Android unit suite pass.
+- No APK packaging/signing/install, physical-device Keystore validation, provider activation, credential entry, or outbound network request.
