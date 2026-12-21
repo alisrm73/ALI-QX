@@ -103,8 +103,7 @@ internal class AndroidProviderCredentialStore private constructor(
         }
 
         try {
-            val key = keyStore.getExisting(keyAlias(providerId))
-                ?: throw IllegalStateException("مفتاح تشفير بيانات الاعتماد غير موجود")
+            val key = keyStore.getOrCreate(keyAlias(providerId))
             val nonce = ByteArray(NONCE_BYTES).also(random::nextBytes)
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG_BITS, nonce))
@@ -132,7 +131,8 @@ internal class AndroidProviderCredentialStore private constructor(
 
         val (nonce, ciphertext) = decodeEnvelope(file.readBytes())
         return try {
-            val key = keyStore.getOrCreate(keyAlias(providerId))
+            val key = keyStore.getExisting(keyAlias(providerId))
+                ?: throw IllegalStateException("مفتاح تشفير بيانات الاعتماد غير موجود")
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, nonce))
             cipher.updateAAD(associatedData(providerId))
