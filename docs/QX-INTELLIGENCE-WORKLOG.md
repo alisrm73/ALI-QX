@@ -886,3 +886,17 @@
 - Current Groq account state: owner-provided Global ZDR and Inference API ZDR shown enabled; Batch and Fine-tuning/LoRA off. Authenticated Limits page remains inaccessible, so exact account tier and model quota are unverified.
 - No D7 source implementation, provider descriptor/activation, API key, credential, INTERNET permission, outbound request, paid service/dependency, APK packaging/signing/install, W3 or Netlify change. No tests were run for this documentation/UI-copy-only follow-up.
 - Decision: D6 remains closed. D7 detailed design is prepared for owner review; no D7 implementation or live network action has started.
+
+ 
+## D7 offline implementation — initial slice (2026-12-21)
+
+- Owner approved D7 design for implementation within the offline/fake-only boundary.
+- Added Activity-owned single-flight AssistantExecutionController; it runs work on a dedicated worker, propagates ProviderRequestCancellation, suppresses late callbacks, rejects new work after close, and is closed from MainActivity.onDestroy.
+- MainActivity local-only assistant path now uses the controller instead of an unmanaged Thread.
+- AssistantConversationCoordinator.prepareLocalOnly now accepts and propagates cancellation to TermuxAssistantTextBridge; if cancellation occurs after durable pending creation but before local terminal state, it marks that pending request cancelled.
+- AndroidProviderConsentDialog now registers Application.ActivityLifecycleCallbacks for the owning Activity. onActivityStopped/onActivityDestroyed and the 60-second timeout fail closed, dismiss the dialog, and release the worker. UI-thread blocking remains prohibited.
+- Added AssistantExecutionControllerTest: worker execution/result delivery, cancellation suppresses late completion, and close cancels active work/rejects new work.
+- Commits: e5484f64508418dd2a77dc3a65706f458168077c (controller); d114a187895cc88bafa885738f55cdf498dfdb43 (coordinator cancellation); bebb649833dd6e74bf5f6f4f85fcb16da78d0dfe (consent lifecycle); 0da0d2828dc97176e6b77a38241ef91211a7a29e (controller tests); 84e1e7c18b64dca17a12e5287c72b94cc0276bfb (MainActivity integration).
+- Android Workbench run 50794036832 and Web Persistence run 50794036874 were created for commit 84e1e7c18b64dca17a12e5287c72b94cc0276bfb; results were pending at the time of this entry.
+- No D7 closeout is claimed pending CI and further app-path validation.
+- No provider descriptor/activation, credential/API key, INTERNET permission, outbound request, paid service/dependency, APK packaging/signing/install, W3 or Netlify change.
