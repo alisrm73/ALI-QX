@@ -212,7 +212,7 @@ export function createAIAssistantMCPServer({
             return toolError("QX_WEB_SEARCH_RESULT_TOO_LARGE", "Search results exceeded the 64 KiB limit");
           }
           return { isError: false, structuredContent: result,
-            content: [{ type: "text", text: serialized }] };
+            content: [{ type: "text", text: "Mwmbl search results are available in structuredContent." }] };
         } catch (error) {
           const code = typeof error?.code === "string" && /^[A-Z0-9_]{1,64}$/.test(error.code)
             ? error.code : "QX_WEB_SEARCH_FAILED";
