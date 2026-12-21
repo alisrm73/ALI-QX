@@ -648,7 +648,7 @@ class MainActivity : Activity() {
             .onSuccess { messages ->
                 assistantMessages = messages
                 val requestMessages = JSONArray()
-                messages.takeLast(40).forEach { message ->
+                messages.takeLast(6).forEach { message ->
                     requestMessages.put(
                         JSONObject()
                             .put("role", message.role)
@@ -681,7 +681,7 @@ class MainActivity : Activity() {
                                     (error.message?.take(180) ?: "خطأ غير محدد")
                             }
                         )
-                        render("assistant")
+                        if (activePage == "assistant") render("assistant")
                     }
                 }
             }
