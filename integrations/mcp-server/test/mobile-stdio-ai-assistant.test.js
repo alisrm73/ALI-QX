@@ -176,3 +176,75 @@ test("mobile STDIO aiAssistant tools/call returns the original JSON-RPC identity
     await rm(home, { recursive: true, force: true });
   }
 });
+
+test("mobile STDIO routes assistant/run through the local runtime without enabling a provider", async () => {
+  const home = await mkdtemp(join(tmpdir(), "ali-qx-ai-local-chat-"));
+  try {
+    const script = fileURLToPath(new URL("../src/mobile-stdio.js", import.meta.url));
+    const privateMessage = "رسالة محلية لا يجب تسجيلها أو إرسالها للخارج";
+    const request = {
+      jsonrpc: "2.0",
+      id: 41,
+      method: "assistant/run",
+      params: {
+        messages: [{ role: "user", content: privateMessage }],
+        _meta: {
+          "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+          "io.modelcontextprotocol/clientCapabilities": {}
+        }
+      }
+    };
+    const result = spawnSync(process.execPath, [script], {
+      input: JSON.stringify({ aiAssistant: true }) + "\\n" +
+        JSON.stringify(request) + "\\n",
+      encoding: "utf8",
+      env: { ...process.env, HOME: home },
+      timeout: 10000
+    });
+    assert.equal(result.error, undefined, result.error?.message);
+    assert.equal(result.status, 0, result.stderr);
+    const lines = result.stdout.trim().split("\\n");
+    assert.equal(lines.length, 1, result.stdout);
+    const response = JSON.parse(lines[0]);
+    assert.equal(response.jsonrpc, "2.0");
+    assert.equal(response.id, request.id);
+    assert.equal(response.result.resultType, "complete");
+    assert.equal(response.result.status, "provider_disabled");
+    assert.equal(response.result.providerEnabled, false);
+    assert.equal(response.result.provider, null);
+    assert.deepEqual(response.result.toolsUsed, []);
+    assert.match(response.result.message.content, /لم يتم إرسال أي رسالة إلى الإنترنت/);
+    assert.equal(result.stderr.includes(privateMessage), false);
+    assert.equal(result.stdout.includes(privateMessage), false);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("mobile STDIO rejects malformed local assistant conversation messages", async () => {
+  const home = await mkdtemp(join(tmpdir(), "ali-qx-ai-invalid-chat-"));
+  try {
+    const script = fileURLToPath(new URL("../src/mobile-stdio.js", import.meta.url));
+    const request = {
+      jsonrpc: "2.0",
+      id: "invalid-chat",
+      method: "assistant/run",
+      params: { messages: [{ role: "system", content: "not allowed" }] }
+    };
+    const result = spawnSync(process.execPath, [script], {
+      input: JSON.stringify({ aiAssistant: true }) + "\\n" +
+        JSON.stringify(request) + "\\n",
+      encoding: "utf8",
+      env: { ...process.env, HOME: home },
+      timeout: 10000
+    });
+    assert.equal(result.error, undefined, result.error?.message);
+    assert.equal(result.status, 0, result.stderr);
+    const response = JSON.parse(result.stdout.trim());
+    assert.equal(response.id, request.id);
+    assert.equal(response.error.code, -32602);
+    assert.equal(response.error.message, "Invalid assistant conversation request");
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
