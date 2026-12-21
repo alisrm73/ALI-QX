@@ -363,6 +363,9 @@ internal class AssistantConversationStore private constructor(
         check(p.state in setOf("prepared", "awaiting_consent", "running") + TERMINAL_STATES)
         check(p.processMarker.isNotBlank() && p.processMarker.length <= 64)
         check(p.bootMarker.isNotBlank() && p.bootMarker.length <= 128)
+        check((p.responseText == null) == (p.responseDigest == null))
+        p.responseText?.let { check(it.toByteArray(Charsets.UTF_8).size in 1..MAX_MESSAGE_BYTES) }
+        p.responseDigest?.let { check(it.matches(Regex("^[a-f0-9]{64}$"))) }
         check(encodePending(p).toString().toByteArray(Charsets.UTF_8).size <= MAX_PENDING_BYTES) {
             "QX_ASSISTANT_PENDING_RECORD_TOO_LARGE"
         }
