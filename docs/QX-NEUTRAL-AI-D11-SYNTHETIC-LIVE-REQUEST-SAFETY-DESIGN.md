@@ -4,7 +4,7 @@
 **Repository:** `alisrm73/ALI-QX`  
 **Base branch:** `main`  
 **Design baseline:** `16190ef784a6b107cf14bf7d6d053fd8b10fef87`  
-**Status:** DRAFT FOR OWNER REVIEW — design only; no implementation or live request is authorized.
+**Status:** OWNER APPROVED — D11-A/B offline implementation only. D11-C live activation remains separately gated and unauthorized.
 
 ## 1. Purpose and strict scope
 
@@ -144,3 +144,39 @@ D11 design does not authorize implementation, INTERNET permission, DNS/TLS/netwo
 ## 8. Owner review requested
 
 Please review this design as a proposal. The requested decision is limited to whether D11-A/B may be implemented offline with fake-only tests. A yes decision does **not** authorize D11-C, INTERNET permission, real credentials, account changes, or any live request.
+
+
+## 9. D11-A/B offline implementation and verification (2026-12-21)
+
+**Owner approval:** D11-A/B approved for offline implementation and fake-only validation. No approval was given for D11-C.
+
+**Implementation commits on `main`:**
+- `4e054089f7bc1dd68d885bb88056a12e04c8c970` — initial D11 transport/credential/trial-gate implementation.
+- `91dfe6013686ee420f6d62957be48092801b2b78` — migrate existing broker fixtures to mutable credential buffers.
+- `c56a98d9a044953537c4ddf0ef8dd3c46ef5c67b` — compiler correction for watchdog imports and explicit mutable-character decoding.
+
+**Implemented:**
+- A request-scoped scheduled watchdog shares the monotonic request deadline, cancels the request and disconnects the active connection on deadline expiry. Request writes are split into at most 4 KiB chunks with cancellation/deadline checks before and after each chunk and after flush.
+- Timeout is preserved as a timeout through the broker instead of being collapsed into a generic transport failure. Cancellation during a write is preserved as cancellation.
+- Credential loading for the broker now returns a mutable `CharArray`; decrypted plaintext bytes and decoder backing characters are cleared, and the broker clears the request credential array in `finally`. The legacy String accessor remains for compatibility but the broker factory now uses `loadChars`.
+- The HTTP Authorization header still requires an immutable String inside `HttpsURLConnection`. Its lifetime is kept to the header-setting operation; guaranteed zeroization of that String is **not** claimed.
+- Consent review now includes the exact endpoint identity when present, and that endpoint identity is included in the proposal digest.
+- Added `AndroidSyntheticProviderTrialGate`: fixed Groq candidate/model/endpoint, one fixed synthetic Arabic user message, 512-byte prompt cap, 30-second timeout, 16 KiB response cap, random canonical 43-character request ID, exact-preview comparison, digest binding and one-shot confirmation. The gate itself has no broker, credential, transport, persistence, UI or network dependency; it only creates a proposal.
+- The trial gate is not wired to MainActivity or ordinary chat. No production action or provider activation was added. The existing consent presenter renders the endpoint identity when a proposal includes it. No provider response is stored in chat history.
+
+**Validation:**
+- Initial Android Workbench runs `50837070063` and `50837327821` failed during Kotlin compilation because the new watchdog imports were missing. The imports and decoder handling were corrected in `c56a98d9`; assertions were not weakened.
+- Final Android Workbench run `50837510658`: **SUCCESS**. Android host compilation passed without APK packaging. Inspected JUnit artifact `17452469077`: **20 suites, 214 tests, 0 failures, 0 errors, 0 skipped**.
+- New synthetic trial gate tests: 5/5. HTTP transport tests: 14/14, including blocked-write timeout/disconnect and cancellation-during-write. Credential store tests: 11/11, including mutable load buffer.
+- Web Persistence run `50837510755`: **SUCCESS**, 55/55.
+- All implementation commits are directly on `main`; no merge was required.
+
+**Known limits before any live request:**
+- Fake blocked-write tests prove the watchdog calls disconnect and that the fake write returns; they do not prove every physical Android TLS/socket implementation interrupts a blocked write. A local controlled physical-device transport test remains required before D11-C.
+- The immutable Authorization header String cannot be reliably zeroized.
+- The local 16 KiB response cap is enforced; no provider-specific output-token field was added in this offline slice. Confirm current Groq API support and decide the token cap during the separate D11-C review.
+- The preview gate is internal and has no MainActivity UI entry point. This is intentional for the offline-only scope; it cannot send anything by itself.
+
+**Not performed:** no INTERNET permission, DNS/TLS/network activity, real Groq/OpenRouter request, real credential entry/use, provider registration/activation, account/ZDR/quota/billing change, paid service/dependency/quota, APK packaging/signing/install, physical-device test, W3 or Netlify change.
+
+**Status:** D11-A/B offline implementation and CI validation are complete. D11-C remains blocked pending separate owner approval and the listed privacy, quota, endpoint, physical-device and consent reviews.

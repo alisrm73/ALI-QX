@@ -1061,3 +1061,20 @@
 - Status: **D11 design draft awaiting owner review.** This is not implementation approval.
 - Not performed: no source implementation, INTERNET permission, DNS/TLS/network activity, provider registration/activation, credential entry/use, account setting change, paid service/dependency/quota, build/test, APK packaging/signing/install, W3 or Netlify change.
 - Next step: owner reviews D11 and decides whether D11-A/B may proceed strictly offline with fake-only tests. D11-C remains a separate approval gate regardless of that decision.
+
+
+## D11 — owner approval, offline implementation and validation closeout (2026-12-21)
+
+- Owner approved D11-A/B only: offline transport/credential hardening and a fixed synthetic proposal gate with fake-only tests. D11-C, INTERNET permission and all live provider requests remain outside approval.
+- Source implementation commits on `main`: `4e054089f7bc1dd68d885bb88056a12e04c8c970`, `91dfe6013686ee420f6d62957be48092801b2b78`, `c56a98d9a044953537c4ddf0ef8dd3c46ef5c67b`.
+- Files changed: `AndroidProviderHttpTransport.kt`, `AndroidProviderBroker.kt`, `AndroidProviderCredentialStore.kt`, `AndroidProviderBrokerFactory.kt`, `AndroidProviderConsentDialog.kt`, associated provider broker/transport/credential tests, and new `AndroidSyntheticProviderTrialGate.kt` plus its tests.
+- Transport hardening: one scheduled request watchdog triggers request cancellation and active-connection disconnect; request writes are chunked at 4 KiB and check the same monotonic deadline around writes and flush. Timeout remains distinguishable from ordinary cancellation and generic transport errors.
+- Credential handling: broker factory now obtains mutable decrypted `CharArray` buffers; decrypted bytes/decoder backing arrays are cleared; broker clears credential characters in `finally`. `HttpsURLConnection` still requires an immutable Authorization header String, so guaranteed zeroization is not claimed.
+- Consent review now shows endpoint identity when supplied and the proposal digest binds that identity. New internal synthetic gate fixes provider/model/endpoint and one Arabic synthetic prompt; 512-byte prompt maximum, 30-second timeout, 16 KiB response cap, random 43-character request ID, digest-bound preview and one-shot confirmation. It has no transport, credential, persistence, UI or network dependency and is not wired to MainActivity or normal chat.
+- Validation correction record: Android Workbench runs `50837070063` and `50837327821` initially failed Kotlin compilation due missing watchdog imports. Corrected in `c56a98d9`; no assertions were weakened.
+- Final Android Workbench run `50837510658`: **SUCCESS**; host compilation passed. Inspected JUnit artifact `17452469077`: **214 tests across 20 suites, 0 failures, 0 errors, 0 skipped**. Synthetic gate 5/5, HTTP transport 14/14, credential store 11/11.
+- Web Persistence run `50837510755`: **SUCCESS**, 55/55.
+- Post-implementation review confirmed `AndroidManifest.xml` remains unchanged with no INTERNET permission; `MainActivity.kt` and production composition remain unchanged/local-only. All commits are direct on `main`; no merge.
+- Known limits: fake tests cannot prove physical Android TLS/socket blocked-write interruption; the Authorization header String cannot be reliably zeroized; no provider-specific output-token field was added; trial preview is not exposed as a production UI action. These are recorded as D11-C prerequisites/review items.
+- Not performed: no provider registration/activation, real API key, account setting/quota/ZDR check or change, DNS/TLS/network request, external data transfer, paid service/dependency/quota, APK packaging/signing/install, physical-device test, W3 or Netlify change.
+- Status: **D11-A/B offline implementation and CI validation CLOSED.** D11-C remains a separate owner-approval gate; no live provider request is authorized.
