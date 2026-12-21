@@ -171,9 +171,9 @@ A later production-network phase requires a separate design review and explicit 
 - Design direction: approved.
 - D1, D2, and D3: implemented and validated; see the phase records below and docs/QX-INTELLIGENCE-WORKLOG.md.
 - D4: owner-approved offline adversarial/regression validation is closed. Focused provider tests 12/12 and full MCP suite 250/250 passed; Web Persistence passed (QX Core 762/762, Web Persistence 55/55). Android source was unchanged; latest Android Workbench baseline remains 170/170 from D3, with no separate D4 Android rerun.
-- D5: not started.
+- D5: approved provider evaluation is in progress (research only). Preliminary free-tier shortlist and policy findings are recorded in `docs/QX-INTELLIGENCE-WORKLOG.md`; no provider has been selected or activated.
 - Installation: none. Provider registration/activation, real credentials, production transport, and live network requests remain excluded.
-- Next: await separate owner approval before D5 or any production provider/network phase.
+- Next: finish account/region and provider-specific privacy/compatibility verification, then present a provider recommendation for separate approval.
 
 
 ## 8. D1 implementation record
