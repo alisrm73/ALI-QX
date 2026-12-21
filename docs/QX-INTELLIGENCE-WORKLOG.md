@@ -874,3 +874,15 @@
 - All source/test commits were made directly and sequentially on main; no merge was required.
 - Scope remained local-only: no provider descriptor registration/activation, no credential/API key, no HTTPS request, no Android INTERNET permission, no paid service/dependency, no APK packaging/signing/install, and no W3 or Netlify changes. Groq remains inactive; account-level Free quota remains unverified because the authenticated Limits page was inaccessible.
 - Decision: D6 local coordinator integration is validated and closed. A live provider-response path still requires the separate account/quota and owner approval gates, INTERNET permission review, provider credential entry, and an explicitly approved first synthetic request. No such action is implied by D6.
+
+ 
+## D6 UI status wording correction and D7 design preparation (2026-12-21)
+
+- Updated MainActivity assistant status copy to accurately say the local coordinator path is ready and validates locally; it no longer claims the next local QX link is still missing. It also explicitly says no provider is enabled and no messages are sent to the internet.
+- UI copy-only commit: 4fcbabffeb4aa439e782f288a43ae3d1b300e781.
+- Added docs/QX-NEUTRAL-AI-D7-PROVIDER-APP-INTEGRATION-DESIGN.md, commit 6a4b9dfadee38db4484088418ddf1ff6bd7e965a. This is a design/review document only, not implementation authorization.
+- D7 design records verified current wiring, mandatory provider-neutral architecture, Activity/consent lifecycle requirements, masked Keystore credential UX, exact free-tier/ZDR/quota and INTERNET-permission gates, and a fake-only validation sequence.
+- Important review finding: current consent dialog waits on a worker thread and posts UI safely, but it does not explicitly observe Activity onStop/onDestroy to cancel immediately. MainActivity currently uses an ad-hoc worker Thread and has no provider execution cancellation lifecycle. D7 must address these before any production provider UI integration.
+- Current Groq account state: owner-provided Global ZDR and Inference API ZDR shown enabled; Batch and Fine-tuning/LoRA off. Authenticated Limits page remains inaccessible, so exact account tier and model quota are unverified.
+- No D7 source implementation, provider descriptor/activation, API key, credential, INTERNET permission, outbound request, paid service/dependency, APK packaging/signing/install, W3 or Netlify change. No tests were run for this documentation/UI-copy-only follow-up.
+- Decision: D6 remains closed. D7 detailed design is prepared for owner review; no D7 implementation or live network action has started.
