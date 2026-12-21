@@ -279,3 +279,296 @@
 - Design document commit: `59671608cc916c509aa1824535c6bc6f02ddb714`.
 - This work is documentation/design only. No source implementation changed and no tests were run during this review. Previously recorded validation remains MCP 215/215, Android 154/154, and Web Persistence successful.
 - Decision: design direction approved; implementation not started. Next eligible phase is D1 only, with its own focused tests and commit on `main`. No merge is required for direct sequential commits.
+# QX Intelligence Work Log
+
+## Phase 1 — local assistant coordinator foundation
+
+- Date: 2026-12-21.
+- Repository: \`alisrm73/ALI-QX\`, branch \`main\`.
+- Starting main commit inspected: \`15c0e3995327185d9f94bca2c9e034bbf3266613\`.
+- Scope approved by owner: implement the first hybrid-QX intelligence phase; preserve existing files and work; no paid services, installations, or configuration changes without explicit approval.
+- Implementation: provider-neutral assistant coordinator; explicit injected provider only; bounded JSON text protocol; read-only MCP allowlist; QX Core idea-analysis delegation; offline mock-provider tests.
+- Security boundary: no default model/provider/endpoint/credentials; no direct network/filesystem/shell access; no project approval, repair execution, write, smart test, build start, artifact transfer, or connector tool callable by model output.
+- Files: \`integrations/mcp-server/src/ai-assistant-runtime.js\`, \`integrations/mcp-server/test/ai-assistant-runtime.test.js\`, \`integrations/mcp-server/AI-ASSISTANT-RUNTIME.md\`, \`integrations/mcp-server/package.json\`, and this work log.
+- Initial local validation: Node.js 22.16.0 isolated scratch harness; syntax checks passed and 12/12 mock-focused runtime tests passed. A thirteenth integration test was subsequently added for the real QX Core default dynamic import and passed in the Termux repository worktree (13/13 total).
+- At initial commit time, the complete MCP suite and live services had not been run. Later owner-run verification is recorded in the verification update below. No live provider, live Mwmbl request, Android build, APK signing, installation, device UI test, or GitHub Actions was run.
+- Cost/environment: no dependency installation, package upgrade, service activation, network request, CI workflow, or paid quota used.
+- APK/build/install status: not part of Phase 1; no APK build or installation.
+- Decision: retain the coordinator as an isolated Termux-side foundation. Next verification should run the focused test in the actual repository and separately exercise the default QX Core import before connecting Android UI.
+
+- Follow-up coverage added: a direct test now exercises the default dynamic import of the real QX Core analyzeProjectIdea() and asserts the resulting model is only ready_for_review, with no approval and no persistence. This additional test is committed but awaits execution in the actual repository checkout.
+
+
+## Verification update — Phase 1 and MCP baseline
+
+- Date: 2026-12-21.
+- Owner-run focused QX Assistant Runtime tests: 13/13 passed, including the default dynamic import of the real QX Core idea analyzer.
+- Owner-run full MCP suite before web-search integration: 186/186 passed, 0 failed, 0 skipped. The isolated test worktree initially could not resolve the existing `jose@6.3.1` dependency; tests passed after linking its `node_modules` to the already-existing local dependency directory. No package installation or dependency change occurred.
+
+## Phase 2 — trusted Mwmbl web-search tool
+
+- Owner approval: 2026-12-21. Approved sending only explicit search-query text to the free anonymous Mwmbl HTTPS API.
+- Implementation scope: expose `qx_web_search` only when a trusted search host is injected; instantiate the fixed Mwmbl client only in mobile AI-assistant mode; permit this exact tool through the QX Assistant Runtime allowlist.
+- Security limits: fixed HTTPS endpoint; query length at most 500 characters; Mwmbl client limits result count, response bytes, timeout, and request rate; only HTTPS result links survive normalization; result payload is bounded to 64 KiB before returning to MCP; no arbitrary URL fetch or page scraping; upstream error details are not exposed; tool results remain untrusted data.
+- Network behavior: constructing the Mwmbl client and listing tools makes no request. A network request occurs only when `qx_web_search` is explicitly called. No Android INTERNET permission or WebView CSP change is part of this phase.
+- Files changed: `integrations/mcp-server/src/ai-web-search.js`, `integrations/mcp-server/src/ai-assistant-mcp.js`, `integrations/mcp-server/src/mobile-stdio.js`, `integrations/mcp-server/src/ai-assistant-runtime.js`, `integrations/mcp-server/test/ai-assistant-mcp.test.js`, `integrations/mcp-server/test/mobile-stdio-ai-assistant.test.js`, `integrations/mcp-server/test/ai-assistant-runtime.test.js`, and this documentation.
+- Tests added: trusted-host injection/advertisement, bounded query validation, signal forwarding, safe error envelopes, mobile tools/list exposure, runtime dispatch, and untrusted-result framing.
+- Verification completed in the isolated Termux worktree at commit `47202ce391ad7275ba764ffdf6d31879bba7c46d` (short: `47202ce3`): focused Mwmbl/runtime/mobile coverage passed 33/33; the complete MCP suite passed 191/191 with 0 failures and 0 skips.
+- Not done: no model/provider configured, no Android UI wiring, no APK build/install, no permission/CSP/configuration changes, no dependency installation, no paid service or quota.
+- Live read-only verification (2026-12-21): a direct Mwmbl client call returned 8 normalized results; the real `mobile-stdio.js` process then handled an MCP `tools/call` for `qx_web_search` and returned `isError: false`, `resultCount: 8`, provider `mwmbl`, and `resultType: complete`. This confirms the Termux mobile-STDIO/MCP host path, not the installed Android app UI.
+- Test-worktree state after verification: detached HEAD at `47202ce3`; no tracked file modifications; the only untracked item is the existing `integrations/mcp-server/node_modules` dependency symlink used to avoid installing packages. The original `~/ALI-QX` worktree was not modified by these tests.
+- Not done: no model/provider configured, no Android UI wiring, no APK build/install, no Android INTERNET permission or WebView CSP/configuration changes, no dependency installation, no paid service or quota.
+- Decision: the bounded Mwmbl MCP tool and Termux mobile-STDIO path are verified. Keep conversational model activation and Android UI integration separate and pending explicit design review/approval.
+
+
+## Android MCP handshake guard — optional trusted web-search catalogue compatibility
+
+- Date: 2026-12-21.
+- Repository: `alisrm73/ALI-QX`, branch `main`.
+- Implementation commits already present on main: `9c8aede770f741a78cf03a2b9ba4a1a09fd1cf4e` (guard change) and `00c9531619fc590fbc8018effc00c45bb50a65f7` (focused tests).
+- Files changed by those implementation commits: `applications/ali-qx-android/app/src/main/java/com/ali/qx/TermuxMcpHandshakeGuards.java` and `applications/ali-qx-android/app/src/test/java/com/ali/qx/TermuxMcpHandshakeGuardsTest.java`.
+- Behavior: permit only the exact `qx_web_search` name as an optional assistant tool; accept the previously approved exact assistant catalogue profiles with that optional entry; keep the separate read-only execution allowlist unchanged; reject any additional unapproved tool.
+- Owner-run standalone Java verification in isolated worktree `~/ALI-QX-websearch-android-guard-test` at commit `00c95316`: compiled the guard source and a temporary standalone harness using `javac --release 21`; all 4 checks passed (approved catalogue profiles, exact assistant tool name, exclusion from read-only allowlist, and rejection of an unexpected tool). `GIT_PAGER=cat git diff --check` also passed.
+- Test limitation: JUnit/Hamcrest jars were not available locally, so this was not an Android JUnit or Gradle test run. No Android build was attempted.
+- Environment/cost: no package installation, dependency change, SDK installation, or permanent Git configuration change.
+- APK/build/install status: no APK built or installed.
+- Security/configuration status: no provider activation, Android INTERNET permission, WebView CSP, or other Android network configuration change.
+- Decision: record the standalone guard verification as passed. Continue Android integration only within the approved bounded search scope; any provider activation, network permission, or APK installation remains separate and requires explicit approval.
+
+
+## Android assistant-path read-only integration review
+
+- Date: 2026-12-21.
+- Review target: current `main` after `a734102d6c3fd08741d7225b625894b920240139`; review was read-only.
+- Files inspected: `applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt`, `TermuxMcpClient.kt`, `TermuxMcpHandshakeGuards.java`, `TermuxMcpTransportGuards.java`, and `app/src/main/AndroidManifest.xml`; recursive Android source tree also checked for assistant/chat/search implementation files.
+- Confirmed: `TermuxMcpClient.discoverToolsBlocking()` performs protocol discovery, validates server identity, reads `tools/list`, and validates the exact approved catalogue. `callAssistantTool()` applies the assistant-only native allowlist; `callReadOnlyTool()` applies the separate read-only allowlist.
+- Confirmed: the optional exact `qx_web_search` tool can pass the native assistant name/catalogue guards, while it remains excluded from the read-only allowlist.
+- Current UI gap: `MainActivity` has generic `runMcpAssistantTool()` dispatch and existing purpose-specific MCP controls, but no dedicated assistant/chat/search screen or direct `qx_web_search` UI entry was found. The Android source tree contains no separate assistant/chat/search implementation file.
+- Network boundary: Android manifest still has no `android.permission.INTERNET`; WebView runtime remains local-only by the existing design. No manifest, CSP, or network setting was changed.
+- No implementation, build, JUnit/Gradle test, APK build, or installation was performed during this review.
+- Decision: native handshake compatibility is complete, but user-facing assistant integration is not yet implemented. Before coding, prepare and review a detailed Android-to-Termux assistant flow that keeps QX Core local, sends only explicit search queries to the bounded Mwmbl tool, keeps provider activation disabled, preserves human approval boundaries, and makes no Android network-permission/CSP changes unless separately approved.
+
+## Phase 3 — explicit Android Mwmbl search UI
+
+- Date: 2026-12-21.
+- Repository: `alisrm73/ALI-QX`, branch `main`.
+- Scope approved by owner: add a bounded, user-triggered Mwmbl search surface to the existing native QX Assistant screen, using the already-approved `qx_web_search` Termux MCP tool.
+- Implementation: added an Arabic search field (maximum 500 characters), explicit Search button, progress/error/empty states, and up to eight result cards with title, snippet, and an explicit open-link action.
+- Invocation boundary: no request is sent while rendering or typing. Search runs only after the user taps Search, only after the exact `qx_web_search` tool has been discovered in the validated MCP catalogue, and only through the existing assistant-tool client.
+- Result handling: requires structured content identifying provider `mwmbl`; caps displayed results and text lengths; accepts only HTTPS links with a host and no embedded user information; revalidates links before opening. Search requests share the existing MCP in-flight guard to prevent overlapping assistant operations.
+- Files changed: `applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt` and this work log.
+- Implementation commits on `main`: `e7c8302a3abe029daf9da76b1ce97c0d9441bbd1` (UI and invocation), `52a5da92de22a0aedf53605c72b5d68fcf632aa2` (contain malformed response handling), `0c1185b9fd5b5ba63acbb0c53f4b63e25c903020` (serialize MCP calls).
+- Validation status: source review and GitHub content checks only so far. Android Gradle/JUnit tests, APK build, and device UI verification have not yet been run for this change; do not treat the feature as build-verified or device-verified.
+- Not changed: Android manifest or INTERNET permission, WebView CSP/settings, Termux MCP server, QX Core, model/provider configuration, W3, dependencies, paid services/quota, or Netlify.
+- APK/install status: no APK built or installed.
+- Decision: implementation is committed directly to `main`; no merge is required. Next step is to run the existing Android validation in the owner's Termux environment, then review the actual test output before closing this phase.
+
+
+## Phase 3 — final automated verification and closeout
+
+- Date: 2026-12-21.
+- Final Android workflow: run `50742850098` (run #412), associated with implementation commit `0c1185b9fd5b5ba63acbb0c53f4b63e25c903020`, completed with conclusion `success`.
+- All 14 substantive workflow steps completed successfully, including QX Core synchronization, browser-runtime verification, embedded JavaScript syntax check, Android host compilation, and Android local unit tests. Detailed test report and XML reports were published/uploaded.
+- Android compilation was explicitly performed without packaging an APK. No APK was built, signed, installed, or tested on-device in this phase.
+- Web Persistence workflow: run `50742866763` (run #778), associated with documentation commit `92ec6d0cb58e424d4c2d1747ce5ef502478d3f6d`, completed with conclusion `success`; QX Core and Web Persistence validation passed (762/762 QX Core tests and 55/55 Web Persistence tests, as reported by the workflow).
+- Final scope remains limited to the approved native Android Mwmbl search UI and its work-log record. No provider activation, new permissions/CSP changes, dependency installation, paid services/quota, W3, Netlify, or unrelated project paths were changed.
+- Repository state: implementation and documentation commits are directly on `main`; no merge commit is needed. The phase is closed for automated validation. Device UI validation and any APK build/install remain separate and were not performed.
+- Decision: accept Phase 3 as implementation- and CI-verified; retain the no-APK/no-install boundary. Next work should be a separate owner-approved phase, not an automatic expansion of this feature.
+
+
+## Phase 4 — bounded Mwmbl response streaming
+
+- Date: 2026-12-21.
+- Repository: `alisrm73/ALI-QX`, branch `main`.
+- Approved scope: harden the already-approved anonymous Mwmbl search response handling; no provider activation or expansion to other network services.
+- Implementation commit: `4824d6d7899551e85970836847b9a8bfe6c2fda0` — `integrations/mcp-server/src/ai-web-search.js`.
+- Regression-test commit: `b123022f84ea0933ed90d3387b8caa44a3ab3546` — `integrations/mcp-server/test/ai-web-search.test.js`.
+- Behavior: enforce the 1 MiB response-byte ceiling while streaming, reject oversized declared Content-Length before reading, cancel the response body on oversize and non-success HTTP responses, require a readable stream, and reject invalid UTF-8 rather than silently replacing malformed bytes. Existing endpoint, query limits, result validation, timeout, and rate-limit boundaries remain unchanged.
+- Focused validation in detached worktree `~/ALI-QX-mwmbl-validation`: 12/12 Mwmbl tests passed, including proof that over-limit streaming stops after the second chunk and cancels the body, and that oversized Content-Length is rejected before any body read.
+- Full MCP validation: after installing the already-declared package dependencies in the isolated `integrations/mcp-server` worktree only, `npm test` passed 194/194, 0 failures, 0 skipped (Node.js 26.15.1; duration 10.69 seconds).
+- Environment note: the initial detached worktree lacked its nested MCP dependencies; the root install alone did not install this package's dependencies. The package's existing `jose@6.3.1` and MCP dependencies were installed locally under the isolated worktree with install scripts disabled and package-lock writing disabled. No tracked dependency manifest or lockfile was changed; the original `~/ALI-QX` worktree was not modified.
+- No APK build/sign/install, Android configuration change, provider activation, paid service/quota, Netlify/W3 change, or unrelated project modification.
+- Decision: accept the bounded-streaming fix as locally verified. Both commits are directly on `main`; no merge is required. Keep this phase limited to Mwmbl response safety.
+
+
+## Phase 5 — local Android ↔ Termux assistant conversation bridge
+
+- Date: 2026-12-21.
+- Repository: `alisrm73/ALI-QX`, branch `main`.
+- Approved policy: fully local by default; no conversation text is sent to an external provider automatically; enabling any external provider requires separate explicit consent; enabling it does not retroactively send prior messages; the user can return to local-only mode.
+- Implementation baseline: `a867ac1c10191e0bfe1f7ee97a8a2b98edf73ac9` — bounded Android conversation context, navigation preservation, local Termux MCP assistant request handling, and runtime behavior that clearly reports when no provider is enabled. No provider was configured or activated.
+- Android compile correction: `68a7e01016db3cef0b0ef6a5b4ec2e837491d23f` — add the missing `org.json.JSONArray` import in `applications/ali-qx-android/app/src/main/java/com/ali/qx/TermuxMcpClient.kt`, required by the conversation payload parser.
+- Local tests in detached worktree `~/ALI-QX-mwmbl-validation`: MCP suite 196/196 passed (0 failures, 0 skipped); QX Core suite 762/762 passed (0 failures, 0 skipped). Worktree was fast-forwarded to `a867ac1c`; original `~/ALI-QX` worktree and its pre-existing local changes were not modified.
+- Android Workbench Verification: run `50747195060` completed successfully on `68a7e010`. Gradle QX Core synchronization succeeded; `:app:compileDebugKotlin` succeeded; Android local unit tests: 129, failures 0, errors 0, skipped 0. No APK was packaged.
+- Web Persistence workflow: run `50747195085` completed successfully on `68a7e010`; QX Core tests, static web build, and Web Persistence tests all passed.
+- No provider activation, external conversation transmission, credential setup, paid service/quota, dependency installation in the original worktree, APK build/install, W3, Netlify, or unrelated project change.
+- Decision: accept the local transport implementation and automated verification. The assistant does not generate natural-language answers while no model provider is enabled; it reports this state explicitly. Provider selection, secret storage, and any external data-sharing consent remain separate future design/approval steps.
+
+## Phase 6 — neutral AI provider bridge specification
+
+- Date: 2026-12-21.
+- Repository: `alisrm73/ALI-QX`, branch `main`.
+- Owner decision: QX Core remains provider-neutral; Groq and every other provider are optional, replaceable, and subordinate to QX policy.
+- Specification committed: `docs/QX-NEUTRAL-AI-PROVIDER-BRIDGE-SPEC.md`, commit `84fcf53658cfcfe4a0e376389f84a7b1aa77e88b`.
+- The specification defines architecture, provider adapter contract, local bridge envelope and operations, data boundaries, Android Keystore credential custody, per-request consent, resource limits, isolation rules, acceptance tests, and staged phases A–F.
+- Explicit non-authorization: no provider selection/activation, credential entry, external network request, Android INTERNET permission, APK build, or installation.
+- Phase A is the only next implementation scope: local protocol contract and validation/tests using fixtures and in-memory test doubles. No secrets, provider registration, live network, or provider execution.
+- No implementation or tests are claimed by this documentation entry.
+
+## Phase A — local assistant bridge protocol contract
+
+- Date: 2026-12-21.
+- Scope: local-only protocol definition and validation. No provider registration, credentials, network calls, INTERNET permission, or APK work.
+- Node protocol validator: `integrations/mcp-server/src/ai-assistant-bridge-protocol.js`.
+- Node regression tests: `integrations/mcp-server/test/ai-assistant-bridge-protocol.test.js`.
+- Android protocol validator: `applications/ali-qx-android/app/src/main/java/com/ali/qx/AssistantBridgeProtocol.kt`.
+- Android regression tests: `applications/ali-qx-android/app/src/test/java/com/ali/qx/AssistantBridgeProtocolTest.kt`.
+- Contract: `qx-assistant-bridge-v1`; operations `prepare`, `provider_request`, `provider_response`, `cancel`, and `status`; request IDs are bounded; envelope ceiling 128 KiB; up to 40 user/assistant messages of at most 20,000 characters; provider response ceiling 1 MiB; timeout ceiling 60 seconds; provider request proposal binds the approved payload with SHA-256 digest.
+- Fail-closed validation rejects unknown protocol/operation/fields, credential-bearing fields, system messages, invalid limits, oversized data, and digest mismatch.
+- Commits: specification `84fcf53658cfcfe4a0e376389f84a7b1aa77e88b`; work-log entry `9bf137adb17562469400615be4a7a2af6ba1636c`; Node protocol `aba9a36d131a213ccc491a8200f0f02feb64b329`; Node tests `b6d7c7bb286da25058305420503aeeae580fad62`; Android validator `3e8ad86df5e689ddbba09c95fd9c0eae584c2def`; Android tests `1bb1f101858b86f601cc0148c2f47684152a9b74`.
+- Validation status: source and tests committed; runtime test execution is pending. Do not mark Phase A complete until focused Node tests, full MCP tests, Android compile, and Android local unit tests pass.
+- Not implemented in Phase A: pending-request session manager, Android-to-Termux exchange wiring, Android Keystore, provider broker, outbound HTTP, provider registration, model selection, or live provider.
+
+
+## Phase A — Android JVM test runtime correction
+
+- Date: 2026-12-21.
+- Cause: the Android Workbench run `50750126450` compiled the Android app successfully but its four `AssistantBridgeProtocolTest` cases failed before assertions because the local JVM test environment supplied the Android stub `org.json.JSONObject`, whose `put()` method is not implemented.
+- Approved correction: added `testImplementation("org.json:json:20240303")` to `applications/ali-qx-android/app/build.gradle.kts`. This is a free test-scope-only implementation; it does not enter the application runtime or APK dependency graph.
+- Commit: `5693d68540c489dc768d9a8d99dfd182a488cde0`.
+- No production source, protocol contract, Android permissions, provider configuration, credentials, network behavior, or runtime dependency was changed.
+- Final validation: owner-run focused Node protocol tests passed; the complete MCP suite passed 212/212 (0 failures, 0 skipped).
+- Android Workbench run #420, ID `50750733725`, on implementation commit `5693d68540c489dc768d9a8d99dfd182a488cde0`: SUCCESS. QX Core asset synchronization, browser runtime, embedded JavaScript syntax, and Android host compilation all passed. Android local unit tests passed 133/133, including AssistantBridgeProtocol 4/4; 0 failures, 0 errors, 0 skipped.
+- Android test report artifact: `17416082342`; all nine XML suites were inspected and independently summed to 133 tests with zero failures/errors/skips.
+- Web Persistence run #804, ID `50750749155`, triggered by the work-log commit: SUCCESS. QX Core tests, static web build, and Web Persistence test suite all completed successfully.
+- Closeout: Phase A is complete and verified. Commits are sequential on `main`; no merge is required.
+- Explicitly not done: no APK packaging, signing, installation, or device install; no Android INTERNET permission; no provider registration/selection/activation; no credentials; no outbound provider request; no Keystore or broker yet.
+- Next stage: Phase B — Android Keystore-backed credential custody and lifecycle tests only. It must not activate a provider or make network requests. The protocol validator is present in Android source, but end-to-end app/Termux bridge wiring is not yet implemented and must follow the approved staged design.
+## Phase B — Android provider credential custody (implementation in validation)
+
+- Date: 2026-12-21.
+- Scope: add an Android app-private encrypted credential store only. No provider is selected or registered; no real credential is entered; no network request or Termux credential transfer is implemented.
+- Implementation: `applications/ali-qx-android/app/src/main/java/com/ali/qx/AndroidProviderCredentialStore.kt` uses AES-256-GCM with a fresh 96-bit nonce, a 128-bit authentication tag, provider-ID-bound associated data, and an Android Keystore non-exportable AES key. Ciphertext is stored under the app-private `filesDir`; provider IDs are validated and hashed for filenames/key aliases.
+- Lifecycle behavior: bounded credentials (8 KiB), atomic file replacement, strict envelope parsing, fail-closed behavior on missing/invalid Keystore keys or tampered ciphertext, preservation of corrupt ciphertext for diagnosis, and targeted deletion of one provider's ciphertext/key.
+- Tests: `applications/ali-qx-android/app/src/test/java/com/ali/qx/AndroidProviderCredentialStoreTest.kt` adds eight JVM tests using an in-memory AES key-store test double. Tests cover encrypted-at-rest roundtrip, replacement with fresh nonce, invalid/oversized input, tamper detection, missing-key behavior, Keystore failure, targeted deletion, and corrupt-file preservation.
+- Commits: implementation `96eef3610423c5179f26ca8fbbff24986a2a8078`; lifecycle/fail-closed corrections `7ea21400a6c01d3c55b6b0ba1b39300c80d77d53`, `0d6c703ee92f50e49db3b7ac6c35de34e0caee7a`, `7b692d94ec3aa74e5ed65fd2fc2d57bbabc53d01`; tests `f0e85c63791d26071af316a519e54c95f1ccfe46`.
+- Existing protections preserved: Android manifest still has `android:allowBackup="false"`; no INTERNET permission, dependency, provider configuration, credential, or network code was added.
+- Validation: Android Workbench run #425 (`50751614444`) is queued/pending; Web Persistence run #810 (`50751614414`) completed successfully. Do not mark Phase B complete until Android compilation and the full local unit-test report pass.
+- Not yet verified: execution against the physical device's Android Keystore, StrongBox/TEE level, backup/restore behavior on device, UI integration, and end-to-end app/Termux bridge.
+- APK status: no APK packaged, signed, installed, or tested on-device.
+- Next step: finish CI validation and correct any evidenced failure before wiring this store into a credential-entry UI or moving to the outbound broker phase.
+
+
+## Phase B — Android credential-store validation correction
+
+- Date: 2026-12-21.
+- Android Workbench run #425 (`50751614444`) completed with failure after successful QX Core synchronization, browser runtime verification, embedded JavaScript syntax check, and Android host compilation.
+- Inspected the uploaded XML report artifact `17416133961`: 1 test failed in `AndroidProviderCredentialStoreTest.corruptEnvelopeIsRejectedAndPreserved`; the other 7 credential-store tests and all tests in the other suites passed.
+- Root cause: `load()` used Kotlin `require` for the persisted envelope file-length invariant, causing malformed stored state to escape as `IllegalArgumentException`; the storage API and regression test expect corrupt persisted state to fail as `IllegalStateException`.
+- Correction committed directly on `main`: `6dcf7e921410f222312863ec30d70a9008d45c6d`. Changed only the persisted-file invariant from `require` to `check`, preserving fail-closed behavior and the original corrupt file without mutation.
+- No production crypto algorithm, key custody, credential format, permissions, dependencies, provider configuration, network behavior, or UI was changed.
+- Validation after correction: pending a fresh Android Workbench run. Phase B remains open until the focused credential-store tests and full Android unit suite pass.
+- No APK packaging/signing/install, physical-device Keystore validation, provider activation, credential entry, or outbound network request.
+
+
+## Phase B — Android provider credential custody (closed)
+
+- Date: 2026-12-21.
+- Final implementation commit: `6dcf7e921410f222312863ec30d70a9008d45c6d`; final source correction changes malformed persisted-envelope length handling to fail with `IllegalStateException` while preserving the corrupt file unchanged.
+- Android Workbench run #426, ID `50753726469`, on `main` at `6dcf7e921410f222312863ec30d70a9008d45c6d`: SUCCESS. QX Core synchronization, browser runtime verification, embedded UI JavaScript syntax, Android host compilation, and Android local unit tests all passed.
+- Inspected report artifact `17416829213` (10 XML suites): **141 tests, 0 failures, 0 errors, 0 skipped**. `AndroidProviderCredentialStoreTest` passed 8/8; `AssistantBridgeProtocolTest` passed 4/4; all pre-existing Android suites also passed.
+- Web Persistence run #813, ID `50753741848`, triggered by this work-log update's predecessor commit: SUCCESS. QX Core tests, static web build, and Web Persistence suite all passed.
+- Earlier Web Persistence run #812 (`50753726484`) was cancelled; the subsequent run #813 on the work-log commit completed successfully and is the recorded final result.
+- Phase B acceptance status: implementation, Android compilation, full Android JVM unit suite, and cross-project Web Persistence validation passed. Phase B is closed.
+- Validation limitation: the credential-store JVM tests use an in-memory AES key-store test double. No physical-device Android Keystore/TEE/StrongBox validation, backup/restore test, credential entry, or UI integration is claimed.
+- Security boundary preserved: no provider registration/selection/activation, no real credential, no outbound request, no Android INTERNET permission, no Termux credential transfer, and no APK packaging/signing/install.
+- Commits remain sequential on `main`; no merge is required.
+- Next stage per the approved specification: Phase C — Android outbound broker and explicit per-request consent. Implement/test offline with injected fake transport first. Adding Android INTERNET permission or issuing any live request requires a separate explicit approval; no provider selection or credential entry is authorized by this phase closeout.
+
+
+## Phase C — offline Android provider broker (validation pending)
+- Date: 2026-12-21. Scope is local-only; no production HTTP transport or provider activation.
+- Added `AndroidProviderBroker.kt`: validates request identity, provider/model, limits and SHA-256 digest; requires consent bound to the exact request ID/digest; reads the encrypted credential only after consent; passes it only to an injected transport; supports cancellation, response identity/UTF-8 byte checks, and redacted transport errors.
+- Added `AndroidProviderBrokerTest.kt`: ten tests covering approval, denial, consent mismatch, stale digest, missing credential, cancellation, response bounds/identity, and error redaction.
+- Commits: `c95997958de1a91d05a7051bf96dc191f5355c67`, `68cb352d24c336f83134788a4f41968461ddc005`, `98b8f067389f109a5ddd561a50165ca52a28a9fd`, `0d3404e21268fe1761c7301e07143739e575ab81`.
+- Web Persistence #818 (`50756631463`) succeeded. Android Workbench #427 (`50756563370`) was still compiling; final-code run #430 (`50756631362`) was queued. Android compile and unit-test success are not yet claimed.
+- Not implemented: native consent dialog, production HTTPS transport, credential/provider setup UI, or runtime bridge wiring. The injected transport has no network implementation.
+- No INTERNET permission, live request, provider activation, real credential, Termux/MCP credential transfer, APK build/install, W3 or Netlify change. Commits are direct on `main`; no merge is required. Phase C remains open.
+
+
+### Phase C — consent and credential wiring follow-up (2026-12-21)
+- Android Workbench run #430 (`50756631362`) completed successfully on source commit `0d3404e21268fe1761c7301e07143739e575ab81`: QX Core sync, browser runtime, embedded JavaScript syntax, Android host compilation, and Android unit tests all passed. The downloaded JUnit XML artifact `17419275414` was inspected: **151 tests, 0 failures, 0 errors, 0 skipped**, including `AndroidProviderBrokerTest` 10/10.
+- Added `AndroidProviderConsentDialog.kt`: native Arabic confirmation dialog that displays provider/model, request ID, timeout/response limits, data summary, and every outbound message exactly; only explicit acceptance returns a grant bound to the reviewed request ID and digest. Cancel, activity teardown, interruption, or 60-second timeout fail closed. It must be invoked from a worker thread.
+- Added `AndroidProviderBrokerFactory.kt`: connects the broker credential loader to `AndroidProviderCredentialStore`; transport remains explicitly injected, with no implicit network implementation.
+- Added `AndroidProviderBrokerSession.kt`: composes the native consent presenter, encrypted credential store factory, and injected transport behind one session API.
+- Hardened consent-dialog timeout handling so a delayed UI callback cannot display a stale dialog after the consent wait has expired.
+- Commits: consent dialog `9cec270958dc6538bec9e9732daad720d3620738`; credential-store factory `adbbecb52a89f023a2215c3cc1635699b3aa2760`; stale-dialog timeout guard `127cc9d3675190c9c159653e014b5ca5e3adc7df`; composed session `2de6e0cd7156838ea15071af9315d00a907b0664`.
+- Final Android Workbench run #434 (`50757069889`) is validating the consent/factory/session additions. Runs #431–#433 were cancelled by newer sequential pushes; they are not treated as validation results. Web Persistence #823 (`50757069872`) succeeded.
+- Not yet implemented: production HTTPS transport, runtime proposal/response wiring (Phase D), provider/model registration or selection, credential-entry UI, and live provider requests. No Android INTERNET permission, no live request, no real credential, no APK packaging/signing/install, and no W3/Netlify changes. Phase C remains open pending run #434 and separate owner approval for network permission/live transmission.
+
+
+### Phase C — final offline validation (2026-12-21)
+- Android Workbench run #434 (`50757069889`) completed successfully on the consent-dialog, credential-store factory, and broker-session source. All build/verification steps passed, including Android host compilation and Android local unit tests.
+- Downloaded and inspected report artifact `17419550334`: 11 XML suites, **151 tests, 0 failures, 0 errors, 0 skipped**. `AndroidProviderBrokerTest` 10/10, `AndroidProviderCredentialStoreTest` 8/8, and `AssistantBridgeProtocolTest` 4/4.
+- Web Persistence run #823 (`50757069872`) succeeded.
+- Phase C offline coordinator/consent/credential-custody integration is validated. The production HTTPS transport portion remains intentionally unimplemented and deferred: no INTERNET permission, no live request, no provider selection/registration, and no credential-entry UI. This is a scoped offline closeout, not a claim that outbound networking is complete.
+- The broker session is currently a tested composition API and is not yet invoked by `MainActivity` or the Termux assistant runtime. Phase D must connect the local runtime bridge to Android's broker while keeping the provider registry empty and external transmission disabled.
+- No APK packaging/signing/install, physical-device Keystore/TEE validation, W3 or Netlify changes. Commits remain sequential on `main`; no merge is required.
+
+ 
+## Phase D — local Android/Termux assistant bridge wiring (in validation)
+
+- Date: 2026-12-21. Scope remains offline-only; provider registry stays empty and no external transmission is enabled.
+- Android TermuxMcpClient.runAssistantConversation() now creates a unique qx-assistant-bridge-v1 prepare envelope, validates it locally, and sends it with the bounded conversation to Termux.
+- Termux mobile-stdio.js validates the envelope, requires its messages to exactly match the assistant/run messages, and returns only protocol/request acknowledgement metadata (not the conversation content). Android rejects a response unless protocol, request ID, and acceptance status match.
+- Added the response leg: Android submitAssistantBridgeResponse() accepts only a validated provider_response envelope and sends it through the dedicated local assistant/bridge JSON-RPC method. Termux validates the envelope and acknowledges its protocol/request/operation identity without logging or echoing response text.
+- AndroidProviderBrokerSession now exposes dispatch(envelope) through AndroidProviderBridgeDispatcher, so a future, explicitly configured broker transport can process a validated provider proposal and produce the response envelope consumed by the local Termux response endpoint. No default transport is supplied.
+- Node tests cover the prepare handshake, message mismatch rejection, response envelope acceptance, and rejection of unsupported response operations.
+- Implementation commits: cb599b4069b58cd51e1c8a61adba3ddc426b3e2e, bb6671c3c5df8e94a2c9a999c3fdfed936e63dce, 2f3445e55ebc182260c26043cc33300e259a248a, cf94d1fb4e26634023e3cbfdf51b2c10b51e9fe6, 05d4959b9a90fea32221ba02ddcfddb114cce094, 180e2515594e8066a45996c06e523cf59afff746.
+- Android Workbench run #439 (50759573976) and Web Persistence run #834 (50759573876) are pending/in progress at the time of this record; do not mark Phase D complete until their final results and Android XML reports are inspected.
+- Current boundary: the local prepare/response protocol legs and broker dispatch API are connected and validated in source, but no provider proposal is generated by the current runtime because provider: null remains deliberate. The broker dispatch API is not yet invoked by MainActivity; end-to-end live model response handling remains unavailable until a provider is separately selected/configured and a production transport is separately authorized. No credential entry, provider registration/selection/activation, INTERNET permission, HTTPS transport, live request, APK packaging/signing/install, W3 or Netlify change.
+- Commits are sequential on main; no merge is required.
+
+ 
+### Phase D — local bridge Android validation results (2026-12-21)
+
+- Android Workbench run #439 (50759573976), source commit 180e2515594e8066a45996c06e523cf59afff746: SUCCESS. QX Core synchronization, browser runtime, embedded JavaScript syntax, Android host compilation, and local unit tests all passed.
+- Inspected Android test artifact 17419153624: 12 XML suites, **154 tests, 0 failures, 0 errors, 0 skipped**. AndroidProviderBridgeDispatcherTest passed 3/3; existing broker 10/10, credential store 8/8, and bridge protocol 4/4 also passed.
+- Web Persistence run #835 (50759667833), triggered by the work-log commit: SUCCESS.
+- Phase D remains in progress: Android↔Termux prepare handshake and provider_response validation/acknowledgement are implemented; the broker session exposes the dispatcher. The current assistant runtime still deliberately uses provider:null and does not produce provider_request proposals. MainActivity does not yet invoke the broker dispatch API, so no complete provider-response-to-chat flow is claimed.
+- The full integrations/mcp-server npm test suite has not yet been rerun for the new mobile-stdio tests. Android Workbench does not run that package suite. It remains a validation item before Phase D closeout.
+- No provider registration/selection/activation, credential entry, HTTPS transport, INTERNET permission, live request, APK packaging/signing/install, W3 or Netlify change. No merge required; commits are direct and sequential on main.
+
+
+## Phase D — MCP full-suite validation (2026-12-21)
+
+- Owner-run `npm test` in detached validation worktree `~/ALI-QX-mwmbl-validation`, fast-forwarded to `origin/main`: **215 passed, 0 failed, 0 cancelled, 0 skipped** (11.81 seconds).
+- This confirms the complete MCP package suite, including the latest mobile-stdio prepare/response bridge tests.
+- Phase D offline protocol and Android/MCP validation is closed. Functional limitation remains: runtime intentionally uses `provider: null`, produces no `provider_request`, MainActivity does not invoke broker dispatch, and Termux response endpoint acknowledges rather than appending a model response to chat. This is not a complete live model-response-to-chat feature.
+- No provider registration/selection/activation, credentials, HTTPS transport, Android INTERNET permission, live request, APK packaging/signing/install, W3 or Netlify change. All code commits remain sequential on `main`; no merge is required.
+- Next step: any end-to-end provider proposal/response consumption is a separate phase requiring implementation review and approval.
+
+
+## Neutral AI response flow — design review and D1–D5 plan
+
+- Date: 2026-12-21.
+- Reviewed the current source on `main` at baseline commit `7ecb7976ea5ec07d2100e2098147b6a71e991d97`, including the neutral provider specification, bridge protocol, assistant runtime, mobile-stdio endpoints, Android bridge dispatcher/session, Termux client, and MainActivity.
+- Confirmed: the current assistant runtime includes the MCP tool catalogue and tool-call loop; mobile-stdio deliberately injects `provider: null`; the response endpoint only validates and acknowledges; the Android conversation path does not invoke broker dispatch; and Termux runs each request in a separate process. These are source-review findings, not new test results.
+- Added `docs/QX-NEUTRAL-AI-RESPONSE-FLOW-DESIGN.md`, defining the strict separation between local QX tools and remote text-only conversation, Android-owned durable pending state, stateless Termux continuation, response correlation/single-use rules, and a versioned v2 protocol plan while preserving v1.
+- Defined D1–D5: isolated text-only runtime; versioned pending-request protocol; Android broker-to-conversation wiring using fake transport only; adversarial/regression validation; security review and closeout.
+- Explicit exclusions: no provider selection/registration/activation, real credential, production HTTPS transport, live external request, INTERNET permission, paid service/quota/dependency, APK build/sign/install, W3 or Netlify change.
+- Design document commit: `59671608cc916c509aa1824535c6bc6f02ddb714`.
+- This work is documentation/design only. No source implementation changed and no tests were run during this review. Previously recorded validation remains MCP 215/215, Android 154/154, and Web Persistence successful.
+- Decision: design direction approved; implementation not started. Next eligible phase is D1 only, with its own focused tests and commit on `main`. No merge is required for direct sequential commits.
+
+
+## D1 — isolated text-only assistant runtime (validation pending)
+
+- Date: 2026-12-21. Began D1 only, on `main`, following the owner-approved neutral response-flow design.
+- Added `integrations/mcp-server/src/ai-assistant-text-runtime.js`: a standalone runtime with no MCP/provider/host-action dependencies; bounded proposal preparation; provider/model identity and limits validation; and plain-text-only response validation that rejects tool-call/function-call envelopes.
+- Added `integrations/mcp-server/test/ai-assistant-text-runtime.test.js`: focused tests for isolation, input/UTF-8 bounds, allowed roles, provider/model/limits validation, plain-text acceptance, and tool-call-shaped output rejection.
+- Added package export `./ai-assistant-text-runtime`.
+- Commits: source `84e88d58196f1845f76aee96d8f44ea0f30f037c`; tests `32e04aa400bf008dca61068476408edc95a8665c`; package export `dac0725d3c3693755a46157dc5fe301a510becd9`; design status update `39db8e0574d973b18c3fe2fab1f156d64be8804d`.
+- Tests have not yet been run in the owner validation environment. D1 remains open; no test success is claimed.
+- Existing `ai-assistant-runtime.js` and local MCP tool path were not changed. No provider invocation, registration, activation, credentials, network transport, external request, INTERNET permission, paid dependency, APK build/install, W3 or Netlify change.
+- Next: owner-run focused D1 tests and full `npm test` in the existing detached validation worktree after fast-forwarding it to `origin/main`. Fix only failures evidenced by test output, then record final results before closing D1.
