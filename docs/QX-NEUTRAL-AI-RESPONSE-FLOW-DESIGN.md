@@ -3,7 +3,7 @@
 - Date: 2026-12-21.
 - Repository: `alisrm73/ALI-QX`.
 - Target branch: `main`.
-- Status: D1–D4 implementation and offline validation are closed on `main`; D5 provider research is complete and the Android-native transport design is awaiting owner review. Offline transport implementation and any live-network phase have not started.
+- Status: D1–D4 and D5-A offline transport implementation/validation are closed on `main`. Groq is approved as the first optional candidate for a future synthetic-data trial; OpenRouter remains a replaceable alternative. No provider is registered, activated, or connected.
 - Governing specification: `docs/QX-NEUTRAL-AI-PROVIDER-BRIDGE-SPEC.md` v1.0.
 - Scope: complete the provider-neutral text-response path while preserving QX Core authority and the fully local default.
 
@@ -171,10 +171,10 @@ A later production-network phase requires a separate design review and explicit 
 - Design direction: approved.
 - D1, D2, and D3: implemented and validated; see the phase records below and docs/QX-INTELLIGENCE-WORKLOG.md.
 - D4: owner-approved offline adversarial/regression validation is closed. Focused provider tests 12/12 and full MCP suite 250/250 passed; Web Persistence passed (QX Core 762/762, Web Persistence 55/55). Android source was unchanged; latest Android Workbench baseline remains 170/170 from D3, with no separate D4 Android rerun.
-- D5: public provider research is complete and documented in `docs/QX-NEUTRAL-AI-D5-PROVIDER-EVALUATION.md`. Groq is the preferred conditional candidate only; OpenRouter is secondary with Free-plan privacy limitations. No provider has been selected or activated.
+- D5: public provider research is documented in `docs/QX-NEUTRAL-AI-D5-PROVIDER-EVALUATION.md`. Owner decision: Groq is the first optional candidate for a future trial only; OpenRouter remains a possible replacement. This is not permission to register, activate, or send data.
 - Critical integration gate: current Node adapter owns fetch and accepts a key, which conflicts with the approved Android-only credential/outbound-HTTPS boundary. Any live integration needs a separately reviewed Android-native transport design.
 - Installation: none. Provider registration/activation, real credentials, production transport, and live network requests remain excluded.
-- Next: await separate owner decision on whether to select Groq for a synthetic-data-only trial and authorize a dedicated Android transport design.
+- Next: separately review account Free-tier/$0 status, current model quota, ZDR state, exact endpoint/model and data disclosure before requesting any live-network approval.
 
 
 ## 8. D1 implementation record
@@ -281,3 +281,14 @@ Owner approved D4 with strict offline/test-only boundaries: no real network, pro
 - The 12 fake-connection tests validate the Android-native transport boundaries without opening sockets. No provider is registered/selected/activated, no real credential is entered, no live request is sent, and INTERNET permission remains absent.
 - No paid dependency/quota, APK build/sign/install, W3 or Netlify change.
 - Any provider selection, credential entry, INTERNET permission, and first live request remain separate approval gates. D5-A closeout does not authorize them.
+
+
+## 13. Owner decision — Groq is optional and replaceable (2026-12-21)
+
+- Owner approved Groq as the first candidate for a future synthetic-data-only trial. OpenRouter remains a possible replacement; neither provider is registered or active.
+- Mandatory architecture rule: QX Core, the local assistant runtime, conversation store, MCP tools, workspace, and approval system must not import, name, or depend on Groq. Provider selection is a small configuration/descriptor passed through the existing provider-neutral broker and transport contract.
+- Keep provider-specific behavior at the edge: provider ID, HTTPS origin/path, allowed model IDs, and request-format mapping only. Do not add a Groq SDK, Groq-specific runtime branches, provider-specific state machines, or provider-specific conversation storage.
+- The current Android-native transport is already provider-neutral. A Groq trial should require only one trusted endpoint/model descriptor and the existing broker credential entry, consent, and transport interfaces; do not build a second transport stack.
+- Removal/replacement must be bounded: disable the Groq descriptor, delete only its credential using the existing provider-scoped credential deletion, and select another descriptor. The broker, conversation history, QX Core, local tools, and protocol remain unchanged. No broad cleanup or migration should be needed.
+- A future OpenRouter replacement must use the same contract and must be rejected if its downstream provider/data-routing policy cannot meet the separately approved privacy requirements. No automatic fallback may send a request to a second provider.
+- No source code, manifest, provider registry, account, credential, permission, dependency, APK, or network state was changed in this decision record. No tests were run. Groq remains inactive; live use requires a separate approval after account/quota/ZDR/endpoint/privacy checks and a separate INTERNET-permission decision.
