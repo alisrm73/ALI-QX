@@ -156,4 +156,10 @@
 - Approved correction: added `testImplementation("org.json:json:20240303")` to `applications/ali-qx-android/app/build.gradle.kts`. This is a free test-scope-only implementation; it does not enter the application runtime or APK dependency graph.
 - Commit: `5693d68540c489dc768d9a8d99dfd182a488cde0`.
 - No production source, protocol contract, Android permissions, provider configuration, credentials, network behavior, or runtime dependency was changed.
-- Validation: pending a fresh Android Workbench run. Phase A remains open until Android unit tests and the required remaining checks pass.
+- Final validation: owner-run focused Node protocol tests passed; the complete MCP suite passed 212/212 (0 failures, 0 skipped).
+- Android Workbench run #420, ID `50750733725`, on implementation commit `5693d68540c489dc768d9a8d99dfd182a488cde0`: SUCCESS. QX Core asset synchronization, browser runtime, embedded JavaScript syntax, and Android host compilation all passed. Android local unit tests passed 133/133, including AssistantBridgeProtocol 4/4; 0 failures, 0 errors, 0 skipped.
+- Android test report artifact: `17416082342`; all nine XML suites were inspected and independently summed to 133 tests with zero failures/errors/skips.
+- Web Persistence run #804, ID `50750749155`, triggered by the work-log commit: SUCCESS. QX Core tests, static web build, and Web Persistence test suite all completed successfully.
+- Closeout: Phase A is complete and verified. Commits are sequential on `main`; no merge is required.
+- Explicitly not done: no APK packaging, signing, installation, or device install; no Android INTERNET permission; no provider registration/selection/activation; no credentials; no outbound provider request; no Keystore or broker yet.
+- Next stage: Phase B — Android Keystore-backed credential custody and lifecycle tests only. It must not activate a provider or make network requests. The protocol validator is present in Android source, but end-to-end app/Termux bridge wiring is not yet implemented and must follow the approved staged design.
