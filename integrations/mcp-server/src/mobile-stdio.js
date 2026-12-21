@@ -7,6 +7,7 @@ import { createQXMCPServer } from "./index.js";
 import { createAIReadOnlyMCPServer } from "./ai-readonly-mcp.js";
 import { createAIAssistantMCPServer } from "./ai-assistant-mcp.js";
 import { createQXAssistantRuntime } from "./ai-assistant-runtime.js";
+import { validateAssistantBridgeEnvelope } from "./ai-assistant-bridge-protocol.js";
 import { createMwmblWebSearch } from "./ai-web-search.js";
 import { createTermuxProjectProvider } from "./termux-provider.js";
 import { createQXWorkspaceBridgeClient, withQXWorkspaceTools } from "./workspace-tools.js";
@@ -278,6 +279,11 @@ if (aiAssistant && assistantRequest?.method === "assistant/run") {
     }) + "\n");
   } else {
     try {
+      const bridgeEnvelope = validateAssistantBridgeEnvelope(params.bridgeEnvelope);
+      if (bridgeEnvelope.operation !== "prepare" ||
+          JSON.stringify(bridgeEnvelope.payload.messages) !== JSON.stringify(params.messages)) {
+        throw new Error("QX_ASSISTANT_BRIDGE_PREPARE_MISMATCH");
+      }
       // The local runtime is connected, but no provider is injected or activated.
       // Conversation text stays in this process and is never sent to a network service.
       const runtime = createQXAssistantRuntime({ provider: null, mcpServer: server });
@@ -288,6 +294,9 @@ if (aiAssistant && assistantRequest?.method === "assistant/run") {
         result: {
           resultType: "complete",
           ...result,
+          bridgeProtocol: bridgeEnvelope.protocol,
+          bridgeRequestId: bridgeEnvelope.requestId,
+          bridgeAccepted: true,
           providerEnabled: false
         }
       }) + "\n");
