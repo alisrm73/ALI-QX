@@ -19,6 +19,7 @@ class AndroidSyntheticProviderTrialGateTest {
         assertEquals(30_000, preview.timeoutMs)
         assertEquals(16 * 1024, preview.maxResponseBytes)
         assertEquals(256, AndroidSyntheticProviderTrialGate.MAX_COMPLETION_TOKENS)
+        assertEquals(256, preview.maxCompletionTokens)
         assertTrue(preview.disclosure.contains("محادثات سابقة"))
         assertTrue(preview.disclosure.contains("غير متحقق منها"))
         assertEquals(64, preview.payloadDigest.length)
