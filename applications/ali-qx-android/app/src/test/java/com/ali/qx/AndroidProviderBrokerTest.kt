@@ -193,9 +193,11 @@ class AndroidProviderBrokerTest {
             credentialLoader = { "test-secret" },
             transport = ProviderTransport { request, token ->
                 calls++
-                token.cancel()
-                token.throwIfCancelled()
-                ProviderTransportResponse(request.providerId, request.modelId, "unreachable")
+                if (calls == 1) {
+                    token.cancel()
+                    token.throwIfCancelled()
+                }
+                ProviderTransportResponse(request.providerId, request.modelId, "رد تجريبي")
             }
         )
 
