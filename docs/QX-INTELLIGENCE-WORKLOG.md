@@ -793,3 +793,15 @@
 - Added fake-connection tests for substituted origin and expanded coverage to 12 tests total.
 - Commits: platform factory/origin pin 96e84c261737b882d896f70559506c805f7025e5; substituted-origin tests 3b1fe953bdff2aca54eb1d73dbde62688026456a and assertion correction ce7814b3fff2c86fed6d1fb421719ed1218d4e09.
 - Latest Android Workbench run for ce7814b is pending; no test result is claimed yet. No real network, provider, credentials, INTERNET permission, APK, or installation.
+
+
+### D5-A transport CI closeout (2026-12-21)
+
+- Latest Android Workbench run for source/test commit `ce7814b3fff2c86fed6d1fb421719ed1218d4e09`: run `50782220212`, completed **success**.
+- Android host compile succeeded without APK packaging. `:app:testDebugUnitTest` succeeded; report summary: **182 tests, 0 failures, 0 errors, 0 skipped**.
+- The 12 `AndroidProviderHttpTransportTest` cases all passed, including synthetic request construction, model/endpoint allow-listing, substituted-origin rejection, redirect/content-type/encoding rejection, declared and streamed byte limits, malformed UTF-8, tool-call rejection, model mismatch, cancellation, and consent denial with zero HTTPS opens and zero credential reads.
+- QX Core asset synchronization and Android host Kotlin compilation succeeded. The workflow did not package an APK.
+- Web Persistence run `50782289362`: **success**, including QX Core and Web Persistence test jobs. This run used the subsequent documentation-only main commit; Android source validation is the Android Workbench run above.
+- D5-A offline transport implementation and CI validation are **closed**. All changes are committed directly and sequentially on `main`; no merge was required.
+- Scope remained offline/test-only: no provider descriptor registered or selected, no real credential/account access, no outbound request, no Android INTERNET permission, no paid dependency/quota, no APK build/sign/install, no W3 or Netlify changes.
+- Next gate: owner review of D5-A results and a separate explicit decision before any provider selection, credential entry, INTERNET permission, or live request. No live phase starts automatically.
