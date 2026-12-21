@@ -1,8 +1,8 @@
 const DEFAULT_TIMEOUT_MS = 15_000;
 const MAX_RESPONSE_BYTES = 1024 * 1024;
 const MAX_QUERY_LENGTH = 500;
-const MAX_TITLE_LENGTH = 300;
-const MAX_SNIPPET_LENGTH = 1_200;
+const MAX_TITLE_LENGTH = 80;
+const MAX_SNIPPET_LENGTH = 100;
 const SEARCH_URL = "https://api.mwmbl.org/api/v2/search/";
 
 function fail(code, message) {
@@ -141,7 +141,7 @@ function normalizeResults(payload, maxResults) {
 export function createMwmblWebSearch({
   fetchImpl = globalThis.fetch,
   timeoutMs = DEFAULT_TIMEOUT_MS,
-  maxResults = 8,
+  maxResults = 1,
   minRequestIntervalMs = 1_000
 } = {}) {
   if (typeof fetchImpl !== "function") {
