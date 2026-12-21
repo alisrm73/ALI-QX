@@ -141,9 +141,9 @@ A passing JVM/CI suite is necessary but not sufficient for live use. Physical-de
 
 D11 design does not authorize implementation, INTERNET permission, DNS/TLS/network access, real credential entry/use, live Groq/OpenRouter calls, normal-chat provider activation, account setting changes, payment details, paid services/dependencies/quota, automatic failover, sending chat history, QX Core/MCP/Termux provider networking, APK packaging/signing/install, W3 or Netlify changes.
 
-## 8. Owner review requested
+## 8. D11-A/B owner decision and status
 
-Please review this design as a proposal. The requested decision is limited to whether D11-A/B may be implemented offline with fake-only tests. A yes decision does **not** authorize D11-C, INTERNET permission, real credentials, account changes, or any live request.
+The owner approved D11-A/B for offline implementation and fake-only validation. That work is closed and recorded in section 9. This approval does **not** authorize D11-C, INTERNET permission, real credentials, account changes, or any live request.
 
 
 ## 9. D11-A/B offline implementation and verification (2026-12-21)
@@ -180,3 +180,54 @@ Please review this design as a proposal. The requested decision is limited to wh
 **Not performed:** no INTERNET permission, DNS/TLS/network activity, real Groq/OpenRouter request, real credential entry/use, provider registration/activation, account/ZDR/quota/billing change, paid service/dependency/quota, APK packaging/signing/install, physical-device test, W3 or Netlify change.
 
 **Status:** D11-A/B offline implementation and CI validation are complete. D11-C remains blocked pending separate owner approval and the listed privacy, quota, endpoint, physical-device and consent reviews.
+
+
+## 10. D11-C readiness review (2026-12-21)
+
+**Review type:** read-only code, application wiring, provider documentation and privacy/cost gate review.  
+**Result:** **BLOCKED — not ready for a live request or production app connection.**  
+**Scope reviewed:** current `main`, D11 design, transport, broker, credential store/factory, consent dialog, synthetic trial gate, production composition, MainActivity and AndroidManifest. Current official Groq and Android documentation was also checked.
+
+### 10.1 Current application state
+
+- `AndroidManifest.xml` still has no `android.permission.INTERNET`.
+- `MainActivity.kt` and `AssistantRuntimeComposition.production` remain local-only; the production composition injects neither provider broker nor consent authorizer.
+- `AndroidSyntheticProviderTrialGate` is internal and creates a fixed proposal only. It has no UI, credential, transport, persistence or network dependency and is not connected to MainActivity.
+- No live provider request, external data transfer, provider activation, APK build/install or physical-device validation was performed during this review.
+
+### 10.2 Blocking findings
+
+1. **Consent destination is not cryptographically/runtime-bound to the actual transport destination.** The proposal carries `endpointIdentity`, and the consent review displays it and includes it in the proposal digest. However, `ProviderTransportRequest` does not carry this identity, while `AndroidProviderHttpTransport` uses a separately injected `AndroidProviderEndpoint`. The broker does not assert that the endpoint shown to the user is exactly the endpoint the injected transport will contact. A misconfigured composition could therefore display one host and contact another. Before D11-C, the trusted endpoint descriptor identity must be carried/bound through the complete broker-to-transport path, and mismatch must fail before credential loading or network opening. Add a regression test that deliberately injects a mismatched endpoint and proves zero credential reads and zero connection opens.
+
+2. **No provider-enforced output-token cap.** The current request body has model/messages and optional `include_reasoning` / `tool_choice`, but no `max_completion_tokens`. The 16 KiB response-byte cap limits memory/response size; it does not cap generation tokens or reliably bound provider-side usage. Groq's current API documents `max_completion_tokens`. D11-C must add a small fixed trusted cap for this one synthetic request, bind it into consent/digest, and test that the exact field is sent. No arbitrary UI-supplied token limit is allowed.
+
+3. **Physical Android write-cancellation behavior is unverified.** D11-A/B fake tests demonstrate that the watchdog invokes `disconnect()` and that the fake output stream is released. They do not prove the actual Android TLS/socket implementation interrupts a blocked output write. Android's `URLConnection` reference documents connect and read timeouts; it does not document a separate output-write timeout. Before any live request, run a controlled local-only physical-device test of timeout and cancellation during connect/write/read using a non-provider local test endpoint or controlled local harness. It must not transmit a real credential or contact Groq.
+
+4. **Account-specific Free tier, quota and ZDR are unverified.** Public Groq documentation currently lists base Free limits for `openai/gpt-oss-120b` as 10 RPM, 100 RPD, 8K TPM and 200K TPD, but Groq says the authenticated organization Limits page is authoritative and may differ. The exact account tier, payment method state, model quota and remaining limits were not verified in this review. Prior screenshots of ZDR are historical evidence only. Reconfirm current account-level Global and Inference ZDR settings immediately before any live request. If Free tier, no payment method/upgrade, exact limits or ZDR cannot be confirmed, do not send.
+
+5. **Privacy disclosure must remain explicit.** Groq says usage metadata is always collected. Inference content is not retained by default, but may be logged for reliability/abuse monitoring for up to 30 days unless ZDR applies. The first request must contain only the fixed synthetic prompt; no chat history, personal/project text, files, tools, identifiers or diagnostics.
+
+6. **Immutable Authorization header limitation remains.** `HttpsURLConnection` requires a String header value; the broker clears the mutable source `CharArray`, but cannot guarantee erasure of the header String. This limitation must remain visible in the risk disclosure; do not claim complete zeroization.
+
+7. **No automatic retry or failover.** Any timeout, 429, ambiguous response, transport error or cancellation must stop after the single attempt. Do not retry and do not silently switch provider.
+
+### 10.3 Required D11-C exit criteria
+
+- Bind the exact trusted provider/model/endpoint descriptor to the proposal, consent digest and transport; mismatch must fail before credential read/network.
+- Add a fixed `max_completion_tokens` cap for the synthetic trial and bind it into the exact consent review.
+- Complete fake regression tests for endpoint mismatch, token cap, no retry, consent denial before credential load, and no response persistence.
+- Complete controlled physical Android cancellation/timeout tests without real credentials or external provider traffic.
+- Immediately before a live request, verify the authenticated Groq account is Free, has no payment method/paid upgrade, confirm exact organization/model limits and confirm Global + Inference ZDR.
+- Present one final Arabic consent screen with exact endpoint, model, exact synthetic prompt, token cap, timeout, response cap, privacy/cost disclosure and explicit one-request/no-retry wording.
+- Only after the owner separately approves that exact live request may INTERNET permission, production transport wiring and one-shot live invocation be implemented. The synthetic result must remain ephemeral and must not enter chat history or assistant context.
+
+### 10.4 Application integration and release sequence
+
+1. Close the endpoint-binding, token-cap and physical-device blockers.
+2. Wire a dedicated, isolated synthetic-trial action into the app; do not route it through normal chat or Termux/MCP. Keep provider execution unavailable by default.
+3. Review the final UI and production wiring; run Android, QX Core and Web Persistence validations.
+4. Obtain separate owner approval for the exact live request and only then add the minimum required INTERNET permission and enable the one-shot provider transport.
+5. Verify the one request's bounded result and ensure no chat-history persistence.
+6. Document results and commit directly to `main`. Because work is committed directly to `main`, no merge commit is needed. APK packaging/signing and installation are separate release steps and require their own explicit approval.
+
+**D11-C decision:** blocked. No live request, app live-connection wiring, INTERNET permission, APK packaging, installation or provider activation is authorized by this review.
