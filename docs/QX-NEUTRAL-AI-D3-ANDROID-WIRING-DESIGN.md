@@ -331,7 +331,7 @@ D3 remains offline/test-only. The Android production composer may prepare and va
 - The 170 tests include V1 migration preservation, durable snapshot/replay behavior, restart invalidation, denied-consent credential isolation, fake broker response exactly-once append, cancellation during transport preventing late append, and cancellation callback ordering.
 - Web Persistence run `50774365412` succeeded on the same implementation head.
 - A prior Android run found three failures caused by terminal pending states being rejected during snapshot revalidation. The state validator was corrected; the subsequent 170-test run passed.
-- The Node `assistant-text-stdio.test.js` suite has not yet been executed. Do not mark the entire D3 validation closed until those tests are run and pass.
+- Owner-run focused Node tests: **9/9 passed**. The full MCP package suite: **245/245 passed**, 0 failures/cancelled/skipped (duration 12108.672145 ms).
 
 ### 14.3 Explicitly not done
 
@@ -342,4 +342,4 @@ D3 remains offline/test-only. The Android production composer may prepare and va
 - No W3, Netlify, or unrelated project changes.
 - No changes outside the approved D3 scope.
 
-D3 implementation is committed on `main`; Android CI validation is green. Node test execution remains pending, and production model responses remain unavailable until a separate provider/transport phase is approved.
+D3 implementation and offline/test-only validation are closed on `main`: Android 170/170, focused Node 9/9, full MCP package 245/245, and Web Persistence successful. Production model responses remain unavailable until a separate provider/transport phase is approved.
