@@ -956,3 +956,16 @@
 - Validation status at this entry: not yet run against the final source commit. GitHub commit status returned no checks for the direct-main commit; owner-run Android compile/unit tests are still required.
 - No real API key entered or stored; no provider activated or connected to runtime; no Android INTERNET permission; no external request; no paid service/dependency/quota; no APK build/sign/install; no W3 or Netlify changes.
 - Decision: local settings UI and metadata remain inactive and provider-neutral. Next step is compile/test the exact current `main` revision, fix any failures within this scope, then record final counts and CI evidence. Real credential entry, provider activation, and a live request remain separate approval gates.
+
+
+## D8 — provider settings and local management: validation closeout (2026-12-21)
+
+- Final source revision validated: `6a5bb61c16f3c737897b1d0a1c6af76c25cc9658` on `main`.
+- Android Workbench run `50801985932` (run #515): **SUCCESS**. All substantive steps passed: Node/Java/Gradle/Android SDK setup, QX Core synchronization, browser-compatible runtime verification, embedded UI JavaScript syntax, Android host compilation without APK packaging, Android local unit tests, report publication, and XML artifact upload.
+- Android JUnit XML artifact `17437024526` inspected directly: **194 tests, 0 failures, 0 errors, 0 skipped** across 18 suites. New D8 coverage: `AndroidProviderCredentialAtomicMoveTest` 1/1 and `AndroidProviderSettingsStoreTest` 5/5. Existing credential store 8/8 and provider broker 11/11 also passed.
+- Web Persistence run `50801985997`: **SUCCESS** on the same source revision.
+- D8 design status updated to validated/closed. All source and test commits remain sequential commits directly on `main`; no merge commit is needed.
+- Files in D8 scope: `AndroidProviderCredentialStore.kt`, `AndroidProviderCredentialAtomicMoveTest.kt`, `AndroidProviderSettingsStore.kt`, `AndroidProviderSettingsStoreTest.kt`, `AndroidProviderSettingsDialog.kt`, `MainActivity.kt`, `docs/QX-NEUTRAL-AI-PROVIDER-SETTINGS-DESIGN.md`, and this work log.
+- Validation is CI/JVM-only: no physical-device Keystore/TEE verification or device UI test was performed. No APK was packaged, signed, installed, or published.
+- Security and cost boundaries unchanged: no real API key entered/stored; no provider runtime registration or activation; Groq remains optional/inactive; no Android INTERNET permission or external request; no paid service/dependency/quota; no W3 or Netlify changes.
+- Decision: **D8 is closed for local-only provider settings and automated validation.** Credential entry, provider activation, live transport, INTERNET permission, and first external request remain separate approval gates. Next step is a separate design/review phase only if the owner asks to proceed.
