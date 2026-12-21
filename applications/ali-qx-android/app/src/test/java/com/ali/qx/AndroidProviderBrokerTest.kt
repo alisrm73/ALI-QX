@@ -263,4 +263,19 @@ class AndroidProviderBrokerTest {
         is Number, is Boolean -> value.toString()
         else -> error("unsupported JSON value")
     }
+
+    @Test
+    fun cancellationCallbacksRunOnceAndLateRegistrationsRunImmediately() {
+        val cancellation = ProviderRequestCancellation()
+        var callbacks = 0
+        cancellation.onCancel { callbacks++ }
+        cancellation.cancel()
+        cancellation.cancel()
+        assertEquals(1, callbacks)
+
+        cancellation.onCancel { callbacks++ }
+        assertEquals(2, callbacks)
+        assertTrue(cancellation.isCancelled())
+    }
+
 }
