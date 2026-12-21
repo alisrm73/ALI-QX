@@ -68,7 +68,7 @@ test("text-only runtime rejects unsupported roles and malformed message objects"
 test("text-only runtime enforces total UTF-8 conversation bytes", () => {
   const runtime = createQXTextAssistantRuntime();
   assert.throws(() => runtime.prepare({
-    messages: [{ role: "user", content: "ع".repeat(30_000) }],
+    messages: Array.from({ length: 7 }, () => ({ role: "user", content: "ع".repeat(19_000) })),
     providerId: "example.local",
     modelId: "text-model"
   }), { code: "QX_TEXT_RUNTIME_INPUT_TOO_LARGE" });
