@@ -188,3 +188,18 @@
 - No production crypto algorithm, key custody, credential format, permissions, dependencies, provider configuration, network behavior, or UI was changed.
 - Validation after correction: pending a fresh Android Workbench run. Phase B remains open until the focused credential-store tests and full Android unit suite pass.
 - No APK packaging/signing/install, physical-device Keystore validation, provider activation, credential entry, or outbound network request.
+
+
+## Phase B — Android provider credential custody (closed)
+
+- Date: 2026-12-21.
+- Final implementation commit: `6dcf7e921410f222312863ec30d70a9008d45c6d`; final source correction changes malformed persisted-envelope length handling to fail with `IllegalStateException` while preserving the corrupt file unchanged.
+- Android Workbench run #426, ID `50753726469`, on `main` at `6dcf7e921410f222312863ec30d70a9008d45c6d`: SUCCESS. QX Core synchronization, browser runtime verification, embedded UI JavaScript syntax, Android host compilation, and Android local unit tests all passed.
+- Inspected report artifact `17416829213` (10 XML suites): **141 tests, 0 failures, 0 errors, 0 skipped**. `AndroidProviderCredentialStoreTest` passed 8/8; `AssistantBridgeProtocolTest` passed 4/4; all pre-existing Android suites also passed.
+- Web Persistence run #813, ID `50753741848`, triggered by this work-log update's predecessor commit: SUCCESS. QX Core tests, static web build, and Web Persistence suite all passed.
+- Earlier Web Persistence run #812 (`50753726484`) was cancelled; the subsequent run #813 on the work-log commit completed successfully and is the recorded final result.
+- Phase B acceptance status: implementation, Android compilation, full Android JVM unit suite, and cross-project Web Persistence validation passed. Phase B is closed.
+- Validation limitation: the credential-store JVM tests use an in-memory AES key-store test double. No physical-device Android Keystore/TEE/StrongBox validation, backup/restore test, credential entry, or UI integration is claimed.
+- Security boundary preserved: no provider registration/selection/activation, no real credential, no outbound request, no Android INTERNET permission, no Termux credential transfer, and no APK packaging/signing/install.
+- Commits remain sequential on `main`; no merge is required.
+- Next stage per the approved specification: Phase C — Android outbound broker and explicit per-request consent. Implement/test offline with injected fake transport first. Adding Android INTERNET permission or issuing any live request requires a separate explicit approval; no provider selection or credential entry is authorized by this phase closeout.
