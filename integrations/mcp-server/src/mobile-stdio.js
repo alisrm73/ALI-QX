@@ -266,7 +266,35 @@ const assistantRequest = mobileLineChecks.length === 1
   ? mobileLineChecks[0]?.message
   : null;
 
-if (aiAssistant && assistantRequest?.method === "assistant/run") {
+if (aiAssistant && assistantRequest?.method === "assistant/bridge") {
+  const requestId = assistantRequest.id;
+  const validIdentity = assistantRequest.jsonrpc === "2.0" &&
+    (typeof requestId === "string" || (typeof requestId === "number" && Number.isFinite(requestId)));
+  try {
+    if (!validIdentity) throw new Error("QX_ASSISTANT_BRIDGE_RPC_ID_INVALID");
+    const envelope = validateAssistantBridgeEnvelope(assistantRequest.params?.envelope);
+    if (envelope.operation !== "provider_response") {
+      throw new Error("QX_ASSISTANT_BRIDGE_RESPONSE_OPERATION_REQUIRED");
+    }
+    process.stdout.write(JSON.stringify({
+      jsonrpc: "2.0",
+      id: requestId,
+      result: {
+        resultType: "complete",
+        bridgeProtocol: envelope.protocol,
+        bridgeRequestId: envelope.requestId,
+        bridgeOperation: envelope.operation,
+        bridgeAccepted: true
+      }
+    }) + "\n");
+  } catch {
+    process.stdout.write(JSON.stringify({
+      jsonrpc: "2.0",
+      id: validIdentity ? requestId : null,
+      error: { code: -32602, message: "Invalid assistant bridge response envelope" }
+    }) + "\n");
+  }
+} else if (aiAssistant && assistantRequest?.method === "assistant/run") {
   const requestId = assistantRequest.id;
   const validIdentity = assistantRequest.jsonrpc === "2.0" &&
     (typeof requestId === "string" || (typeof requestId === "number" && Number.isFinite(requestId)));
