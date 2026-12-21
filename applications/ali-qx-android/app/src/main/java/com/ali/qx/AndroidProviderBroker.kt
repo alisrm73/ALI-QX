@@ -106,7 +106,8 @@ internal class AndroidProviderBroker(
     fun execute(
         proposal: ProviderBrokerProposal,
         authorizer: ProviderConsentAuthorizer,
-        cancellation: ProviderRequestCancellation = ProviderRequestCancellation()
+        cancellation: ProviderRequestCancellation = ProviderRequestCancellation(),
+        beforeTransport: () -> Unit = {}
     ): ProviderBrokerResult {
         validateProposal(proposal)
         check(activeRequests.add(proposal.requestId)) { "QX_PROVIDER_REQUEST_ALREADY_ACTIVE" }
@@ -131,11 +132,13 @@ internal class AndroidProviderBroker(
                 throw SecurityException("QX_PROVIDER_CONSENT_NOT_GRANTED")
             }
 
+            beforeTransport()
             // Do not touch the credential store until the exact proposal has been approved.
             val credential = credentialLoader(proposal.providerId)
                 ?: throw IllegalStateException("QX_PROVIDER_CREDENTIAL_UNAVAILABLE")
             require(credential.isNotEmpty()) { "QX_PROVIDER_CREDENTIAL_UNAVAILABLE" }
             cancellation.throwIfCancelled()
+            beforeTransport()
 
             val response = try {
                 transport.execute(
