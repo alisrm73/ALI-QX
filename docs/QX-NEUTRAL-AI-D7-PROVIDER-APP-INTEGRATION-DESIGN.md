@@ -107,3 +107,16 @@ Until the separate live gate is approved: no provider activation, real API key, 
 - Commits so far: controller e5484f64508418dd2a77dc3a65706f458168077c; coordinator cancellation d114a187895cc88bafa885738f55cdf498dfdb43; consent lifecycle bebb649833dd6e74bf5f6f4f85fcb16da78d0dfe; controller tests 0da0d2828dc97176e6b77a38241ef91211a7a29e; MainActivity worker integration 84e1e7c18b64dca17a12e5287c72b94cc0276bfb.
 - CI validation for the current implementation is pending. No D7 closeout is claimed yet.
 - Scope remains offline: no provider descriptor, provider activation, credential/API key, INTERNET permission, outbound request, paid service/dependency, APK packaging/signing/install, W3 or Netlify change.
+
+ 
+## 11. D7 offline implementation validation and closeout (2026-12-21)
+
+- Added Activity-owned AssistantExecutionController with a single-flight executor, cancellation propagation, callback suppression after cancellation/close, and rejection after close.
+- MainActivity now delegates local assistant preparation to that controller and closes it from onDestroy. This replaces the previous unmanaged raw Thread.
+- AssistantConversationCoordinator.prepareLocalOnly propagates cancellation through TermuxAssistantTextBridge and records cancellation rather than leaving a non-terminal pending request if cancellation wins after durable pending creation.
+- AndroidProviderConsentDialog observes onActivityStopped and onActivityDestroyed for its exact Activity. Lifecycle loss and the 60-second timeout fail closed, dismiss the dialog, and release the worker. It refuses to block the main thread.
+- Added three AssistantExecutionControllerTest cases: work executes on a worker and returns a result; cancellation suppresses late completion; close cancels active work and rejects new work.
+- Android Workbench run 50794156640, job 156751738942, on source commit f2c7d15248192130f6da1d2bea0d36370f86a427 completed SUCCESS. QX Core synchronization, browser runtime, embedded JavaScript syntax, Android host compilation without APK packaging, and Android unit tests all passed. Test report: **186 tests, 0 failures, 0 errors, 0 skipped**. All three new controller tests passed.
+- Web Persistence run 50794156597 on the same source commit completed SUCCESS; locked dependency install, QX Core tests, static web build and ALI-QX Web Persistence tests all passed.
+- This closes the offline D7 lifecycle/controller slice. It does not activate or configure a provider, nor claim a live response path. No provider descriptor, API key, credential entry, INTERNET permission, outbound request, paid service/dependency, APK packaging/signing/install, W3 or Netlify change.
+- Groq remains an optional research candidate only. Global ZDR and Inference API ZDR were shown enabled by the owner; exact organization Free tier/model quota remains unverified because the authenticated Limits page returned Access denied. The separate live-network gate remains closed.
