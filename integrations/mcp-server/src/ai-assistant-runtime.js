@@ -224,8 +224,8 @@ export function createQXAssistantRuntime({
   maxTurns = DEFAULT_MAX_TURNS,
   ideaAnalyzer = null
 } = {}) {
-  if (!provider || typeof provider.run !== "function") {
-    fail("QX_AI_RUNTIME_PROVIDER_REQUIRED", "A caller-supplied AI provider with run() is required");
+  if (provider !== null && provider !== undefined && typeof provider.run !== "function") {
+    fail("QX_AI_RUNTIME_PROVIDER_INVALID", "provider must expose run() when supplied");
   }
   if (ideaAnalyzer !== null && typeof ideaAnalyzer !== "function") {
     fail("QX_AI_RUNTIME_CONFIG_INVALID", "ideaAnalyzer must be a function when supplied");
@@ -240,7 +240,22 @@ export function createQXAssistantRuntime({
     listTools() { return tools; },
 
     async run({ messages, signal } = {}) {
-      const conversation = [systemMessage, ...normalizeMessages(messages)];
+      const normalizedMessages = normalizeMessages(messages);
+      throwIfAborted(signal);
+      if (!provider) {
+        return Object.freeze({
+          status: "provider_disabled",
+          message: Object.freeze({
+            role: "assistant",
+            content: "محادثة QX متصلة محلياً، لكن مزوّد الذكاء غير مفعّل. لم يتم إرسال أي رسالة إلى الإنترنت."
+          }),
+          provider: null,
+          model: null,
+          turns: 0,
+          toolsUsed: Object.freeze([])
+        });
+      }
+      const conversation = [systemMessage, ...normalizedMessages];
       const toolsUsed = [];
       let turns = 0;
       while (turns < turnsLimit) {
@@ -298,6 +313,9 @@ export function createQXAssistantRuntime({
     },
 
     async analyzeIdea({ projectId, target, idea, timeoutMs, signal } = {}) {
+      if (!provider) {
+        fail("QX_AI_RUNTIME_PROVIDER_REQUIRED", "Idea analysis requires an explicitly enabled AI provider");
+      }
       const coreIdeaAnalyzer = ideaAnalyzer ?? (await import("../../../engine/qx-core/src/idea-analyzer.js")).analyzeProjectIdea;
       return coreIdeaAnalyzer({
         projectId,
