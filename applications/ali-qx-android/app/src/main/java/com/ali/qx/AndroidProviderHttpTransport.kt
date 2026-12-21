@@ -62,11 +62,15 @@ internal class AndroidProviderHttpTransport(
         require(request.messages.isNotEmpty() && request.messages.size <= 40) {
             "QX_PROVIDER_REQUEST_INVALID"
         }
+        var messageBytes = 0L
         request.messages.forEach {
-            require(it.role in setOf("user", "assistant") && it.content.isNotEmpty()) {
+            require(it.role in setOf("user", "assistant") && it.content.isNotEmpty() &&
+                it.content.length <= 20_000) {
                 "QX_PROVIDER_REQUEST_INVALID"
             }
+            messageBytes += it.content.toByteArray(StandardCharsets.UTF_8).size
         }
+        require(messageBytes <= 128L * 1024L) { "QX_PROVIDER_REQUEST_TOO_LARGE" }
 
         val url = URL(endpoint.endpoint)
         require(url.protocol == "https" && url.host == URL(endpoint.endpoint).host &&
@@ -128,6 +132,10 @@ internal class AndroidProviderHttpTransport(
             val contentType = activeConnection.contentType.orEmpty()
             require(JSON_CONTENT_TYPE.matches(contentType.trim())) {
                 "QX_PROVIDER_CONTENT_TYPE_INVALID"
+            }
+            val contentEncoding = activeConnection.getHeaderField("Content-Encoding")
+            require(contentEncoding.isNullOrBlank() || contentEncoding.equals("identity", ignoreCase = true)) {
+                "QX_PROVIDER_CONTENT_ENCODING_INVALID"
             }
             val contentLength = activeConnection.getHeaderField("Content-Length")
             if (contentLength != null) {
