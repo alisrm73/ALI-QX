@@ -54,8 +54,6 @@ internal class AssistantConversationCoordinator(
             "QX_ASSISTANT_REQUEST_INVALID"
         }
         require(processMarker.isNotBlank() && bootMarker.isNotBlank())
-        val activeBroker = checkNotNull(broker) { "QX_PROVIDER_DISABLED" }
-        val activeConsentAuthorizer = checkNotNull(consentAuthorizer) { "QX_PROVIDER_DISABLED" }
         val requestId = AssistantBridgeV2Protocol.createRequestId()
         val messageArray = JSONArray()
         messages.forEach { message ->
@@ -110,6 +108,8 @@ internal class AssistantConversationCoordinator(
         dataSummary: String = ""
     ): List<AssistantMessage> {
         require(processMarker.isNotBlank() && bootMarker.isNotBlank())
+        val activeBroker = checkNotNull(broker) { "QX_PROVIDER_DISABLED" }
+        val activeConsentAuthorizer = checkNotNull(consentAuthorizer) { "QX_PROVIDER_DISABLED" }
         val requestId = AssistantBridgeV2Protocol.createRequestId()
         val messageArray = JSONArray()
         messages.forEach { message ->
