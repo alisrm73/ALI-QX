@@ -1,0 +1,177 @@
+# QX Neutral AI Response Flow — Design Review and D1–D5 Plan
+
+- Date: 2026-12-21.
+- Repository: `alisrm73/ALI-QX`.
+- Target branch: `main`.
+- Status: owner-approved design direction; design/documentation only. No implementation is authorized by this record.
+- Governing specification: `docs/QX-NEUTRAL-AI-PROVIDER-BRIDGE-SPEC.md` v1.0.
+- Scope: complete the provider-neutral text-response path while preserving QX Core authority and the fully local default.
+
+## 1. Verified implementation baseline
+
+Reviewed the current `main` source at commit `7ecb7976ea5ec07d2100e2098147b6a71e991d97`, including:
+
+- `integrations/mcp-server/src/ai-assistant-bridge-protocol.js`
+- `integrations/mcp-server/src/ai-assistant-runtime.js`
+- `integrations/mcp-server/src/mobile-stdio.js`
+- `applications/ali-qx-android/app/src/main/java/com/ali/qx/AndroidProviderBridgeDispatcher.kt`
+- `applications/ali-qx-android/app/src/main/java/com/ali/qx/AndroidProviderBrokerSession.kt`
+- `applications/ali-qx-android/app/src/main/java/com/ali/qx/TermuxMcpClient.kt`
+- `applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt`
+- `docs/QX-NEUTRAL-AI-PROVIDER-BRIDGE-SPEC.md`
+- `docs/QX-INTELLIGENCE-WORKLOG.md`
+
+Observed facts:
+
+1. The existing runtime builds a system prompt containing the MCP tool catalogue and supports a tool-call loop. It is therefore not safe to reuse unchanged as the remote text-only model conversation.
+2. `mobile-stdio.js` creates that runtime with `provider: null`; no provider proposal is currently produced.
+3. `assistant/bridge` validates a `provider_response` envelope and returns acknowledgement metadata only. It does not validate the response against a persisted pending proposal, resume a runtime turn, or append a message to the Android conversation.
+4. `AndroidProviderBrokerSession.dispatch()` composes the consent-bound broker and dispatcher, but the reviewed `MainActivity` conversation path does not invoke it.
+5. Termux is invoked as a separate process for each MCP request. Pending request state must not depend on process memory.
+6. Existing bridge v1 defines `prepare`, `provider_request`, `provider_response`, `cancel`, and `status`, but the current local bridge wiring exercises only prepare and response acknowledgement. The protocol validator's cancel/status payloads are currently empty and do not implement a pending-request lifecycle.
+7. The provider registry remains empty, and no production HTTPS transport, Android INTERNET permission, or active provider is configured.
+
+The above is a source review, not a new test run. The previously recorded MCP suite result remains 215/215; Android bridge validation remains 154/154 with Web Persistence successful as recorded in the work log.
+
+## 2. Architectural decision
+
+Use two deliberately separate assistant paths:
+
+### A. Local QX tools path
+
+- Keep the existing trusted local MCP tool catalogue and native approval boundaries.
+- Tools remain invoked only through the existing explicit local UI/host flow.
+- Do not pass this catalogue, tool results, workspace context, project files, shell access, build/repair operations, or Mwmbl capability to a remote model.
+
+### B. Remote text-only conversation path
+
+- Introduce a dedicated text-only runtime/API with no `mcpServer`, no `listTools()`, no tool catalogue, no tool-call parser/loop, and no host-action interface.
+- Its only input is the bounded, explicitly selected conversation context plus provider/model identifiers and limits.
+- Its only possible remote result is bounded assistant text and non-sensitive bounded status/usage metadata.
+- QX remains responsible for policy and for deciding whether the returned text is eligible to append to the local conversation.
+- Provider absence, denial, timeout, cancellation, invalid response, or provider outage must leave local QX tools and local-only conversation storage usable.
+
+This separation is mandatory, not a prompt-only restriction. A remote model must not receive tool definitions even if instructed not to use them.
+
+## 3. Stateless request lifecycle and authority
+
+Because each Termux request runs in a separate process, the lifecycle is explicitly stateless on the Termux side.
+
+- Android is the durable owner of the pending-request record and conversation persistence.
+- The pending record binds protocol version, request ID, provider ID, model ID, exact outbound messages, data summary, limits, proposal digest, creation/expiry time, and lifecycle state.
+- The Android broker obtains explicit consent for the exact provider/model/messages/digest before reading a credential or invoking any transport.
+- The broker response is correlated against the Android pending record. A mismatched, expired, cancelled, already-consumed, or altered response is rejected.
+- The pending record is transitioned atomically from pending to completed/cancelled/expired/failed and is single-use. Duplicate completion is rejected.
+- No Termux process-local map or in-memory pending state is authoritative. A new process receives all required bounded context in its request and validates the contract afresh.
+- The response text is treated as untrusted plain text. It is never interpreted as a tool call, command, JSON action, project instruction, or permission grant.
+- Android appends the assistant message only after the broker result and correlation checks succeed. A Termux acknowledgement alone is not evidence that the conversation was updated.
+
+The digest is an integrity/correlation check, not an authentication mechanism. Trust comes from the Android app boundary, the protected local invocation path, the consent grant, and Android's own pending record. Do not describe a bare SHA-256 digest as a signature or proof of sender identity.
+
+## 4. Protocol evolution
+
+Do not silently change the meaning of `qx-assistant-bridge-v1`. Preserve v1 validation and compatibility for existing prepare/acknowledgement callers.
+
+Design a versioned v2 lifecycle contract before implementation. Exact field names and error codes are to be frozen in D2, with these required logical messages:
+
+1. `prepare`: bounded selected messages and a request correlation ID; returns either local-disabled/ready metadata or a provider proposal. It must not perform network I/O.
+2. `provider_request`: proposal only; contains provider/model IDs, exact messages, data summary, timeout/response limits, and a digest over canonical proposal fields. It contains no credentials or tool definitions.
+3. `provider_response`: text-only result bound to the original request ID, provider/model IDs, proposal digest, and response digest. It is accepted only against the Android pending record.
+4. `resume`: a fresh-process continuation carrying the minimum bounded correlation data needed to validate and return the text result. It must not rely on Termux memory from `prepare`.
+5. `cancel`: idempotent cancellation for the exact pending request; it must stop broker/transport work when active and prevent later completion from being appended.
+6. `status`: returns only the state of the exact request and must not expose message text, credentials, or unrelated conversation data.
+
+Required lifecycle states: `prepared`, `awaiting_consent`, `running`, `completed`, `denied`, `cancelled`, `expired`, and `failed`. Terminal states are immutable. Only one successful completion is allowed per request ID.
+
+D2 must define canonical digest inputs, UTF-8 byte accounting, exact expiry semantics, duplicate-ID behavior, cancellation races, allowed state transitions, and stable error codes. Use a new protocol identifier/version for these semantics rather than retrofitting v1.
+
+## 5. D1–D5 implementation sequence
+
+Each phase is separately validated, documented, and committed directly on `main`. Do not start a later phase until the preceding phase's acceptance criteria pass.
+
+### D1 — Isolated text-only runtime contract
+
+Scope:
+- Design and implement a separate runtime entry point for text-only assistant conversations.
+- No MCP server argument, tool catalogue, tool loop, tool call parsing, filesystem, shell, workspace, or host action.
+- It may produce a provider-neutral proposal only; it does not call a provider or perform network I/O.
+- Keep the existing local tool runtime unchanged.
+
+Acceptance:
+- Tests prove no tool catalogue or tool definitions can enter the text-only prompt/request.
+- Tests reject tool-call-shaped provider output and accept only bounded plain text.
+- Empty provider registry and provider-disabled behavior remain safe.
+- Existing local runtime/tool tests remain unchanged and pass.
+
+### D2 — Versioned pending-request protocol
+
+Scope:
+- Freeze v2 schemas, operation/state enums, canonical digest rules, limits, expiry, duplicate handling, cancellation races, and error codes.
+- Implement Node and Kotlin validators and cross-language fixtures.
+- Preserve v1 behavior for existing callers.
+
+Acceptance:
+- Cross-language fixtures produce matching canonical digests.
+- Unknown fields/versions, oversized UTF-8 payloads, stale/duplicate IDs, altered proposals, mismatched responses, expired requests, and invalid state transitions fail closed.
+- Cancellation and status are tested without relying on process-local state.
+
+### D3 — Android broker-to-conversation wiring
+
+Scope:
+- Persist the pending-request record in Android app-private storage.
+- Wire the native conversation path to the text-only prepare API and the existing consent/broker composition.
+- Use only an injected fake transport in this phase; no production network transport.
+- Correlate and consume the response once, then append only validated plain text to the local conversation.
+- Add safe cancellation and lifecycle handling for Activity destruction/process restart.
+
+Acceptance:
+- End-to-end Android tests cover prepare → consent → fake response → correlation → local append.
+- Denial, timeout, cancellation, process restart, duplicate response, stale response, and Activity teardown do not append text.
+- No key enters Termux or conversation storage.
+- Existing local assistant and tool flows continue to work.
+
+### D4 — Adversarial and regression validation
+
+Scope:
+- Test malformed and hostile text, replay, races, payload substitution, response overflow, UTF-8 edge cases, transport failures, and provider-independent fallback.
+- Verify Android and MCP full suites and Web Persistence.
+- Inspect reports, not just workflow status.
+
+Acceptance:
+- All relevant suites pass with zero failures/errors/skips.
+- No external network request, INTERNET permission, provider activation, or credential entry is used.
+- QX local-only behavior and existing workspace/approval protections remain intact.
+
+### D5 — Security review and closeout
+
+Scope:
+- Review data-flow inventory, consent copy, credential custody, log redaction, app lifecycle, backup/deletion behavior, response persistence, and provider isolation.
+- Record residual risks and explicit non-goals.
+- Close the local/offline response-flow milestone only when all D1–D4 evidence is present.
+
+Acceptance:
+- Independent checklist confirms no remote tool access, no implicit transmission, no credential crossing, no replay/double-append, and local fallback.
+- Work log records exact commits, tests, results, errors, install state, and remaining limitations.
+
+## 6. Explicitly excluded from D1–D5
+
+- Selecting, registering, or activating Groq or any other provider.
+- Entering or loading a real provider credential.
+- Production HTTPS transport or any live external request.
+- Adding Android INTERNET permission or changing WebView CSP.
+- Paid service, quota, dependency, or upgrade.
+- APK packaging, signing, installation, or device configuration.
+- Changes to W3, Netlify, unrelated applications, or QX Core authority.
+- Removing or rewriting the existing v1 protocol or local MCP tool runtime.
+
+A later production-network phase requires a separate design review and explicit owner approval, including free-cost verification, privacy/retention review, permission review, and consent-flow review.
+
+## 7. Current decision and next step
+
+- Design direction: approved.
+- D1–D5 plan: documented baseline.
+- Implementation: not started by this record.
+- Tests: no new tests run during this design review.
+- Installation: none.
+- Provider/credentials/network: none.
+- Next eligible work: begin D1 only, after this design record is committed and available for owner review.
