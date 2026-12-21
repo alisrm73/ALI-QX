@@ -572,3 +572,17 @@
 - Tests have not yet been run in the owner validation environment. D1 remains open; no test success is claimed.
 - Existing `ai-assistant-runtime.js` and local MCP tool path were not changed. No provider invocation, registration, activation, credentials, network transport, external request, INTERNET permission, paid dependency, APK build/install, W3 or Netlify change.
 - Next: owner-run focused D1 tests and full `npm test` in the existing detached validation worktree after fast-forwarding it to `origin/main`. Fix only failures evidenced by test output, then record final results before closing D1.
+
+
+## D1 — isolated text-only assistant runtime validation and closeout
+
+- Date: 2026-12-21.
+- Repository/branch: `alisrm73/ALI-QX`, `main`; validation checkout: detached worktree `~/ALI-QX-mwmbl-validation`, fast-forwarded to `origin/main` before running tests.
+- Owner-run focused test: `node --test test/ai-assistant-text-runtime.test.js` passed. The command was chained with `&&` and proceeded to the full package test, confirming the focused test exited successfully.
+- Owner-run full MCP package suite: **224 tests passed, 0 failed, 0 cancelled, 0 skipped**; duration 12,479.774 ms.
+- The only correction after the first focused run was a test-fixture correction: the aggregate UTF-8-size test now uses seven individually valid 19,000-character Arabic messages, so it reaches the aggregate byte-limit assertion instead of failing the per-message character limit. Runtime source behavior was not changed by that correction. Fixture commit: `374bab7a2f0022d10ba5c49826da84d6ea3e9adb`.
+- D1 implementation commits remain: runtime `84e88d58196f1845f76aee96d8f44ea0f30f037c`; tests `32e04aa400bf008dca61068476408edc95a8665c`; package export `dac0725d3c3693755a46157dc5fe301a510becd9`; fixture correction `374bab7a2f0022d10ba5c49826da84d6ea3e9adb`.
+- D1 acceptance: separate text-only runtime, bounded proposal validation, plain-text response validation, tool-call-shaped output rejection, and focused/full MCP tests all passed. Existing local tool-enabled runtime was not changed.
+- Security/cost boundary: no provider selected/registered/activated; no credential, provider invocation, transport, external request, Android INTERNET permission, paid dependency/quota, APK build/sign/install, W3 or Netlify change.
+- Install state: no APK packaged, signed, or installed.
+- Decision: **D1 closed**. D2 (versioned pending-request protocol) remains unstarted; do not begin it automatically. All commits are sequential on `main`; no merge is required.
