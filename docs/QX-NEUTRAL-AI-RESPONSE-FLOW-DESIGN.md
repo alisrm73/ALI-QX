@@ -3,7 +3,7 @@
 - Date: 2026-12-21.
 - Repository: `alisrm73/ALI-QX`.
 - Target branch: `main`.
-- Status: D1–D3 implementation and offline validation are closed on `main`; D4 approved offline adversarial/regression work is in progress; D5 remains unstarted.
+- Status: D1–D4 implementation and offline validation are closed on `main`; D5 provider research is complete and the Android-native transport design is awaiting owner review. Offline transport implementation and any live-network phase have not started.
 - Governing specification: `docs/QX-NEUTRAL-AI-PROVIDER-BRIDGE-SPEC.md` v1.0.
 - Scope: complete the provider-neutral text-response path while preserving QX Core authority and the fully local default.
 
@@ -253,3 +253,12 @@ Owner approved D4 with strict offline/test-only boundaries: no real network, pro
 - No Android source file changed during D4. Android Workbench was not rerun specifically for D4; the latest unchanged Android source baseline is run `50774365544`, with successful host compilation and **170/170** unit tests. This distinction is intentional and is not represented as a D4 run.
 - Existing D2/D3 adversarial tests cover V2 integrity, replay/expiry/lifecycle, persistence, exactly-once append, cancellation races, inert tool-like text, and provider-independent fallback. D4 adds streaming size enforcement, redirect/content-type rejection, malformed UTF-8 handling, stream cancellation, and caller-cancellation tests for the provider adapter.
 - D4 offline/test-only work is closed. No production provider, credential, network, permission, APK, installation, or device configuration was activated or changed.
+
+
+## D5 — Android-native transport design status
+
+- Provider research is complete; Groq remains a conditional candidate only, not selected or registered.
+- Android transport design is documented in `docs/QX-NEUTRAL-AI-ANDROID-TRANSPORT-DESIGN.md`.
+- Design review gate: pending owner review. No transport source implementation has started.
+- Any first implementation slice is restricted to synthetic fixtures and fake HTTPS connections; it must not open sockets or require Android INTERNET permission.
+- Provider selection, credential entry, activation, INTERNET permission, live request, and APK build/sign/install each remain separate approval gates.
