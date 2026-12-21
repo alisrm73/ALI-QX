@@ -1096,3 +1096,14 @@
 - No source code, app manifest or production UI changed in this review. No tests were run because this was a read-only readiness audit. No DNS/TLS/network activity, real credentials, external request, account setting change, paid service/quota, APK build/sign/install or physical-device test occurred.
 - Documentation-only commits are direct on `main`; no merge is required. APK installation remains separately gated.
 - **Status:** D11-C review documented as BLOCKED. Next technical step, if authorized, is offline remediation of endpoint binding and token cap plus physical-device local-only validation; live activation remains a separate explicit approval.
+
+
+### D11-C offline remediation progress — 2026-12-21
+
+- Implemented strict end-to-end binding between the consented endpoint identity and the immutable HTTPS transport descriptor. Broker validation runs before consent and credential loading; transport validates again before opening a connection.
+- Added a fixed 256-token output ceiling through synthetic preview, proposal, digest, consent display and transport request; serialized as `max_completion_tokens` and validated in broker/transport.
+- Added endpoint substitution, request serialization, and digest-tampering regression tests. Synthetic preview now explicitly carries the cap.
+- Source/test commits: `c83ac56e6bd5d2ef652cf8c8e4c021dc7761c1da`, `00d2d6f8e144fd8ffa58cc9e51b8960a1ee4132a`, `9d1593792c88c72933f8fd6ddabcd05aeb64c071`, `8fa1b828c7620c3c4b24f6c3e149d544eda24e3a`, `53efa6f529ec034570cb6b83eae6ad44b3c9f348`, `6629e00f109ec5732e2c406b972f869bffe79836`, `8506477457f06cd5684aab4454dd5ce2c8a5ca66`, `cf09e78b84036463a6785cec1aaf17fe4ce8e385`, `9ee6d096ca1ba5a8a5bc7e51d6aa4cfd7dc34690`, `57f53831aec35827b2e8ed2ea78c722f2a89ee61`.
+- Web Persistence run `50843512552` SUCCESS. Final Android Workbench run `50843601885` pending at time of record; Android XML/test results not yet available.
+- No production UI wiring, INTERNET permission, provider activation, real credential, external request, account setting change, APK build/install or device test.
+- D11-C remains BLOCKED until Android CI/XML passes, physical-device local-only cancellation test is completed, and authenticated provider account Free/payment/quota/ZDR state is verified. Live activation remains a separate explicit approval.
