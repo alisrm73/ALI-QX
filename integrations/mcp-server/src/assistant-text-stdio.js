@@ -1,4 +1,5 @@
 import { pathToFileURL } from "node:url";
+import { TextDecoder } from "node:util";
 import {
   QX_ASSISTANT_BRIDGE_V2_MAX_PENDING_MS,
   parseAssistantBridgeV2Envelope,
@@ -65,7 +66,11 @@ export async function readBoundedStdin(stream = process.stdin) {
     if (size > MAX_INPUT_BYTES) fail("QX_TEXT_HOST_INPUT_TOO_LARGE");
     chunks.push(bytes);
   }
-  return Buffer.concat(chunks).toString("utf8");
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks));
+  } catch {
+    fail("QX_TEXT_HOST_UTF8_INVALID");
+  }
 }
 
 async function main() {
