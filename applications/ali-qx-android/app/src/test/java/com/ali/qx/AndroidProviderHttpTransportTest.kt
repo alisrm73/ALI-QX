@@ -144,6 +144,63 @@ class AndroidProviderHttpTransportTest {
         assertEquals(0, opens)
     }
 
+
+    @Test
+    fun brokerDenialDoesNotOpenAnyHttpsConnectionOrLoadCredential() {
+        var opens = 0
+        var credentialReads = 0
+        val transport = AndroidProviderHttpTransport(endpoint, AndroidHttpsConnectionFactory {
+            opens++
+            FakeHttpsConnection(response = responseJson())
+        })
+        val broker = AndroidProviderBroker(
+            credentialLoader = { credentialReads++; "synthetic-key" },
+            transport = transport
+        )
+        val proposal = ProviderBrokerProposal(
+            requestId = "synthetic-request-002",
+            providerId = "provider-test",
+            modelId = "model-test",
+            messages = listOf(ProviderBrokerMessage("user", "synthetic prompt")),
+            dataSummary = "synthetic only",
+            timeoutMs = 5_000,
+            maxResponseBytes = 1024,
+            payloadDigest = "a".repeat(64),
+            v2Validated = true
+        )
+        assertThrows(SecurityException::class.java) {
+            broker.execute(proposal, ProviderConsentAuthorizer {
+                ProviderConsentGrant(it.requestId, it.payloadDigest, false)
+            })
+        }
+        assertEquals(0, opens)
+        assertEquals(0, credentialReads)
+    }
+
+    @Test
+    fun rejectsCompressedResponseAndOversizedRequestBeforeNetwork() {
+        val compressed = FakeHttpsConnection(
+            response = responseJson(),
+            headers = mapOf("Content-Encoding" to "gzip")
+        )
+        assertThrows(IllegalStateException::class.java) {
+            transport(compressed).execute(request(), ProviderRequestCancellation())
+        }
+
+        var opens = 0
+        val noOpen = AndroidProviderHttpTransport(endpoint, AndroidHttpsConnectionFactory {
+            opens++
+            FakeHttpsConnection(response = responseJson())
+        })
+        val oversized = request().copy(
+            messages = listOf(ProviderBrokerMessage("user", "x".repeat(20_001)))
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            noOpen.execute(oversized, ProviderRequestCancellation())
+        }
+        assertEquals(0, opens)
+    }
+
     private fun transport(fake: FakeHttpsConnection) =
         AndroidProviderHttpTransport(endpoint, AndroidHttpsConnectionFactory { url ->
             assertEquals(endpoint.endpoint, url.toString())
