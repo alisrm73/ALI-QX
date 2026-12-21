@@ -78,7 +78,7 @@ class AndroidProviderCredentialStoreTest {
 
             store.save("provider-a", secret)
 
-            assertTrue(secret.all { it == '\\u0000' })
+            assertTrue(secret.all { it == '\u0000' })
             assertTrue(store.hasCredential("provider-a"))
             val persisted = credentialFiles(root).single().readBytes()
             assertFalse(String(persisted, Charsets.ISO_8859_1).contains("mutable-secret-42"))
@@ -99,13 +99,13 @@ class AndroidProviderCredentialStoreTest {
             assertThrows(IllegalArgumentException::class.java) {
                 store.save("provider-a", empty)
             }
-            assertTrue(empty.all { it == '\\u0000' })
+            assertTrue(empty.all { it == '\u0000' })
 
             val oversized = CharArray(8 * 1024 + 1) { 'x' }
             assertThrows(IllegalArgumentException::class.java) {
                 store.save("provider-a", oversized)
             }
-            assertTrue(oversized.all { it == '\\u0000' })
+            assertTrue(oversized.all { it == '\u0000' })
             assertTrue(credentialFiles(root).isEmpty())
         } finally {
             root.deleteRecursively()
