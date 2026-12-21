@@ -5,6 +5,7 @@ import org.json.JSONObject
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.concurrent.CancellationException
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 
 internal data class ProviderBrokerMessage(
@@ -77,9 +78,22 @@ internal fun interface ProviderTransport {
 
 internal class ProviderRequestCancellation {
     private val cancelled = AtomicBoolean(false)
+    private val callbacks = CopyOnWriteArrayList<() -> Unit>()
 
     fun cancel() {
-        cancelled.set(true)
+        if (cancelled.compareAndSet(false, true)) {
+            callbacks.forEach { callback -> runCatching { callback() } }
+            callbacks.clear()
+        }
+    }
+
+    fun onCancel(callback: () -> Unit) {
+        if (cancelled.get()) {
+            callback()
+            return
+        }
+        callbacks.add(callback)
+        if (cancelled.get() && callbacks.remove(callback)) callback()
     }
 
     fun isCancelled(): Boolean = cancelled.get()
