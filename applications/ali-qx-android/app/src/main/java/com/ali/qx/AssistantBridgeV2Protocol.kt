@@ -6,6 +6,7 @@ import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
+import java.security.SecureRandom
 import java.util.Base64
 
 /** Pure validator and deterministic digest implementation for qx-assistant-bridge-v2. */
@@ -20,6 +21,7 @@ internal object AssistantBridgeV2Protocol {
     const val MAX_SAFE_INTEGER = 9_007_199_254_740_991L
 
     private val operations = setOf("prepare", "provider_request", "provider_response", "resume", "cancel", "status")
+    fun createRequestId(): String = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also { SecureRandom().nextBytes(it) })
     private val providerPattern = Regex("^[a-z][a-z0-9._-]{0,79}$")
     private val digestPattern = Regex("^[a-f0-9]{64}$")
     private val requestPattern = Regex("^[A-Za-z0-9_-]{43}$")
