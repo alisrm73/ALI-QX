@@ -369,6 +369,12 @@ class MainActivity : Activity() {
             if (assistantRequestInProgress) blue else amber
         )
         statusCard(
+            "المزوّد الخارجي",
+            "غير مفعّل — Groq مرشح اختياري فقط",
+            "لن نطلب مفتاح API أو نرسل أي رسالة قبل التحقق من حدود الحساب المجانية ومراجعة الاتصال وموافقتك على طلب تجريبي اصطناعي.",
+            amber
+        )
+        statusCard(
             "اتصال QX المحلي",
             if (mcpConnectionInProgress) "جارٍ الاتصال..." else mcpConnectionStatus,
             "الخادم: $mcpServerLabel · أدوات القراءة المكتشفة: " +
