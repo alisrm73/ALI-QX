@@ -77,7 +77,8 @@ test("stdin reader enforces the protocol envelope byte ceiling", async () => {
 test("entry point has no MCP, workspace, project, Mwmbl, or host-action imports", () => {
   const source = readFileSync(fileURLToPath(new URL("../src/assistant-text-stdio.js", import.meta.url)), "utf8");
   assert.doesNotMatch(source, /mobile-stdio|ai-assistant-mcp|workspace-tools|termux-provider|ai-web-search|create.*MCPServer/);
-  assert.doesNotMatch(source, new RegExp("fetch\\\\s*\\\\(|https?://"));
+  assert.equal(/fetch\s*\(/.test(source), false);
+  assert.equal(source.includes("http://") || source.includes("https://"), false);
 });
 
 test("tool-like natural language remains inert plain conversation text", () => {
