@@ -163,3 +163,16 @@
 - Closeout: Phase A is complete and verified. Commits are sequential on `main`; no merge is required.
 - Explicitly not done: no APK packaging, signing, installation, or device install; no Android INTERNET permission; no provider registration/selection/activation; no credentials; no outbound provider request; no Keystore or broker yet.
 - Next stage: Phase B — Android Keystore-backed credential custody and lifecycle tests only. It must not activate a provider or make network requests. The protocol validator is present in Android source, but end-to-end app/Termux bridge wiring is not yet implemented and must follow the approved staged design.
+## Phase B — Android provider credential custody (implementation in validation)
+
+- Date: 2026-12-21.
+- Scope: add an Android app-private encrypted credential store only. No provider is selected or registered; no real credential is entered; no network request or Termux credential transfer is implemented.
+- Implementation: `applications/ali-qx-android/app/src/main/java/com/ali/qx/AndroidProviderCredentialStore.kt` uses AES-256-GCM with a fresh 96-bit nonce, a 128-bit authentication tag, provider-ID-bound associated data, and an Android Keystore non-exportable AES key. Ciphertext is stored under the app-private `filesDir`; provider IDs are validated and hashed for filenames/key aliases.
+- Lifecycle behavior: bounded credentials (8 KiB), atomic file replacement, strict envelope parsing, fail-closed behavior on missing/invalid Keystore keys or tampered ciphertext, preservation of corrupt ciphertext for diagnosis, and targeted deletion of one provider's ciphertext/key.
+- Tests: `applications/ali-qx-android/app/src/test/java/com/ali/qx/AndroidProviderCredentialStoreTest.kt` adds eight JVM tests using an in-memory AES key-store test double. Tests cover encrypted-at-rest roundtrip, replacement with fresh nonce, invalid/oversized input, tamper detection, missing-key behavior, Keystore failure, targeted deletion, and corrupt-file preservation.
+- Commits: implementation `96eef3610423c5179f26ca8fbbff24986a2a8078`; lifecycle/fail-closed corrections `7ea21400a6c01d3c55b6b0ba1b39300c80d77d53`, `0d6c703ee92f50e49db3b7ac6c35de34e0caee7a`, `7b692d94ec3aa74e5ed65fd2fc2d57bbabc53d01`; tests `f0e85c63791d26071af316a519e54c95f1ccfe46`.
+- Existing protections preserved: Android manifest still has `android:allowBackup="false"`; no INTERNET permission, dependency, provider configuration, credential, or network code was added.
+- Validation: Android Workbench run #425 (`50751614444`) is queued/pending; Web Persistence run #810 (`50751614414`) completed successfully. Do not mark Phase B complete until Android compilation and the full local unit-test report pass.
+- Not yet verified: execution against the physical device's Android Keystore, StrongBox/TEE level, backup/restore behavior on device, UI integration, and end-to-end app/Termux bridge.
+- APK status: no APK packaged, signed, installed, or tested on-device.
+- Next step: finish CI validation and correct any evidenced failure before wiring this store into a credential-entry UI or moving to the outbound broker phase.
