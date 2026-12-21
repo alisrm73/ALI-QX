@@ -244,3 +244,12 @@ The owner approved D11-A/B for offline implementation and fake-only validation. 
 - Not performed: no INTERNET permission, production UI connection, provider activation, credential use, DNS/TLS/network request, external data transfer, account check/change, APK packaging/signing/install, or device test.
 - Remaining D11-C gates: final Android CI success and XML inspection; physical-device local-only cancellation/blocked-write validation; authenticated Groq account Free/payment/quota/ZDR verification. The physical-device and account gates cannot be inferred from JVM CI.
 - Status: **offline endpoint-binding and token-cap remediation implemented; D11-C remains BLOCKED pending all remaining evidence and separate live-request approval.**
+
+### D11-C validation update — 2026-12-21
+
+- Corrected Android Workbench run `50845278789` on source commit `9f5debaa8118d544558ceb5873dfbc24063eeeca`: SUCCESS; Kotlin host compilation passed; JUnit XML inspected: 216/216 tests across 20 suites, no failures/errors/skips.
+- Web Persistence run `50845278722`: SUCCESS; QX Core 762/762, static web output build succeeded, Web Persistence 55/55.
+- The earlier 3 Android failures were due to the bridge envelope/dispatcher not carrying the new 256-token field and an old broker-denial test missing the exact endpoint identity. Both were corrected without weakening assertions.
+- The dedicated MCP package `npm test` suite remains unrun in this validation; its workflow's push filters exclude main and no manual workflow-dispatch action is exposed by the current GitHub connection.
+- Physical Android blocked-write/cancellation test and fresh authenticated provider account Free/payment/quota/ZDR verification remain outstanding. No APK was built/installed and no provider request was made.
+- **Decision remains BLOCKED for D11-C live readiness.** The offline code-level endpoint/token-cap gates and automated Android/QX Core/Web Persistence checks are green, but physical-device and account evidence are still required. No live app wiring, INTERNET permission, provider activation or external data transfer is authorized.
