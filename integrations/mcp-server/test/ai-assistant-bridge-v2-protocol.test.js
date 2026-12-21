@@ -56,7 +56,7 @@ test("rejects unknown version, operation, fields, and malformed request IDs", ()
   assert.throws(() => validateAssistantBridgeV2Envelope({ ...envelope("status", { queryNonce: "0123456789abcdef" }), protocol: "qx-assistant-bridge-v1" }), { code: "QX_BRIDGE_V2_VERSION_UNSUPPORTED" });
   assert.throws(() => validateAssistantBridgeV2Envelope(envelope("run", {})), { code: "QX_BRIDGE_V2_OPERATION_UNSUPPORTED" });
   assert.throws(() => validateAssistantBridgeV2Envelope({ ...envelope("status", { queryNonce: "0123456789abcdef" }), apiKey: "secret" }), { code: "QX_BRIDGE_V2_FIELD_NOT_ALLOWED" });
-  assert.throws(() => validateAssistantBridgeV2Envelope(envelope("status", { queryNonce: "0123456789abcdef" }, "A".repeat(43))), { code: "QX_BRIDGE_V2_REQUEST_ID_INVALID" });
+  assert.throws(() => validateAssistantBridgeV2Envelope(envelope("status", { queryNonce: "0123456789abcdef" }, "*".repeat(43))), { code: "QX_BRIDGE_V2_REQUEST_ID_INVALID" });
 });
 
 test("rejects duplicate JSON keys at envelope and nested payload levels", () => {
