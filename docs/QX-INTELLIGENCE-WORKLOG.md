@@ -900,3 +900,17 @@
 - Android Workbench run 50794036832 and Web Persistence run 50794036874 were created for commit 84e1e7c18b64dca17a12e5287c72b94cc0276bfb; results were pending at the time of this entry.
 - No D7 closeout is claimed pending CI and further app-path validation.
 - No provider descriptor/activation, credential/API key, INTERNET permission, outbound request, paid service/dependency, APK packaging/signing/install, W3 or Netlify change.
+
+ 
+## D7 offline lifecycle/controller slice — validated closeout (2026-12-21)
+
+- D7 implementation commit under test: f2c7d15248192130f6da1d2bea0d36370f86a427.
+- Android Workbench run 50794156640 / job 156751738942 completed SUCCESS. QX Core synchronization, browser-compatible runtime, embedded UI JavaScript syntax, Android host compilation without APK packaging, and Android local unit tests passed.
+- Android test report: **186 tests, 0 failures, 0 errors, 0 skipped**. New AssistantExecutionControllerTest passed 3/3: worker execution/result delivery; cancellation suppresses late callback; close cancels active work and rejects new work.
+- Web Persistence run 50794156597 completed SUCCESS on the same source commit; locked dependencies, QX Core tests, static web build, and ALI-QX Web Persistence tests passed.
+- D7 implementation in this slice: Activity-owned AssistantExecutionController replaces unmanaged Thread in MainActivity; controller is closed on Activity destruction; local-only coordinator propagates cancellation through TermuxAssistantTextBridge and persists terminal cancellation if cancellation wins; provider consent dialog fails closed on owner Activity stop/destroy and on 60-second timeout, dismissing dialog and releasing the worker.
+- Related source commits: e5484f64508418dd2a77dc3a65706f458168077c; d114a187895cc88bafa885738f55cdf498dfdb43; bebb649833dd6e74bf5f6f4f85fcb16da78d0dfe; 0da0d2828dc97176e6b77a38241ef91211a7a29e; 84e1e7c18b64dca17a12e5287c72b94cc0276bfb; final UI status commit f2c7d15248192130f6da1d2bea0d36370f86a427.
+- D7 design doc closeout commit: ba6fe591f3daec1456b110f198d65bae06b140f8.
+- No APK build/sign/install. No provider descriptor/registration/activation, API key/credential, INTERNET permission, outbound request, paid service/dependency, W3 or Netlify change.
+- Groq remains inactive and optional. Owner-provided console state showed Global ZDR and Inference API ZDR enabled; exact organization Free tier/model quota remains unverified because the authenticated Limits page returned Access denied.
+- Decision: offline D7 lifecycle/controller slice closed and committed. Remaining D7 work is optional provider configuration UX and a fully composed fake-only Android app path; live-network permission and first synthetic external request remain separate approval gates.
