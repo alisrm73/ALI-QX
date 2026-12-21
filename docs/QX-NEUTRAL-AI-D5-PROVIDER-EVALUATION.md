@@ -81,5 +81,16 @@ OpenRouter remains a secondary candidate only if its free-tier privacy/routing l
 - No live API/network request was made.
 - No source code, permission, dependency, build, APK, device, or provider registry change was made.
 - No tests were run; this was research and documentation only.
-- Research result: Groq is the preferred conditional candidate; OpenRouter is secondary with material Free-plan privacy limitations.
-- D5 research is ready for owner decision. Provider selection, credential entry, transport implementation, activation, and the first live request remain separate approval gates.
+- Research result before owner decision: Groq was the preferred conditional candidate; OpenRouter was secondary with material Free-plan privacy limitations.
+- Owner decision (2026-12-21): Groq is selected only as the first optional candidate for a future synthetic-data trial; OpenRouter remains a replaceable alternative. This is not provider registration, activation, credential authorization, or permission to send live data.
+
+
+## 8. Owner decision and removability requirement (2026-12-21)
+
+- Groq is the first candidate only because its direct OpenAI-compatible API and ongoing Free-plan limits appear suitable for a bounded trial. Its exact account quota and ZDR state remain unverified; model availability and limits can change.
+- Keep the implementation deliberately thin: no Groq SDK, no Groq-specific code in QX Core, no provider-specific branches in the conversation runtime, and no provider-specific persistence. Reuse the existing generic Android broker and AndroidProviderHttpTransport.
+- The only provider-specific pieces should be the exact trusted endpoint/model descriptor and provider-scoped credential. Removal means disable the descriptor and delete that provider's credential only. Replacing it with OpenRouter must reuse the same provider-neutral contract and require fresh user consent; no automatic cross-provider fallback.
+- Current official Groq free-plan table lists openai/gpt-oss-120b and openai/gpt-oss-20b at 10 RPM, 100 RPD, 8K TPM, and 200K TPD as base limits, while the account's exact limits must be checked in Console. Groq's model catalogue lists these as production models, but prices shown for paid tiers do not mean the Free plan is billable; do not upgrade or add a payment method. Sources: https://console.groq.com/docs/rate-limits and https://console.groq.com/docs/models.
+- Groq billing documentation says moving to Developer tier requires a valid payment method and usage is billed; therefore keep the account on Free and do not enter payment details or upgrade. Source: https://console.groq.com/docs/billing-faqs.
+- Groq's current public docs describe ZDR eligibility/settings, but account-level activation must be verified directly before any data is sent. No account was accessed in this review. Source: https://console.groq.com/docs/your-data.
+- No source code, provider descriptor, account, credential, INTERNET permission, APK, or network request was created or changed by this owner decision. A live trial still requires separate explicit approval after exact account quota, ZDR, model/endpoint and disclosure review.
