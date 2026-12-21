@@ -33,7 +33,7 @@ internal class AndroidProviderConsentDialog(
         val completed = CountDownLatch(1)
 
         activity.runOnUiThread {
-            if (activity.isFinishing || activity.isDestroyed) {
+            if (completed.count == 0L || activity.isFinishing || activity.isDestroyed) {
                 completed.countDown()
                 return@runOnUiThread
             }
