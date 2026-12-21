@@ -145,7 +145,10 @@ internal class AssistantConversationCoordinator(
                 "QX_ASSISTANT_RESUME_TEXT_MISMATCH"
             }
             ensureCurrent(requestId, digest)
-            return store.completePendingRequest(requestId, digest, result.text, responsePayload.getString("responseDigest"))
+            return store.completePendingRequest(
+                requestId, digest, result.text, responsePayload.getString("responseDigest"),
+                processMarker, bootMarker, now()
+            )
         } catch (error: Exception) {
             val current = runCatching { store.loadSnapshot().pending }.getOrNull()
             if (current?.requestId == requestId && current.state !in TERMINAL_STATES) {
