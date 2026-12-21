@@ -118,7 +118,7 @@ internal class AndroidProviderHttpTransport(
             activeConnection.setRequestProperty("Accept", "application/json")
             activeConnection.setRequestProperty("Accept-Encoding", "identity")
             activeConnection.setRequestProperty("Authorization", "Bearer " + request.credential)
-            activeConnection.setRequestProperty("Content-Length", body.size.toString())
+            activeConnection.setFixedLengthStreamingMode(body.size)
 
             activeConnection.outputStream.use { output ->
                 remainingMs()
