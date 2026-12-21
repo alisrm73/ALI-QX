@@ -1128,3 +1128,23 @@
 - Current main contains source commit `9f5debaa8118d544558ceb5873dfbc24063eeeca`, worklog validation commit `e587b3e231f20161b32b7c93050477d6d56527d6`, and design status commit `203990a57030f0363778277acabe3fdfcda940a6`; all commits are direct on main, no merge.
 - Remaining D11-C blockers: physical Android device validation of cancellation/blocked-write behavior (not run; no APK built/installed) and fresh authenticated Groq account Free/payment/quota/Global+Inference ZDR verification (not performed). No real provider request, activation, INTERNET permission, account change, paid service/quota, APK packaging/signing/install, W3 or Netlify change.
 - **Status:** endpoint-binding/token-cap offline remediation and Android/QX Core/Web Persistence CI are validated. D11-C remains **BLOCKED** pending the two external/device evidence gates and the separately gated MCP package suite; live activation and app connection remain unauthorized.
+
+
+### Mwmbl on-device search verification — 2026-12-21
+
+- Owner supplied a screenshot from the installed ALI-QX Android app showing a successful search for `Github` through the Mwmbl source. The UI displayed one result ("GitHub: Let's build from here") with its HTTPS destination and snippet.
+- The same screenshot showed the MCP environment check completing successfully via `qx_environment_list`.
+- The previously reported Termux stdout truncation error was absent in this observed search result. This confirms the end-to-end Mwmbl search path on the tested device for this query.
+- This is a user-provided on-device observation; it is not a substitute for the automated test results recorded above, nor does it validate every possible response size or query.
+- No AI provider was activated, no API key was used, and no provider conversation data was sent externally. Mwmbl search occurred only after the user explicitly submitted the query.
+
+### Mwmbl response-size and Termux transport correction — 2026-12-21
+
+- Reduced the Mwmbl server default to one result, title length 80 and snippet length 100. The MCP response retains the complete bounded `structuredContent` object while its text content now contains only a short notice, avoiding duplicate serialization of the result payload. The existing 1 MiB streamed-body limit, content-length pre-check, strict UTF-8 decoding and cancellation protections remain intact.
+- Android search rendering is independently bounded to at most three validated HTTPS results, title length 120, snippet length 180 and URL length 384. The search field now uses first-strong text direction and provides explicit **تحديد الكل** and **مسح** controls.
+- Corrected Termux transport length validation: `stdout_original_length` is compared with Java `String.length()` (UTF-16 code units), while the independent 64 KiB UTF-8 byte ceiling remains enforced. Genuine truncation and oversized responses continue to fail closed.
+- Validation performed in the detached build worktree: focused MCP tests **25/25 passed**; full MCP package suite **130/130 passed**; scoped `git diff --check` passed. Focused Android transport guard tests passed, followed by the full Android `:app:testDebugUnitTest` task (**BUILD SUCCESSFUL**).
+- Android debug APK rebuild completed successfully. `apksigner verify --verbose` reported **Verifies**, v2 signature enabled and one signer. APK size **1.7 MB**; SHA-256: `6530b40e2d97a9e55940a41ad11433091f739c7a14ac640ca6d89b27e49b63ed`. Termux `zipalign` verification did not complete and is not claimed.
+- Owner-provided device screenshot confirms a successful manually initiated Mwmbl search for `Github`, a displayed GitHub result, and a successful `qx_environment_list` MCP check; the prior truncation error was absent. The screenshot also shows the select-all and clear controls.
+- No build-tool/Termux toolchain files or settings were changed; no tool was deleted or replaced. No provider activation, API key, Android INTERNET permission, external AI request, paid service/quota, auth/Netlify changes, W3 or unrelated project work was performed.
+- D11-C remains **BLOCKED** for its separate physical provider-transport cancellation evidence and authenticated provider-account Free/payment/quota/ZDR verification. This Mwmbl device test does not close or authorize live AI-provider activation.

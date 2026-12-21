@@ -73,7 +73,7 @@ test("search keeps only unique HTTPS results and bounds their fields", async () 
   const result = await search.search("safe links");
   assert.equal(result.resultCount, 2);
   assert.equal(result.results[0].title, "Good");
-  assert.equal(result.results[0].snippet.length, 1200);
+  assert.equal(result.results[0].snippet.length, 100);
   assert.equal(result.results[1].title, "Second");
 });
 

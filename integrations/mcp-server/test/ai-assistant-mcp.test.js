@@ -305,3 +305,22 @@ test("Mwmbl search hides upstream error details and returns a stable error envel
   assert.match(result.content[0].text, /QX_WEB_SEARCH_HTTP_ERROR/);
   assert.doesNotMatch(result.content[0].text, /private upstream detail/);
 });
+
+test("Mwmbl keeps structured results without duplicating them in text content", async () => {
+  const payload = {
+    provider: "mwmbl",
+    results: [{
+      title: "UNIQUE_RESULT_TITLE",
+      url: "https://example.com",
+      snippet: "UNIQUE_RESULT_SNIPPET"
+    }]
+  };
+  const server = createAIAssistantMCPServer({
+    webSearch: { async search() { return payload; } }
+  });
+  const result = await server.callTool("qx_web_search", { query: "QX" });
+  assert.equal(result.isError, false);
+  assert.deepEqual(result.structuredContent, payload);
+  assert.equal(result.content.length, 1);
+  assert.doesNotMatch(result.content[0].text, /UNIQUE_RESULT_TITLE|UNIQUE_RESULT_SNIPPET/);
+});

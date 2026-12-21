@@ -422,7 +422,7 @@ class MainActivity : Activity() {
             maxLines = 3
             gravity = Gravity.TOP or Gravity.END
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            textDirection = View.TEXT_DIRECTION_RTL
+            textDirection = View.TEXT_DIRECTION_FIRST_STRONG
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             filters = arrayOf(android.text.InputFilter.LengthFilter(500))
             setTextColor(ink)
@@ -432,6 +432,31 @@ class MainActivity : Activity() {
             isEnabled = !mwmblSearchInProgress
         }
         searchPanel.addView(searchInput, LinearLayout.LayoutParams(-1, -2))
+        gap(searchPanel, 6)
+        val searchEditControls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        val selectAllButton = button("تحديد الكل", false) {
+            searchInput.requestFocus()
+            searchInput.selectAll()
+        }
+        val clearSearchButton = button("مسح", false) {
+            searchInput.text.clear()
+            mwmblSearchQuery = ""
+            mwmblSearchResults = emptyList()
+            mwmblSearchError = null
+            searchInput.requestFocus()
+        }
+        searchEditControls.addView(
+            selectAllButton,
+            LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(4) }
+        )
+        searchEditControls.addView(
+            clearSearchButton,
+            LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginStart = dp(4) }
+        )
+        searchPanel.addView(searchEditControls, LinearLayout.LayoutParams(-1, dp(38)))
         gap(searchPanel, 7)
         val searchButton = button(
             if (mwmblSearchInProgress) "جارٍ البحث..." else "بحث",
@@ -598,16 +623,16 @@ class MainActivity : Activity() {
                                 ?: throw IllegalStateException("قائمة نتائج البحث غير موجودة")
                             val seen = mutableSetOf<String>()
                             val safeResults = mutableListOf<JSONObject>()
-                            for (index in 0 until minOf(items.length(), 8)) {
+                            for (index in 0 until minOf(items.length(), 3)) {
                                 val item = items.optJSONObject(index) ?: continue
-                                val title = item.optString("title").trim().take(300)
+                                val title = item.optString("title").trim().take(120)
                                 val rawUrl = item.optString("url").trim()
-                                val snippet = item.optString("snippet").trim().take(1200)
+                                val snippet = item.optString("snippet").trim().take(180)
                                 val uri = runCatching { Uri.parse(rawUrl) }.getOrNull()
                                 if (title.isBlank() || uri == null ||
                                     !uri.scheme.equals("https", ignoreCase = true) ||
                                     uri.host.isNullOrBlank() || uri.encodedUserInfo != null ||
-                                    rawUrl.length > 2048 || !seen.add(rawUrl)) continue
+                                    rawUrl.length > 384 || !seen.add(rawUrl)) continue
                                 safeResults.add(JSONObject()
                                     .put("title", title)
                                     .put("url", rawUrl)
