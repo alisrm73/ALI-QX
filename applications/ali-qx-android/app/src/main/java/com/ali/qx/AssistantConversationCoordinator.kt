@@ -48,7 +48,11 @@ internal class AssistantConversationCoordinator(
      * Local-only UI path: validates and records the V2 prepare handshake without a provider,
      * consent prompt, credential read, or transport invocation. It never creates an assistant reply.
      */
-    fun prepareLocalOnly(messages: List<ProviderBrokerMessage>): AssistantConversationSnapshot {
+    fun prepareLocalOnly(
+        messages: List<ProviderBrokerMessage>,
+        cancellation: ProviderRequestCancellation? = null
+    ): AssistantConversationSnapshot {
+        cancellation?.throwIfCancelled()
         require(messages.isNotEmpty() && messages.size <= 6) { "QX_ASSISTANT_REQUEST_INVALID" }
         require(messages.all { it.role in setOf("user", "assistant") && it.content.isNotBlank() && it.content.length <= 20_000 }) {
             "QX_ASSISTANT_REQUEST_INVALID"
@@ -70,7 +74,8 @@ internal class AssistantConversationCoordinator(
                 .put("dataSummary", "لا توجد بيانات إضافية خارج الرسائل المحددة.")
                 .put("limits", JSONObject().put("timeoutMs", 30_000).put("maxResponseBytes", 8192)))
         AssistantBridgeV2Protocol.validate(prepare)
-        val proposal = textBridge.exchange(prepare, null)
+        val proposal = textBridge.exchange(prepare, cancellation)
+        cancellation?.throwIfCancelled()
         AssistantBridgeV2Protocol.validate(proposal, now())
         check(proposal.optString("operation") == "provider_request" &&
             proposal.optString("requestId") == requestId) { "QX_ASSISTANT_PROPOSAL_IDENTITY_MISMATCH" }
@@ -97,8 +102,17 @@ internal class AssistantConversationCoordinator(
             bootMarker = bootMarker
         )
         store.beginPendingRequest(pending)
-        store.updatePendingRequest(requestId, pending.proposalDigest, "failed")
-        return store.loadSnapshot()
+        return try {
+            cancellation?.throwIfCancelled()
+            store.updatePendingRequest(requestId, pending.proposalDigest, "failed")
+            store.loadSnapshot()
+        } catch (error: Exception) {
+            val current = runCatching { store.loadSnapshot().pending }.getOrNull()
+            if (current?.requestId == requestId && current.state !in TERMINAL_STATES) {
+                runCatching { store.updatePendingRequest(requestId, pending.proposalDigest, "cancelled") }
+            }
+            throw error
+        }
     }
 
     fun execute(
@@ -218,6 +232,11 @@ internal class AssistantConversationCoordinator(
         } finally {
             cancellations.remove(requestId)
         }
+    }
+
+    fun cancelActive(): Int {
+        val activeIds = cancellations.keys.toList()
+        return activeIds.count { cancel(it) }
     }
 
     fun cancel(requestId: String): Boolean {
