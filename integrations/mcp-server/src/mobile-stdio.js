@@ -275,7 +275,7 @@ if (aiAssistant && assistantRequest?.method === "assistant/run") {
       jsonrpc: "2.0",
       id: validIdentity ? requestId : null,
       error: { code: -32600, message: "Invalid assistant request envelope" }
-    }) + "\\n");
+    }) + "\n");
   } else {
     try {
       // The local runtime is connected, but no provider is injected or activated.
@@ -290,13 +290,13 @@ if (aiAssistant && assistantRequest?.method === "assistant/run") {
           ...result,
           providerEnabled: false
         }
-      }) + "\\n");
+      }) + "\n");
     } catch {
       process.stdout.write(JSON.stringify({
         jsonrpc: "2.0",
         id: requestId,
         error: { code: -32602, message: "Invalid assistant conversation request" }
-      }) + "\\n");
+      }) + "\n");
     }
   }
 } else {
