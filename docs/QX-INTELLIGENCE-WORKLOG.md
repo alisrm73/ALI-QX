@@ -1117,3 +1117,14 @@
 - Fix commit on `main`: `9f5debaa8118d544558ceb5873dfbc24063eeeca` (seven source/test files). Direct commit on `main`; no merge.
 - Revalidation for this commit is pending. No test success is claimed yet. If failures remain, inspect exact XML/logs and correct without weakening assertions.
 - Scope remains offline-only: no production provider wiring, INTERNET permission, provider activation, real credential/request, external data transfer, account changes, paid services/quota, APK packaging/signing/install, physical-device test, W3 or Netlify changes.
+
+### D11-C automated validation result — 2026-12-21
+
+- Final offline remediation source commit: `9f5debaa8118d544558ceb5873dfbc24063eeeca`.
+- Android Workbench run `50845278789`: **SUCCESS**. Host Android Kotlin compilation passed; no APK packaging task was run. Inspected uploaded JUnit XML artifact `17457810271`: **216 tests across 20 suites, 0 failures, 0 errors, 0 skipped**. Key suites: bridge protocol 4/4; bridge dispatcher 3/3; broker 12/12; HTTP transport 15/15; synthetic trial gate 5/5.
+- Web Persistence run `50845278722`: **SUCCESS**. Inspected logs: QX Core **762/762**, static web output build succeeded, Web Persistence **55/55**.
+- The three failures from Android run `50843601885` (216 tests, 3 failures) were resolved by carrying `maxCompletionTokens` through the local Node/Android bridge envelope and dispatcher, and by updating the broker-denial test to use the exact trusted endpoint identity. The corrected run above is green; no assertions were weakened.
+- MCP package's dedicated `npm test` suite was **not run in this validation**: its workflow is configured for selected feature-branch pushes, pull requests, or manual dispatch; no GitHub workflow-dispatch action is available through the current connection. Do not treat Android/QX Core/Web Persistence runs as a substitute for that MCP suite.
+- Current main contains source commit `9f5debaa...` and worklog commit `26b1f75f426be31c444f6f1512b15b68876a67f1`; commits are direct on main, no merge.
+- Remaining D11-C blockers: physical Android device validation of cancellation/blocked-write behavior (not run; no APK built/installed) and fresh authenticated Groq account Free/payment/quota/Global+Inference ZDR verification (not performed). No real provider request, activation, INTERNET permission, account change, paid service/quota, APK packaging/signing/install, W3 or Netlify change.
+- **Status:** endpoint-binding/token-cap offline remediation and Android/QX Core/Web Persistence CI are validated. D11-C remains **BLOCKED** pending the two external/device evidence gates and the separately gated MCP package suite; live activation and app connection remain unauthorized.
