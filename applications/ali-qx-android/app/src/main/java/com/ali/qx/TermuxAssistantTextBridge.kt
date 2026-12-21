@@ -8,11 +8,17 @@ import java.util.concurrent.TimeUnit
 internal class TermuxAssistantTextBridge(
     private val client: TermuxMcpClient
 ) : AssistantTextBridge {
-    override fun exchange(envelope: JSONObject): JSONObject {
+    override fun exchange(envelope: JSONObject, cancellation: ProviderRequestCancellation?): JSONObject {
         val result = CompletableFuture<Result<JSONObject>>()
-        client.runAssistantTextEnvelope(JSONObject(envelope.toString())) { outcome ->
+        val handle = client.runAssistantTextEnvelope(JSONObject(envelope.toString())) { outcome ->
             result.complete(outcome)
         }
-        return result.get(125, TimeUnit.SECONDS).getOrThrow()
+        cancellation?.onCancel { handle.cancel() }
+        return try {
+            result.get(125, TimeUnit.SECONDS).getOrThrow()
+        } catch (error: Exception) {
+            handle.cancel()
+            throw error
+        }
     }
 }
