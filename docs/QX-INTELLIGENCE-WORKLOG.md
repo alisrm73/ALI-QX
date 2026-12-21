@@ -133,3 +133,17 @@
 - Explicit non-authorization: no provider selection/activation, credential entry, external network request, Android INTERNET permission, APK build, or installation.
 - Phase A is the only next implementation scope: local protocol contract and validation/tests using fixtures and in-memory test doubles. No secrets, provider registration, live network, or provider execution.
 - No implementation or tests are claimed by this documentation entry.
+
+## Phase A — local assistant bridge protocol contract
+
+- Date: 2026-12-21.
+- Scope: local-only protocol definition and validation. No provider registration, credentials, network calls, INTERNET permission, or APK work.
+- Node protocol validator: `integrations/mcp-server/src/ai-assistant-bridge-protocol.js`.
+- Node regression tests: `integrations/mcp-server/test/ai-assistant-bridge-protocol.test.js`.
+- Android protocol validator: `applications/ali-qx-android/app/src/main/java/com/ali/qx/AssistantBridgeProtocol.kt`.
+- Android regression tests: `applications/ali-qx-android/app/src/test/java/com/ali/qx/AssistantBridgeProtocolTest.kt`.
+- Contract: `qx-assistant-bridge-v1`; operations `prepare`, `provider_request`, `provider_response`, `cancel`, and `status`; request IDs are bounded; envelope ceiling 128 KiB; up to 40 user/assistant messages of at most 20,000 characters; provider response ceiling 1 MiB; timeout ceiling 60 seconds; provider request proposal binds the approved payload with SHA-256 digest.
+- Fail-closed validation rejects unknown protocol/operation/fields, credential-bearing fields, system messages, invalid limits, oversized data, and digest mismatch.
+- Commits: specification `84fcf53658cfcfe4a0e376389f84a7b1aa77e88b`; work-log entry `9bf137adb17562469400615be4a7a2af6ba1636c`; Node protocol `aba9a36d131a213ccc491a8200f0f02feb64b329`; Node tests `b6d7c7bb286da25058305420503aeeae580fad62`; Android validator `3e8ad86df5e689ddbba09c95fd9c0eae584c2def`; Android tests `1bb1f101858b86f601cc0148c2f47684152a9b74`.
+- Validation status: source and tests committed; runtime test execution is pending. Do not mark Phase A complete until focused Node tests, full MCP tests, Android compile, and Android local unit tests pass.
+- Not implemented in Phase A: pending-request session manager, Android-to-Termux exchange wiring, Android Keystore, provider broker, outbound HTTP, provider registration, model selection, or live provider.
