@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-21  
 **Branch:** `main`  
-**Status:** Local-only provider settings implementation; validation pending.
+**Status:** Local-only provider settings implementation; automated validation passed; D8 closed.
 
 ## 1. Owner-approved scope
 
@@ -55,6 +55,8 @@ A test seam allows the unsupported-atomic-move condition to be exercised without
 
 ## 6. Validation and remaining gate
 
-The source and unit-test files have been added to `main`. Validation is pending until the Android host compile and full unit-test suite are run against the exact latest commit. A successful JVM fake-Keystore test does not prove physical-device Keystore/TEE behavior.
+Final source revision `6a5bb61c16f3c737897b1d0a1c6af76c25cc9658` passed Android Workbench run `50801985932` (run #515): Android host compilation succeeded without APK packaging, and the uploaded JUnit XML artifact `17437024526` reports **194 tests, 0 failures, 0 errors, 0 skipped** across 18 suites. The new atomic-move regression passed 1/1 and provider-settings store tests passed 5/5. Web Persistence run `50801985997` also completed successfully.
 
-A later real credential-entry or provider-activation phase still requires a separate owner approval after the account Free-tier/model limits and privacy controls are re-verified. A live request and INTERNET permission remain a separate gate.
+This is CI/JVM validation only. It does not prove physical-device Keystore/TEE behavior or device UI behavior; neither was tested in this slice. No APK was packaged, signed, installed, or published.
+
+A later real credential-entry or provider-activation phase still requires separate owner approval after the account Free-tier/model limits and privacy controls are re-verified. A live request and INTERNET permission remain a separate gate.
