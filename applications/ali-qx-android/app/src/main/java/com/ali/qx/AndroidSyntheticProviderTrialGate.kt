@@ -62,7 +62,8 @@ internal class AndroidSyntheticProviderTrialGate(
             timeoutMs = preview.timeoutMs,
             maxResponseBytes = preview.maxResponseBytes,
             payloadDigest = "",
-            endpointIdentity = preview.endpointIdentity
+            endpointIdentity = preview.endpointIdentity,
+            maxCompletionTokens = MAX_COMPLETION_TOKENS
         )
 
     private fun digest(proposal: ProviderBrokerProposal): String {
@@ -76,7 +77,8 @@ internal class AndroidSyntheticProviderTrialGate(
             .apply { proposal.endpointIdentity?.let { put("endpointIdentity", it) } }
             .put("limits", JSONObject()
                 .put("timeoutMs", proposal.timeoutMs)
-                .put("maxResponseBytes", proposal.maxResponseBytes))
+                .put("maxResponseBytes", proposal.maxResponseBytes)
+                .put("maxCompletionTokens", proposal.maxCompletionTokens))
         return MessageDigest.getInstance("SHA-256")
             .digest(canonical(payload).toByteArray(StandardCharsets.UTF_8))
             .joinToString("") { "%02x".format(it.toInt() and 0xff) }
@@ -102,6 +104,7 @@ internal class AndroidSyntheticProviderTrialGate(
         const val SYNTHETIC_PROMPT = "اكتب جملة عربية قصيرة تشرح معنى الطاقة المتجددة."
         const val REQUEST_TIMEOUT_MS = 30_000
         const val MAX_RESPONSE_BYTES = 16 * 1024
+        const val MAX_COMPLETION_TOKENS = 256
         const val MAX_PROMPT_BYTES = 512
         private const val DISCLOSURE =
             "اختبار اصطناعي واحد فقط؛ لن تُرسل محادثات سابقة أو ملفات أو نتائج أدوات أو بيانات شخصية. " +
