@@ -927,3 +927,15 @@
 - D7 design doc final offline validation commit: d77e06a62456b7a4a2875f1c54b5058308ddd971.
 - No APK build/sign/install, provider descriptor/registration/activation, API key/credential, INTERNET permission, outbound request, paid service/dependency, W3 or Netlify change.
 - Decision: D7 offline lifecycle, app-controller and fake-transport cancellation path validated. Real credential UI/provider activation remains deferred until the authenticated Free tier/model quota is verified and a separate live-network approval is given. Groq remains inactive and replaceable.
+
+ 
+## D7 fake-only full callback success — validated (2026-12-21)
+
+- Added `lifecycleControllerSuccessPathAppendsOneAssistantReplyExactlyOnce` in `applications/ali-qx-android/app/src/test/java/com/ali/qx/AssistantConversationCoordinatorTest.kt`, commit 3fe02623c10e3f5b72d90710a804333e65ed4e4e.
+- This test exercises Activity-owned AssistantExecutionController → AssistantConversationCoordinator → V2 prepare/response handling → fake consent → fake in-memory credential loader → fake provider transport → durable conversation completion. Assertions prove one callback, one assistant reply, matching sourceRequestId, terminal completed state, and exactly one durable completion receipt.
+- Android Workbench run 50796208629 / job 156758621141 completed SUCCESS on commit 3fe02623c10e3f5b72d90710a804333e65ed4e4e. Host compile succeeded without APK packaging. **188 tests, 0 failures, 0 errors, 0 skipped**; new full callback success test passed.
+- Web Persistence run 50796208780 completed SUCCESS on the same commit; QX Core tests, static web build, and ALI-QX Web Persistence tests all passed.
+- D7 fake-only full callback success path is now covered alongside denial, transport cancellation, Activity/controller cancellation, and exactly-once persistence regressions.
+- Provider configuration/credential entry remains deferred: the authenticated Groq Limits page still returns Access denied, so exact account $0 tier and model quota cannot be confirmed. No real API key requested or stored.
+- No provider descriptor/registration/activation, INTERNET permission, outbound request, paid service/dependency, APK packaging/signing/install, W3 or Netlify change.
+- D7 next gate: do not open credential entry until exact Free tier/model quota is verified; do not activate or send any request until separate explicit live-network approval.
