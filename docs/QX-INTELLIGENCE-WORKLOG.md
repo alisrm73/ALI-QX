@@ -93,3 +93,18 @@
 - Final scope remains limited to the approved native Android Mwmbl search UI and its work-log record. No provider activation, new permissions/CSP changes, dependency installation, paid services/quota, W3, Netlify, or unrelated project paths were changed.
 - Repository state: implementation and documentation commits are directly on `main`; no merge commit is needed. The phase is closed for automated validation. Device UI validation and any APK build/install remain separate and were not performed.
 - Decision: accept Phase 3 as implementation- and CI-verified; retain the no-APK/no-install boundary. Next work should be a separate owner-approved phase, not an automatic expansion of this feature.
+
+
+## Phase 4 — bounded Mwmbl response streaming
+
+- Date: 2026-12-21.
+- Repository: `alisrm73/ALI-QX`, branch `main`.
+- Approved scope: harden the already-approved anonymous Mwmbl search response handling; no provider activation or expansion to other network services.
+- Implementation commit: `4824d6d7899551e85970836847b9a8bfe6c2fda0` — `integrations/mcp-server/src/ai-web-search.js`.
+- Regression-test commit: `b123022f84ea0933ed90d3387b8caa44a3ab3546` — `integrations/mcp-server/test/ai-web-search.test.js`.
+- Behavior: enforce the 1 MiB response-byte ceiling while streaming, reject oversized declared Content-Length before reading, cancel the response body on oversize and non-success HTTP responses, require a readable stream, and reject invalid UTF-8 rather than silently replacing malformed bytes. Existing endpoint, query limits, result validation, timeout, and rate-limit boundaries remain unchanged.
+- Focused validation in detached worktree `~/ALI-QX-mwmbl-validation`: 12/12 Mwmbl tests passed, including proof that over-limit streaming stops after the second chunk and cancels the body, and that oversized Content-Length is rejected before any body read.
+- Full MCP validation: after installing the already-declared package dependencies in the isolated `integrations/mcp-server` worktree only, `npm test` passed 194/194, 0 failures, 0 skipped (Node.js 26.15.1; duration 10.69 seconds).
+- Environment note: the initial detached worktree lacked its nested MCP dependencies; the root install alone did not install this package's dependencies. The package's existing `jose@6.3.1` and MCP dependencies were installed locally under the isolated worktree with install scripts disabled and package-lock writing disabled. No tracked dependency manifest or lockfile was changed; the original `~/ALI-QX` worktree was not modified.
+- No APK build/sign/install, Android configuration change, provider activation, paid service/quota, Netlify/W3 change, or unrelated project modification.
+- Decision: accept the bounded-streaming fix as locally verified. Both commits are directly on `main`; no merge is required. Keep this phase limited to Mwmbl response safety.
