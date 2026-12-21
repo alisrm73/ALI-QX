@@ -1128,3 +1128,12 @@
 - Current main contains source commit `9f5debaa8118d544558ceb5873dfbc24063eeeca`, worklog validation commit `e587b3e231f20161b32b7c93050477d6d56527d6`, and design status commit `203990a57030f0363778277acabe3fdfcda940a6`; all commits are direct on main, no merge.
 - Remaining D11-C blockers: physical Android device validation of cancellation/blocked-write behavior (not run; no APK built/installed) and fresh authenticated Groq account Free/payment/quota/Global+Inference ZDR verification (not performed). No real provider request, activation, INTERNET permission, account change, paid service/quota, APK packaging/signing/install, W3 or Netlify change.
 - **Status:** endpoint-binding/token-cap offline remediation and Android/QX Core/Web Persistence CI are validated. D11-C remains **BLOCKED** pending the two external/device evidence gates and the separately gated MCP package suite; live activation and app connection remain unauthorized.
+
+
+### Mwmbl on-device search verification — 2026-12-21
+
+- Owner supplied a screenshot from the installed ALI-QX Android app showing a successful search for `Github` through the Mwmbl source. The UI displayed one result ("GitHub: Let's build from here") with its HTTPS destination and snippet.
+- The same screenshot showed the MCP environment check completing successfully via `qx_environment_list`.
+- The previously reported Termux stdout truncation error was absent in this observed search result. This confirms the end-to-end Mwmbl search path on the tested device for this query.
+- This is a user-provided on-device observation; it is not a substitute for the automated test results recorded above, nor does it validate every possible response size or query.
+- No AI provider was activated, no API key was used, and no provider conversation data was sent externally. Mwmbl search occurred only after the user explicitly submitted the query.
