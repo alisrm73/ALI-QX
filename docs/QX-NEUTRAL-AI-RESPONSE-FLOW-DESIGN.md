@@ -171,9 +171,10 @@ A later production-network phase requires a separate design review and explicit 
 - Design direction: approved.
 - D1, D2, and D3: implemented and validated; see the phase records below and docs/QX-INTELLIGENCE-WORKLOG.md.
 - D4: owner-approved offline adversarial/regression validation is closed. Focused provider tests 12/12 and full MCP suite 250/250 passed; Web Persistence passed (QX Core 762/762, Web Persistence 55/55). Android source was unchanged; latest Android Workbench baseline remains 170/170 from D3, with no separate D4 Android rerun.
-- D5: approved provider evaluation is in progress (research only). Preliminary free-tier shortlist and policy findings are recorded in `docs/QX-INTELLIGENCE-WORKLOG.md`; no provider has been selected or activated.
+- D5: public provider research is complete and documented in `docs/QX-NEUTRAL-AI-D5-PROVIDER-EVALUATION.md`. Groq is the preferred conditional candidate only; OpenRouter is secondary with Free-plan privacy limitations. No provider has been selected or activated.
+- Critical integration gate: current Node adapter owns fetch and accepts a key, which conflicts with the approved Android-only credential/outbound-HTTPS boundary. Any live integration needs a separately reviewed Android-native transport design.
 - Installation: none. Provider registration/activation, real credentials, production transport, and live network requests remain excluded.
-- Next: finish account/region and provider-specific privacy/compatibility verification, then present a provider recommendation for separate approval.
+- Next: await separate owner decision on whether to select Groq for a synthetic-data-only trial and authorize a dedicated Android transport design.
 
 
 ## 8. D1 implementation record
