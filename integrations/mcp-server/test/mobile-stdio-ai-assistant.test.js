@@ -188,6 +188,12 @@ test("mobile STDIO routes assistant/run through the local runtime without enabli
       method: "assistant/run",
       params: {
         messages: [{ role: "user", content: privateMessage }],
+        bridgeEnvelope: {
+          protocol: "qx-assistant-bridge-v1",
+          requestId: "qx_assistant_run_00000041",
+          operation: "prepare",
+          payload: { messages: [{ role: "user", content: privateMessage }] }
+        },
         _meta: {
           "io.modelcontextprotocol/protocolVersion": "2026-07-28",
           "io.modelcontextprotocol/clientCapabilities": {}
@@ -209,6 +215,9 @@ test("mobile STDIO routes assistant/run through the local runtime without enabli
     assert.equal(response.jsonrpc, "2.0");
     assert.equal(response.id, request.id);
     assert.equal(response.result.resultType, "complete");
+    assert.equal(response.result.bridgeProtocol, "qx-assistant-bridge-v1");
+    assert.equal(response.result.bridgeRequestId, "qx_assistant_run_00000041");
+    assert.equal(response.result.bridgeAccepted, true);
     assert.equal(response.result.status, "provider_disabled");
     assert.equal(response.result.providerEnabled, false);
     assert.equal(response.result.provider, null);
@@ -230,6 +239,43 @@ test("mobile STDIO rejects malformed local assistant conversation messages", asy
       id: "invalid-chat",
       method: "assistant/run",
       params: { messages: [{ role: "system", content: "not allowed" }] }
+    };
+    const result = spawnSync(process.execPath, [script], {
+      input: JSON.stringify({ aiAssistant: true }) + "\n" +
+        JSON.stringify(request) + "\n",
+      encoding: "utf8",
+      env: { ...process.env, HOME: home },
+      timeout: 10000
+    });
+    assert.equal(result.error, undefined, result.error?.message);
+    assert.equal(result.status, 0, result.stderr);
+    const response = JSON.parse(result.stdout.trim());
+    assert.equal(response.id, request.id);
+    assert.equal(response.error.code, -32602);
+    assert.equal(response.error.message, "Invalid assistant conversation request");
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+
+test("mobile STDIO rejects assistant bridge envelopes whose messages differ from the runtime input", async () => {
+  const home = await mkdtemp(join(tmpdir(), "ali-qx-ai-bridge-mismatch-"));
+  try {
+    const script = fileURLToPath(new URL("../src/mobile-stdio.js", import.meta.url));
+    const request = {
+      jsonrpc: "2.0",
+      id: 42,
+      method: "assistant/run",
+      params: {
+        messages: [{ role: "user", content: "actual message" }],
+        bridgeEnvelope: {
+          protocol: "qx-assistant-bridge-v1",
+          requestId: "qx_assistant_run_00000042",
+          operation: "prepare",
+          payload: { messages: [{ role: "user", content: "different message" }] }
+        }
+      }
     };
     const result = spawnSync(process.execPath, [script], {
       input: JSON.stringify({ aiAssistant: true }) + "\n" +
