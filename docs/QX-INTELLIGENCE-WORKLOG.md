@@ -1012,3 +1012,14 @@
 - D9 is **CLOSED** for local credential management and automated CI validation. No real API key was entered, no provider was registered/activated, no network/INTERNET permission was added, and no APK was packaged or installed.
 - Remaining limitation: CI/JVM evidence does not prove physical-device Android Keystore/TEE or UI behavior. Device verification is deferred; no device install is requested by this closeout.
 - Next project step: D10 design/review only, if requested; no automatic progression into provider activation or live network work.
+
+
+## D10 — provider runtime integration design (2026-12-21)
+
+- Owner approved preparation of the detailed D10 design for review only; implementation was not authorized.
+- Audited the current `main` baseline at `7e282e89024ee0606481110da011f0652be0bd9c`. Confirmed provider settings and encrypted credential storage exist, broker/consent/HTTPS transport primitives exist, but MainActivity still constructs the coordinator with `broker = null` and `consentAuthorizer = null` and calls `prepareLocalOnly`. Android INTERNET permission remains absent; no provider is registered or active.
+- Added `docs/QX-NEUTRAL-AI-D10-PROVIDER-RUNTIME-INTEGRATION-DESIGN.md` as a draft for owner review. It specifies provider-neutral runtime composition, consent bound to immutable request/digest, credential access only after consent, no credential transfer to Termux/MCP/QX Core, bounded HTTPS transport, exactly-once response persistence, cancellation/lifecycle behavior, offline D10-A composition, fake-only D10-B tests, risks, acceptance criteria, and a separate later live-activation gate.
+- Design commit: `961cfe25ae9f77d56cd22dba8870a9644fa83071`.
+- No implementation files changed; no tests/builds run for D10 because this is a design-only change.
+- No provider activation/registration, real credential validation, INTERNET permission, DNS/network activity, external request, account privacy/quota changes, paid service/dependency, APK packaging/signing/install, W3 or Netlify change.
+- Status: **D10 design draft awaiting owner review and explicit approval/amendments.** Do not begin D10-A implementation until the owner approves the design.
