@@ -586,3 +586,17 @@
 - Security/cost boundary: no provider selected/registered/activated; no credential, provider invocation, transport, external request, Android INTERNET permission, paid dependency/quota, APK build/sign/install, W3 or Netlify change.
 - Install state: no APK packaged, signed, or installed.
 - Decision: **D1 closed**. D2 (versioned pending-request protocol) remains unstarted; do not begin it automatically. All commits are sequential on `main`; no merge is required.
+
+
+## D2 — versioned pending-request protocol design prepared
+
+- Date: 2026-12-21.
+- Owner approved preparation/review of the D2 design only. This is not approval to implement D2.
+- Reviewed the existing D1 text-only runtime, v1 bridge validator, assistant runtime, governing provider-bridge specification, and D1–D5 response-flow design on `main`.
+- Added `docs/QX-NEUTRAL-AI-BRIDGE-V2-PROTOCOL-DESIGN.md`.
+- Design commit: `e8b56ae494f894fe0cec8885b4b8e3762981b815`.
+- The design defines a separate `qx-assistant-bridge-v2` protocol while preserving v1; exact operation payloads; 32-byte random request IDs; 128 KiB envelope and UTF-8 limits; fixed-order binary SHA-256 proposal/response framing; lifecycle states and immutable terminal states; replay/duplicate handling; cancellation races; single-use response consumption; expiry and clock rules; stable error codes; Node/Kotlin golden fixtures; and planned file boundaries.
+- The design explicitly keeps Android as the durable pending-state authority and Termux stateless. It requires atomic completion/append or a durable idempotency receipt to prevent duplicate visible messages.
+- No source code, tests, Android storage, runtime wiring, credentials, provider, transport, external network request, INTERNET permission, APK build/sign/install, paid dependency/quota, W3, or Netlify files were changed. No tests were run because this was a documentation-only design step.
+- D1 remains closed with the previously recorded owner-run focused test and MCP suite 224/224.
+- Decision: D2 design prepared for owner review. Implementation remains **not started and not authorized** until the owner confirms the explicit review decisions in section 12 of the design document.
