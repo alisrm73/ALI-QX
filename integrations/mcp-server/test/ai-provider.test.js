@@ -3,8 +3,24 @@ import assert from "node:assert/strict";
 import { createOpenAICompatibleAIProvider } from "../src/ai-provider.js";
 import { createAIProviderRegistry } from "../src/ai-provider-registry.js";
 
-function response(payload, status = 200) {
-  return { ok: status >= 200 && status < 300, status, async text() { return JSON.stringify(payload); } };
+function response(payload, status = 200, {
+  contentType = "application/json",
+  contentLength,
+  redirected = false
+} = {}) {
+  const body = typeof payload === "string" ? payload : JSON.stringify(payload);
+  const bytes = Buffer.from(body, "utf8");
+  const headers = new Map([["content-type", contentType]]);
+  if (contentLength !== undefined) headers.set("content-length", String(contentLength));
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    redirected,
+    headers: { get(name) { return headers.get(String(name).toLowerCase()) ?? null; } },
+    body: new ReadableStream({
+      start(controller) { controller.enqueue(bytes); controller.close(); }
+    })
+  };
 }
 
 test("AI provider registry starts empty and never chooses a vendor", () => {
@@ -30,6 +46,7 @@ test("chat adapter sends only conversation messages and never exposes MCP tools"
   const body = JSON.parse(request.options.body);
   assert.deepEqual(Object.keys(body).sort(), ["messages", "model"]);
   assert.equal(request.options.headers.authorization, "Bearer test-secret");
+  assert.equal(request.options.redirect, "error");
 });
 
 test("chat adapter rejects remote HTTP and malformed configuration", () => {
@@ -88,3 +105,82 @@ test("registry rejects duplicate adapters and providers without run()", () => {
   const brokenRegistry = createAIProviderRegistry({ adapters: [{ id: "broken", create: () => ({}) }] });
   assert.throws(() => brokenRegistry.create("broken"), { code: "QX_AI_ADAPTER_INVALID" });
 });
+
+test("chat adapter rejects redirects and non-JSON content types before parsing", async () => {
+  for (const result of [
+    response({ choices: [{ message: { role: "assistant", content: "x" } }] }, 200, { redirected: true }),
+    response("<html>redirected</html>", 200, { contentType: "text/html" })
+  ]) {
+    const provider = createOpenAICompatibleAIProvider({
+      baseUrl: "https://api.example.test",
+      model: "m",
+      fetchImpl: async () => result
+    });
+    await assert.rejects(provider.run({ messages: [{ role: "user", content: "test" }] }), error => [
+      "QX_AI_PROVIDER_REDIRECT_REJECTED",
+      "QX_AI_PROVIDER_CONTENT_TYPE_INVALID"
+    ].includes(error.code));
+  }
+});
+
+test("chat adapter rejects oversized Content-Length before reading the response body", async () => {
+  let reads = 0;
+  const provider = createOpenAICompatibleAIProvider({
+    baseUrl: "https://api.example.test",
+    model: "m",
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      redirected: false,
+      headers: { get(name) { return name === "content-type" ? "application/json" : "1048577"; } },
+      body: { getReader() { reads++; throw new Error("must not read"); } }
+    })
+  });
+  await assert.rejects(provider.run({ messages: [{ role: "user", content: "test" }] }), {
+    code: "QX_AI_PROVIDER_RESPONSE_TOO_LARGE"
+  });
+  assert.equal(reads, 0);
+});
+
+test("chat adapter cancels a streamed response immediately when it exceeds 1 MiB", async () => {
+  let cancelled = false;
+  const oversized = new Uint8Array(1024 * 1024 + 1);
+  const provider = createOpenAICompatibleAIProvider({
+    baseUrl: "https://api.example.test",
+    model: "m",
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      redirected: false,
+      headers: { get(name) { return name === "content-type" ? "application/json" : null; } },
+      body: new ReadableStream({
+        start(controller) { controller.enqueue(oversized); },
+        cancel() { cancelled = true; }
+      })
+    })
+  });
+  await assert.rejects(provider.run({ messages: [{ role: "user", content: "test" }] }), {
+    code: "QX_AI_PROVIDER_RESPONSE_TOO_LARGE"
+  });
+  assert.equal(cancelled, true);
+});
+
+test("chat adapter rejects malformed UTF-8 response bytes", async () => {
+  const provider = createOpenAICompatibleAIProvider({
+    baseUrl: "https://api.example.test",
+    model: "m",
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      redirected: false,
+      headers: { get(name) { return name === "content-type" ? "application/json" : null; } },
+      body: new ReadableStream({
+        start(controller) { controller.enqueue(new Uint8Array([0xc3, 0x28])); controller.close(); }
+      })
+    })
+  });
+  await assert.rejects(provider.run({ messages: [{ role: "user", content: "test" }] }), {
+    code: "QX_AI_PROVIDER_INVALID_RESPONSE"
+  });
+});
+
