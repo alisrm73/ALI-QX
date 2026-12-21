@@ -113,10 +113,10 @@ internal object AndroidProviderSettingsDialog {
         AlertDialog.Builder(activity)
             .setTitle(definition?.displayName ?: configuration.providerId)
             .setMessage(
-                "الحالة: إعداد محلي فقط — غير مفعّل\\n" +
-                    "النموذج: " + configuration.modelId + "\\n" +
-                    "عنوان الخدمة: " + (definition?.endpoint ?: "غير متاح") + "\\n" +
-                    "بيانات الاعتماد: " + credentialStatus + "\\n\\n" +
+                "الحالة: إعداد محلي فقط — غير مفعّل\n" +
+                    "النموذج: " + configuration.modelId + "\n" +
+                    "عنوان الخدمة: " + (definition?.endpoint ?: "غير متاح") + "\n" +
+                    "بيانات الاعتماد: " + credentialStatus + "\n\n" +
                     "المفتاح لا يُعرض ولا يُرسل إلى Termux أو QX Core. حفظه لا يفعّل المزوّد ولا ينفّذ اتصالاً."
             )
             .setNegativeButton("إدارة المفتاح") { _, _ ->
@@ -184,7 +184,7 @@ internal object AndroidProviderSettingsDialog {
                     status.text = error.message ?: "تعذر حفظ المفتاح؛ لم يتم تفعيل أي اتصال."
                     input.text?.clear()
                 } finally {
-                    secret.fill('\\u0000')
+                    secret.fill('\u0000')
                     editable.clear()
                 }
             }
