@@ -8,7 +8,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 internal fun interface AssistantTextBridge {
-    fun exchange(envelope: JSONObject): JSONObject
+    fun exchange(envelope: JSONObject, cancellation: ProviderRequestCancellation? = null): JSONObject
 }
 
 /** Process-local identity changes on every Android process start. */
@@ -137,7 +137,7 @@ internal class AssistantConversationCoordinator(
                     .put("responseDigest", responsePayload.getString("responseDigest"))
                     .put("text", result.text))
             AssistantBridgeV2Protocol.validate(resumeEnvelope)
-            val resumed = textBridge.exchange(resumeEnvelope)
+            val resumed = textBridge.exchange(resumeEnvelope, cancellation)
             check(resumed.optString("requestId") == requestId &&
                 resumed.optString("operation") == "resume") { "QX_ASSISTANT_RESUME_IDENTITY_MISMATCH" }
             val message = resumed.getJSONObject("result")
