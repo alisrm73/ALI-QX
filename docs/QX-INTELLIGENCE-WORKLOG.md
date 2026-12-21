@@ -617,3 +617,7 @@
 - D2 does not implement a durable pending-request store, duplicate-ID persistence, reboot marker, atomic chat append, runtime routing, or provider transport; these remain D3 or later as designed. The D2 transition helper is pure validation only.
 - No provider registration/selection/activation, credentials, HTTPS transport, external request, Android INTERNET permission, paid dependency/quota, APK build/sign/install, W3 or Netlify change.
 - Next: inspect the latest Android and Web Persistence workflow outcomes, run the focused Node test and full MCP suite in the existing validation worktree if no automatic MCP test run is available, fix only evidenced failures, and then record final validation before closing D2.
+- Follow-up validation on 2026-12-21: owner-run focused Node v2 protocol tests passed (12/12) and full MCP package suite passed (236/236, 0 failures/cancellations/skips).
+- Android Workbench run #445 (ID 50766535798) completed with source compilation and QX/browser checks successful, but Android unit-test compilation failed because the duplicate-request-ID test had been placed outside AssistantBridgeV2ProtocolTest, leaving its fixture and helper references out of scope.
+- Corrected the Kotlin test class boundary; the duplicate-request-ID replay/conflict test is now inside the class. Correction commit: c8fa0e2e08898500ee2cf96c58accc8ce21f8915.
+- Android CI validation for the correction is still pending. D2 remains open; do not claim Android tests passed or begin D3 until a successful Android test run and final worklog closeout.
