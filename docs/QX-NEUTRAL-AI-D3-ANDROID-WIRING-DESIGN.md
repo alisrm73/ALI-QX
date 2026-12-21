@@ -3,7 +3,7 @@
 - Date: 2026-12-21.
 - Repository: `alisrm73/ALI-QX`.
 - Target branch: `main`.
-- Status: **design prepared from owner-approved decisions; awaiting owner review before implementation**.
+- Status: **reviewed and amended after technical review; awaiting owner approval before implementation**.
 - Prerequisites: D1 and D2 are closed and validated.
 - Governing documents:
   - `docs/QX-NEUTRAL-AI-PROVIDER-BRIDGE-SPEC.md`
@@ -29,8 +29,8 @@ This document freezes the proposed D3 design for review. It does not authorize i
 The reviewed `main` source has these relevant properties:
 
 - `AssistantConversationStore.kt` currently stores messages in one app-private `conversation.bin` file, format version 1. Writes use a temporary file, fsync, and atomic move when supported, but currently fall back to a non-atomic move if atomic move is unavailable.
-- The current conversation store limits each message to 8 KiB UTF-8 and conversation content to 128 KiB. It stores at most 100 messages.
-- `MainActivity.sendAssistantMessage()` currently appends the user message, invokes the V1 `TermuxMcpClient.runAssistantConversation()` path, and displays the provider-disabled status. It does not invoke `AndroidProviderBrokerSession.dispatch()` or append a provider response.
+- The current conversation store limits each message to 8 KiB UTF-8 and conversation content to 128 KiB. It stores at most 100 messages. These are conversation-content limits, not a bound on the complete future D3 snapshot.
+- The reviewed Android assistant screen shares MCP state in parts of its UI, and the send path still uses the legacy V1 Termux assistant call. D3 must remove MCP discovery/readiness as a prerequisite for text-only conversation while keeping explicit MCP tool features (including Mwmbl) independently gated.
 - `AndroidProviderBridgeDispatcher.kt` is V1-based and must not be reused by D3.
 - `AndroidProviderBrokerSession` already composes the encrypted credential store, consent boundary, broker, and injected `ProviderTransport`; its transport has no default production implementation.
 - `AssistantBridgeV2Protocol.kt` validates V2 envelopes and digests, but it does not persist requests or enforce durable state transitions.
@@ -86,7 +86,7 @@ Migration requirements:
 - Enforce existing conversation limits; do not silently truncate or discard messages.
 - Flush and fsync the temporary file, read it back, and validate every migrated message and state field.
 - Replace the canonical file only with an atomic same-directory move.
-- If atomic replacement or required durability checks are unavailable, fail closed and leave the original v1 file untouched. Do not use the current non-atomic fallback for D3 state commits.
+- Use Android android.util.AtomicFile for the canonical snapshot and its documented backup/recovery protocol; verify exact API behavior on the supported Android API range before implementation. Migration is complete only after finishWrite() succeeds and a fresh openRead() returns a fully validated v2 snapshot. On failure, invoke failWrite() where applicable, preserve the v1 source/backup, and do not declare migration complete.
 - After migration, load and verify the new snapshot before declaring storage ready.
 - Never delete the original canonical file before the verified atomic replacement succeeds.
 
@@ -94,17 +94,17 @@ No automatic cleanup of unrelated files or old project data is part of D3.
 
 ### 4.3 Transaction semantics
 
-All state mutations go through one serialized store transaction API. The transaction:
+All state mutations go through one serialized store transaction API. Enforce one Android app process for this store and expose a single application-scoped store/coordinator instance. All store instances in that process must share one process-wide mutex keyed to the canonical file path; no caller may construct an independent writer. Verify the manifest does not declare a separate process for this feature before implementation. If multi-process access is introduced, stop and design a cross-process file-lock protocol before proceeding. The transaction:
 1. Loads and validates the current snapshot.
 2. Checks request identity, state, expiry, process/boot marker, and duplicate receipt conditions.
 3. Applies the complete state transition and message change in memory.
 4. Validates all resulting bounds and invariants.
 5. Writes and fsyncs a temporary snapshot.
 6. Reads back and validates the temporary snapshot.
-7. Atomically replaces the canonical snapshot and confirms directory metadata durability where supported by the Android filesystem.
-8. Returns success only after the durable commit completes.
+7. Commits through AtomicFile.finishWrite() and then reopens the canonical state through AtomicFile.openRead(); validate the committed transaction ID, schema, conversation, pending state, and receipt invariants.
+8. Returns success only after the reopened snapshot proves whether the transaction committed.
 
-If any step fails, the previous canonical snapshot remains authoritative and no success is reported. Do not fall back to a non-atomic replacement.
+Do not claim that a failed post-rename/directory-metadata operation necessarily left the previous snapshot authoritative. Model this as commit_outcome_unknown: stop further writes, reopen through AtomicFile recovery, and reconcile by transaction ID. If exactly one valid committed state cannot be established, keep the store unavailable/read-only and preserve the base and backup artifacts for recovery. Never overwrite or delete either candidate during an ambiguous outcome. Do not claim a separate hand-written directory-fsync guarantee unless the exact Android filesystem/API behavior is verified on the supported baseline.
 
 ### 4.4 Exactly-once visible append
 
@@ -117,7 +117,7 @@ The completed-request ledger entry and assistant message append are committed in
 - Keep a bounded ledger of 256 completed request IDs. When full, refuse new D3 requests rather than silently evicting replay protection. Conversation clearing must not clear this ledger.
 - A missing pending record, mismatched digest, already-consumed ID, or terminal state always rejects the response.
 
-The existing 8 KiB per-message conversation limit remains authoritative. D3 must set `maxResponseBytes` to no more than 8 KiB (and may choose a lower UI-safe limit). V2's 1 MiB protocol ceiling is not permission to append a 1 MiB conversation message. Existing 128 KiB conversation-content and 100-message limits remain unchanged.
+The existing 8 KiB per-message conversation limit remains authoritative. D3 must set maxResponseBytes to no more than 8 KiB (and may choose a lower UI-safe limit). V2's 1 MiB protocol ceiling is not permission to append a 1 MiB conversation message. Existing 128 KiB conversation-content and 100-message limits remain unchanged. Before accepting a new user turn, preflight room for the user message and its possible assistant reply; do not begin a provider request if the turn cannot fit without exceeding message-count/content limits. Never truncate existing conversation content to make room.
 
 ## 5. Pending request record and lifecycle
 
@@ -169,6 +169,8 @@ No Termux process-local map is authoritative. The Android snapshot is the only p
 - No fake transport implementation may be installed as a production default or exposed as a selectable provider in the shipped app.
 - Production transport remains absent; the user-facing provider path remains disabled outside the test harness.
 - Broker cancellation must be connected to the same request cancellation token and durable state owner. A late fake response after cancellation must be rejected before append.
+- Tests construct AndroidProviderBroker directly with fake consent authorizer, fake credential loader, and fake provider transport. Do not use the production session/factory test path if it instantiates the real encrypted credential store. No real credential file or Keystore entry is created or read by D3 tests.
+- The production session remains disabled without a separately approved production transport. A fake transport is never registered in production composition.
 
 ## 7. Response validation and append sequence
 
@@ -176,7 +178,7 @@ No Termux process-local map is authoritative. The Android snapshot is the only p
 2. Check request ID, provider ID, model ID, proposal digest, response size in UTF-8 bytes, expiry, and current durable state.
 3. Construct and validate the V2 `provider_response` envelope, including its response digest.
 4. Persist the bounded response candidate against the still-running pending request. This is not yet a conversation append.
-5. Send a V2 `resume` envelope to the dedicated text-only Termux entry point. The entry point validates V2 and uses `createQXTextAssistantRuntime().validateResponse()` to reject empty, oversized, malformed, or tool-call-shaped output. It returns acknowledgement metadata only; it does not echo the response text.
+5. After Android independently validates the complete provider_response envelope and its digest against the durable pending request, send the V2 resume envelope to the dedicated text-only Termux entry point. The entry point validates the V2 envelope shape and calls createQXTextAssistantRuntime().validateResponse() for bounded plain-text validation. Its acknowledgement is only a local processing receipt; it is not independent authentication of the provider response. The V2 resume payload carries only proposalDigest, responseDigest, and text, so Node cannot independently recompute the full provider_response digest from that payload. Android remains authoritative for provider/model/request identity, original proposal digest, received timestamp/expiry, response digest, and UTF-8 byte limit before resume and again before append.
 6. Re-check the Android pending record, process/boot marker, expiry, cancellation, proposal digest, and response digest.
 7. In one durable snapshot transaction, append one assistant message, add the completed request receipt, and transition the pending request to `completed`.
 8. Update the UI only after the store reports durable commit success.
@@ -213,17 +215,19 @@ Required negative/adversarial cases:
 - Consent denial never loads a credential or invokes transport.
 - Invalid/mismatched V2 proposal, request ID, provider/model, or digest is rejected.
 - V1 envelope presented to D3 is rejected; no silent downgrade.
-- Tool-call/function-call-shaped response, empty response, malformed Unicode, and response over 8 KiB are rejected.
+- Empty response, invalid Unicode, and response over 8 KiB are rejected. Known JSON tool/function-call-shaped outputs are rejected by the text validator; this is not a general classifier for arbitrary prose. The security boundary is structural: the dedicated entry point has no MCP/tool imports, no tool dispatcher, and no host-action execution path, so response text is always inert text.
 - Duplicate identical response, duplicate conflicting response, stale response, expired response, unknown request, and response for a terminal request do not append.
-- Cancellation before response and cancellation racing response produce no append when cancellation commits first.
+- Cancellation before response and cancellation racing response produce no append when cancellation commits first. Durable Android state is authoritative even if Termux does not stop immediately.
+- The current Termux pending-result registry has no request-scoped cancellation handle. D3 adds an execution handle keyed by V2 request ID that cancels the waiting future, unregisters/ignores its late result, interrupts local work where safe, and enforces a bounded execution timeout. Physical termination of an already launched Termux child process is best-effort only unless a supported Termux cancellation primitive is verified. Do not claim cancelling the Android future necessarily kills the Termux process. The durable cancelled/terminal state makes every late result unappendable.
 - Activity destruction/finishing cancels; a late response cannot append.
 - Android process restart invalidates active pending request; a new process cannot append its old response.
 - Device reboot/boot-marker mismatch invalidates active pending request.
-- Atomic move/directory durability failure leaves the prior canonical snapshot intact and reports failure.
+- AtomicFile write/finish/reopen failure is reconciled by transaction ID; ambiguous outcomes block further writes and preserve base/backup artifacts. Tests cover failure before commit, failure during finish, process death around commit, backup recovery, and unknown outcome without falsely claiming the old snapshot is authoritative.
 - Migration failure leaves the original v1 file intact and readable.
 - Completed request ledger survives conversation clear; duplicate IDs remain rejected.
-- Store limits remain enforced: 100 messages, 8 KiB per message, 128 KiB conversation content, bounded pending record, and 256 completion receipts.
+- Store limits remain enforced: 100 messages, 8 KiB per message, 128 KiB conversation content, 160 KiB pending record, 512 KiB complete snapshot, and 256 completion receipts. Boundary tests prove refusal does not discard older messages or receipts.
 - Existing local QX tool flow and existing V1 callers remain unchanged.
+- The assistant text-only composer sends without MCP tool discovery or MCP connection readiness; explicit MCP tool actions and Mwmbl retain their existing readiness checks.
 
 ## 10. Security, privacy, and cost boundaries
 
@@ -244,7 +248,7 @@ This D3 design must be reviewed before implementation. After explicit owner appr
 1. Implement and test the dedicated text-only Termux entry point in isolation.
 2. Implement the versioned Android store migration and transaction layer; prove v1 preservation and atomic failure behavior.
 3. Implement the Android conversation coordinator with V2-only flow, existing consent/broker composition, and test-only fake transport.
-4. Connect the Activity UI to the coordinator while keeping production provider transport absent.
+4. Connect the Activity UI to the coordinator while keeping production provider transport absent. Remove MCP discovery/tool-list readiness and MCP busy-state coupling as prerequisites for the text-only assistant composer; keep MCP tool actions separately gated.
 5. Run focused Node tests, full MCP tests, Android Workbench tests, and Web Persistence; inspect XML reports and record exact results.
 6. Conduct a source-level security/data-flow review and close D3 only after every acceptance case passes.
 
@@ -254,9 +258,57 @@ Do not start D4 or production networking as a consequence of D3 approval. D4 rem
 
 - D1: closed and validated.
 - D2: closed and validated; MCP 236/236 and Android 163/163 as recorded in the work log.
-- D3: design prepared; awaiting owner review. **No D3 source implementation has started.**
+- D3: design revised after technical review; awaiting owner approval. **No D3 source implementation has started.**
 - Tests during this design update: none.
 - Files changed by this design update: documentation only.
 - Provider/credentials/network/permissions: none.
 - APK/install state: no APK built, signed, or installed for D3.
-- Next step: owner reviews this document and approves or requests changes. Only then may D3 implementation begin.
+- Next step: owner reviews this amended document and explicitly approves or requests changes. Only then may D3 implementation begin.
+
+## 13. Technical review amendments (2026-12-21)
+
+The first design review identified six implementation-critical gaps. This amendment resolves them at the design level; it does not modify source code.
+
+### 13.1 Remove MCP readiness coupling from the assistant composer
+
+The reviewed Android UI path shares MCP state in the assistant screen. D3 must make the text-only assistant composer independent of MCP tools/list discovery, MCP connection-ready state, and MCP tool-call busy state. The dedicated text-only assistant operation has its own in-progress/cancellation state. Mwmbl and all explicit MCP tool operations retain their current readiness checks and behavior.
+
+### 13.2 Android durable commit and ambiguous outcomes
+
+Use android.util.AtomicFile as the Android-supported base/backup/recovery abstraction, after verifying exact supported API behavior during implementation. Do not claim a directory-fsync guarantee the app cannot demonstrate.
+
+A snapshot includes a unique transaction ID. After finishWrite(), reopen using openRead() and validate the transaction ID and full snapshot. If failure occurs around the base/backup rename boundary, classify it as commit_outcome_unknown, stop writes, and reconcile through AtomicFile recovery. If the committed state cannot be proven, keep the store read-only/unavailable and preserve both base and backup candidates. Never overwrite a potentially committed snapshot merely because a write call threw.
+
+Migration follows the same protocol and is complete only after the reopened v2 snapshot validates. A failed migration must leave a recoverable v1 source. The current non-atomic fallback is prohibited.
+
+### 13.3 Single-writer invariant
+
+D3 is single-process. Check the Android manifest to confirm this feature is not configured in a secondary process. The application exposes one application-scoped conversation store/coordinator, and all access shares a process-wide mutex keyed by canonical file path. Independent writers are forbidden. Any future multi-process requirement is a separate design gate requiring a cross-process lock protocol.
+
+### 13.4 Explicit storage caps and turn preflight
+
+- Complete serialized state snapshot: maximum 512 KiB.
+- Pending request plus any response candidate: maximum 160 KiB.
+- Completed request ledger: maximum 256 receipts, never silently evicted.
+- Conversation: retain 100-message, 8 KiB/message, and 128 KiB total content limits.
+- Before a user turn starts, preflight room for the user message and one possible assistant response. If the turn cannot fit, refuse before invoking the broker; never truncate prior messages.
+
+All metadata and serialization overhead count toward the complete snapshot cap. A cap failure rejects the new operation and preserves the prior committed state.
+
+### 13.5 V2 response verification versus text-only resume
+
+Android is the trust authority for the full V2 provider response. It validates request ID, provider/model, proposal digest, response digest, timestamp/expiry, durable pending state, and UTF-8 byte cap against the stored proposal.
+
+The V2 resume operation payload contains only proposal digest, response digest, and text. Therefore the Node text-only entry point cannot independently recompute the original full provider-response digest from resume. Its acknowledgement means only that bounded text passed the local text validator. It is not provider authentication or a substitute for Android verification. Do not change the already-validated V2 protocol as part of this documentation amendment.
+
+The text runtime currently rejects empty/oversized output and known JSON tool-call shapes. That heuristic is not a general detector of all tool-like language. Safety comes from the entry point import/authority boundary: no MCP server, tool dispatcher, host actions, or execution path exists, so all accepted output remains inert conversation text.
+
+### 13.6 Request-scoped cancellation and test dependency injection
+
+The current Termux pending-result registry has no request-scoped cancellation handle. D3 adds a handle keyed to the V2 request ID to cancel the waiter, unregister/ignore late results, interrupt local work where safe, and enforce a bounded timeout. Killing an already launched Termux child is best-effort unless a supported Termux cancellation primitive is verified; durable Android cancellation remains authoritative and prevents any late append.
+
+D3 broker tests construct the broker directly with fake consent, fake credential loader, and fake transport. They must not instantiate the production factory that creates the real encrypted credential store. No real Keystore/credential access occurs in tests.
+
+### 13.7 Review state
+
+This amendment addresses the six review findings at design level. It does not claim implementation or test validation. Source changes and tests remain gated on explicit owner approval of this revised design.
