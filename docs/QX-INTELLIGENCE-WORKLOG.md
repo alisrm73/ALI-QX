@@ -122,3 +122,14 @@
 - Web Persistence workflow: run `50747195085` completed successfully on `68a7e010`; QX Core tests, static web build, and Web Persistence tests all passed.
 - No provider activation, external conversation transmission, credential setup, paid service/quota, dependency installation in the original worktree, APK build/install, W3, Netlify, or unrelated project change.
 - Decision: accept the local transport implementation and automated verification. The assistant does not generate natural-language answers while no model provider is enabled; it reports this state explicitly. Provider selection, secret storage, and any external data-sharing consent remain separate future design/approval steps.
+
+## Phase 6 — neutral AI provider bridge specification
+
+- Date: 2026-12-21.
+- Repository: `alisrm73/ALI-QX`, branch `main`.
+- Owner decision: QX Core remains provider-neutral; Groq and every other provider are optional, replaceable, and subordinate to QX policy.
+- Specification committed: `docs/QX-NEUTRAL-AI-PROVIDER-BRIDGE-SPEC.md`, commit `84fcf53658cfcfe4a0e376389f84a7b1aa77e88b`.
+- The specification defines architecture, provider adapter contract, local bridge envelope and operations, data boundaries, Android Keystore credential custody, per-request consent, resource limits, isolation rules, acceptance tests, and staged phases A–F.
+- Explicit non-authorization: no provider selection/activation, credential entry, external network request, Android INTERNET permission, APK build, or installation.
+- Phase A is the only next implementation scope: local protocol contract and validation/tests using fixtures and in-memory test doubles. No secrets, provider registration, live network, or provider execution.
+- No implementation or tests are claimed by this documentation entry.
