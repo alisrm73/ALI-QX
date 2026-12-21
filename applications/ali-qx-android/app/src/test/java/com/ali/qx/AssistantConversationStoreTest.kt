@@ -47,7 +47,7 @@ class AssistantConversationStoreTest {
             store.appendUserMessage("  مرحباً  ")
             store.appendUserMessage("السؤال الثاني")
 
-            val restored = AssistantConversationStore(root).load()
+            val restored = store(root).load()
             assertEquals(2, restored.size)
             assertEquals("مرحباً", restored[0].content)
             assertEquals("السؤال الثاني", restored[1].content)
@@ -61,7 +61,7 @@ class AssistantConversationStoreTest {
     fun rejectsBlankAndOversizedMessagesWithoutChangingSavedHistory() {
         val root = Files.createTempDirectory("qx-assistant-store").toFile()
         try {
-            val store = AssistantConversationStore(root)
+            val store = store(root)
             store.appendUserMessage("رسالة محفوظة")
 
             assertThrows(IllegalArgumentException::class.java) { store.appendUserMessage("   ") }
@@ -78,7 +78,7 @@ class AssistantConversationStoreTest {
     fun enforcesMessageCountLimitWithoutDroppingEarlierMessages() {
         val root = Files.createTempDirectory("qx-assistant-store").toFile()
         try {
-            val store = AssistantConversationStore(root)
+            val store = store(root)
             repeat(99) { store.appendUserMessage("رسالة $it") }
 
             assertThrows(IllegalArgumentException::class.java) { store.appendUserMessage("رسالة إضافية") }
@@ -93,7 +93,7 @@ class AssistantConversationStoreTest {
     fun clearRetainsAuthoritativeSnapshotAndLeavesConversationEmpty() {
         val root = Files.createTempDirectory("qx-assistant-store").toFile()
         try {
-            val store = AssistantConversationStore(root)
+            val store = store(root)
             store.appendUserMessage("رسالة")
             val directory = root.resolve("assistant-conversations")
             val conversation = directory.resolve("conversation.bin")
@@ -120,11 +120,80 @@ class AssistantConversationStoreTest {
             conversation.writeText("{broken", Charsets.UTF_8)
 
             assertThrows(IllegalStateException::class.java) {
-                AssistantConversationStore(root).load()
+                store(root).load()
             }
             assertEquals("{broken", conversation.readText(Charsets.UTF_8))
         } finally {
             root.deleteRecursively()
         }
     }
+
+    @Test
+    fun migratesLegacyV1WithoutChangingMessageIdentityOrContent() {
+        val root = Files.createTempDirectory("qx-assistant-migration").toFile()
+        try {
+            val directory = root.resolve("assistant-conversations")
+            assertTrue(directory.mkdir())
+            val file = directory.resolve("conversation.bin")
+            val bytes = ByteArrayOutputStream()
+            DataOutputStream(bytes).use { output ->
+                output.writeInt(0x51584153)
+                output.writeInt(1)
+                output.writeInt(1)
+                output.writeUTF("legacy-message-id")
+                output.writeByte(1)
+                val content = "مرحبا".toByteArray(Charsets.UTF_8)
+                output.writeInt(content.size)
+                output.write(content)
+                output.writeLong(1234L)
+            }
+            file.writeBytes(bytes.toByteArray())
+
+            val restored = store(root).load()
+            assertEquals("legacy-message-id", restored.single().id)
+            assertEquals("مرحبا", restored.single().content)
+            assertEquals(1234L, restored.single().createdAt)
+            assertEquals(2, JSONObject(file.readText()).getInt("schemaVersion"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun completionAppendsExactlyOnceAndClearKeepsReplayReceipt() {
+        val root = Files.createTempDirectory("qx-assistant-exactly-once").toFile()
+        try {
+            val store = store(root)
+            store.appendUserMessage("سؤال")
+            val fixtureText = AssistantConversationStoreTest::class.java
+                .getResourceAsStream("/assistant-bridge-v2-fixtures.json")!!
+                .bufferedReader().use { it.readText() }
+            val fixture = JSONObject(fixtureText)
+            val requestId = fixture.getString("requestId")
+            val digest = fixture.getJSONObject("proposal").getString("proposalDigest")
+            val pending = AssistantPendingRequest(
+                requestId, "local-test", "offline-fixture",
+                listOf(ProviderBrokerMessage("user", "سؤال")), "ملخص محدود",
+                1000, 8192, digest, 1_800_000_000_000L, 1_800_000_120_000L,
+                "prepared", "process-1", "boot-1"
+            )
+            store.beginPendingRequest(pending)
+            store.updatePendingRequest(requestId, digest, "awaiting_consent")
+            store.updatePendingRequest(requestId, digest, "running")
+            val messages = store.completePendingRequest(requestId, digest, "جواب", "a".repeat(64))
+            assertEquals("جواب", messages.last().content)
+            assertEquals("completed", store.loadSnapshot().pending?.state)
+            assertEquals(1, store.loadSnapshot().completedReceipts.size)
+
+            store.clear()
+            assertTrue(store.load().isEmpty())
+            assertEquals(1, store.loadSnapshot().completedReceipts.size)
+            assertThrows(IllegalArgumentException::class.java) {
+                store.beginPendingRequest(pending)
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
 }
