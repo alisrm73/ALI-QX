@@ -12,8 +12,8 @@ import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
-import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
+import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.security.KeyStore
 import java.security.MessageDigest
@@ -23,6 +23,10 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+
+internal fun interface ProviderCredentialAtomicMover {
+    fun replace(source: Path, destination: Path)
+}
 
 internal interface ProviderCredentialKeyStore {
     fun getOrCreate(alias: String): SecretKey
@@ -75,18 +79,26 @@ internal class AndroidProviderCredentialKeyStore : ProviderCredentialKeyStore {
 internal class AndroidProviderCredentialStore private constructor(
     private val filesDirectory: File,
     private val keyStore: ProviderCredentialKeyStore,
-    private val random: SecureRandom
+    private val random: SecureRandom,
+    private val atomicMover: ProviderCredentialAtomicMover
 ) {
     constructor(context: Context) : this(
         context.filesDir,
         AndroidProviderCredentialKeyStore(),
-        SecureRandom()
+        SecureRandom(),
+        DEFAULT_ATOMIC_MOVER
     )
 
     internal constructor(
         filesDirectory: File,
         keyStore: ProviderCredentialKeyStore
-    ) : this(filesDirectory, keyStore, SecureRandom())
+    ) : this(filesDirectory, keyStore, SecureRandom(), DEFAULT_ATOMIC_MOVER)
+
+    internal constructor(
+        filesDirectory: File,
+        keyStore: ProviderCredentialKeyStore,
+        atomicMover: ProviderCredentialAtomicMover
+    ) : this(filesDirectory, keyStore, SecureRandom(), atomicMover)
 
     private val directory = File(filesDirectory, DIRECTORY_NAME)
 
@@ -183,20 +195,9 @@ internal class AndroidProviderCredentialStore private constructor(
                 output.write(bytes)
                 output.fd.sync()
             }
-            try {
-                Files.move(
-                    temporary.toPath(),
-                    destination.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.ATOMIC_MOVE
-                )
-            } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(
-                    temporary.toPath(),
-                    destination.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING
-                )
-            }
+            // Credential replacement must remain atomic. If the filesystem cannot
+            // guarantee it, fail closed and preserve the previous credential file.
+            atomicMover.replace(temporary.toPath(), destination.toPath())
         } finally {
             if (temporary.exists()) temporary.delete()
         }
@@ -272,6 +273,14 @@ internal class AndroidProviderCredentialStore private constructor(
             .joinToString("") { "%02x".format(it.toInt() and 0xff) }
 
     companion object {
+        private val DEFAULT_ATOMIC_MOVER = ProviderCredentialAtomicMover { source, destination ->
+            Files.move(
+                source,
+                destination,
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE
+            )
+        }
         private const val DIRECTORY_NAME = "ai-provider-credentials"
         private const val KEY_ALIAS_PREFIX = "ali_qx_provider_credential_"
         private const val FORMAT_LABEL = "ALI-QX provider credential v1:"
