@@ -703,3 +703,11 @@
 - Replaced the dynamic expression with two simple assertions: a regex check for `fetch(` and literal checks for `http://` / `https://`. This retains the intended no-network boundary assertion without escaping ambiguity.
 - Test file commit: `02d57a813abe573736ab9e3088659e785ffda1db`.
 - Tests have not yet been rerun against this correction; D3 Node validation remains pending.
+
+### D3 Node validation completed (2026-12-21)
+
+- Owner reran the approved sequential command after commit `02d57a813abe573736ab9e3088659e785ffda1db`: focused `node --test test/assistant-text-stdio.test.js` completed successfully (9/9). This is confirmed by the subsequent `npm test` command executing through the `&&` chain.
+- Full MCP package suite: **245/245 passed**, 0 failures, 0 cancelled, 0 skipped; duration 12108.672145 ms (owner-provided terminal output).
+- Combined with Android Workbench run `50774365544` (170/170) and Web Persistence run `50774365412` (success), the D3 validation gates are now green.
+- D3 implementation and offline/test-only validation are closed. No provider registration/selection/activation, real credential, production transport, external request, INTERNET permission, paid dependency/quota, APK build/sign/install, W3, Netlify, or unrelated changes.
+- D4–D5 and production provider/network phases remain unapproved and unstarted. No merge required; commits are sequential on `main`.
