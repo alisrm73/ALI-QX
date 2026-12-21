@@ -170,6 +170,7 @@ internal object AndroidProviderSettingsDialog {
             builder.setNeutralButton("حذف المفتاح", null)
         }
         val dialog = builder.create()
+        dialog.setOnDismissListener { input.text?.clear() }
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val editable = input.text
