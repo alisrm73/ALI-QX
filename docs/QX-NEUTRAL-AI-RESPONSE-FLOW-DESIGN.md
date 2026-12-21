@@ -302,3 +302,11 @@ Owner approved D4 with strict offline/test-only boundaries: no real network, pro
 - Developer-tier upgrade requires a valid payment method and usage billing. QX must remain Free; no payment method, upgrade, or paid tier.
 - Compatibility blocker found: GPT-OSS includes a `reasoning` response field by default. The strict Android response parser rejects extra message fields. The provider-edge request mapping must send `include_reasoning: false` and explicitly disable tool choice without supplying tools. Do not loosen response validation or add Groq coupling to QX Core.
 - Account Free tier, exact quota, and ZDR are not verified; no account was accessed. No source, permission, credential, provider activation, APK, or network request changed. No tests were run. Live request and INTERNET permission remain separate approval gates.
+
+
+## D5-A2 offline mapping closeout (2026-12-21)
+
+- The provider-neutral Android request builder now supports optional descriptor flags for include_reasoning:false and tool_choice:"none"; no tools array is sent. The strict assistant response parser remains unchanged.
+- Android Workbench run 50789740684 passed on main commit 57b846ff00cf2e8b46fbe102101b1e068a5417ea: Android host compile successful and 182/182 tests passed, including AndroidProviderHttpTransport 12/12. The fake-connection test verifies both request fields and absence of tools.
+- Web Persistence run 50789740654 was cancelled, so Web Persistence validation for this exact commit remains pending; do not treat it as successful.
+- No application-level live provider integration is complete: transport is not registered or called by MainActivity, Groq remains inactive, and no credentials, outbound requests, INTERNET permission, APK packaging/signing/install, or paid services were used. A separate approval is required before live networking or provider activation.
