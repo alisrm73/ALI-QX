@@ -625,7 +625,7 @@
 
 ## D2 — Android validation and offline protocol closeout (2026-12-21)
 
-- Android Workbench run #866? No: Android Workbench run ID `50767604446`, source commit `c8fa0e2e08898500ee2cf96c58accc8ce21f8915`: **SUCCESS**. All workflow steps passed, including QX Core synchronization, browser-compatible runtime verification, embedded JavaScript syntax, Android host compilation, and `:app:testDebugUnitTest`.
+- Android Workbench run ID `50767604446`, source commit `c8fa0e2e08898500ee2cf96c58accc8ce21f8915`: **SUCCESS**. All workflow steps passed, including QX Core synchronization, browser-compatible runtime verification, embedded JavaScript syntax, Android host compilation, and `:app:testDebugUnitTest`.
 - Inspected the workflow job log and JUnit summary: **163 Android tests passed, 0 failures, 0 errors, 0 skipped**. `AssistantBridgeV2ProtocolTest` passed 10/10, including shared golden proposal/response frames and digests, duplicate JSON-key rejection, duplicate request-ID replay/conflict rejection, expiry/clock rollback, and lifecycle checks.
 - Android test report artifact: `ALI-QX-Android-Unit-Test-Reports`, artifact ID `17423610887`; retained through 2026-12-28.
 - Web Persistence run `50767604770` on the same corrected source commit `c8fa0e2e...`: **SUCCESS**.
