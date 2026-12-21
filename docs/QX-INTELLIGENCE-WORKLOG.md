@@ -1107,3 +1107,13 @@
 - Web Persistence run `50843512552` SUCCESS. Final Android Workbench run `50843601885` pending at time of record; Android XML/test results not yet available.
 - No production UI wiring, INTERNET permission, provider activation, real credential, external request, account setting change, APK build/install or device test.
 - D11-C remains BLOCKED until Android CI/XML passes, physical-device local-only cancellation test is completed, and authenticated provider account Free/payment/quota/ZDR state is verified. Live activation remains a separate explicit approval.
+
+
+### D11-C protocol consistency correction — 2026-12-21
+
+- Android Workbench run `50843601885` completed with **216 tests, 3 failures, 0 errors, 0 skipped**. Host Kotlin compilation succeeded. The three failures were two bridge-dispatch tests and one HTTP broker-denial test.
+- Root cause: D11-C added the 256-token ceiling to the broker proposal digest, but the older local bridge v1 schema and dispatcher still omitted that field. The HTTP denial test also omitted the now-required exact endpoint identity, so endpoint validation correctly rejected before the consent-denial assertion.
+- Corrected protocol parity in Node and Android: provider-request `limits` now carries and validates `maxCompletionTokens` in the range 1..256; dispatcher passes the validated value into the broker proposal; test envelopes/digests now bind the 256-token cap. The HTTP denial test now supplies the trusted descriptor endpoint identity.
+- Fix commit on `main`: `9f5debaa8118d544558ceb5873dfbc24063eeeca` (seven source/test files). Direct commit on `main`; no merge.
+- Revalidation for this commit is pending. No test success is claimed yet. If failures remain, inspect exact XML/logs and correct without weakening assertions.
+- Scope remains offline-only: no production provider wiring, INTERNET permission, provider activation, real credential/request, external data transfer, account changes, paid services/quota, APK packaging/signing/install, physical-device test, W3 or Netlify changes.
