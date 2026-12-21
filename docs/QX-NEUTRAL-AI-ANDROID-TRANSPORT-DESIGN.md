@@ -160,8 +160,8 @@ If ZDR or $0 status cannot be verified, do not send a request. Provider selectio
 ## 10. Decision record
 
 - D5 research: completed; Groq is a conditional candidate only.
-- Android transport design: prepared for owner review.
-- Offline transport implementation: not started.
+- Android transport design: approved by owner.
+- Offline transport implementation: committed; Android CI validation pending.
 - Provider selection/credential entry/activation: not authorized.
 - Android INTERNET permission/live request: not authorized.
 - APK build/sign/install: not authorized.
