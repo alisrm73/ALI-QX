@@ -184,3 +184,26 @@ test("chat adapter rejects malformed UTF-8 response bytes", async () => {
   });
 });
 
+test("chat adapter propagates caller cancellation to the provider fetch", async () => {
+  const controller = new AbortController();
+  let observedSignal;
+  const provider = createOpenAICompatibleAIProvider({
+    baseUrl: "https://api.example.test",
+    model: "m",
+    fetchImpl: async (_url, options) => {
+      observedSignal = options.signal;
+      return new Promise((resolve, reject) => {
+        options.signal.addEventListener("abort", () => reject(options.signal.reason), { once: true });
+      });
+    }
+  });
+  const pending = provider.run({
+    messages: [{ role: "user", content: "test" }],
+    signal: controller.signal
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  controller.abort();
+  await assert.rejects(pending, { code: "QX_AI_REQUEST_CANCELLED" });
+  assert.equal(observedSignal.aborted, true);
+});
+
