@@ -349,3 +349,10 @@ Owner approved D4 with strict offline/test-only boundaries: no real network, pro
 - MainActivity exposes read-only provider status details: Groq optional/inactive, owner-provided ZDR state, account quota unverified, no saved key and no Internet permission. No credential entry or activation is offered.
 - Android Workbench run 50794824347 on source commit 7bf94cf2a1715ec58bbf3aede94a7e967f006193 succeeded: host compile without APK and 187/187 Android unit tests (0 failures/errors/skips). Web Persistence run 50794824330 on the same commit succeeded.
 - D7 offline app/controller/cancellation scope is validated. Credential entry and live provider activation remain gated on verified authenticated Free quota and separate owner approval. No provider, credential, INTERNET permission, outbound request, APK, W3 or Netlify change.
+
+ 
+## 19. D7 fake-only full callback success validation (2026-12-21)
+
+- Added a full Activity-controller/coordinator success-path regression using fake consent, fake in-memory credential loading, and fake transport. It proves exactly one completion callback, one assistant message tied to the original request ID, terminal completed state, and one durable receipt.
+- Android Workbench run 50796208629 succeeded: host compile without APK and 188/188 Android tests (0 failures/errors/skips), including the new callback success test. Web Persistence run 50796208780 also succeeded.
+- D7 fake-only callback path now covers success, consent denial, cancellation and exactly-once persistence. Credential entry remains gated because exact Groq Free tier/model quota is unverified. No provider, real credential, INTERNET permission, outbound request, APK, W3 or Netlify change.
