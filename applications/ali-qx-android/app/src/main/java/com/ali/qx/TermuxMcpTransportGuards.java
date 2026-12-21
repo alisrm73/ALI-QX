@@ -23,11 +23,11 @@ final class TermuxMcpTransportGuards {
             throw new IllegalStateException("لم يُرجع خادم MCP أي استجابة");
         }
         if (maxBytes <= 0) throw new IllegalArgumentException("Response limit must be positive");
-        int actualLength = stdout.getBytes(StandardCharsets.UTF_8).length;
-        if (originalLength != null && originalLength != actualLength) {
+        int actualUtf8Bytes = stdout.getBytes(StandardCharsets.UTF_8).length;
+        if (originalLength != null && originalLength != stdout.length()) {
             throw new IllegalStateException("استجابة MCP اقتُطعت بسبب حد نقل Termux؛ لم تُقبل النتيجة");
         }
-        if (actualLength > maxBytes) {
+        if (actualUtf8Bytes > maxBytes) {
             throw new IllegalStateException("استجابة MCP تجاوزت الحد الآمن المعتمد في تطبيق Android");
         }
         return stdout;
