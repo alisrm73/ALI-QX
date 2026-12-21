@@ -648,19 +648,36 @@ class MainActivity : Activity() {
     }
 
     private fun showProviderActivationStatus() {
+        val readiness = runCatching {
+            AssistantRuntimeComposition.production(applicationContext).readiness()
+        }
+        val localState = readiness.fold(
+            onSuccess = { state ->
+                val label = when (state.state) {
+                    AssistantProviderReadinessState.NO_PROVIDER_CONFIGURED ->
+                        "لا يوجد مزوّد مضاف محلياً."
+                    AssistantProviderReadinessState.CANDIDATE_CONFIGURED_NO_CREDENTIAL ->
+                        "يوجد مرشح محلي، لكن لا يوجد مفتاح محفوظ له."
+                    AssistantProviderReadinessState.CANDIDATE_CONFIGURED_CREDENTIAL_PRESENT ->
+                        "يوجد مرشح محلي ومفتاح محفوظ مشفّراً؛ لم يتم تفعيل المزوّد."
+                }
+                label + "\nعدد المرشحين: " + state.configuredProviderCount +
+                    " · مفاتيح محفوظة: " + state.credentialPresentProviderCount
+            },
+            onFailure = { "تعذرت قراءة الحالة المحلية؛ لم يتم تغيير أي بيانات." }
+        )
         AlertDialog.Builder(this)
             .setTitle("حالة المزوّد الخارجي")
             .setMessage(
-                "Groq مرشح اختياري قابل للإزالة والاستبدال، وليس جزءاً أساسياً من QX.\n\n" +
+                "QX يعمل في الوضع المحلي دائماً، ولا يوجد مزوّد نشط.\n" +
+                    localState + "\n\n" +
                     "حالة ZDR التي زودتني بها: Global ZDR وInference API ZDR مفعّلان.\n" +
                     "حدود الخطة المجانية الفعلية للنموذج لم يتم التحقق منها؛ صفحة Limits أعادت رفض الوصول.\n\n" +
-                    "قد توجد إعدادات مرشحة محلية غير مفعّلة، لكن لا يوجد مزوّد نشط أو مفتاح API محفوظ، ولا صلاحية إنترنت لهذا المسار. " +
-                    "لن نطلب مفتاحاً أو نرسل رسالة قبل إغلاق هذه البوابة وموافقتك على طلب اصطناعي منفصل."
+                    "لا يوجد اتصال خارجي أو إرسال تلقائي. تفعيل أي مزوّد وطلبه التجريبي يحتاجان موافقة منفصلة."
             )
             .setPositiveButton("حسناً", null)
             .show()
     }
-
     private fun sendAssistantMessage(rawMessage: String) {
         if (assistantStorageError != null) {
             toast("سجل المحادثة غير متاح؛ لم يتم تغيير أي بيانات")
@@ -688,11 +705,10 @@ class MainActivity : Activity() {
 
         val submitted = assistantExecutionController.submit(
             operation = { cancellation ->
-                val coordinator = AssistantConversationCoordinator(
+                val composition = AssistantRuntimeComposition.production(applicationContext)
+                val coordinator = composition.createLocalOnlyCoordinator(
                     store = assistantConversationStore,
                     textBridge = TermuxAssistantTextBridge(termuxMcpClient),
-                    broker = null,
-                    consentAuthorizer = null,
                     processMarker = AssistantProcessIdentity.marker,
                     bootMarker = AssistantProcessIdentity.bootMarker(applicationContext)
                 )

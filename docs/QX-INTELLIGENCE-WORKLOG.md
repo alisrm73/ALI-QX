@@ -1023,3 +1023,15 @@
 - No implementation files changed; no tests/builds run for D10 because this is a design-only change.
 - No provider activation/registration, real credential validation, INTERNET permission, DNS/network activity, external request, account privacy/quota changes, paid service/dependency, APK packaging/signing/install, W3 or Netlify change.
 - Status: **D10 design draft awaiting owner review and explicit approval/amendments.** Do not begin D10-A implementation until the owner approves the design.
+
+
+## D10 — owner approval and offline implementation (2026-12-21)
+
+- Owner approved `docs/QX-NEUTRAL-AI-D10-PROVIDER-RUNTIME-INTEGRATION-DESIGN.md` as written.
+- Scope: D10-A production composition boundary and MainActivity wiring remain local-only; D10-B uses deterministic fake credentials, consent and transport for integration validation.
+- Added `AssistantRuntimeComposition.kt`: provider-neutral composition, metadata-only readiness states (no candidate / candidate without credential / candidate with encrypted credential present), local-only availability, and a fail-closed test-injectable candidate execution path that requires an exact locally configured provider/model. Production factory intentionally injects no broker or transport.
+- MainActivity now creates its local-only coordinator through the composition boundary. Provider status reads local metadata and no longer assumes no credential exists; it always reports that no provider is active.
+- Added `AssistantRuntimeCompositionTest.kt`: readiness states, local-only availability, unknown provider/model rejection, missing credential, consent denial before credential load, fake successful response with exactly-once durable append, production fail-closed behavior, and removed-candidate rejection.
+- Existing broker, transport, coordinator and lifecycle suites additionally cover digest-bound consent, changed payload, cancellation, response bounds/UTF-8/tool-call rejection, identity mismatch and replay protection.
+- Validation status at this entry: pending Android host compilation, Android unit-test XML inspection and Web Persistence on the final source commit.
+- No INTERNET permission, real credential, provider activation, network/DNS/TLS request, external data transfer, paid service/dependency/quota, APK packaging/signing/install, W3 or Netlify change.

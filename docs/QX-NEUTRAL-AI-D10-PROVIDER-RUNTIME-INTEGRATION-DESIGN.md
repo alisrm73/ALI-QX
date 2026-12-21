@@ -4,7 +4,7 @@
 **Repository:** `alisrm73/ALI-QX`  
 **Base branch:** `main`  
 **Design baseline:** `7e282e89024ee0606481110da011f0652be0bd9c`  
-**Status:** DRAFT FOR OWNER REVIEW — design only; no implementation authorized by this document.
+**Status:** APPROVED BY OWNER — D10-A/B offline implementation authorized; live provider activation remains a separate approval gate.
 
 ## 1. Purpose
 
@@ -196,4 +196,4 @@ Please review and approve or amend these decisions before implementation:
 5. Keep local-only mode and no automatic provider fallback.
 6. Treat real provider activation and the first synthetic live request as a separate later approval gate.
 
-**Current decision:** pending owner review. No implementation, provider activation, credential validation, network permission, or external request is authorized by this draft.
+**Owner decision (2026-12-21):** approved as written. D10-A/B may proceed strictly offline with fake-only provider tests. Live activation, real credential validation, INTERNET permission, DNS/TLS/network activity, and any external request remain unauthorized and require a separate explicit approval.
