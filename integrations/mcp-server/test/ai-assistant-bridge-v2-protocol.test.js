@@ -12,7 +12,8 @@ import {
   parseAssistantBridgeV2Envelope,
   validateAssistantBridgeV2Envelope,
   validateAssistantBridgeV2Transition,
-  assistantBridgeV2IsTerminal
+  assistantBridgeV2IsTerminal,
+  assertAssistantBridgeV2RequestIsNew
 } from "../src/ai-assistant-bridge-v2-protocol.js";
 
 const fixture = JSON.parse(readFileSync(fileURLToPath(new URL("../../../applications/ali-qx-android/app/src/test/resources/assistant-bridge-v2-fixtures.json", import.meta.url)), "utf8"));
@@ -108,4 +109,16 @@ test("rejects forbidden credential and tool-shaped fields", () => {
   assert.throws(() => validateAssistantBridgeV2Envelope(envelope("resume", {
     proposalDigest: "a".repeat(64), responseDigest: "b".repeat(64), text: "ok", tool_calls: []
   })), { code: "QX_BRIDGE_V2_FIELD_NOT_ALLOWED" });
+});
+
+
+test("rejects duplicate request IDs as replay or conflicting content", () => {
+  const digest = fixture.proposal.proposalDigest;
+  assert.equal(assertAssistantBridgeV2RequestIsNew(fixture.requestId, digest), true);
+  assert.throws(() => assertAssistantBridgeV2RequestIsNew(fixture.requestId, digest, {
+    requestId: fixture.requestId, proposalDigest: digest
+  }), { code: "QX_BRIDGE_V2_REQUEST_REPLAYED" });
+  assert.throws(() => assertAssistantBridgeV2RequestIsNew(fixture.requestId, "f".repeat(64), {
+    requestId: fixture.requestId, proposalDigest: digest
+  }), { code: "QX_BRIDGE_V2_REQUEST_CONFLICT" });
 });
