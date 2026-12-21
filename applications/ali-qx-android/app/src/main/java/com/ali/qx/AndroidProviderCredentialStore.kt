@@ -187,7 +187,9 @@ internal class AndroidProviderCredentialStore private constructor(
                     .onUnmappableCharacter(CodingErrorAction.REPORT)
                     .decode(ByteBuffer.wrap(plaintext))
                 try {
-                    CharArray(decoded.remaining()).also(decoded::get)
+                    val characters = CharArray(decoded.remaining())
+                    decoded.get(characters)
+                    characters
                 } finally {
                     if (decoded.hasArray()) decoded.array().fill('\u0000')
                 }
