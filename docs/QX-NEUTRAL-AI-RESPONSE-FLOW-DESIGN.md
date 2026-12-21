@@ -292,3 +292,13 @@ Owner approved D4 with strict offline/test-only boundaries: no real network, pro
 - Removal/replacement must be bounded: disable the Groq descriptor, delete only its credential using the existing provider-scoped credential deletion, and select another descriptor. The broker, conversation history, QX Core, local tools, and protocol remain unchanged. No broad cleanup or migration should be needed.
 - A future OpenRouter replacement must use the same contract and must be rejected if its downstream provider/data-routing policy cannot meet the separately approved privacy requirements. No automatic fallback may send a request to a second provider.
 - No source code, manifest, provider registry, account, credential, permission, dependency, APK, or network state was changed in this decision record. No tests were run. Groq remains inactive; live use requires a separate approval after account/quota/ZDR/endpoint/privacy checks and a separate INTERNET-permission decision.
+
+
+## 14. Groq account and model compatibility review (2026-12-21)
+
+- Public Groq documentation confirms the candidate chat endpoint `https://api.groq.com/openai/v1/chat/completions` and base URL `https://api.groq.com/openai/v1`.
+- Recommended first synthetic-data model candidate is `openai/gpt-oss-120b`; vendor-published MMMLU average is 81.3% versus 75.7% for GPT-OSS 20B. This is not an independent Arabic benchmark. Both models list Free base limits of 10 RPM, 100 RPD, 8K TPM and 200K TPD; exact account limits require authenticated Console verification.
+- Groq says inference data is not retained by default, but reliability/abuse monitoring can retain customer data up to 30 days. ZDR is available to all customers, but the account toggle is not verified. Usage metadata remains retained and excludes customer inputs/outputs. Any retained customer data is documented as stored in US GCP buckets.
+- Developer-tier upgrade requires a valid payment method and usage billing. QX must remain Free; no payment method, upgrade, or paid tier.
+- Compatibility blocker found: GPT-OSS includes a `reasoning` response field by default. The strict Android response parser rejects extra message fields. The provider-edge request mapping must send `include_reasoning: false` and explicitly disable tool choice without supplying tools. Do not loosen response validation or add Groq coupling to QX Core.
+- Account Free tier, exact quota, and ZDR are not verified; no account was accessed. No source, permission, credential, provider activation, APK, or network request changed. No tests were run. Live request and INTERNET permission remain separate approval gates.
