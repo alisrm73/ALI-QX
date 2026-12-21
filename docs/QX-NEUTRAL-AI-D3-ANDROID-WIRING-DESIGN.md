@@ -3,7 +3,7 @@
 - Date: 2026-12-21.
 - Repository: `alisrm73/ALI-QX`.
 - Target branch: `main`.
-- Status: **reviewed and amended after technical review; awaiting owner approval before implementation**.
+- Status: **owner-approved; D3 implementation in progress; offline/test-only**.
 - Prerequisites: D1 and D2 are closed and validated.
 - Governing documents:
   - `docs/QX-NEUTRAL-AI-PROVIDER-BRIDGE-SPEC.md`
@@ -22,7 +22,7 @@ The owner approved the following design constraints on 2026-12-21:
 5. Handle denial, timeout, cancellation, Activity destruction, Android process restart, device reboot, duplicate response, stale response, and transport failure fail-closed.
 6. Use an injected fake transport in D3 tests only. No production transport or external request.
 
-This document freezes the proposed D3 design for review. It does not authorize implementation by itself.
+The owner explicitly approved this revised D3 design and implementation on 2026-12-21. Implementation may proceed only within the offline/test-only scope and the constraints below; this approval does not authorize provider activation, production transport, external network use, APK installation, D4, or D5.
 
 ## 2. Current baseline and verified constraints
 
@@ -306,6 +306,40 @@ The current Termux pending-result registry has no request-scoped cancellation ha
 
 D3 broker tests construct the broker directly with fake consent, fake credential loader, and fake transport. They must not instantiate the production factory that creates the real encrypted credential store. No real Keystore/credential access occurs in tests.
 
-### 13.7 Review state
+### 13.7 Review and implementation state
 
-This amendment addresses the six review findings at design level. It does not claim implementation or test validation. Source changes and tests remain gated on explicit owner approval of this revised design.
+The six review findings were incorporated into this design. The owner approved both the revised design and D3 code implementation on 2026-12-21. The implementation record and actual validation evidence are maintained in section 14 and `docs/QX-INTELLIGENCE-WORKLOG.md`.
+
+D3 remains offline/test-only. The Android production composer may prepare and validate a local V2 request, but with no provider selected or transport configured it must clearly report that no model response was generated. The coordinator's broker path is exercised with injected fakes in tests only.
+
+## 14. D3 implementation record (2026-12-21)
+
+### 14.1 Implemented source boundaries
+
+- Added `integrations/mcp-server/src/assistant-text-stdio.js`. It reads one bounded V2 envelope, strictly decodes UTF-8, uses only the V2 protocol and D1 text runtime, and returns bounded JSON. It has no MCP server, tool dispatcher, workspace/project provider, Mwmbl, host-action, credential, or network import.
+- Added `integrations/mcp-server/test/assistant-text-stdio.test.js` and exported the entry point from the MCP package. Tests cover V2 prepare/resume, response size, tool-call-shaped output rejection, inert tool-like prose, bounded stdin, malformed UTF-8, and import-boundary inspection. **These Node tests have been authored but were not executed in this validation pass.**
+- Reworked `AssistantConversationStore.kt` around one versioned snapshot and `android.util.AtomicFile`, with a process-wide path lock, v1 migration preserving IDs/roles/text/timestamps, 512 KiB snapshot cap, 160 KiB pending cap, 256 non-evicting completion receipts, and preflight for a user message plus a possible 8 KiB assistant response.
+- Added `AssistantAtomicFile.kt` as a test seam; JVM tests inject a filesystem fake, while production uses Android `AtomicFile`. Ambiguous commit outcomes are reconciled by transaction ID; unresolved outcomes make the store read-only for the process.
+- Added durable pending-request transitions, response-candidate persistence, source request ID on the assistant message, exactly-once completion receipt, conversation clear that preserves receipts, and startup invalidation that cancels an active pending request and discards any uncommitted response candidate.
+- Added `AssistantConversationCoordinator.kt` and `TermuxAssistantTextBridge.kt`. The coordinator validates V2 proposal/response correlation, uses the existing consent/broker boundary, persists state transitions, and performs the final append transaction only after rechecking request, process, boot, and expiry markers. Its tests inject fake consent, credential loader, and provider transport; no real Keystore is used.
+- Added request-scoped cancellation callbacks. `TermuxMcpClient` can cancel the pending-result waiter and ignore a late callback. Termux child-process termination remains best-effort; durable Android cancellation is authoritative and blocks late append.
+- Updated `MainActivity` so text-only preparation no longer requires MCP discovery or MCP tool-call readiness. Explicit MCP features keep their own gates. Since no provider is configured, the production UI reports local preparation only and does not claim a model answer.
+
+### 14.2 Validation evidence
+
+- Android Workbench run `50774365544` on commit `ceb363dadc3b2c0fb5995e2ffab33c61d4239126`: Android host compilation succeeded without APK packaging; **170 tests passed, 0 failures, 0 errors, 0 skipped**.
+- The 170 tests include V1 migration preservation, durable snapshot/replay behavior, restart invalidation, denied-consent credential isolation, fake broker response exactly-once append, cancellation during transport preventing late append, and cancellation callback ordering.
+- Web Persistence run `50774365412` succeeded on the same implementation head.
+- A prior Android run found three failures caused by terminal pending states being rejected during snapshot revalidation. The state validator was corrected; the subsequent 170-test run passed.
+- The Node `assistant-text-stdio.test.js` suite has not yet been executed. Do not mark the entire D3 validation closed until those tests are run and pass.
+
+### 14.3 Explicitly not done
+
+- No provider registration, selection, activation, real credential entry/read, production HTTPS transport, or external request.
+- No Android INTERNET permission or CSP change.
+- No new dependency, paid service, or quota use.
+- No APK build, signing, or installation; no physical-device retest.
+- No W3, Netlify, or unrelated project changes.
+- No changes outside the approved D3 scope.
+
+D3 implementation is committed on `main`; Android CI validation is green. Node test execution remains pending, and production model responses remain unavailable until a separate provider/transport phase is approved.
