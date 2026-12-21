@@ -119,7 +119,8 @@ internal class AssistantConversationCoordinator(
         messages: List<ProviderBrokerMessage>,
         providerId: String,
         modelId: String,
-        dataSummary: String = ""
+        dataSummary: String = "",
+        cancellation: ProviderRequestCancellation = ProviderRequestCancellation()
     ): List<AssistantMessage> {
         require(processMarker.isNotBlank() && bootMarker.isNotBlank())
         val activeBroker = checkNotNull(broker) { "QX_PROVIDER_DISABLED" }
@@ -162,7 +163,6 @@ internal class AssistantConversationCoordinator(
             "prepared", processMarker, bootMarker
         )
         store.beginPendingRequest(pending)
-        val cancellation = ProviderRequestCancellation()
         check(cancellations.putIfAbsent(requestId, cancellation) == null)
         try {
             ensureCurrent(requestId, digest)
