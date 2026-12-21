@@ -16,7 +16,8 @@
     "./ai-web-search": "./src/ai-web-search.js",
     "./ai-readonly-mcp": "./src/ai-readonly-mcp.js",
     "./ai-assistant-mcp": "./src/ai-assistant-mcp.js",
-    "./ai-assistant-runtime": "./src/ai-assistant-runtime.js"
+    "./ai-assistant-runtime": "./src/ai-assistant-runtime.js",
+    "./ai-assistant-text-runtime": "./src/ai-assistant-text-runtime.js"
   },
   "scripts": {
     "start": "node src/stdio.js",
