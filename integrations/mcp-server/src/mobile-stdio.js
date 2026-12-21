@@ -6,6 +6,7 @@ import { lstatSync, unlinkSync } from "node:fs";
 import { createQXMCPServer } from "./index.js";
 import { createAIReadOnlyMCPServer } from "./ai-readonly-mcp.js";
 import { createAIAssistantMCPServer } from "./ai-assistant-mcp.js";
+import { createQXAssistantRuntime } from "./ai-assistant-runtime.js";
 import { createMwmblWebSearch } from "./ai-web-search.js";
 import { createTermuxProjectProvider } from "./termux-provider.js";
 import { createQXWorkspaceBridgeClient, withQXWorkspaceTools } from "./workspace-tools.js";
@@ -260,13 +261,53 @@ async function writeMobileAudit(record) {
 // stdin payload. Keep exactly one terminator so readline never sees a blank JSON-RPC line.
 const normalizedMcpInput = mcpInput.replace(/(?:\r?\n)+$/, "") + "\n";
 
-mobileTransport = createQXStdioTransport(server, {
-  input: Readable.from([normalizedMcpInput]),
-  onAudit: writeMobileAudit,
-  requireAudit: true,
-  toolExecutionMsByName: {
-    qx_android_build_debug_artifact_transfer: 300000
-  }
-});
+const assistantRequest = mobileLineChecks.length === 1
+  ? mobileLineChecks[0]?.message
+  : null;
 
-if (mobileTerminationRequested) mobileTransport.close();
+if (aiAssistant && assistantRequest?.method === "assistant/run") {
+  const requestId = assistantRequest.id;
+  const validIdentity = assistantRequest.jsonrpc === "2.0" &&
+    (typeof requestId === "string" || (typeof requestId === "number" && Number.isFinite(requestId)));
+  const params = assistantRequest.params;
+  if (!validIdentity || !params || typeof params !== "object" || Array.isArray(params)) {
+    process.stdout.write(JSON.stringify({
+      jsonrpc: "2.0",
+      id: validIdentity ? requestId : null,
+      error: { code: -32600, message: "Invalid assistant request envelope" }
+    }) + "\\n");
+  } else {
+    try {
+      // The local runtime is connected, but no provider is injected or activated.
+      // Conversation text stays in this process and is never sent to a network service.
+      const runtime = createQXAssistantRuntime({ provider: null, mcpServer: server });
+      const result = await runtime.run({ messages: params.messages });
+      process.stdout.write(JSON.stringify({
+        jsonrpc: "2.0",
+        id: requestId,
+        result: {
+          resultType: "complete",
+          ...result,
+          providerEnabled: false
+        }
+      }) + "\\n");
+    } catch {
+      process.stdout.write(JSON.stringify({
+        jsonrpc: "2.0",
+        id: requestId,
+        error: { code: -32602, message: "Invalid assistant conversation request" }
+      }) + "\\n");
+    }
+  }
+} else {
+  mobileTransport = createQXStdioTransport(server, {
+    input: Readable.from([normalizedMcpInput]),
+    onAudit: writeMobileAudit,
+    requireAudit: true,
+    toolExecutionMsByName: {
+      qx_android_build_debug_artifact_transfer: 300000
+    }
+  });
+
+  if (mobileTerminationRequested) mobileTransport.close();
+}
