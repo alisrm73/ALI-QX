@@ -64,12 +64,12 @@ internal data class ProviderBrokerResult(
     val responseBytes: Int
 )
 
-internal interface ProviderConsentAuthorizer {
+internal fun interface ProviderConsentAuthorizer {
     /** Must display the exact review content and return a grant bound to its request ID and digest. */
     fun requestConsent(review: ProviderConsentReview): ProviderConsentGrant?
 }
 
-internal interface ProviderTransport {
+internal fun interface ProviderTransport {
     /** Implementations must enforce timeout, cancellation, HTTPS policy, and streaming byte limits. */
     fun execute(request: ProviderTransportRequest, cancellation: ProviderRequestCancellation): ProviderTransportResponse
 }
