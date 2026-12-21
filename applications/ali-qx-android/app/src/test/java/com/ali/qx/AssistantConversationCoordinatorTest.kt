@@ -9,6 +9,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -183,6 +184,61 @@ class AssistantConversationCoordinatorTest {
         }
     }
 
+
+    @Test
+    fun lifecycleControllerCancellationReachesBrokerAndPreventsAssistantAppend() {
+        val root = Files.createTempDirectory("qx-assistant-controller-cancel").toFile()
+        val controller = AssistantExecutionController()
+        val enteredTransport = CountDownLatch(1)
+        val transportExited = CountDownLatch(1)
+        try {
+            val store = AssistantConversationStore(root, ::TestAtomicFile)
+            val now = { 1_800_000_000_000L }
+            val broker = AndroidProviderBroker(
+                credentialLoader = { "test-only-memory-credential" },
+                transport = ProviderTransport { request, cancellation ->
+                    enteredTransport.countDown()
+                    try {
+                        CountDownLatch(1).await()
+                        cancellation.throwIfCancelled()
+                        ProviderTransportResponse(request.providerId, request.modelId, "must-not-append")
+                    } finally {
+                        transportExited.countDown()
+                    }
+                }
+            )
+            val authorizer = ProviderConsentAuthorizer { review ->
+                ProviderConsentGrant(review.requestId, review.payloadDigest, true)
+            }
+            val coordinator = AssistantConversationCoordinator(
+                store, bridge(now), broker, authorizer, "process-test", "boot-test", now
+            )
+            store.appendUserMessage("سؤال")
+            val completionCalled = AtomicBoolean(false)
+            assertTrue(controller.submit(
+                operation = { cancellation ->
+                    coordinator.execute(
+                        listOf(ProviderBrokerMessage("user", "سؤال")),
+                        "offline-test",
+                        "fixture-model",
+                        cancellation = cancellation
+                    )
+                },
+                completion = { completionCalled.set(true) }
+            ))
+            assertTrue(enteredTransport.await(5, TimeUnit.SECONDS))
+            assertTrue(controller.cancelActive())
+            assertTrue(transportExited.await(5, TimeUnit.SECONDS))
+            Thread.sleep(30)
+            assertFalse(completionCalled.get())
+            assertEquals(1, store.load().size)
+            assertEquals("cancelled", store.loadSnapshot().pending?.state)
+            assertTrue(store.loadSnapshot().completedReceipts.isEmpty())
+        } finally {
+            controller.close()
+            root.deleteRecursively()
+        }
+    }
 
     @Test
     fun localOnlyPreparationUsesCoordinatorWithoutBrokerConsentOrAssistantReply() {
