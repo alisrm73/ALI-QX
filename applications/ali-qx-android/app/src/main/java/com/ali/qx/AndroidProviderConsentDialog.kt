@@ -92,6 +92,7 @@ internal class AndroidProviderConsentDialog(
                     append("رقم الطلب: ").append(review.requestId).append('\n')
                     append("المهلة القصوى: ").append(review.timeoutMs).append(" ms").append('\n')
                     append("أقصى حجم للرد: ").append(review.maxResponseBytes).append(" bytes").append('\n')
+                    append("الحد الأقصى لرموز الإجابة: ").append(review.maxCompletionTokens).append('\n')
                     append("\nملخص البيانات التي ستغادر الجهاز:\n")
                     append(review.dataSummary)
                     append("\n\nالرسائل المرسلة حرفياً:\n")
