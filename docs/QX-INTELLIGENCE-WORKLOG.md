@@ -266,3 +266,16 @@
 - Phase D offline protocol and Android/MCP validation is closed. Functional limitation remains: runtime intentionally uses `provider: null`, produces no `provider_request`, MainActivity does not invoke broker dispatch, and Termux response endpoint acknowledges rather than appending a model response to chat. This is not a complete live model-response-to-chat feature.
 - No provider registration/selection/activation, credentials, HTTPS transport, Android INTERNET permission, live request, APK packaging/signing/install, W3 or Netlify change. All code commits remain sequential on `main`; no merge is required.
 - Next step: any end-to-end provider proposal/response consumption is a separate phase requiring implementation review and approval.
+
+
+## Neutral AI response flow — design review and D1–D5 plan
+
+- Date: 2026-12-21.
+- Reviewed the current source on `main` at baseline commit `7ecb7976ea5ec07d2100e2098147b6a71e991d97`, including the neutral provider specification, bridge protocol, assistant runtime, mobile-stdio endpoints, Android bridge dispatcher/session, Termux client, and MainActivity.
+- Confirmed: the current assistant runtime includes the MCP tool catalogue and tool-call loop; mobile-stdio deliberately injects `provider: null`; the response endpoint only validates and acknowledges; the Android conversation path does not invoke broker dispatch; and Termux runs each request in a separate process. These are source-review findings, not new test results.
+- Added `docs/QX-NEUTRAL-AI-RESPONSE-FLOW-DESIGN.md`, defining the strict separation between local QX tools and remote text-only conversation, Android-owned durable pending state, stateless Termux continuation, response correlation/single-use rules, and a versioned v2 protocol plan while preserving v1.
+- Defined D1–D5: isolated text-only runtime; versioned pending-request protocol; Android broker-to-conversation wiring using fake transport only; adversarial/regression validation; security review and closeout.
+- Explicit exclusions: no provider selection/registration/activation, real credential, production HTTPS transport, live external request, INTERNET permission, paid service/quota/dependency, APK build/sign/install, W3 or Netlify change.
+- Design document commit: `59671608cc916c509aa1824535c6bc6f02ddb714`.
+- This work is documentation/design only. No source implementation changed and no tests were run during this review. Previously recorded validation remains MCP 215/215, Android 154/154, and Web Persistence successful.
+- Decision: design direction approved; implementation not started. Next eligible phase is D1 only, with its own focused tests and commit on `main`. No merge is required for direct sequential commits.
