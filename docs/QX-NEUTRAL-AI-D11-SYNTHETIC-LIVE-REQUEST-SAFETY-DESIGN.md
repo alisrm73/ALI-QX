@@ -231,3 +231,16 @@ The owner approved D11-A/B for offline implementation and fake-only validation. 
 6. Document results and commit directly to `main`. Because work is committed directly to `main`, no merge commit is needed. APK packaging/signing and installation are separate release steps and require their own explicit approval.
 
 **D11-C decision:** blocked. No live request, app live-connection wiring, INTERNET permission, APK packaging, installation or provider activation is authorized by this review.
+
+
+## D11-C offline remediation addendum — 2026-12-21
+
+- Implemented the two code-level blockers as offline-only changes on `main`; no live activation or production UI wiring was introduced.
+- Endpoint binding: `ProviderTransport` now exposes a non-network endpoint-validation hook. The broker calls it before consent and before credential loading. The HTTPS transport requires the reviewed endpoint identity to exactly equal its immutable trusted descriptor; the transport request carries the same identity and validates it again before opening a connection.
+- Output cap: added a fixed maximum of 256 completion tokens to the synthetic preview, proposal, consent review and transport request. The cap is included in the proposal digest and consent display, validated in the broker/transport, and serialized as `max_completion_tokens` in the OpenAI-compatible request body.
+- Added regression coverage for endpoint mismatch being rejected before credential access or connection opening, exact token-cap serialization, and token-cap tampering invalidating the old proposal digest. The synthetic preview explicitly exposes the 256-token limit.
+- Source/test commits: `c83ac56e6bd5d2ef652cf8c8e4c021dc7761c1da`, `00d2d6f8e144fd8ffa58cc9e51b8960a1ee4132a`, `9d1593792c88c72933f8fd6ddabcd05aeb64c071`, `8fa1b828c7620c3c4b24f6c3e149d544eda24e3a`, `53efa6f529ec034570cb6b83eae6ad44b3c9f348`, `6629e00f109ec5732e2c406b972f869bffe79836`, `8506477457f06cd5684aab4454dd5ce2c8a5ca66`, `cf09e78b84036463a6785cec1aaf17fe4ce8e385`, `9ee6d096ca1ba5a8a5bc7e51d6aa4cfd7dc34690`, and `57f53831aec35827b2e8ed2ea78c722f2a89ee61`.
+- Automated validation: Web Persistence run `50843512552` completed SUCCESS on source commit `cf09e78b84036463a6785cec1aaf17fe4ce8e385`. Android Workbench run `50843601885` is pending for final source commit `57f53831aec35827b2e8ed2ea78c722f2a89ee61`; no Android result is claimed yet.
+- Not performed: no INTERNET permission, production UI connection, provider activation, credential use, DNS/TLS/network request, external data transfer, account check/change, APK packaging/signing/install, or device test.
+- Remaining D11-C gates: final Android CI success and XML inspection; physical-device local-only cancellation/blocked-write validation; authenticated Groq account Free/payment/quota/ZDR verification. The physical-device and account gates cannot be inferred from JVM CI.
+- Status: **offline endpoint-binding and token-cap remediation implemented; D11-C remains BLOCKED pending all remaining evidence and separate live-request approval.**
