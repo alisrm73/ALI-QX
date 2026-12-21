@@ -1,7 +1,7 @@
 # D7 — Provider App Integration and Activation Gate
 
 Date: 2026-12-21
-Status: design prepared for owner review; no D7 implementation is authorized by this document.
+Status: owner-approved for offline implementation and fake-only validation; live network remains separately gated.
 
 ## 1. Purpose
 
@@ -94,3 +94,16 @@ F. Stop before INTERNET permission or any live request. Those are a separate gat
 ## 9. Explicit exclusions
 
 Until the separate live gate is approved: no provider activation, real API key, INTERNET permission, outbound request, paid service/quota/dependency, APK packaging/signing/install, W3 changes, or Netlify changes.
+
+
+## 10. Owner approval and implementation progress (2026-12-21)
+
+- Owner approved the D7 design ("نعتمد د") for implementation within the offline/fake-only boundary.
+- Added Activity-owned single-flight AssistantExecutionController. It runs assistant orchestration on a dedicated worker, propagates cancellation, suppresses late callbacks, rejects work after close, and is closed from MainActivity.onDestroy.
+- MainActivity local-only assistant preparation now uses this controller instead of creating an unmanaged Thread.
+- prepareLocalOnly accepts a cancellation token, propagates it to TermuxAssistantTextBridge, and marks a persisted in-flight request cancelled if cancellation occurs before terminal local-only completion.
+- AndroidProviderConsentDialog now observes the exact Activity's onStop/onDestroy via Application.ActivityLifecycleCallbacks; either lifecycle event or the 60-second timeout denies and dismisses the dialog. Main-thread blocking remains prohibited.
+- Added focused controller tests for worker execution, cancellation/late callback suppression, and close/rejection behavior.
+- Commits so far: controller e5484f64508418dd2a77dc3a65706f458168077c; coordinator cancellation d114a187895cc88bafa885738f55cdf498dfdb43; consent lifecycle bebb649833dd6e74bf5f6f4f85fcb16da78d0dfe; controller tests 0da0d2828dc97176e6b77a38241ef91211a7a29e; MainActivity worker integration 84e1e7c18b64dca17a12e5287c72b94cc0276bfb.
+- CI validation for the current implementation is pending. No D7 closeout is claimed yet.
+- Scope remains offline: no provider descriptor, provider activation, credential/API key, INTERNET permission, outbound request, paid service/dependency, APK packaging/signing/install, W3 or Netlify change.
