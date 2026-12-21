@@ -696,3 +696,10 @@
 - Corrected only the test expression to use `new RegExp("fetch\\\\s*\\\\(|https?://")`; production source was not changed.
 - Commit: `70abfd656ef7ddfe1a251ca583689c9414ba02e5`.
 - Re-fetched `main` and verified the corrected expression is present. No local test result is claimed yet; owner rerun is pending.
+
+### D3 Node import-boundary test correction (2026-12-21)
+
+- Owner reran the focused Node tests after the first regex correction: 8/9 passed; the import/network-boundary test still failed because the dynamic `RegExp` string had an unterminated group. The failure was confined to test construction; no production code was implicated.
+- Replaced the dynamic expression with two simple assertions: a regex check for `fetch(` and literal checks for `http://` / `https://`. This retains the intended no-network boundary assertion without escaping ambiguity.
+- Test file commit: `02d57a813abe573736ab9e3088659e785ffda1db`.
+- Tests have not yet been rerun against this correction; D3 Node validation remains pending.
