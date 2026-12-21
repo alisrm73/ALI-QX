@@ -600,3 +600,20 @@
 - No source code, tests, Android storage, runtime wiring, credentials, provider, transport, external network request, INTERNET permission, APK build/sign/install, paid dependency/quota, W3, or Netlify files were changed. No tests were run because this was a documentation-only design step.
 - D1 remains closed with the previously recorded owner-run focused test and MCP suite 224/224.
 - Decision: D2 design prepared for owner review. Implementation remains **not started and not authorized** until the owner confirms the explicit review decisions in section 12 of the design document.
+
+
+## D2 — protocol implementation (validation pending)
+
+- Date: 2026-12-21.
+- Owner approved all six D2 design decisions: 120-second request lifetime; 32-byte random/43-character base64url request IDs; fixed-order binary digest framing; reject every duplicate request ID; invalidate pending requests on reboot; and exact-once conversation append. Offline/test-only scope also confirmed.
+- Preserved the existing v1 Node and Kotlin protocol files unchanged.
+- Added Node v2 protocol implementation `integrations/mcp-server/src/ai-assistant-bridge-v2-protocol.js` with strict v2 operation schemas, random request-ID generation, UTF-8/code-point and aggregate byte limits, fixed-order binary proposal/response frames, SHA-256 digests, duplicate-key-aware raw JSON parsing, expiry/clock checks, and pure lifecycle transition validation.
+- Added Android Kotlin implementation `applications/ali-qx-android/app/src/main/java/com/ali/qx/AssistantBridgeV2Protocol.kt` with matching schema checks, secure request-ID generation, binary frames/digests, duplicate-key-aware raw JSON validation, expiry/clock checks, and lifecycle transition validation.
+- Added one shared golden fixture at `applications/ali-qx-android/app/src/test/resources/assistant-bridge-v2-fixtures.json`; Node and Android tests both reference this same fixture.
+- Added Node tests `integrations/mcp-server/test/ai-assistant-bridge-v2-protocol.test.js` and Android tests `applications/ali-qx-android/app/src/test/java/com/ali/qx/AssistantBridgeV2ProtocolTest.kt`.
+- Exported the Node module as `@ali-qx/mcp-bridge/ai-assistant-bridge-v2-protocol`.
+- Implementation commits so far: Node protocol `2d350b49e754287ff5e49b4a386534a9676d7496`; Kotlin protocol `df35c16f051237272e345551948619e100f73606`; shared fixture `04cef6d6ac809fc16925cf02f87a14425d5e3f89`; Node tests `be973f1fb1c3b080d0f6367d78c9ea3fb21db6c4`; Kotlin secure request ID `d14caf7b17d614f938a4d356db4f2dd4d9156aaa`; Android tests `85df278c5cd780750ca330c0f421c4f32736bc71`; package export `9147c4ebd2c07e394351fc6b994204387ec58ef5`; approved design update `75104859376dfc397e843e69cb0f792932530d86`.
+- Validation is pending. Android Workbench run #443 (ID `50766266128`) was queued on an earlier implementation commit; Web Persistence #857 (ID `50766313014`) was queued. No Node or Android test pass is claimed yet.
+- D2 does not implement a durable pending-request store, duplicate-ID persistence, reboot marker, atomic chat append, runtime routing, or provider transport; these remain D3 or later as designed. The D2 transition helper is pure validation only.
+- No provider registration/selection/activation, credentials, HTTPS transport, external request, Android INTERNET permission, paid dependency/quota, APK build/sign/install, W3 or Netlify change.
+- Next: inspect the latest Android and Web Persistence workflow outcomes, run the focused Node test and full MCP suite in the existing validation worktree if no automatic MCP test run is available, fix only evidenced failures, and then record final validation before closing D2.
