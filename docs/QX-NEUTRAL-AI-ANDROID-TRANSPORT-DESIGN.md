@@ -196,3 +196,11 @@ If ZDR or $0 status cannot be verified, do not send a request. Provider selectio
 - Endpoint: `https://api.groq.com/openai/v1/chat/completions`; base URL `https://api.groq.com/openai/v1`.
 - Account-level ZDR is not verified. No request may be sent until Free tier, exact quota, and enabled ZDR are visibly confirmed, and a separate live-network/INTERNET-permission approval is granted.
 - No source code or manifest was changed in this review; no account or credential was accessed; no test or network request was performed.
+
+## GPT-OSS request compatibility mapping — offline-only follow-up (2026-12-21)
+
+- Owner approved a narrowly scoped provider-edge request mapping change using fake HTTPS connections and synthetic fixtures only.
+- AndroidProviderEndpoint now supports trusted optional includeReasoning and disableToolChoice descriptor settings. When configured, the shared transport emits include_reasoning: false and tool_choice: "none" in the request body; it never emits a tools catalogue. Unconfigured providers omit these optional fields.
+- This remains provider-neutral descriptor configuration: no Groq SDK, no Groq-specific branch, no QX Core/runtime coupling, and no response-parser relaxation. Strict assistant role/content response validation is unchanged.
+- The fake HTTPS success test verifies both options are present and that the tools array is absent. CI/local validation is pending at this record's creation.
+- No endpoint descriptor is registered, no provider selected or activated, no credential entered, no real network request, no Android INTERNET permission, no APK packaging/signing/install, and no paid dependency/quota.
