@@ -90,7 +90,7 @@ test("rejects invalid provider request limits", () => {
 });
 
 test("rejects oversized bridge envelope", () => {
-  const oversized = envelope("prepare", { messages: [{ role: "user", content: "x".repeat(QX_ASSISTANT_BRIDGE_MAX_BYTES) }] });
+  const oversized = envelope("prepare", { messages: Array.from({ length: 8 }, () => ({ role: "user", content: "x".repeat(20000) })) });
   assert.throws(() => validateAssistantBridgeEnvelope(oversized), { code: "QX_BRIDGE_ENVELOPE_TOO_LARGE" });
 });
 
