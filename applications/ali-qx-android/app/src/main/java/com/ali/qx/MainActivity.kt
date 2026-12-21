@@ -362,8 +362,8 @@ class MainActivity : Activity() {
         heading("مساعد QX", "مساحة محادثة محلية ضمن ALI-QX.")
         statusCard(
             "حالة المساعد",
-            if (assistantRequestInProgress) "جارٍ الاتصال بمضيف QX المحلي..." else "واجهة المحادثة المحلية",
-            assistantRuntimeStatus ?: "المحادثة تُحفظ محلياً. مزوّد الذكاء غير مفعّل، ولن تُرسل الرسائل إلى الإنترنت.",
+            if (assistantRequestInProgress) "جارٍ التحقق عبر المنسّق المحلي..." else "المسار المحلي جاهز",
+            assistantRuntimeStatus ?: "تُحفظ الرسائل محلياً ويجري التحقق عبر المنسّق المحلي. لا يوجد مزوّد مفعّل، ولن تُرسل الرسائل إلى الإنترنت.",
             if (assistantRequestInProgress) blue else amber
         )
         statusCard(
@@ -478,7 +478,7 @@ class MainActivity : Activity() {
         if (assistantMessages.isEmpty() && assistantStorageError == null) {
             body.addView(infoCard(
                 "ابدأ محادثتك",
-                "اكتب رسالتك أدناه. ستُحفظ محلياً، ولن نعرض رداً آلياً قبل إكمال ربط QX في المرحلة التالية."
+                "اكتب رسالتك أدناه. ستُحفظ محلياً ويُتحقق من طلبها عبر المسار المحلي. لا يوجد مزوّد مفعّل، لذلك لن تظهر إجابة نموذجية قبل اعتماد الاتصال الخارجي."
             ))
             gap(body, 8)
         } else {
