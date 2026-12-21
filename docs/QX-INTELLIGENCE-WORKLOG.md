@@ -1058,9 +1058,9 @@
 - Reviewed current official Android URLConnection/HttpsURLConnection documentation and Groq rate-limit documentation. Public Free base limits remain 10 RPM, 100 RPD, 8K TPM and 200K TPD for GPT-OSS 120B/20B; exact organization quota remains unverified. No provider account was accessed.
 - Added `docs/QX-NEUTRAL-AI-D11-SYNTHETIC-LIVE-REQUEST-SAFETY-DESIGN.md`. It proposes offline-only transport/cancellation hardening, minimizing credential lifetime without false zeroization claims, an isolated one-shot synthetic test surface, strict data/cost limits, and a separate explicit live-request approval gate.
 - Design commit: `cdfed672888b24dc726e46021d51963c8d44ace7` on `main`.
-- Status: **D11 design draft awaiting owner review.** This is not implementation approval.
+- Status: **D11 design approved for D11-A/B offline implementation only.** D11-C remains separately gated and unauthorized.
 - Not performed: no source implementation, INTERNET permission, DNS/TLS/network activity, provider registration/activation, credential entry/use, account setting change, paid service/dependency/quota, build/test, APK packaging/signing/install, W3 or Netlify change.
-- Next step: owner reviews D11 and decides whether D11-A/B may proceed strictly offline with fake-only tests. D11-C remains a separate approval gate regardless of that decision.
+- Next step at draft close: owner approved D11-A/B offline implementation; its implementation and validation closeout are recorded below. D11-C remains a separate approval gate.
 
 
 ## D11 — owner approval, offline implementation and validation closeout (2026-12-21)
