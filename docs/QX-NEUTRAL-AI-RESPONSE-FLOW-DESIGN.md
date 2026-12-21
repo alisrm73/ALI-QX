@@ -271,3 +271,13 @@ Owner approved D4 with strict offline/test-only boundaries: no real network, pro
 - Android Workbench run `50782033270` and Web Persistence validation are pending; no success is claimed yet.
 - No production endpoint is registered, no provider selected/activated, no credential entered, no INTERNET permission, and no live request.
 - This stage remains offline/test-only. A later live-network stage requires separate explicit approval.
+
+
+## 12. D5-A offline Android transport validation closeout (2026-12-21)
+
+- D5-A offline transport implementation and validation are closed on `main`.
+- Android Workbench run `50782220212` on source/test commit `ce7814b3fff2c86fed6d1fb421719ed1218d4e09`: success; Android host compile succeeded without APK packaging; **182/182** Android unit tests passed (0 failures, 0 errors, 0 skipped).
+- Web Persistence run `50782289362`: success on the subsequent documentation-only main commit.
+- The 12 fake-connection tests validate the Android-native transport boundaries without opening sockets. No provider is registered/selected/activated, no real credential is entered, no live request is sent, and INTERNET permission remains absent.
+- No paid dependency/quota, APK build/sign/install, W3 or Netlify change.
+- Any provider selection, credential entry, INTERNET permission, and first live request remain separate approval gates. D5-A closeout does not authorize them.
