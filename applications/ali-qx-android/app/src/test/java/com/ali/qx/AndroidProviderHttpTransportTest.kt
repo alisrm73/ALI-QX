@@ -45,6 +45,7 @@ class AndroidProviderHttpTransportTest {
         assertFalse(fake.instanceFollowRedirects)
         val body = fake.output.toString(Charsets.UTF_8.name())
         assertTrue(body.contains("\"model\":\"model-test\""))
+        assertTrue(body.contains("\"max_completion_tokens\":256"))
         assertTrue(body.contains("\"content\":\"synthetic prompt\""))
         assertTrue(body.contains("\"include_reasoning\":false"))
         assertTrue(body.contains("\"tool_choice\":\"none\""))
@@ -89,6 +90,38 @@ class AndroidProviderHttpTransportTest {
             transport(substituted).execute(request(), ProviderRequestCancellation())
         }
         assertFalse(substituted.inputOpened)
+    }
+
+    @Test
+    fun consentedEndpointMismatchIsRejectedBeforeCredentialReadOrConnection() {
+        var credentialReads = 0
+        var opens = 0
+        val broker = AndroidProviderBroker(
+            credentialLoader = { credentialReads++; "synthetic-key".toCharArray() },
+            transport = AndroidProviderHttpTransport(endpoint, AndroidHttpsConnectionFactory {
+                opens++
+                FakeHttpsConnection(response = responseJson())
+            })
+        )
+        val base = ProviderBrokerProposal(
+            requestId = "synthetic-request-003",
+            providerId = endpoint.providerId,
+            modelId = "model-test",
+            messages = listOf(ProviderBrokerMessage("user", "synthetic prompt")),
+            dataSummary = "synthetic only",
+            timeoutMs = 5_000,
+            maxResponseBytes = 1024,
+            payloadDigest = "",
+            endpointIdentity = "https://attacker.example.test/v1/chat/completions"
+        )
+        val proposal = base.copy(payloadDigest = broker.digestProposal(base))
+        assertThrows(IllegalArgumentException::class.java) {
+            broker.execute(proposal, ProviderConsentAuthorizer {
+                ProviderConsentGrant(it.requestId, it.payloadDigest, true)
+            })
+        }
+        assertEquals(0, credentialReads)
+        assertEquals(0, opens)
     }
 
     @Test
@@ -303,7 +336,9 @@ class AndroidProviderHttpTransportTest {
         messages = listOf(ProviderBrokerMessage("user", "synthetic prompt")),
         credential = "synthetic-key".toCharArray(),
         timeoutMs = 5_000,
-        maxResponseBytes = 1024
+        maxResponseBytes = 1024,
+        endpointIdentity = endpoint.endpoint,
+        maxCompletionTokens = 256
     )
 
     private fun responseJson() =
