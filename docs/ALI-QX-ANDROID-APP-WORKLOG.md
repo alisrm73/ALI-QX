@@ -1739,3 +1739,14 @@ The entries above are historical records and must not be read as the current sta
 - Git state: all implementation and correction commits were made directly on main; no merge commit is required. The closeout record itself is committed directly to main.
 - Decision: Android/MCP grouped work is closed based on the recorded prior device test, successful local APK build and verification, and final GitHub CI (129/129 Android unit tests plus Web Persistence success). Further Android changes are out of scope unless the owner explicitly reopens them.
 - Next stage: resume QX engine development only inside engine/qx-core/, starting with the B16 dedicated completion-engine test coverage. Do not modify Android, integrations, Netlify, or other paths during that stage.
+
+
+## Build Center navigation connection — 2026-12-22
+
+- Scope: make the existing Android Build Center actionable by routing it into the already-implemented Termux MCP build flow; no new build engine or provider was introduced.
+- Source change committed directly to `main`: `7292c757ba740d7cc96a245bbda39d81fff5a3f7` (`applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt`).
+- Build Center now reflects whether `qx_android_build_debug_start` was discovered, provides a button to discover/recheck Termux MCP or open the existing approved-project build flow, and provides a direct route to received APK artifacts.
+- The existing project selection, current approved-digest revalidation, explicit Debug APK start confirmation, artifact transfer verification, and separate Android installer confirmation remain the only execution path.
+- Safety boundary: this UI change does not start a build, transfer an APK, open the installer, install an APK, enable network access, add dependencies, or modify Termux/build-tool settings.
+- Verification: reviewed the exact Git diff; no GitHub Actions run was returned for this push commit. Kotlin compile, Android unit tests, APK build, and on-device retest are **pending**. No test success is claimed.
+- Decision: code/navigation change is committed; runtime acceptance remains pending until the owner opens the updated Build Center and tests the Termux MCP connection. Any Debug APK start still requires the separate in-app project/digest confirmation.
