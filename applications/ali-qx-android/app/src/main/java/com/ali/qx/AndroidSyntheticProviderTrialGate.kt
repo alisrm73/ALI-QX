@@ -108,7 +108,7 @@ internal class AndroidSyntheticProviderTrialGate(
         const val MAX_COMPLETION_TOKENS = 256
         const val MAX_PROMPT_BYTES = 512
         private const val DISCLOSURE =
-            "وفق مراجعة لوحة Groq بتاريخ 2026-12-22: الخطة الظاهرة Free بسعر $0؛ " +
+            "وفق مراجعة لوحة Groq بتاريخ 2026-12-22: الخطة الظاهرة Free بسعر \$0؛ " +
             "الحدود المعروضة لهذا النموذج 10 RPM و100 RPD و8K TPM و200K TPD. " +
             "Global ZDR وInference APIs ZDR ظاهران كمفعّلين؛ حالة وسيلة الدفع غير ظاهرة. " +
             "يُسمح بمحاولة اصطناعية واحدة ضمن الحدود المجانية فقط، دون ترقية أو شراء أو إعادة محاولة. " +
