@@ -48,14 +48,14 @@ final class TermuxMcpProjectListSummary {
             if (project == null) continue;
             String title = project.optString("title", "").trim();
             String projectId = project.optString("projectId", "").trim();
-            summary.append("\\n• ")
+            summary.append("\n• ")
                     .append(title.isEmpty() ? projectId : title);
             if (!projectId.isEmpty() && !projectId.equals(title)) {
                 summary.append(" (").append(projectId).append(')');
             }
         }
         if (projects.length() > shown) {
-            summary.append("\\n... و").append(projects.length() - shown).append(" مشاريع أخرى.");
+            summary.append("\n... و").append(projects.length() - shown).append(" مشاريع أخرى.");
         }
         return summary.toString();
     }
