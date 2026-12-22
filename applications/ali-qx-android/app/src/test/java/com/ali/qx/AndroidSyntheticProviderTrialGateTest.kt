@@ -86,11 +86,17 @@ class AndroidSyntheticProviderTrialGateTest {
             credentialLoader = { credentialReads++; "fake-secret".toCharArray() },
             transport = ProviderTransport { _, _ -> transportCalls++; error("must not run") }
         )
+        var beforeCredentialLoadCalls = 0
         assertThrows(SecurityException::class.java) {
-            broker.execute(proposal, ProviderConsentAuthorizer {
-                ProviderConsentGrant(it.requestId, it.payloadDigest, false)
-            })
+            broker.execute(
+                proposal,
+                ProviderConsentAuthorizer {
+                    ProviderConsentGrant(it.requestId, it.payloadDigest, false)
+                },
+                beforeTransport = { beforeCredentialLoadCalls++ }
+            )
         }
+        assertEquals(0, beforeCredentialLoadCalls)
         assertEquals(0, credentialReads)
         assertEquals(0, transportCalls)
     }
