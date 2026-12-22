@@ -1764,3 +1764,16 @@ The entries above are historical records and must not be read as the current sta
 - Test boundary: the new QX Core loopback-read regression is included in the successful QX Core workflow. The new MCP workspace-tools.test.js socket/transfer cases were added but the MCP package test workflow is not configured to trigger on pushes to main; those two Node tests have NOT yet been executed. The Android unit tests exercise the dispatcher, not a live cross-UID Android-to-Termux TCP socket.
 - Not performed: no APK packaging/build, signing, transfer, installation, or physical-device retest; no new dependencies, paid service, or manual workflow dispatch. The automatic Android Workbench workflow explicitly compiles and runs unit tests without packaging an APK.
 - Decision: source implementation and Android/QX Core CI gates are successful; end-to-end Termux socket access and the new MCP Node socket/transfer tests remain open verification gates. Next step is a focused MCP package test run and then one owner-side in-app 'عرض المشاريع المعتمدة في Termux' retest. Do not claim the original EACCES is fixed on-device until that retest succeeds.
+
+
+## Phase B43 — Enable and run MCP package tests on main — 2026-12-22
+
+- Owner approved the minimal CI trigger adjustment so the new Workspace loopback transport regression tests could execute on the canonical `main` branch.
+- Updated `.github/workflows/mcp-package-tests.yml`: added `main` to the existing `push.branches` list. Existing branch entries, path filters, pull-request filters, permissions, job steps, and dependency-install behavior were preserved.
+- Workflow configuration commit directly on `main`: `9621e1051770223f7ff6ebd78582de60d2b2bdc3` (`Run MCP package tests on main`).
+- MCP package workflow run `51113424385` completed **SUCCESS** on that exact commit. Dependency installation and all syntax checks passed. `npm test` passed with **253 tests, 0 failures, 0 cancelled, 0 skipped**. The new authenticated IPv4 loopback request and raw APK transfer/receipt regression cases passed (test output entries 250 and 251).
+- Independent child-process STDIO smoke test passed: server discovery, listing 18 tools, and calling `qx_environment_list` with the provider registry deliberately disabled.
+- Durable audit verification passed: `valid=true`, `empty=false`, sequence 2, 891 bytes.
+- The same push also queued Web Persistence Tests run `51113424370`; this entry records only the MCP package run, whose complete job status and logs were inspected.
+- No APK was packaged, built, signed, transferred, installed, or tested on the physical device. No Termux action or project data operation was performed. The original Android-to-Termux cross-UID TCP connection and in-app EACCES retest remain pending until an updated app build is separately approved and tested.
+- Decision: MCP Node regression gate is now **PASS** (253/253); Android Workbench and QX Core gates remain as recorded in Phase B42. Do not declare the device-side EACCES resolved yet. Next required verification is a separately approved updated APK build/install followed by the owner's in-app `عرض المشاريع المعتمدة في Termux` retest; no such build or install is authorized by this phase.
