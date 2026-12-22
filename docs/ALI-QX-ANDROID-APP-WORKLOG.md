@@ -1835,7 +1835,7 @@ The entries above are historical records and must not be read as the current sta
 - المرحلة: اختبار النسخة المحدّثة على هاتف Android بعد إصلاح تسرّب نتيجة أداة سابقة إلى شاشة «الإصلاح الموجّه».
 - البناء المحلي: في worktree المعزول `~/ALI-QX-MCP-RESULT-FIX` نُفّذ `:app:testDebugUnitTest :app:assembleDebug` باستخدام Gradle offline؛ النتيجة `BUILD SUCCESSFUL`، مع تنفيذ 44 مهمة Gradle. نجح اختبار الوحدة وتجميع APK.
 - ملف APK الناتج: `applications/ali-qx-android/app/build/outputs/apk/debug/app-debug.apk`؛ الحجم 1,391,799 بايت؛ SHA-256 `e21029eedade18f7d3e2d3c2b19b02474e03d0d4cc136acfdf73921fbd04b968`.
-- فحوص الحزمة: `apksigner verify` أكد صحة التوقيع (v2=true، موقّع واحد)؛ بصمة شهادة Debug SHA-256 `8efd7605e2b4ff258a756bf0c2b23178b0710b1faadbe4e2da762a145ea85425). تحقق `zipalign -c -v 4` ناجح. الحزمة `com.ali.qx.debug`، الإصدار `1.1.0-debug`، versionCode 2، compile SDK 37، min SDK 26، target SDK 35.
+- فحوص الحزمة: `apksigner verify` أكد صحة التوقيع (v2=true، موقّع واحد)؛ بصمة شهادة Debug SHA-256 `8efd7605e2b4ff258a756bf0c2b23178b0710b1faadbe4e2da762a145ea85425`. تحقق `zipalign -c -v 4` ناجح. الحزمة `com.ali.qx.debug`، الإصدار `1.1.0-debug`، versionCode 2، compile SDK 37، min SDK 26، target SDK 35.
 - اختبار الهاتف وفق ما عرضه المستخدم: فتحت شاشة «الإصلاح الموجّه» للمشروع `MCP-Test-01` وبقيت بصمة المشروع المعروضة `9919c1aa469a95300` كما هي؛ لم تعد نتيجة `qx_android_toolchain_probe` القديمة تظهر تحت نتيجة عملية الإصلاح.
 - اختبار التنقل: فتح زر «إعداد مقترح إصلاح» نموذج المقترح؛ اختار المستخدم «إلغاء»، ثم أكد أن التطبيق عاد إلى شاشة «الإصلاح الموجّه» بصورة طبيعية. لم يُنشأ مقترح ولم يُنفّذ إصلاح.
 - حدود النتيجة: تحقق عرض الشاشة والتنقل وعزل النتيجة القديمة على الهاتف. لا يُعد ذلك اختباراً لتنفيذ أدوات الإصلاح أو كتابة الملفات أو اعتماد المشروع.
