@@ -265,3 +265,11 @@ The owner approved adding Android INTERNET permission solely to support one fixe
 - android.permission.INTERNET is added to the app manifest; usesCleartextTraffic remains false. Request cancellation is tied to Activity stop/destroy.
 - Groq account details shown in the owner-provided 2026-12-22 screenshots: Free $0; displayed limits 10 RPM / 100 RPD / 8K TPM / 200K TPD; Global ZDR and Inference APIs ZDR enabled. Saved payment-method status was not shown. No account setting was changed.
 - This stage remains pending automated compile/tests and owner-side installation/key entry. No API key or real Groq request has been used at this point.
+
+### D11-D implementation validation update — 2026-12-22
+
+- A persistent app-private one-attempt latch is claimed only after the final consent grant and before credential decryption. Denial or cancellation before that point does not consume the attempt; once claimed, manual or automatic retry is blocked.
+- The UI exposes an explicit cancel action; Activity stop/destroy also cancels the request and disconnects the active transport.
+- Final Android Workbench run 50980589229 passed: host compile succeeded and 219/219 local tests passed with no failures, errors or skips. Web Persistence passed 55/55; QIR, VM and browser validation also passed on the same source head.
+- The first Android run's single failure was a stale test expectation for the old account disclosure text; the test was updated to match the verified Free/limits/ZDR disclosure. No production security check was weakened.
+- No APK was packaged or installed, no credential was entered, and no real Groq request was sent. PR #302 is open and awaits owner merge approval.
