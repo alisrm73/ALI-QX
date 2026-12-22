@@ -2,7 +2,7 @@ name: MCP package tests
 
 on:
   push:
-    branches: [feat/phase-8-mcp-runtime-guards, feat/phase-9-mcp-oidc-identity-policy, feat/phase-9-mcp-deadlines-cancellation]
+    branches: [main, feat/phase-8-mcp-runtime-guards, feat/phase-9-mcp-oidc-identity-policy, feat/phase-9-mcp-deadlines-cancellation]
     paths:
       - "integrations/mcp-server/**"
       - "engine/qx-core/**"
