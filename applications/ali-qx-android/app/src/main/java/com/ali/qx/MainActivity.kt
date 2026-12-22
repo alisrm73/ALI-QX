@@ -998,6 +998,10 @@ class MainActivity : Activity() {
             expandedProjectDirectories.clear()
             render("editor")
         })
+        actions.addView(button("فحص الاعتماد", false) {
+            activeProject = project
+            render("repair")
+        }, LinearLayout.LayoutParams(-2, dp(40)).apply { marginStart = dp(7) })
         actions.addView(button("مواصفات المشروع", false) {
             showProjectModelDialog(project)
         }, LinearLayout.LayoutParams(-2, dp(40)).apply { marginStart = dp(7) })
@@ -2156,8 +2160,27 @@ class MainActivity : Activity() {
         }
         val approved = store.readApprovedProjectModel(project.id)
         if (approved == null) {
-            body.addView(infoCard("المشروع غير معتمد", "اعتمد نموذج QX للمشروع أولاً من صفحة المشاريع؛ لا يمكن اقتراح إصلاح على مسودة."))
-            body.addView(button("فتح المشاريع ومواصفات المشروع", true) { render("projects") })
+            val approvalDiagnostic = runCatching {
+                val raw = store.readProjectModel(project.id)
+                    ?: return@runCatching "لا يوجد ملف مواصفات محفوظ لهذا المشروع."
+                val model = JSONObject(raw)
+                val status = model.optString("status")
+                val digest = model.optString("digest")
+                val approvalDigest = model.optJSONObject("approval")?.optString("digest").orEmpty()
+                when {
+                    status != "approved" -> "حالة النموذج الحالية: " + status.ifBlank { "غير محددة" } +
+                        ". لا يمكن استخدام المشروع للبناء قبل اعتماد النسخة الحالية."
+                    digest.isBlank() -> "بصمة نموذج المشروع غير موجودة."
+                    approvalDigest != digest -> "بصمة الاعتماد لا تطابق بصمة المواصفات الحالية. يلزم فحص الموافقة قبل أي تغيير."
+                    model.optString("title").isBlank() -> "عنوان المشروع غير موجود في نموذج المواصفات."
+                    else -> "تعذر اجتياز التحقق الإضافي من اعتماد المشروع."
+                }
+            }.getOrElse { error ->
+                error.message?.take(300) ?: "تعذر قراءة نموذج المشروع أو التحقق من بصمته."
+            }
+            body.addView(infoCard("تعذر التحقق من اعتماد المشروع", approvalDiagnostic))
+            body.addView(infoCard("لم يتم إجراء أي تعديل", "هذا فحص للقراءة فقط. لم تُغيّر المواصفات أو البصمة أو حالة الاعتماد."))
+            body.addView(button("العودة إلى المشاريع", true) { render("projects") })
             return
         }
         statusCard("المشروع المحدد", project.title, "البصمة: " + approved.digest.take(24), green)
