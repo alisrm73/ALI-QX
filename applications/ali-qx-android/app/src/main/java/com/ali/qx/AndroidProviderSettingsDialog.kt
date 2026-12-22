@@ -65,7 +65,7 @@ internal object AndroidProviderSettingsDialog {
                 val row = TextView(activity).apply {
                     text = (definition?.displayName ?: configuration.providerId) +
                         "\n" + configuration.modelId +
-                        "\\nمضاف محلياً — غير مفعّل"
+                        "\nمضاف محلياً — غير مفعّل"
                     textSize = 15f
                     setPadding((12 * density).toInt(), (10 * density).toInt(), (12 * density).toInt(), (10 * density).toInt())
                     isClickable = true
@@ -97,7 +97,7 @@ internal object AndroidProviderSettingsDialog {
         val listHeight = ((visibleRows * 72 + 8) * density).toInt()
         val scroll = ScrollView(activity).apply {
             isFillViewport = true
-            addView(rows, ScrollView.LayoutParams(
+            addView(rows, ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ))
