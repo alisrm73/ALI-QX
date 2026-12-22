@@ -96,6 +96,8 @@ class MainActivity : Activity() {
     private var mwmblSearchQuery = ""
     private var mwmblSearchResults: List<JSONObject> = emptyList()
     private var mcpToolResult: String? = null
+    private var mcpToolResultToolName: String? = null
+    private var mcpToolResultProjectId: String? = null
     private var mcpProjectTestReport: JSONObject? = null
     private var mcpWorkspaceProjects = JSONArray()
     private var mcpWorkspaceEntries = JSONArray()
@@ -2234,9 +2236,13 @@ class MainActivity : Activity() {
                 body.addView(infoCard("التطبيق محجوب", "تتوفر المعاينة فقط حالياً؛ لا يوجد توقيع جهاز موثوق متاح."))
             }
         }
-        mcpToolResult?.let {
+        val repairResultTool = mcpToolResultToolName.orEmpty()
+        val isCurrentProjectRepairResult = mcpToolResult != null &&
+            mcpToolResultProjectId == project.id &&
+            repairResultTool in setOf("qx_repair_propose", "qx_repair_preview", "qx_repair_execute")
+        if (isCurrentProjectRepairResult) {
             gap(body, 8)
-            body.addView(infoCard("نتيجة آخر عملية", it.take(10000)))
+            body.addView(infoCard("نتيجة عملية الإصلاح لهذا المشروع", mcpToolResult!!.take(10000)))
         }
     }
 
@@ -2725,6 +2731,9 @@ class MainActivity : Activity() {
         }
         mcpToolCallInProgress = true
         mcpToolResult = null
+        mcpToolResultToolName = name
+        mcpToolResultProjectId = activeProject?.id
+        val resultProjectId = mcpToolResultProjectId
         mcpConnectionStatus = "جارٍ تنفيذ أداة QX: $name"
         render(destination)
         termuxMcpClient.callAssistantTool(name, arguments) { result ->
@@ -3335,6 +3344,8 @@ class MainActivity : Activity() {
         }
         mcpToolCallInProgress = true
         mcpToolResult = null
+        mcpToolResultToolName = name
+        mcpToolResultProjectId = activeProject?.id
         mcpConnectionStatus = "جارٍ تنفيذ أداة قراءة فقط: $name"
         render("integrations")
         termuxMcpClient.callReadOnlyTool(name, arguments) { result ->
