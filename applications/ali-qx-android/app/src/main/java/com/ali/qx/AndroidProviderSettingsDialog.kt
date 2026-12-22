@@ -76,11 +76,19 @@ internal object AndroidProviderSettingsDialog {
         definition: AndroidProviderCatalogEntry
     ) {
         val models = definition.allowedModels.sorted()
-        AlertDialog.Builder(activity)
-            .setTitle("اختيار النموذج المحلي")
-            .setMessage(
-                definition.description + "\n\nالإضافة لا تفعّل المزوّد ولا تتحقق من حدود الحساب."
+        val disclosure = TextView(activity).apply {
+            text = "اختيار النموذج المحلي\\n" + definition.description +
+                "\\n\\nالإضافة لا تفعّل المزوّد ولا تتحقق من حدود الحساب."
+            textSize = 16f
+            setPadding(
+                (24 * resources.displayMetrics.density).toInt(),
+                (18 * resources.displayMetrics.density).toInt(),
+                (24 * resources.displayMetrics.density).toInt(),
+                (12 * resources.displayMetrics.density).toInt()
             )
+        }
+        AlertDialog.Builder(activity)
+            .setCustomTitle(disclosure)
             .setItems(models.toTypedArray()) { _, index ->
                 runCatching { store.add(definition.id, models[index]) }
                     .onSuccess {
