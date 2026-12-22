@@ -21,7 +21,10 @@ class AndroidSyntheticProviderTrialGateTest {
         assertEquals(256, AndroidSyntheticProviderTrialGate.MAX_COMPLETION_TOKENS)
         assertEquals(256, preview.maxCompletionTokens)
         assertTrue(preview.disclosure.contains("محادثات سابقة"))
-        assertTrue(preview.disclosure.contains("غير متحقق منها"))
+        assertTrue(preview.disclosure.contains("Free بسعر"))
+        assertTrue(preview.disclosure.contains("وسيلة الدفع غير ظاهرة"))
+        assertTrue(preview.disclosure.contains("Global ZDR"))
+        assertTrue(preview.disclosure.contains("دون ترقية أو شراء"))
         assertEquals(64, preview.payloadDigest.length)
     }
 
