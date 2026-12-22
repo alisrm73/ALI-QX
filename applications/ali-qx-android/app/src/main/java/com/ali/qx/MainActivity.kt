@@ -61,6 +61,8 @@ class MainActivity : Activity() {
     private var assistantStorageError: String? = null
     private var assistantRequestInProgress = false
     private var assistantRuntimeStatus: String? = null
+    private var groqTrialInProgress = false
+    private var groqTrialCancellation: ProviderRequestCancellation? = null
     private lateinit var engineView: WebView
     private lateinit var body: LinearLayout
     private var activeProject: LocalProject? = null
@@ -370,13 +372,17 @@ class MainActivity : Activity() {
         )
         statusCard(
             "المزوّد الخارجي",
-            "غير مفعّل — Groq مرشح اختياري فقط",
-            "لن نطلب مفتاح API أو نرسل أي رسالة قبل التحقق من حدود الحساب المجانية ومراجعة الاتصال وموافقتك على طلب تجريبي اصطناعي.",
+            "Groq — اختبار اصطناعي منفصل فقط",
+            "المحادثة العادية تبقى محلية. يمكن إرسال النص الاصطناعي الثابت وحده إلى Groq بعد مراجعة الطلب وموافقة ثانية؛ لا تُرسل المحادثات السابقة أو الملفات.",
             amber
         )
         body.addView(button("إدارة إعدادات المزوّدين", false) {
             AndroidProviderSettingsDialog.show(this)
         })
+        body.addView(button(
+            if (groqTrialInProgress) "جارٍ اختبار Groq..." else "اختبار Groq برسالة اصطناعية واحدة",
+            true
+        ) { startGroqSyntheticTrial() }.apply { isEnabled = !groqTrialInProgress })
         body.addView(button("تفاصيل حالة المزوّد وبوابة التفعيل", false) {
             showProviderActivationStatus()
         })
@@ -672,6 +678,123 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun startGroqSyntheticTrial() {
+        if (groqTrialInProgress) {
+            toast("يوجد اختبار Groq واحد قيد التنفيذ")
+            return
+        }
+        val configuration = runCatching {
+            AndroidProviderSettingsStore(applicationContext).list()
+                .singleOrNull { it.providerId == AndroidSyntheticProviderTrialGate.PROVIDER_ID }
+        }.getOrElse {
+            toast(it.message?.take(180) ?: "تعذر قراءة إعداد Groq المحلي")
+            return
+        }
+        if (configuration == null) {
+            AlertDialog.Builder(this)
+                .setTitle("إعداد Groq أولاً")
+                .setMessage("أضف Groq واختر openai/gpt-oss-120b من إدارة المزوّدين، ثم احفظ مفتاح API داخل التخزين المشفّر.")
+                .setNegativeButton("لاحقاً", null)
+                .setPositiveButton("إدارة الإعدادات") { _, _ ->
+                    AndroidProviderSettingsDialog.show(this)
+                }
+                .show()
+            return
+        }
+        if (configuration.modelId != AndroidSyntheticProviderTrialGate.MODEL_ID) {
+            toast("اختبار الطلب الاصطناعي يتطلب نموذج openai/gpt-oss-120b")
+            AndroidProviderSettingsDialog.show(this)
+            return
+        }
+        val credentialAvailable = runCatching {
+            AndroidProviderCredentialStore(applicationContext).hasCredential(configuration.providerId)
+        }.getOrElse {
+            toast(it.message?.take(180) ?: "تعذر التحقق من المفتاح المشفّر")
+            return
+        }
+        if (!credentialAvailable) {
+            AlertDialog.Builder(this)
+                .setTitle("مفتاح Groq غير موجود")
+                .setMessage("احفظ مفتاح API داخل إدارة إعدادات المزوّدين. لن يُرسل المفتاح إلى المحادثة أو Termux.")
+                .setNegativeButton("إلغاء", null)
+                .setPositiveButton("إدارة المفتاح") { _, _ ->
+                    AndroidProviderSettingsDialog.show(this)
+                }
+                .show()
+            return
+        }
+
+        val trial = AndroidGroqSyntheticTrial(this)
+        val preview = runCatching { trial.prepare() }.getOrElse {
+            toast(it.message?.take(180) ?: "تعذر تجهيز الاختبار الاصطناعي")
+            return
+        }
+        val previewText = buildString {
+            append("سيُجهّز التطبيق طلباً اصطناعياً واحداً فقط إلى Groq عبر HTTPS.\n\n")
+            append("النموذج: ").append(preview.modelId).append('\n')
+            append("الوجهة: ").append(preview.endpointIdentity).append('\n')
+            append("النص الحرفي المرسل:\n").append(preview.prompt).append("\n\n")
+            append("الحدود: مهلة 30 ثانية، رد أقصى 16 KiB، و256 رمز إجابة. لا إعادة محاولة.\n\n")
+            append("الحساب حسب مراجعة 2026-12-22: Free بسعر $0؛ 10 طلبات/دقيقة، 100/يوم، 8K رمز/دقيقة، 200K/يوم.\n")
+            append("Global ZDR وInference APIs ZDR ظاهران كمفعّلين. حالة وسيلة الدفع غير ظاهرة؛ لن تتم ترقية أو عملية شراء.\n\n")
+            append("لن تُرسل أي محادثة أو ملف أو نتيجة أداة أو بيانات شخصية. النتيجة لن تُحفظ في سجل المحادثة. ")
+            append("المحادثة العادية ستبقى محلية وغير مفعّلة.")
+        }
+        AlertDialog.Builder(this)
+            .setTitle("مراجعة اختبار Groq الاصطناعي")
+            .setMessage(previewText)
+            .setNegativeButton("إلغاء", null)
+            .setPositiveButton("متابعة إلى موافقة الإرسال") { _, _ ->
+                val cancellation = ProviderRequestCancellation()
+                groqTrialCancellation = cancellation
+                groqTrialInProgress = true
+                if (activePage == "assistant") render("assistant")
+                Thread({
+                    val result = runCatching { trial.execute(preview, cancellation) }
+                    runOnUiThread {
+                        groqTrialInProgress = false
+                        groqTrialCancellation = null
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        assistantRuntimeStatus = result.fold(
+                            onSuccess = { "نجح الاختبار الاصطناعي المنفصل لـ Groq؛ لم تُحفظ الإجابة في المحادثة." },
+                            onFailure = { error ->
+                                when (error) {
+                                    is java.util.concurrent.TimeoutException ->
+                                        "انتهت مهلة اختبار Groq؛ لم تتم إعادة المحاولة."
+                                    is java.util.concurrent.CancellationException ->
+                                        "أُلغي اختبار Groq؛ لم تتم إعادة المحاولة."
+                                    else -> "تعذر اختبار Groq: " +
+                                        (error.message?.take(140) ?: "خطأ غير محدد")
+                                }
+                            }
+                        )
+                        if (activePage == "assistant") render("assistant")
+                        val resultMessage = result.fold(
+                            onSuccess = { response ->
+                                "نجح الطلب الاصطناعي الواحد. لم تُحفظ الإجابة في سجل المحادثة.\n\n" +
+                                    response.text.take(4000)
+                            },
+                            onFailure = { error ->
+                                when (error) {
+                                    is java.util.concurrent.TimeoutException ->
+                                        "انتهت مهلة 30 ثانية. لم تتم إعادة المحاولة."
+                                    is java.util.concurrent.CancellationException ->
+                                        "تم إلغاء الطلب. لم تتم إعادة المحاولة."
+                                    else -> error.message?.take(220) ?: "فشل الطلب الاصطناعي."
+                                }
+                            }
+                        )
+                        AlertDialog.Builder(this)
+                            .setTitle(if (result.isSuccess) "نتيجة اختبار Groq" else "تعذر اختبار Groq")
+                            .setMessage(resultMessage)
+                            .setPositiveButton("حسناً", null)
+                            .show()
+                    }
+                }, "qx-groq-synthetic-trial").start()
+            }
+            .show()
+    }
+
     private fun showProviderActivationStatus() {
         val readiness = runCatching {
             AssistantRuntimeComposition.production(applicationContext).readiness()
@@ -696,9 +819,9 @@ class MainActivity : Activity() {
             .setMessage(
                 "QX يعمل في الوضع المحلي دائماً، ولا يوجد مزوّد نشط.\n" +
                     localState + "\n\n" +
-                    "حالة ZDR التي زودتني بها: Global ZDR وInference API ZDR مفعّلان.\n" +
-                    "حدود الخطة المجانية الفعلية للنموذج لم يتم التحقق منها؛ صفحة Limits أعادت رفض الوصول.\n\n" +
-                    "لا يوجد اتصال خارجي أو إرسال تلقائي. تفعيل أي مزوّد وطلبه التجريبي يحتاجان موافقة منفصلة."
+                    "وفق مراجعة حساب Groq بتاريخ 2026-12-22: الخطة الظاهرة Free بسعر $0، والحدود المعروضة للنموذج 10 RPM / 100 RPD / 8K TPM / 200K TPD.\n" +
+                    "Global ZDR وInference APIs ZDR ظاهران كمفعّلين؛ حالة وسيلة الدفع لم تظهر.\n\n" +
+                    "يمكن إجراء اختبار اصطناعي منفصل واحد بعد موافقتين واضحتين. المحادثة العادية تبقى محلية ولا تستخدم Groq."
             )
             .setPositiveButton("حسناً", null)
             .show()
@@ -3761,7 +3884,14 @@ class MainActivity : Activity() {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
+    override fun onStop() {
+        groqTrialCancellation?.cancel()
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        groqTrialCancellation?.cancel()
+        groqTrialCancellation = null
         if (::assistantExecutionController.isInitialized) assistantExecutionController.close()
         highlightTask?.let(highlightHandler::removeCallbacks)
         highlightTask = null
