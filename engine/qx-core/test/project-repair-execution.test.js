@@ -704,3 +704,44 @@ test("reports unknown outcome when an in-flight Workspace bridge write is cancel
     httpServer.closeAllConnections?.();
   }
 });
+
+
+test("reads an approved workspace file through an authenticated IPv4 loopback socket", async t => {
+  const { project } = await fixture(t);
+  const token = "f".repeat(43);
+  const seen = [];
+  const socketServer = createNetServer(socket => {
+    let buffer = "";
+    socket.on("data", chunk => {
+      buffer += chunk.toString("utf8");
+      const delimiter = buffer.indexOf("\n");
+      if (delimiter < 0) return;
+      const request = JSON.parse(buffer.slice(0, delimiter));
+      seen.push(request);
+      socket.end(JSON.stringify({
+        status: 200,
+        body: { path: "src/app.js", content: "before" }
+      }) + "\n");
+    });
+  });
+  await new Promise(resolve => socketServer.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise(resolve => socketServer.close(resolve)));
+  const workspace = await openProjectWorkspaceBridge({
+    transport: "tcp-loopback",
+    host: "127.0.0.1",
+    port: socketServer.address().port,
+    token,
+    projectId: project.projectId
+  });
+  const file = await readProjectFile(workspace, {
+    project,
+    expectedProjectDigest: project.digest,
+    relativePath: "src/app.js"
+  });
+  assert.equal(file.content.toString("utf8"), "before");
+  assert.equal(file.contentDigest, sha("before"));
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].token, token);
+  assert.equal(seen[0].method, "GET");
+  assert.equal(seen[0].path, "/v1/projects/" + encodeURIComponent(project.projectId) + "/file?path=src%2Fapp.js");
+});

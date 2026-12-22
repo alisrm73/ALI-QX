@@ -55,9 +55,9 @@ function toolError(code, message) {
   };
 }
 
-function abstractSocketRequest(socketPath, packet, { timeoutMs, signal }) {
+function socketRequest(connectOptions, packet, { timeoutMs, signal }) {
   return new Promise((resolve, reject) => {
-    const socket = createConnection({ path: socketPath });
+    const socket = createConnection(connectOptions);
     let received = Buffer.alloc(0);
     let settled = false;
     const finish = (error, value) => {
@@ -107,7 +107,7 @@ function abstractSocketRequest(socketPath, packet, { timeoutMs, signal }) {
   });
 }
 
-async function sendBuildArtifactOverAbstractSocket(socketPath, token, artifactPath, metadata, { signal, timeoutMs = 300000 } = {}) {
+async function sendBuildArtifactOverSocket(connectOptions, token, artifactPath, metadata, { signal, timeoutMs = 300000 } = {}) {
   if (typeof artifactPath !== "string" || !path.isAbsolute(artifactPath) ||
       !metadata || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(metadata.jobId ?? "") ||
       typeof metadata.projectId !== "string" || metadata.projectId.length < 1 ||
@@ -142,7 +142,7 @@ async function sendBuildArtifactOverAbstractSocket(socketPath, token, artifactPa
   }
 
   return await new Promise((resolve, reject) => {
-    const socket = createConnection({ path: socketPath });
+    const socket = createConnection(connectOptions);
     const hash = createHash("sha256");
     let stream = null;
     let received = Buffer.alloc(0);
@@ -241,8 +241,10 @@ async function sendBuildArtifactOverAbstractSocket(socketPath, token, artifactPa
 }
 
 export function createQXWorkspaceBridgeClient(config = {}) {
-  const { endpoint, token, transport, socketPath } = config;
+  const { endpoint, token, transport, socketPath, host, port } = config;
   const abstractTransport = transport === "abstract-unix";
+  const tcpTransport = transport === "tcp-loopback";
+  const socketTransport = abstractTransport || tcpTransport;
   let base = null;
   if (abstractTransport) {
     if (typeof socketPath !== "string" ||
@@ -250,6 +252,11 @@ export function createQXWorkspaceBridgeClient(config = {}) {
         socketPath.length > 100 ||
         typeof token !== "string" || !/^[A-Za-z0-9_-]{40,64}$/.test(token)) {
       throw new TypeError("Workspace bridge must use a bounded authenticated abstract UNIX socket");
+    }
+  } else if (tcpTransport) {
+    if (host !== "127.0.0.1" || !Number.isInteger(port) || port < 1 || port > 65535 ||
+        typeof token !== "string" || !/^[A-Za-z0-9_-]{40,64}$/.test(token)) {
+      throw new TypeError("Workspace bridge must use an authenticated IPv4 loopback socket");
     }
   } else {
     try { base = new URL(endpoint); } catch {
@@ -266,11 +273,11 @@ export function createQXWorkspaceBridgeClient(config = {}) {
 
   async function request(path, { method = "GET", body, timeoutMs = 10000, signal } = {}) {
     let value;
-    if (abstractTransport) {
+    if (socketTransport) {
       const signals = [AbortSignal.timeout(timeoutMs)];
       if (signal) signals.push(signal);
       const combinedSignal = AbortSignal.any(signals);
-      const response = await abstractSocketRequest(socketPath, {
+      const response = await socketRequest(abstractTransport ? { path: socketPath } : { host, port }, {
         token, method, path, body: body ?? null
       }, { timeoutMs, signal: combinedSignal });
       const status = Number(response?.status);
@@ -306,7 +313,9 @@ export function createQXWorkspaceBridgeClient(config = {}) {
 
   const bridgeConfig = abstractTransport
     ? Object.freeze({ transport, socketPath, token })
-    : Object.freeze({ endpoint: base.href, token });
+    : tcpTransport
+      ? Object.freeze({ transport, host, port, token })
+      : Object.freeze({ endpoint: base.href, token });
 
   return Object.freeze({
     config: bridgeConfig,
@@ -359,12 +368,13 @@ export function createQXWorkspaceBridgeClient(config = {}) {
       });
     },
     sendBuildArtifact(artifactPath, metadata, { signal } = {}) {
-      if (!abstractTransport) {
-        throw Object.assign(new Error("APK transfer requires the private abstract UNIX bridge"), {
+      if (!socketTransport) {
+        throw Object.assign(new Error("APK transfer requires the authenticated local socket bridge"), {
           code: "QX_ANDROID_ARTIFACT_TRANSPORT_UNAVAILABLE"
         });
       }
-      return sendBuildArtifactOverAbstractSocket(socketPath, token, artifactPath, metadata, { signal });
+      return sendBuildArtifactOverSocket(abstractTransport ? { path: socketPath } : { host, port },
+        token, artifactPath, metadata, { signal });
     }
   });
 }

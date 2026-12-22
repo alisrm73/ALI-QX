@@ -404,9 +404,9 @@ async function readBackup(workspace, backupId) {
   return { record, bytes };
 }
 
-function requestAbstractWorkspaceBridge(socketPath, packet, { timeoutMs, signal }) {
+function requestSocketWorkspaceBridge(connectOptions, packet, { timeoutMs, signal }) {
   return new Promise((resolve, reject) => {
-    const socket = createConnection({ path: socketPath });
+    const socket = createConnection(connectOptions);
     let received = Buffer.alloc(0);
     let settled = false;
     const finish = (error, value) => {
@@ -458,12 +458,15 @@ async function requestWorkspaceBridge(workspace, requestPath, {
   const bridge = BRIDGED_WORKSPACES.get(workspace);
   if (!bridge) fail("QX_WORKSPACE_CONFIG_INVALID", "Workspace bridge is not configured");
   let value;
-  if (bridge.transport === "abstract-unix") {
+  if (bridge.transport === "abstract-unix" || bridge.transport === "tcp-loopback") {
     const signals = [AbortSignal.timeout(timeoutMs)];
     if (signal) signals.push(signal);
-    const response = await requestAbstractWorkspaceBridge(bridge.socketPath, {
-      token: bridge.token, method, path: requestPath, body: body ?? null
-    }, { timeoutMs, signal: AbortSignal.any(signals) });
+    const response = await requestSocketWorkspaceBridge(
+      bridge.transport === "abstract-unix" ? { path: bridge.socketPath } :
+        { host: bridge.host, port: bridge.port },
+      { token: bridge.token, method, path: requestPath, body: body ?? null },
+      { timeoutMs, signal: AbortSignal.any(signals) }
+    );
     const status = Number(response?.status);
     value = response?.body;
     if (!Number.isInteger(status) || status < 200 || status >= 300 ||
@@ -503,9 +506,10 @@ async function requestWorkspaceBridge(workspace, requestPath, {
 }
 
 export async function openProjectWorkspaceBridge({
-  endpoint, token, projectId, transport, socketPath
+  endpoint, token, projectId, transport, socketPath, host, port
 } = {}) {
   const abstractTransport = transport === "abstract-unix";
+  const tcpTransport = transport === "tcp-loopback";
   let base = null;
   if (abstractTransport) {
     if (typeof socketPath !== "string" ||
@@ -514,6 +518,11 @@ export async function openProjectWorkspaceBridge({
         typeof token !== "string" || !/^[A-Za-z0-9_-]{40,64}$/.test(token)) {
       fail("QX_WORKSPACE_CONFIG_INVALID",
         "A bounded authenticated abstract UNIX workspace socket is required");
+    }
+  } else if (tcpTransport) {
+    if (host !== "127.0.0.1" || !Number.isInteger(port) || port < 1 || port > 65535 ||
+        typeof token !== "string" || !/^[A-Za-z0-9_-]{40,64}$/.test(token)) {
+      fail("QX_WORKSPACE_CONFIG_INVALID", "An authenticated IPv4 loopback socket is required");
     }
   } else {
     try { base = new URL(endpoint); } catch {
@@ -534,7 +543,9 @@ export async function openProjectWorkspaceBridge({
   const workspace = Object.freeze({ projectId });
   BRIDGED_WORKSPACES.set(workspace, abstractTransport
     ? { transport, socketPath, token, approval: null }
-    : { endpoint: base, token, approval: null });
+    : tcpTransport
+      ? { transport, host, port, token, approval: null }
+      : { endpoint: base, token, approval: null });
   OPEN_WORKSPACES.add(workspace);
   return workspace;
 }

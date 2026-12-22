@@ -1,7 +1,8 @@
 package com.ali.qx
 
-import android.net.LocalServerSocket
-import android.net.LocalSocket
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
 import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
@@ -81,8 +82,8 @@ private fun JSONArray.toBridgeList(): List<Any?> =
  * One-session bridge from Termux's Node process to the native app's private
  * ProjectStore. Reads are available to the fixed assistant profile; writes are
  * possible only after the native approval callback signs an exact change set.
- * It uses an Android abstract UNIX socket, not TCP, shared storage, an exported
- * component, or INTERNET permission.
+ * It uses a per-request TCP socket bound exclusively to IPv4 loopback, with a
+ * random per-session token; it does not expose a network service to other devices.
  */
 internal class AndroidWorkspaceBridgeServer(
     store: ProjectStore,
@@ -90,8 +91,7 @@ internal class AndroidWorkspaceBridgeServer(
     private val artifactStore: AndroidBuildArtifactStore? = null
 ) : Closeable {
     private val token = newSessionToken()
-    private val socketName = "ali-qx-ws-" + UUID.randomUUID().toString().replace("-", "")
-    private val server = LocalServerSocket(socketName)
+    private val server = ServerSocket(0, 16, InetAddress.getByName("127.0.0.1"))
     private val signer = if (approvalHandler != null) runCatching { AndroidRepairApprovalSigner() }.getOrNull() else null
     private val dispatcher = AndroidWorkspaceBridgeDispatcher(store, token, signer, approvalHandler)
     private val closed = AtomicBoolean(false)
@@ -116,11 +116,12 @@ internal class AndroidWorkspaceBridgeServer(
 
     val config: JSONObject
         get() = JSONObject()
-            .put("transport", "abstract-unix")
-            .put("socketPath", "\u0000" + socketName)
+            .put("transport", "tcp-loopback")
+            .put("host", "127.0.0.1")
+            .put("port", server.localPort)
             .put("token", token)
 
-    private fun handleClient(socket: LocalSocket) {
+    private fun handleClient(socket: Socket) {
         socket.use { client ->
             runCatching {
                 client.soTimeout = CLIENT_TIMEOUT_MS

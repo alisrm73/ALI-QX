@@ -291,3 +291,90 @@ test("workspace bridge propagates caller cancellation to an in-flight HTTP reque
     );
   }
 });
+
+ 
+test("workspace tools use an authenticated IPv4 loopback socket", async () => {
+  const requests = [];
+  const server = createNetServer(socket => {
+    let buffer = "";
+    socket.on("data", chunk => {
+      buffer += chunk.toString("utf8");
+      const delimiter = buffer.indexOf("\n");
+      if (delimiter < 0) return;
+      const request = JSON.parse(buffer.slice(0, delimiter));
+      requests.push(request);
+      const body = request.path === "/v1/projects"
+        ? { projects: [{ id: "p1", name: "Loopback project" }] }
+        : { error: "not_found" };
+      socket.end(JSON.stringify({ status: request.path === "/v1/projects" ? 200 : 404, body }) + "\n");
+    });
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const bridge = createQXWorkspaceBridgeClient({
+      transport: "tcp-loopback", host: "127.0.0.1", port: server.address().port, token
+    });
+    const result = await bridge.listProjects();
+    assert.deepEqual(result.projects, [{ id: "p1", name: "Loopback project" }]);
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].token, token);
+    assert.equal(requests[0].method, "GET");
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
+});
+
+test("APK transfer streams verified bytes over authenticated IPv4 loopback", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "qx-apk-tcp-"));
+  const artifactPath = path.join(root, "sample.apk");
+  const bytes = Buffer.from("bounded apk fixture bytes over loopback");
+  await writeFile(artifactPath, bytes);
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const jobId = "12345678-1234-4234-8234-123456789012";
+  const metadata = {
+    jobId, projectId: "project-android", projectDigest: "sha256:" + "a".repeat(64),
+    sizeBytes: bytes.length, sha256, signatureVerified: true, zipalignVerified: true
+  };
+  let header = "";
+  const chunks = [];
+  const server = createNetServer(socket => {
+    let complete = false;
+    socket.on("data", chunk => {
+      if (!complete) {
+        const delimiter = chunk.indexOf(10);
+        if (delimiter < 0) { header += chunk.toString("utf8"); return; }
+        header += chunk.subarray(0, delimiter).toString("utf8");
+        complete = true;
+        if (chunk.length > delimiter + 1) chunks.push(Buffer.from(chunk.subarray(delimiter + 1)));
+      } else chunks.push(Buffer.from(chunk));
+    });
+    socket.on("end", () => {
+      const packet = JSON.parse(header);
+      const transferred = Buffer.concat(chunks);
+      assert.equal(packet.token, token);
+      assert.equal(packet.method, "PUT");
+      assert.equal(packet.path, "/v1/build-artifacts/receive");
+      assert.deepEqual(packet.body, metadata);
+      assert.deepEqual(transferred, bytes);
+      socket.end(JSON.stringify({ status: 200, body: {
+        jobId, projectId: metadata.projectId, projectDigest: metadata.projectDigest,
+        fileName: jobId + ".apk", sizeBytes: bytes.length, sha256,
+        signatureVerified: true, zipalignVerified: true
+      } }) + "\n");
+    });
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const bridge = createQXWorkspaceBridgeClient({
+      transport: "tcp-loopback", host: "127.0.0.1", port: server.address().port, token
+    });
+    const receipt = await bridge.sendBuildArtifact(artifactPath, metadata);
+    assert.equal(receipt.jobId, jobId);
+    assert.equal(receipt.sha256, sha256);
+    assert.equal(receipt.sizeBytes, bytes.length);
+  } finally {
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    await rm(root, { recursive: true, force: true });
+  }
+});
