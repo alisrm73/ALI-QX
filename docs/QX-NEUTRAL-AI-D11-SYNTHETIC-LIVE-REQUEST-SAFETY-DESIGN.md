@@ -4,7 +4,7 @@
 **Repository:** `alisrm73/ALI-QX`  
 **Base branch:** `main`  
 **Design baseline:** `16190ef784a6b107cf14bf7d6d053fd8b10fef87`  
-**Status:** OWNER APPROVED — D11-A/B offline implementation only. D11-C live activation remains separately gated and unauthorized.
+**Status:** D11-A/B offline implementation closed; D11-C safety remediation and account review recorded; owner has separately approved D11-D wiring for one synthetic Groq request only. Ordinary assistant provider activation remains unauthorized.
 
 ## 1. Purpose and strict scope
 
@@ -253,3 +253,16 @@ The owner approved D11-A/B for offline implementation and fake-only validation. 
 - The dedicated MCP package `npm test` suite remains unrun in this validation; its workflow's push filters exclude main and no manual workflow-dispatch action is exposed by the current GitHub connection.
 - Physical Android blocked-write/cancellation test and fresh authenticated provider account Free/payment/quota/ZDR verification remain outstanding. No APK was built/installed and no provider request was made.
 - **Decision remains BLOCKED for D11-C live readiness.** The offline code-level endpoint/token-cap gates and automated Android/QX Core/Web Persistence checks are green, but physical-device and account evidence are still required. No live app wiring, INTERNET permission, provider activation or external data transfer is authorized.
+## D11-D — owner-approved one-shot synthetic Groq trial — 2026-12-22
+
+The owner approved adding Android INTERNET permission solely to support one fixed synthetic request to the previously reviewed Groq Free account. This is not approval to route ordinary assistant conversations externally.
+
+- Exact trusted destination: https://api.groq.com/openai/v1/chat/completions.
+- Exact model: openai/gpt-oss-120b; provider-specific edge mapping is limited to include_reasoning:false and tool_choice:none; no tools are sent.
+- Exact synthetic prompt remains the fixed Arabic sentence defined by AndroidSyntheticProviderTrialGate; one-use gate, one attempt, no retry, 30-second deadline, 16 KiB response cap, 256 completion-token cap.
+- User reviews the synthetic preview, then separately approves the exact broker consent screen. The encrypted credential is loaded only after the final consent.
+- No conversation history, projects, files, tool results, clipboard, or personal data are included. The response is displayed transiently and not appended to chat history.
+- The test path uses Android-native HTTPS only. Termux, MCP, QX Core and WebView are not involved. Ordinary chat remains local-only.
+- android.permission.INTERNET is added to the app manifest; usesCleartextTraffic remains false. Request cancellation is tied to Activity stop/destroy.
+- Groq account details shown in the owner-provided 2026-12-22 screenshots: Free $0; displayed limits 10 RPM / 100 RPD / 8K TPM / 200K TPD; Global ZDR and Inference APIs ZDR enabled. Saved payment-method status was not shown. No account setting was changed.
+- This stage remains pending automated compile/tests and owner-side installation/key entry. No API key or real Groq request has been used at this point.
