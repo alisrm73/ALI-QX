@@ -12,8 +12,9 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * Local-only provider setup UI. It never accepts API keys, selects an active provider,
- * constructs a transport, requests network permission, or sends a request.
+ * Provider settings remain local metadata and encrypted credential custody.
+ * Saving a key never sends a request; only the separate one-shot synthetic trial can
+ * create a provider transport, after an exact per-request consent.
  */
 internal object AndroidProviderSettingsDialog {
     fun show(activity: Activity) {
@@ -36,8 +37,8 @@ internal object AndroidProviderSettingsDialog {
         AlertDialog.Builder(activity)
             .setTitle("إدارة مزوّدي الذكاء الاصطناعي")
             .setMessage(
-                "هذه إعدادات محلية فقط. لا يتم إدخال أو حفظ مفتاح API، ولا اختيار مزوّد نشط، " +
-                    "ولا إجراء أي اتصال خارجي."
+                "الإعدادات والمفتاح محفوظان محلياً فقط. حفظ المفتاح لا ينفّذ اتصالاً. " +
+                    "المحادثة العادية تبقى محلية؛ يتاح فقط اختبار Groq الاصطناعي المنفصل بعد مراجعة وموافقة صريحة."
             )
             .setItems(labels) { _, index ->
                 showConfigurationDetails(activity, store, configurations[index])
@@ -118,7 +119,8 @@ internal object AndroidProviderSettingsDialog {
                     "النموذج: " + configuration.modelId + "\n" +
                     "عنوان الخدمة: " + (definition?.endpoint ?: "غير متاح") + "\n" +
                     "بيانات الاعتماد: " + credentialStatus + "\n\n" +
-                    "المفتاح لا يُعرض ولا يُرسل إلى Termux أو QX Core. حفظه لا يفعّل المزوّد ولا ينفّذ اتصالاً."
+                    "المفتاح لا يُعرض ولا يُرسل إلى Termux أو QX Core. حفظه لا ينفّذ اتصالاً؛ " +
+                    "الاستخدام محصور باختبار اصطناعي منفصل بعد موافقة الطلب."
             )
             .setNegativeButton("إدارة المفتاح") { _, _ ->
                 showCredentialEditor(activity, configuration.providerId)

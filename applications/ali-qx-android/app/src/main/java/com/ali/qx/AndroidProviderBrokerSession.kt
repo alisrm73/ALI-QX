@@ -20,8 +20,14 @@ internal class AndroidProviderBrokerSession(
 
     fun execute(
         proposal: ProviderBrokerProposal,
-        cancellation: ProviderRequestCancellation = ProviderRequestCancellation()
-    ): ProviderBrokerResult = broker.execute(proposal, consent, cancellation)
+        cancellation: ProviderRequestCancellation = ProviderRequestCancellation(),
+        beforeCredentialLoad: () -> Unit = {}
+    ): ProviderBrokerResult = broker.execute(
+        proposal,
+        consent,
+        cancellation,
+        beforeTransport = beforeCredentialLoad
+    )
 
     /** Dispatches a validated provider_request envelope through the same consent-bound broker. */
     fun dispatch(envelope: JSONObject): JSONObject = dispatcher.dispatch(envelope)

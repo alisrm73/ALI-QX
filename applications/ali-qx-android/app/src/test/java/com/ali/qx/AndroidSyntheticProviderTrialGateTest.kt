@@ -21,7 +21,10 @@ class AndroidSyntheticProviderTrialGateTest {
         assertEquals(256, AndroidSyntheticProviderTrialGate.MAX_COMPLETION_TOKENS)
         assertEquals(256, preview.maxCompletionTokens)
         assertTrue(preview.disclosure.contains("محادثات سابقة"))
-        assertTrue(preview.disclosure.contains("غير متحقق منها"))
+        assertTrue(preview.disclosure.contains("Free بسعر"))
+        assertTrue(preview.disclosure.contains("وسيلة الدفع غير ظاهرة"))
+        assertTrue(preview.disclosure.contains("Global ZDR"))
+        assertTrue(preview.disclosure.contains("دون ترقية أو شراء"))
         assertEquals(64, preview.payloadDigest.length)
     }
 
@@ -65,7 +68,8 @@ class AndroidSyntheticProviderTrialGateTest {
             assertEquals(256, review.maxCompletionTokens)
             assertEquals(preview.prompt, review.messages.single().content)
             assertEquals(preview.payloadDigest, review.payloadDigest)
-            assertTrue(review.dataSummary.contains("غير متحقق منها"))
+            assertTrue(review.dataSummary.contains("Free بسعر"))
+            assertTrue(review.dataSummary.contains("وسيلة الدفع غير ظاهرة"))
             ProviderConsentGrant(review.requestId, review.payloadDigest, true)
         })
         assertEquals("رد عربي اصطناعي", result.text)
@@ -83,11 +87,17 @@ class AndroidSyntheticProviderTrialGateTest {
             credentialLoader = { credentialReads++; "fake-secret".toCharArray() },
             transport = ProviderTransport { _, _ -> transportCalls++; error("must not run") }
         )
+        var beforeCredentialLoadCalls = 0
         assertThrows(SecurityException::class.java) {
-            broker.execute(proposal, ProviderConsentAuthorizer {
-                ProviderConsentGrant(it.requestId, it.payloadDigest, false)
-            })
+            broker.execute(
+                proposal,
+                ProviderConsentAuthorizer {
+                    ProviderConsentGrant(it.requestId, it.payloadDigest, false)
+                },
+                beforeTransport = { beforeCredentialLoadCalls++ }
+            )
         }
+        assertEquals(0, beforeCredentialLoadCalls)
         assertEquals(0, credentialReads)
         assertEquals(0, transportCalls)
     }
