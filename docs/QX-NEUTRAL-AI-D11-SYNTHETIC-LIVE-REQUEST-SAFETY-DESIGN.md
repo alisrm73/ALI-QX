@@ -250,9 +250,8 @@ The owner approved D11-A/B for offline implementation and fake-only validation. 
 - Corrected Android Workbench run `50845278789` on source commit `9f5debaa8118d544558ceb5873dfbc24063eeeca`: SUCCESS; Kotlin host compilation passed; JUnit XML inspected: 216/216 tests across 20 suites, no failures/errors/skips.
 - Web Persistence run `50845278722`: SUCCESS; QX Core 762/762, static web output build succeeded, Web Persistence 55/55.
 - The earlier 3 Android failures were due to the bridge envelope/dispatcher not carrying the new 256-token field and an old broker-denial test missing the exact endpoint identity. Both were corrected without weakening assertions.
-- The dedicated MCP package `npm test` suite remains unrun in this validation; its workflow's push filters exclude main and no manual workflow-dispatch action is exposed by the current GitHub connection.
-- Physical Android blocked-write/cancellation test and fresh authenticated provider account Free/payment/quota/ZDR verification remain outstanding. No APK was built/installed and no provider request was made.
-- **Decision remains BLOCKED for D11-C live readiness.** The offline code-level endpoint/token-cap gates and automated Android/QX Core/Web Persistence checks are green, but physical-device and account evidence are still required. No live app wiring, INTERNET permission, provider activation or external data transfer is authorized.
+- Historical status above reflects the first D11-C review and is superseded by the 2026-12-22 closeout record: dedicated MCP package tests later passed 130/130; physical Android blocked TLS write cancellation passed; owner-provided Groq Free/limits/ZDR account evidence was reviewed. The saved payment-method status was not shown and remains unknown.
+- **D11-C technical validation is complete.** This does not activate normal assistant chat. D11-D below records the separate owner approval for one synthetic request only; no live request has yet been sent.
 ## D11-D — owner-approved one-shot synthetic Groq trial — 2026-12-22
 
 The owner approved adding Android INTERNET permission solely to support one fixed synthetic request to the previously reviewed Groq Free account. This is not approval to route ordinary assistant conversations externally.
