@@ -1917,7 +1917,15 @@ class MainActivity : Activity() {
     private fun showBuildCenter() {
         heading("مركز البناء", "تجهيز المشاريع الناتجة ومتابعة عمليات البناء.")
         statusCard("Android Backend", "مصدره موجود", "يولّد مشروع Android من مواصفات QX المعتمدة.", green)
-        statusCard("Android Build Host", "الربط البرمجي مهيأ", "بدء مهمة Debug APK متاح بعد تأكيد صريح للمشروع وبصمته؛ اتصال الهاتف الفعلي عبر Termux لم يُختبر بعد.", amber)
+        val buildToolAvailable = mcpDiscoveredTools.any { it.name == "qx_android_build_debug_start" }
+        statusCard(
+            "Android Build Host",
+            if (buildToolAvailable) "أداة بدء البناء مكتشفة عبر Termux MCP"
+            else if (mcpDiscoveredTools.isEmpty()) "بانتظار فحص اتصال Termux MCP"
+            else "اتصال MCP موجود؛ أداة بدء البناء غير متاحة",
+            "لن يبدأ أي بناء من هذه الشاشة. يلزم اختيار مشروع Android معتمد، ومراجعة بصمته، ثم موافقتك الصريحة على بدء Debug APK.",
+            if (buildToolAvailable) green else amber
+        )
         statusCard("Web Build Host", "غير موصول بالتطبيق", "خدمة Node المحلية مؤجلة عن نسخة الهاتف الحالية.", amber)
         val artifactCount = runCatching { AndroidBuildArtifactStore(this, store).listVerifiedArtifacts().size }.getOrDefault(0)
         statusCard(
@@ -1926,6 +1934,18 @@ class MainActivity : Activity() {
             "تُعاد مطابقة SHA-256 وفحوص ZIP قبل العرض والفتح. فتح المثبّت يحتاج موافقتك داخل التطبيق ثم تأكيد Android النهائي؛ لا تثبيت تلقائي ولا صلاحية تثبيت جديدة.",
             if (artifactCount > 0) green else amber
         )
+        gap(body, 5)
+        body.addView(button(
+            if (buildToolAvailable) "فتح مشاريع البناء المعتمدة"
+            else if (mcpDiscoveredTools.isEmpty()) "الاتصال بمضيف البناء عبر Termux"
+            else "إعادة فحص أدوات البناء عبر Termux",
+            true
+        ) {
+            if (buildToolAvailable) render("integrations")
+            else startMcpDiscovery("integrations")
+        })
+        gap(body, 6)
+        body.addView(button("عرض ملفات APK المستلمة", false) { render("delivery") })
     }
 
     private fun showQuality() {
