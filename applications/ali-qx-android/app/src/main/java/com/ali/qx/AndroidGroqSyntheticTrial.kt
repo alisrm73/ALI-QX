@@ -46,7 +46,14 @@ internal class AndroidGroqSyntheticTrial(
             endpoint = endpoint,
             connectionFactory = AndroidProviderHttpTransport.platformConnectionFactory()
         )
+        val useStore = AndroidSyntheticProviderTrialUseStore(appContext)
+        var attemptClaimed = false
         return AndroidProviderBrokerSession(activity, transport)
-            .execute(proposal, cancellation)
+            .execute(proposal, cancellation) {
+                if (!attemptClaimed) {
+                    useStore.claimOnce()
+                    attemptClaimed = true
+                }
+            }
     }
 }
