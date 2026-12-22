@@ -108,9 +108,11 @@ internal class AndroidSyntheticProviderTrialGate(
         const val MAX_COMPLETION_TOKENS = 256
         const val MAX_PROMPT_BYTES = 512
         private const val DISCLOSURE =
-            "اختبار اصطناعي واحد فقط؛ لن تُرسل محادثات سابقة أو ملفات أو نتائج أدوات أو بيانات شخصية. " +
-            "حدود حساب Groq الفعلية وحالة Free وZDR غير متحقق منها حالياً. لا يُسمح بالدفع أو الترقية. " +
-            "هذا المقترح لا يرسل شيئاً بذاته، وأي طلب حي يحتاج موافقة مستقلة لاحقاً."
+            "وفق مراجعة لوحة Groq بتاريخ 2026-12-22: الخطة الظاهرة Free بسعر $0؛ " +
+            "الحدود المعروضة لهذا النموذج 10 RPM و100 RPD و8K TPM و200K TPD. " +
+            "Global ZDR وInference APIs ZDR ظاهران كمفعّلين؛ حالة وسيلة الدفع غير ظاهرة. " +
+            "يُسمح بمحاولة اصطناعية واحدة ضمن الحدود المجانية فقط، دون ترقية أو شراء أو إعادة محاولة. " +
+            "لن تُرسل محادثات سابقة أو ملفات أو نتائج أدوات أو بيانات شخصية. هذا ليس تفعيلًا للمحادثة العادية."
 
         private fun createRequestId(): String =
             Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also(SecureRandom()::nextBytes))
