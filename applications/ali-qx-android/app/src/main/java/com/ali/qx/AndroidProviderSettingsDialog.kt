@@ -77,8 +77,8 @@ internal object AndroidProviderSettingsDialog {
     ) {
         val models = definition.allowedModels.sorted()
         val disclosure = TextView(activity).apply {
-            text = "اختيار النموذج المحلي\\n" + definition.description +
-                "\\n\\nالإضافة لا تفعّل المزوّد ولا تتحقق من حدود الحساب."
+            text = "اختيار النموذج المحلي\n" + definition.description +
+                "\n\nالإضافة لا تفعّل المزوّد ولا تتحقق من حدود الحساب."
             textSize = 16f
             setPadding(
                 (24 * resources.displayMetrics.density).toInt(),
