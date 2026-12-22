@@ -9,6 +9,7 @@ import android.text.method.PasswordTransformationMethod
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 
 /**
@@ -28,26 +29,96 @@ internal object AndroidProviderSettingsDialog {
             return
         }
         val catalog = store.availableCatalog().associateBy { it.id }
-        val labels = configurations.map { configuration ->
-            val definition = catalog[configuration.providerId]
-            (definition?.displayName ?: configuration.providerId) +
-                " · مضاف محلياً وغير مفعّل · " + configuration.modelId
-        }.toTypedArray()
-
-        AlertDialog.Builder(activity)
-            .setTitle("إدارة مزوّدي الذكاء الاصطناعي")
-            .setMessage(
-                "الإعدادات والمفتاح محفوظان محلياً فقط. حفظ المفتاح لا ينفّذ اتصالاً. " +
+        var providerDialog: AlertDialog? = null
+        val density = activity.resources.displayMetrics.density
+        val content = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((20 * density).toInt(), (12 * density).toInt(), (20 * density).toInt(), 0)
+        }
+        content.addView(
+            TextView(activity).apply {
+                text = "الإعدادات والمفتاح محفوظان محلياً فقط. حفظ المفتاح لا ينفّذ اتصالاً. " +
                     "المحادثة العادية تبقى محلية؛ يتاح فقط اختبار Groq الاصطناعي المنفصل بعد مراجعة وموافقة صريحة."
+                textSize = 14f
+                setPadding(0, 0, 0, (12 * density).toInt())
+            },
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
             )
-            .setItems(labels) { _, index ->
-                showConfigurationDetails(activity, store, configurations[index])
+        )
+
+        val rows = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        if (configurations.isEmpty()) {
+            rows.addView(
+                TextView(activity).apply {
+                    text = "لا يوجد مزوّد محفوظ محلياً حتى الآن."
+                    textSize = 14f
+                    setPadding((8 * density).toInt(), (14 * density).toInt(), (8 * density).toInt(), (14 * density).toInt())
+                }
+            )
+        } else {
+            configurations.forEach { configuration ->
+                val definition = catalog[configuration.providerId]
+                val row = TextView(activity).apply {
+                    text = (definition?.displayName ?: configuration.providerId) +
+                        "\\n" + configuration.modelId +
+                        "\\nمضاف محلياً — غير مفعّل"
+                    textSize = 15f
+                    setPadding((12 * density).toInt(), (10 * density).toInt(), (12 * density).toInt(), (10 * density).toInt())
+                    isClickable = true
+                    isFocusable = true
+                    setBackgroundResource(android.R.drawable.list_selector_background)
+                    setOnClickListener {
+                        providerDialog?.dismiss()
+                        showConfigurationDetails(activity, store, configuration)
+                    }
+                }
+                rows.addView(
+                    row,
+                    LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    )
+                )
+                val divider = android.view.View(activity).apply {
+                    setBackgroundColor(0xFFE2E8F0.toInt())
+                }
+                rows.addView(divider, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    maxOf(1, (density).toInt())
+                ))
             }
+        }
+
+        val visibleRows = configurations.size.coerceAtLeast(1).coerceAtMost(4)
+        val listHeight = ((visibleRows * 72 + 8) * density).toInt()
+        val scroll = ScrollView(activity).apply {
+            isFillViewport = true
+            addView(rows, ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
+        }
+        content.addView(
+            scroll,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                listHeight
+            )
+        )
+
+        providerDialog = AlertDialog.Builder(activity)
+            .setTitle("إدارة مزوّدي الذكاء الاصطناعي")
+            .setView(content)
             .setPositiveButton("إضافة مرشح") { _, _ ->
                 showCatalog(activity, store)
             }
             .setNegativeButton("إغلاق", null)
-            .show()
+            .create()
+        providerDialog?.show()
     }
 
     private fun showCatalog(activity: Activity, store: AndroidProviderSettingsStore) {
