@@ -379,10 +379,16 @@ class MainActivity : Activity() {
         body.addView(button("إدارة إعدادات المزوّدين", false) {
             AndroidProviderSettingsDialog.show(this)
         })
-        body.addView(button(
-            if (groqTrialInProgress) "جارٍ اختبار Groq..." else "اختبار Groq برسالة اصطناعية واحدة",
-            true
-        ) { startGroqSyntheticTrial() }.apply { isEnabled = !groqTrialInProgress })
+        if (groqTrialInProgress) {
+            body.addView(button("جارٍ اختبار Groq...", true) {}.apply { isEnabled = false })
+            body.addView(button("إلغاء اختبار Groq", false) {
+                groqTrialCancellation?.cancel()
+            })
+        } else {
+            body.addView(button("اختبار Groq برسالة اصطناعية واحدة", true) {
+                startGroqSyntheticTrial()
+            })
+        }
         body.addView(button("تفاصيل حالة المزوّد وبوابة التفعيل", false) {
             showProviderActivationStatus()
         })
