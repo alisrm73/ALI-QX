@@ -119,7 +119,7 @@ function normalizeResults(payload, maxResults) {
     let url;
     try { url = new URL(rawUrl); } catch { continue; }
     if (!title || url.protocol !== "https:" || !url.hostname ||
-        url.username || url.password || url.href.length > 2048) continue;
+        url.username || url.password || url.href.length > 256) continue;
 
     const canonicalUrl = url.toString();
     if (seen.has(canonicalUrl)) continue;

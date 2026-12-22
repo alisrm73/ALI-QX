@@ -65,6 +65,7 @@ test("search keeps only unique HTTPS results and bounds their fields", async () 
     { title: "Unsafe", url: "javascript:alert(1)", content: "ignored" },
     { title: "HTTP", url: "http://example.org", content: "ignored" },
     { title: "Credentials", url: "https://user:pass@example.org", content: "ignored" },
+    { title: "Long URL", url: "https://example.org/" + "a".repeat(300), content: "ignored" },
     { title: "Good", url: "https://example.org/a", content: "x".repeat(2000) },
     { title: "Good duplicate", url: "https://example.org/a", content: "duplicate" },
     { title: "Second", url: "https://example.org/b", content: "second" }
