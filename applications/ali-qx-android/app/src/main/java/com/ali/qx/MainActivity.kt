@@ -2733,7 +2733,6 @@ class MainActivity : Activity() {
         mcpToolResult = null
         mcpToolResultToolName = name
         mcpToolResultProjectId = activeProject?.id
-        val resultProjectId = mcpToolResultProjectId
         mcpConnectionStatus = "جارٍ تنفيذ أداة QX: $name"
         render(destination)
         termuxMcpClient.callAssistantTool(name, arguments) { result ->
