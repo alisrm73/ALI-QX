@@ -685,6 +685,15 @@ class MainActivity : Activity() {
     }
 
     private fun startGroqSyntheticTrial() {
+        if (runCatching {
+                AndroidSyntheticProviderTrialUseStore(applicationContext).isUsed()
+            }.getOrElse {
+                toast(it.message?.take(160) ?: "تعذر التحقق من حالة محاولة Groq")
+                return
+            }) {
+            toast("تم استخدام المحاولة الاصطناعية الوحيدة؛ لا توجد إعادة محاولة تلقائية أو يدوية.")
+            return
+        }
         if (groqTrialInProgress) {
             toast("يوجد اختبار Groq واحد قيد التنفيذ")
             return
