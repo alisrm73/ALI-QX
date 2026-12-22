@@ -3349,7 +3349,11 @@ class MainActivity : Activity() {
                         }
                     }
                     mcpToolResult = value.toString(2)
-                    mcpConnectionStatus = "نجح استدعاء $name عبر MCP"
+                    mcpConnectionStatus = if (name == "qx_project_list") {
+                        TermuxMcpProjectListSummary.summarize(value)
+                    } else {
+                        "نجح استدعاء $name عبر MCP"
+                    }
                     toast("اكتمل فحص MCP: $name")
                 }.onFailure { error ->
                     mcpToolResult = JSONObject()
