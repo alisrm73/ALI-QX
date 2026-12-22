@@ -998,10 +998,6 @@ class MainActivity : Activity() {
             expandedProjectDirectories.clear()
             render("editor")
         })
-        actions.addView(button("فحص الاعتماد", false) {
-            activeProject = project
-            render("repair")
-        }, LinearLayout.LayoutParams(-2, dp(40)).apply { marginStart = dp(7) })
         actions.addView(button("مواصفات المشروع", false) {
             showProjectModelDialog(project)
         }, LinearLayout.LayoutParams(-2, dp(40)).apply { marginStart = dp(7) })
@@ -1009,6 +1005,10 @@ class MainActivity : Activity() {
             renameProjectDialog(project)
         }, LinearLayout.LayoutParams(-2, dp(40)).apply { marginStart = dp(7) })
         panel.addView(actions)
+        panel.addView(button("فحص الاعتماد", false) {
+            activeProject = project
+            render("repair")
+        })
         body.addView(panel)
         gap(body, 9)
     }
