@@ -1777,3 +1777,20 @@ The entries above are historical records and must not be read as the current sta
 - The same push also queued Web Persistence Tests run `51113424370`; this entry records only the MCP package run, whose complete job status and logs were inspected.
 - No APK was packaged, built, signed, transferred, installed, or tested on the physical device. No Termux action or project data operation was performed. The original Android-to-Termux cross-UID TCP connection and in-app EACCES retest remain pending until an updated app build is separately approved and tested.
 - Decision: MCP Node regression gate is now **PASS** (253/253); Android Workbench and QX Core gates remain as recorded in Phase B42. Do not declare the device-side EACCES resolved yet. Next required verification is a separately approved updated APK build/install followed by the owner's in-app `عرض المشاريع المعتمدة في Termux` retest; no such build or install is authorized by this phase.
+
+
+## 2026-12-22 — توضيح نتيجة قائمة مشاريع Termux في Android
+
+- المرحلة: تشخيص وعرض نتائج MCP للقراءة فقط؛ لا تغيير في دورة البناء أو استلام APK.
+- المراجعة: تأكد أن `qx_project_list` يفوض الطلب إلى `provider.listProjects()` ويعيد قائمة وصفية؛ القائمة الفارغة استجابة صحيحة وليست خطأ اتصال.
+- السبب المسجل: سجل Termux المعتمد هو `$HOME/.local/share/ali-qx/approved-projects`، والتوثيق السابق يسجل عدم وجود مشاريع معتمدة مسجلة فيه وقت الفحص.
+- التعديل على `main`:
+  - إضافة `TermuxMcpProjectListSummary.java` لتمييز القائمة الفارغة عن فشل MCP أو تعذر تفسير الحمولة، وعرض عدد المشاريع وأسمائها عند وجودها.
+  - ربط الملخص بنتيجة `qx_project_list` في `MainActivity.kt`.
+  - إضافة `TermuxMcpProjectListSummaryTest.java` بخمس حالات: قائمة فارغة من structuredContent، قائمة فارغة من content النصي، قائمة غير فارغة، حمولة غير قابلة للتفسير، وخطأ أداة MCP.
+- الملفات: `applications/ali-qx-android/app/src/main/java/com/ali/qx/TermuxMcpProjectListSummary.java`, `applications/ali-qx-android/app/src/test/java/com/ali/qx/TermuxMcpProjectListSummaryTest.java`, `applications/ali-qx-android/app/src/main/java/com/ali/qx/MainActivity.kt`.
+- commits: `3d9c0cf8d06454c6fc389c17dc13bf1a390c19ae`, `8604d12c873d9725d736e5882dbbbe66755290a0`, `cd1089029ed44f5331125ea91d395a26ef3b059b`, `1b0a589b05fba4e9f13533473ecedbd4de9c0dfa`.
+- الاختبارات: أضيفت خمسة اختبارات JUnit، لكن لم تُشغّل Gradle/JUnit أو APK بعد هذا التعديل. استعلام GitHub Actions عن commit النهائي لم يُرجع تشغيل push؛ لا نسجل نجاح CI.
+- حالة الجهاز: لم يُبنَ APK جديد ولم يُثبّت على الهاتف. نسخة التطبيق المثبتة لا تحتوي هذا الإصلاح حتى إعادة البناء والتثبيت بموافقة المستخدم.
+- الأمان والنطاق: لا تثبيت أدوات أو اعتماديات، لا تعديل سجل Termux، لا إنشاء أو اعتماد مشروع، ولا تغيير بناء APK أو نقل الملف أو صلاحيات Android.
+- القرار التالي: فحص سجل Termux الحالي وتسجيل مشروع Android المعتمد فقط بعد اختيار المستخدم ومراجعته وموافقته؛ ثم التحقق من ظهوره في القائمة قبل الانتقال إلى أي بناء.
