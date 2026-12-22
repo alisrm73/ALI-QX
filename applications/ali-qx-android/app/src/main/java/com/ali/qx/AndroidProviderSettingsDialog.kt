@@ -64,7 +64,7 @@ internal object AndroidProviderSettingsDialog {
                 val definition = catalog[configuration.providerId]
                 val row = TextView(activity).apply {
                     text = (definition?.displayName ?: configuration.providerId) +
-                        "\\n" + configuration.modelId +
+                        "\n" + configuration.modelId +
                         "\\nمضاف محلياً — غير مفعّل"
                     textSize = 15f
                     setPadding((12 * density).toInt(), (10 * density).toInt(), (12 * density).toInt(), (10 * density).toInt())
