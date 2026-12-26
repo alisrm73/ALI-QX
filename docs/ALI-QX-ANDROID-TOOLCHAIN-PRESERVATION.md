@@ -80,3 +80,11 @@ This document records verified locations and the B39 artifact identity. It does 
 A safe next preservation step is a read-only inventory of installed package names/versions, executable paths, SDK component metadata, and the existing Gradle cache location, followed by a separate backup plan. Any backup must exclude credentials, private keys, tokens, caches that can be regenerated when storage is constrained, and app-private user data unless the owner explicitly requests otherwise.
 
 No Termux packages were installed, upgraded, or removed for B39. No signing key, SDK component, Gradle setting, Netlify file, or user project was changed as part of this preservation record.
+
+
+## Notion documentation mirror — 2026-12-26
+
+- النسخة التوثيقية المقابلة في Notion: [ALI-QX Android APK Build — سجل بناء تطبيق ALI-QX](https://app.notion.com/p/44261fc6c335818daaedc257c4c42786).
+- تتضمن صفحة Notion مرجع B39 الذي سُجل تثبيته، وبناء التطبيق المحلي الأحدث الموثق في سجل العمل، وشهادة بناء Android Build Host التجريبي عبر Termux.
+- يجب إبقاء بصمات APK منفصلة وعدم الخلط بين APK التطبيق الفعلي وAPK المشروع التجريبي.
+- GitHub يحتفظ بسجلات الأدلة التفصيلية، وNotion يحفظ صفحة الفهرسة والتجميع. لا يغيّر هذا التوثيق أي ملف APK محلي أو إعداد Termux أو توقيع التطبيق.
